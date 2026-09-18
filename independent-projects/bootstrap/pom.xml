@@ -72,7 +72,7 @@
         <!-- Dragged in by plexus-xml -> maven-xml, used also by jackson-dataformat-xml and CXF. Keep at the lastest version as long as it works for all consumers -->
         <woodstox-core.version>7.3.0</woodstox-core.version>
         <stax2.version>4.3.2</stax2.version><!-- Dependency of woodstox-core, keep compatible -->
-        <smallrye-common.version>2.20.0</smallrye-common.version>
+        <smallrye-common.version>2.21.1</smallrye-common.version>
         <smallrye-classfile.version>26</smallrye-classfile.version>
         <smallrye-beanbag.version>1.7.0</smallrye-beanbag.version>
         <gradle-tooling.version>9.9.0</gradle-tooling.version>

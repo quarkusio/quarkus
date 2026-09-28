@@ -31,10 +31,11 @@ public class DotDotSemicolonSegmentTest {
                 .get("/something/../index.html")
                 .then()
                 .statusCode(200);
+        // ambiguous path rejected before routing
         given()
                 .get("/something/..;/index.html")
                 .then()
-                .statusCode(404);
+                .statusCode(400);
     }
 
 }

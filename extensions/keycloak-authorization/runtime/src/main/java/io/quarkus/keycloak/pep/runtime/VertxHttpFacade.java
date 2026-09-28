@@ -24,8 +24,15 @@ public class VertxHttpFacade implements HttpRequest, HttpResponse {
     private final TokenPrincipal tokenPrincipal;
 
     public VertxHttpFacade(RoutingContext routingContext, String token, long readTimeout) {
+        this(routingContext, token, readTimeout, HttpSecurityUtils.normalizePath(routingContext.normalizedPath()));
+    }
+
+    /**
+     * @param relativePath the request path the policy enforcer must evaluate
+     */
+    public VertxHttpFacade(RoutingContext routingContext, String token, long readTimeout, String relativePath) {
         this.readTimeout = readTimeout;
-        this.request = createRequest(routingContext);
+        this.request = createRequest(routingContext, relativePath);
         this.response = createResponse(routingContext);
         tokenPrincipal = new TokenPrincipal() {
             @Override
@@ -105,7 +112,7 @@ public class VertxHttpFacade implements HttpRequest, HttpResponse {
         response.setHeader(name, value);
     }
 
-    private HttpRequest createRequest(RoutingContext routingContext) {
+    private HttpRequest createRequest(RoutingContext routingContext, String relativePath) {
         HttpServerRequest request = routingContext.request();
         return new HttpRequest() {
             @Override
@@ -120,7 +127,7 @@ public class VertxHttpFacade implements HttpRequest, HttpResponse {
 
             @Override
             public String getRelativePath() {
-                return HttpSecurityUtils.normalizePath(routingContext.normalizedPath());
+                return relativePath;
             }
 
             @Override

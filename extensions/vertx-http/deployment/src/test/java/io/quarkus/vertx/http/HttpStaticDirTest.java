@@ -55,10 +55,11 @@ public class HttpStaticDirTest {
                 .then()
                 .statusCode(404);
 
+        // RestAssured encodes '%' so this is sent as %252e%252e, an ambiguous path rejected before routing
         given()
                 .when().get("/public-resources/%2e%2e/test.txt")
                 .then()
-                .statusCode(404);
+                .statusCode(400);
 
         // Returns 200 because Vert.x normalizes the path. The ../public-resources/ segment
         // collapses to the same directory, so the resolved path remains under /public-resources.

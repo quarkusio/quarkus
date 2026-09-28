@@ -1517,6 +1517,32 @@ This configuration only impacts resources served from the fixed or static URL, `
 
 For more information, see link:https://quarkus.io/blog/path-resolution-in-quarkus/[Path Resolution in Quarkus].
 
+[id="ambiguous-paths"]
+=== Ambiguous request paths
+
+When a Quarkus security extension is present, Quarkus rejects requests with an ambiguous path with the HTTP 400 status and an empty response body, before authentication and authorization.
+This applies to the main HTTP server, and to the management interface when `quarkus.management.auth.enabled` is set to `true`.
+It cannot be disabled.
+
+A request path is ambiguous when removing matrix parameters or percent-decoding it, including double encoding and encoded slashes, produces a `.` or `..` segment, a backslash or a NUL character, or when it combines an encoded slash (`%2F`) with matrix parameters.
+For example, the following paths are rejected:
+
+* `/admin/..;/public` and `/admin/..;x=1/public`
+* `/admin/%252e%252e/public`
+* `/admin/..%2Fpublic` and `/api;x/users%2F1`
+* `/files/a%5Cb` and `/files/a\b`, because they contain a backslash
+* `/files/a%00`
+
+Such paths can be interpreted differently by the path-based security policies and by the handlers that serve the request, which could otherwise lead to authentication and authorization bypasses.
+HTTP clients do not send dot segments for regular requests, because they resolve them before sending the request.
+If your application accepts backslashes in path parameters, for example Windows file paths, pass these values as query parameters or in the request body instead.
+
+Encoded slashes without matrix parameters and dot segments, such as `/files/a%2Fb`, are not rejected.
+Path-based security policies are then matched on both the encoded and the decoded path, so that `/secret%2Fdata` is secured by a `/secret/*` policy.
+
+Matrix parameters are removed before the path-based security policies are matched, but the policies are matched on the request path with the matrix parameters as well.
+For example, when `/admin/health` is permitted and `/admin/*` requires authentication, a request to `/admin/health;x` requires authentication.
+
 [id="path-specific-authz-programmatic-set-up"]
 == Set up path-specific authorization programmatically
 

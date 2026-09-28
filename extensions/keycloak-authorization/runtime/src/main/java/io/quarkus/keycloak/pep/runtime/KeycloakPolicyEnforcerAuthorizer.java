@@ -62,8 +62,30 @@ public class KeycloakPolicyEnforcerAuthorizer implements HttpSecurityPolicy {
                                     return blockingExecutor.executeBlocking(new Supplier<PathConfig>() {
                                         @Override
                                         public PathConfig get() {
-                                            return policyEnforcer.getPathMatcher().matches(HttpSecurityUtils
-                                                    .normalizePath(routingContext.normalizedPath()));
+                                            String path = HttpSecurityUtils
+                                                    .normalizePath(routingContext.normalizedPath());
+                                            PathConfig pathConfig = policyEnforcer.getPathMatcher().matches(path);
+                                            if (isEnforcing(pathConfig)) {
+                                                return pathConfig;
+                                            }
+                                            String decodedSlashPath = HttpSecurityUtils
+                                                    .decodedSlashPath(routingContext.normalizedPath());
+                                            if (decodedSlashPath != null) {
+                                                PathConfig decodedSlashConfig = policyEnforcer.getPathMatcher()
+                                                        .matches(decodedSlashPath);
+                                                if (isEnforcing(decodedSlashConfig)) {
+                                                    return decodedSlashConfig;
+                                                }
+                                            }
+                                            String routerPath = routerPath(routingContext, path, decodedSlashPath);
+                                            if (routerPath != null) {
+                                                PathConfig routerConfig = policyEnforcer.getPathMatcher()
+                                                        .matches(routerPath);
+                                                if (isEnforcing(routerConfig)) {
+                                                    return routerConfig;
+                                                }
+                                            }
+                                            return pathConfig;
                                         }
                                     }).flatMap(new Function<PathConfig, Uni<? extends CheckResult>>() {
                                         @Override
@@ -126,7 +148,19 @@ public class KeycloakPolicyEnforcerAuthorizer implements HttpSecurityPolicy {
             return CheckResult.permit();
         }
 
-        VertxHttpFacade httpFacade = new VertxHttpFacade(routingContext, credential.getToken(), resolver.getReadTimeout());
+        String path = HttpSecurityUtils.normalizePath(routingContext.normalizedPath());
+        VertxHttpFacade httpFacade = new VertxHttpFacade(routingContext, credential.getToken(), resolver.getReadTimeout(),
+                path);
+        // handlers such as static resources may decode %2F to '/', the decoded path must be granted too
+        String decodedSlashPath = HttpSecurityUtils.decodedSlashPath(routingContext.normalizedPath());
+        VertxHttpFacade decodedSlashFacade = decodedSlashPath != null
+                ? new VertxHttpFacade(routingContext, credential.getToken(), resolver.getReadTimeout(), decodedSlashPath)
+                : null;
+        // The router may use a longer path than the normalized one, see routerPath()
+        String routerPath = routerPath(routingContext, path, decodedSlashPath);
+        VertxHttpFacade routerFacade = routerPath != null
+                ? new VertxHttpFacade(routingContext, credential.getToken(), resolver.getReadTimeout(), routerPath)
+                : null;
         return resolver.resolvePolicyEnforcer(routingContext, routingContext.get(OidcTenantConfig.class.getName()))
                 .flatMap(new Function<PolicyEnforcer, Uni<? extends AuthorizationContext>>() {
                     @Override
@@ -135,7 +169,24 @@ public class KeycloakPolicyEnforcerAuthorizer implements HttpSecurityPolicy {
                         return blockingExecutor.executeBlocking(new Supplier<AuthorizationContext>() {
                             @Override
                             public AuthorizationContext get() {
-                                return policyEnforcer.enforce(httpFacade, httpFacade);
+                                AuthorizationContext authorizationContext = policyEnforcer.enforce(httpFacade, httpFacade);
+                                if (decodedSlashFacade != null && authorizationContext.isGranted()) {
+                                    AuthorizationContext decodedSlashContext = policyEnforcer.enforce(decodedSlashFacade,
+                                            decodedSlashFacade);
+                                    if (!decodedSlashContext.isGranted()) {
+                                        return decodedSlashContext;
+                                    }
+                                }
+                                // the router path is only checked if it maps to an ENFORCING configuration,
+                                // same as in the anonymous branch and in the HTTP path policies
+                                if (routerFacade != null && authorizationContext.isGranted()
+                                        && isEnforcing(policyEnforcer.getPathMatcher().matches(routerPath))) {
+                                    AuthorizationContext routerContext = policyEnforcer.enforce(routerFacade, routerFacade);
+                                    if (!routerContext.isGranted()) {
+                                        return routerContext;
+                                    }
+                                }
+                                return authorizationContext;
                             }
                         });
                     }
@@ -148,6 +199,22 @@ public class KeycloakPolicyEnforcerAuthorizer implements HttpSecurityPolicy {
                         return CheckResult.DENY;
                     }
                 });
+    }
+
+    /**
+     * Returns the path the router uses, without matrix parameters, or null if it is the same as the normalized
+     * path or the decoded slash path.
+     */
+    private static String routerPath(RoutingContext routingContext, String path, String decodedSlashPath) {
+        String routerPath = HttpSecurityUtils.pathWithoutMatrixParams(routingContext.normalizedPath());
+        if (routerPath.equals(path) || routerPath.equals(decodedSlashPath)) {
+            return null;
+        }
+        return routerPath;
+    }
+
+    private static boolean isEnforcing(PathConfig pathConfig) {
+        return pathConfig != null && pathConfig.getEnforcementMode() == EnforcementMode.ENFORCING;
     }
 
     private static void storePolicyEnforcerOnContext(PolicyEnforcer policyEnforcer, RoutingContext routingContext) {

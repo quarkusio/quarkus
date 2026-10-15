@@ -85,7 +85,7 @@ class HttpClientOptionsConsumer implements Consumer<HttpClientOptions> {
                 proxyOptions.setUsername(proxyConfig.username().get());
             }
             if (proxyConfig.password().isPresent()) {
-                proxyOptions.setPassword(proxyConfig.password().get());
+                proxyOptions.setPassword(proxyConfig.password().get().get());
             }
             options.setProxyOptions(proxyOptions);
         } else {

@@ -264,7 +264,8 @@ TIP: Check the xref:config-mappings.adoc[Mapping configuration to objects] guide
 
 NOTE: By default, a Config Mapping validates that every available configuration name under the mapping prefix is
 matched. This prevents unknown configuration properties. This validation can be disabled by setting
-`smallrye.config.mapping.validate-unknown=false`.
+`smallrye.config.mapping.validate-unknown=false`. Disabling the validation also disables the warning about
+unrecognized `quarkus.*` configuration properties when the application starts.
 
 == ConfigProperty
 

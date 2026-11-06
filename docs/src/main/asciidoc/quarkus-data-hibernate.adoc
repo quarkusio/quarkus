@@ -908,6 +908,168 @@ missing `sort` query parameter yields `null` for `Sort<Cat>` but an empty `Order
 NOTE: Cursor-based pagination (`PageRequest.Mode.CURSOR_NEXT` and `CURSOR_PREVIOUS`) is not currently supported by this
 REST integration. Only offset-based pagination is available through query parameters.
 
+=== Custom parameter names
+
+By default, Jakarta Data parameters are mapped from the query parameter names shown in the table above (`page`, `sort`,
+`limit`, `direction`). You can customize the query parameter name for any Jakarta Data type using `@RestQuery` or
+`@QueryParam` annotations:
+
+[source,java]
+----
+import jakarta.data.Order;
+import jakarta.data.Sort;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.QueryParam;
+import org.jboss.resteasy.reactive.RestQuery;
+
+import java.util.List;
+
+@Path("cats")
+public class CatResource {
+
+    @Inject
+    Cat.Repo repo;
+
+    @GET
+    public List<Cat> list(@RestQuery("orderBy") Order<Cat> order) { // <1>
+        return repo.findAll().sort(order).list();
+    }
+
+    @GET
+    @Path("alternative")
+    public List<Cat> alternative(@QueryParam("sortBy") Sort<Cat> sort) { // <2>
+        return repo.findAll().sort(sort).list();
+    }
+
+    @GET
+    @Path("mixed")
+    public List<Cat> mixed(
+            Sort<Cat> defaultSort,                     // <3>
+            @RestQuery("customOrder") Order<Cat> order // <4>
+    ) {
+        return repo.findAll().sort(order).list();
+    }
+}
+----
+<1> `@RestQuery("orderBy")` maps from the query parameter `orderBy` instead of `sort`.
+<2> `@QueryParam("sortBy")` also works for custom parameter names.
+<3> Unannotated parameters use the default query parameter names.
+<4> Multiple parameters can have different custom names.
+
+A client can then call:
+
+[source,http]
+----
+GET /cats?orderBy=name&orderBy=-birth
+GET /cats/alternative?sortBy=name
+GET /cats/mixed?sort=name&customOrder=birth
+----
+
+==== Inferring parameter names
+
+You can use `@RestQuery` or `@QueryParam` without an explicit value (bare annotation or empty string) to use the Java
+parameter name. This requires compiling with the `-parameters` flag:
+
+[source,java]
+----
+@GET
+public List<Cat> list(@RestQuery Order<Cat> orderCriteria) { // <1>
+    return repo.findAll().sort(orderCriteria).list();
+}
+
+@GET
+@Path("alternative")
+public List<Cat> alternative(@RestQuery("") Sort<Cat> sortField) { // <2>
+    return repo.findAll().sort(sortField).list();
+}
+----
+<1> Bare `@RestQuery` uses the Java parameter name `orderCriteria` as the query parameter name.
+<2> `@RestQuery("")` with an empty string also uses the Java parameter name `sortField` as the query parameter name.
+
+A client calls:
+
+[source,http]
+----
+GET /cats?orderCriteria=name&orderCriteria=-birth
+GET /cats/alternative?sortField=name
+----
+
+==== Auxiliary parameters
+
+For types with auxiliary query parameters (`PageRequest` and `Limit`), custom parameter names affect how auxiliary
+parameters are named:
+
+[cols="1,2,2"]
+|===
+|Parameter type|Default query parameters|Custom name example
+
+|`PageRequest`
+|`page`, `size`, `requestTotal`
+|`pagination`, `pagination_size`, `pagination_requestTotal`
+
+|`Limit`
+|`limit`, `startAt`, `endAt`
+|`rowLimit`, `rowLimit_startAt`, `rowLimit_endAt`
+|===
+
+Auxiliary parameters are separated with an underscore (`_`) when using custom parameter names.
+
+Example with custom `PageRequest` parameter name:
+
+[source,java]
+----
+@GET
+public List<Cat> list(@RestQuery("pagination") PageRequest pageRequest) {
+    return repo.findAll().pages().request(pageRequest).list();
+}
+----
+
+A client calls:
+
+[source,http]
+----
+GET /cats?pagination=2&pagination_size=25&pagination_requestTotal=false
+----
+
+Example with custom `Limit` parameter name:
+
+[source,java]
+----
+@GET
+public List<Cat> list(@RestQuery("maxRows") Limit limit) {
+    return repo.findAll().range(limit).list();
+}
+----
+
+A client calls:
+
+[source,http]
+----
+GET /cats?maxRows=50&maxRows_startAt=100
+----
+
+This prefixing prevents naming conflicts when multiple Jakarta Data parameters are used in the same endpoint. For example,
+multiple `PageRequest` or `Limit` parameters can coexist with their own independent auxiliary parameters:
+
+[source,java]
+----
+@GET
+public List<Cat> list(
+        @RestQuery("mainPage") PageRequest firstPage,
+        @RestQuery("secondPage") PageRequest secondPage) {
+    return repo.findAll().pages().request(firstPage).list();
+}
+----
+
+A client calls:
+
+[source,http]
+----
+GET /cats?mainPage=2&mainPage_size=25&secondPage=5&secondPage_size=50
+----
+
 === Page serialization
 
 When a REST endpoint returns a `jakarta.data.page.Page`, it is serialized as a JSON object with pagination metadata,

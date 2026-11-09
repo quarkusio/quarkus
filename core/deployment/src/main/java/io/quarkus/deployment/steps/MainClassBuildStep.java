@@ -86,6 +86,7 @@ import io.quarkus.deployment.configuration.RunTimeConfigurationGenerator;
 import io.quarkus.deployment.naming.NamingConfig;
 import io.quarkus.deployment.pkg.PackageConfig;
 import io.quarkus.deployment.recording.BytecodeRecorderImpl;
+import io.quarkus.deployment.shutdown.ShutdownBuildTimeConfig;
 import io.quarkus.dev.appstate.ApplicationStateNotification;
 import io.quarkus.dev.console.QuarkusConsole;
 import io.quarkus.gizmo.ClassTransformer;
@@ -118,11 +119,14 @@ import io.quarkus.runtime.StartupTask;
 import io.quarkus.runtime.ValueRegistryImpl.ConfigRuntimeSource;
 import io.quarkus.runtime.annotations.QuarkusMain;
 import io.quarkus.runtime.configuration.ConfigUtils;
+import io.quarkus.runtime.configuration.QuarkusConfigFactory;
+import io.quarkus.runtime.shutdown.ShutdownConfig;
 import io.quarkus.runtime.util.StepTiming;
 import io.quarkus.value.registry.RuntimeInfoProvider;
 import io.quarkus.value.registry.RuntimeInfoProvider.RuntimeSource;
 import io.quarkus.value.registry.ValueRegistry;
 import io.smallrye.classfile.ClassHierarchyResolver;
+import io.smallrye.config.ConfigMappings.ConfigClass;
 
 public class MainClassBuildStep {
 
@@ -247,6 +251,16 @@ public class MainClassBuildStep {
             void.class);
     private static final MethodDesc MD_ServiceNode_startComplete_Object = MethodDesc.of(ServiceNode.class, "startComplete",
             void.class, Object.class);
+    private static final ClassDesc CD_ShutdownConfig = ClassDesc.of(ShutdownConfig.class.getName());
+    private static final MethodDesc MD_ConfigLookup_getConfigMapping = ClassMethodDesc.of(
+            ClassDesc.of("io.quarkus.runtime.configuration.ConfigLookup"), "getConfigMapping",
+            Object.class, Class.class, String.class);
+    private static final MethodDesc MD_QuarkusConfigFactory_releaseConfig = MethodDesc.of(QuarkusConfigFactory.class,
+            "releaseConfig", void.class);
+    /** The prefix {@link ShutdownConfig} is registered under, resolved the same way SmallRye Config does. */
+    private static final String SHUTDOWN_CONFIG_PREFIX = ConfigClass.configClass(ShutdownConfig.class).getPrefix();
+    private static final MethodDesc MD_ServiceGraph_setGracefulShutdownConfig = MethodDesc.of(ServiceGraph.class,
+            "setGracefulShutdownConfig", void.class, ShutdownConfig.class, boolean.class);
 
     private static final MethodDesc MD_Config_staticInitConfig = ClassMethodDesc
             .of(ClassDesc.of("io.quarkus.runtime.generated.Config"), "staticInitConfig", void.class);
@@ -256,8 +270,8 @@ public class MainClassBuildStep {
             .of(ClassDesc.of("io.quarkus.runtime.generated.PreInitRunner"), "executePreInitTasks", void.class);
 
     private static final ConstructorDesc CMD_StartupContext_ctor = ConstructorDesc.of(CD_StartupContext);
-    private static final ConstructorDesc CMD_NodeShutdownContext_ctor_boolean = ConstructorDesc
-            .of(ClassDesc.of(NodeShutdownContext.class.getName()), boolean.class);
+    private static final ConstructorDesc CMD_NodeShutdownContext_ctor = ConstructorDesc
+            .of(ClassDesc.of(NodeShutdownContext.class.getName()));
     private static final ConstructorDesc CMD_StringBuilder_ctor_String = ConstructorDesc.of(StringBuilder.class, String.class);
     private static final ConstructorDesc CMD_ServiceGraph_ctor_StartupContext_ServiceMonitor = ConstructorDesc
             .of(CD_ServiceGraph, CD_StartupContext, ClassDesc.of("io.quarkus.core.service.impl.ServiceMonitor"));
@@ -302,9 +316,13 @@ public class MainClassBuildStep {
             Optional<PreInitBuildItem> preInitBuildItem,
             NamingConfig namingConfig,
             List<ServiceValueRetentionBuildItem> retentionItems,
-            Capabilities capabilities) {
+            Capabilities capabilities,
+            ShutdownBuildTimeConfig shutdownBuildTimeConfig) {
 
         appClassNameProducer.produce(new ApplicationClassNameBuildItem(Application.APP_CLASS_NAME));
+
+        // captured into the generated bottom sentinel; the runtime half comes from ShutdownConfig
+        boolean buildTimeDelayEnabled = shutdownBuildTimeConfig.isDelayEnabled();
 
         // Consolidate transliterated actions into shared classes
         Map<TransliteratedAction, ConsolidatedRef> consolidatedRefs = consolidateActions(
@@ -412,7 +430,7 @@ public class MainClassBuildStep {
                         // build and start the static-init service graph
                         LocalVar staticGraph = emitServiceGraph(b2, staticPlan, sc, file, consolidatedRefs,
                                 generatedClass, substitutions, recordableConstructorBuildItems, loaders, constants, "static",
-                                capabilities);
+                                capabilities, buildTimeDelayEnabled);
                         b2.set(staticGraphField, staticGraph);
 
                         // discard static-init-only service values; retain keys needed at runtime-init
@@ -506,7 +524,7 @@ public class MainClassBuildStep {
                             // build and start the runtime service graph (shares the same StartupContext)
                             LocalVar runtimeGraph = emitServiceGraph(b2, runtimePlan, sc, file, consolidatedRefs,
                                     generatedClass, substitutions, recordableConstructorBuildItems, loaders, constants,
-                                    "runtime", capabilities);
+                                    "runtime", capabilities, buildTimeDelayEnabled);
                             b2.set(runtimeGraphField, runtimeGraph);
 
                             // discard runtime-init service values; retain only CDI service-value bean keys
@@ -606,6 +624,11 @@ public class MainClassBuildStep {
                     b0.if_(b0.ne(sc, Const.ofNull(CD_StartupContext)), b1 -> b1.invokeVirtual(MD_StartupContext_close, sc));
                     b0.set(scField, Const.ofNull(CD_StartupContext));
 
+                    // Release the runtime configuration last of all. This mirrors Config.runtimeConfig(), which is
+                    // also invoked directly rather than as a service: nothing declares a dependency on the
+                    // configuration, so reverse dependency order cannot order its release against its readers.
+                    b0.invokeStatic(MD_QuarkusConfigFactory_releaseConfig);
+
                     b0.return_();
                 });
             });
@@ -614,13 +637,6 @@ public class MainClassBuildStep {
             file.method("getName", MethodTypeDesc.of(ConstantDescs.CD_String), mc -> {
                 mc.public_();
                 mc.body(b0 -> b0.return_(Const.of(applicationInfo.getName())));
-            });
-
-            // hasStaticGraph method
-            file.method("hasStaticGraph", MethodTypeDesc.of(ConstantDescs.CD_boolean), mc -> {
-                mc.public_();
-                mc.final_();
-                mc.body(b0 -> b0.return_(b0.ne(b0.get(staticGraphField), Const.ofNull(CD_ServiceGraph))));
             });
         });
     }
@@ -941,7 +957,8 @@ public class MainClassBuildStep {
             List<BytecodeRecorderObjectLoaderBuildItem> loaders,
             List<BytecodeRecorderConstantDefinitionBuildItem> constants,
             String phaseName,
-            Capabilities capabilities) {
+            Capabilities capabilities,
+            boolean buildTimeDelayEnabled) {
 
         LocalVar monitor = code.localVar("monitor", capabilities.isPresent(Capability.JFR)
                 ? Expr.staticField(
@@ -965,7 +982,7 @@ public class MainClassBuildStep {
 
             LocalVar mh = emitActionHandle(code, file, node, consolidatedRefs,
                     generatedClass, substitutions, recordableConstructorBuildItems, loaders, constants,
-                    phaseName, i);
+                    phaseName, i, buildTimeDelayEnabled);
 
             LocalVar serviceNode;
             if (depIndices.length == 0) {
@@ -1025,7 +1042,8 @@ public class MainClassBuildStep {
             List<BytecodeRecorderObjectLoaderBuildItem> loaders,
             List<BytecodeRecorderConstantDefinitionBuildItem> constants,
             String phaseName,
-            int nodeIndex) {
+            int nodeIndex,
+            boolean buildTimeDelayEnabled) {
 
         String methodName;
         String targetClass;
@@ -1035,7 +1053,10 @@ public class MainClassBuildStep {
                 methodName = phaseName + "$sentinel$" + nodeIndex;
                 targetClass = Application.APP_CLASS_NAME;
                 boolean isTop = (nodeIndex == 0);
-                generateSentinelMethod(file, methodName, isTop);
+                // only the runtime graph's bottom sentinel configures graceful shutdown: runtime config
+                // does not exist yet while the static-init graph is starting
+                boolean configureGracefulShutdown = !isTop && !phaseName.equals("static");
+                generateSentinelMethod(file, methodName, isTop, configureGracefulShutdown, buildTimeDelayEnabled);
             }
             case ABSENT -> {
                 methodName = phaseName + "$absent$" + nodeIndex;
@@ -1116,7 +1137,8 @@ public class MainClassBuildStep {
      * @param methodName the method name to generate
      * @param isTop {@code true} for top sentinel, {@code false} for bottom
      */
-    private static void generateSentinelMethod(ClassCreator classCreator, String methodName, boolean isTop) {
+    private static void generateSentinelMethod(ClassCreator classCreator, String methodName, boolean isTop,
+            boolean configureGracefulShutdown, boolean buildTimeDelayEnabled) {
         classCreator.staticMethod(methodName, MethodTypeDesc.of(ConstantDescs.CD_void, CD_ServiceNode), mc -> {
             mc.private_();
             ParamVar node = mc.parameter("node");
@@ -1133,7 +1155,18 @@ public class MainClassBuildStep {
                     b0.invokeInterface(MethodDesc.of(StartContext.class, "onStop", void.class, Runnable.class),
                             node, stopRunnable);
                 } else {
-                    Expr graph = b0.invokeVirtual(MD_ServiceNode_graph, node);
+                    LocalVar graph = b0.localVar("graph", b0.invokeVirtual(MD_ServiceNode_graph, node));
+                    // The runtime graph's bottom sentinel starts after every other service, so runtime config
+                    // is long since available here. Resolving ShutdownConfig the same way a config-direct
+                    // service dependency is resolved hands the graceful shutdown settings to the graph once,
+                    // at a well-defined point, instead of through mutable static state.
+                    if (configureGracefulShutdown) {
+                        LocalVar config = b0.localVar("shutdownConfig", b0.invokeStatic(MD_ConfigLookup_getConfigMapping,
+                                Const.of(CD_ShutdownConfig),
+                                Const.of(SHUTDOWN_CONFIG_PREFIX)));
+                        b0.invokeVirtual(MD_ServiceGraph_setGracefulShutdownConfig, graph,
+                                b0.cast(config, CD_ShutdownConfig), Const.of(buildTimeDelayEnabled));
+                    }
                     b0.invokeVirtual(MD_ServiceGraph_signalStartDone, graph);
                 }
                 b0.invokeVirtual(MD_ServiceNode_startComplete, node);
@@ -1184,7 +1217,7 @@ public class MainClassBuildStep {
                         b0.invokeVirtual(MethodDesc.of(ServiceGraph.class, "startupContext", StartupContext.class), graph));
 
                 LocalVar shutdownContext = b0.localVar("shutdownContext",
-                        b0.new_(CMD_NodeShutdownContext_ctor_boolean, Const.of(staticInit)));
+                        b0.new_(CMD_NodeShutdownContext_ctor));
                 b0.invokeInterface(MethodDesc.of(StartContext.class, "onStop", void.class, Runnable.class),
                         node, shutdownContext);
 

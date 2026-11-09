@@ -54,7 +54,7 @@ public class SmallRyeStorkRegistrationRecorder {
     }
 
     public void deregisterServiceInstance(ShutdownContext shutdown) {
-        shutdown.addLastShutdownTask(new Runnable() {
+        shutdown.addShutdownTask(new Runnable() {
             @Override
             public void run() {
                 deregisterServiceInstance(runtimeConfig.getValue());

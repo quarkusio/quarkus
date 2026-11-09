@@ -666,7 +666,6 @@ public class ArcProcessor {
                 .forService(ArcContainer.class)
                 .atPhase(Phase.STATIC_INIT)
                 .afterBuildItem(ResourcesGeneratedPhaseBuildItem.class)
-                .after("io.quarkus.core.last-shutdown-tasks")
                 .request(CurrentContextFactory.class)
                 .onStart((ctx, factoryOpt) -> {
                     ArcInitConfig.Builder b = ArcInitConfig.builder()
@@ -674,18 +673,47 @@ public class ArcProcessor {
                             .setStrictCompatibility(strictCompat)
                             .setTestMode(testMode);
                     ArcContainer container = Arc.initialize(b.build());
-                    ctx.onStop(() -> {
-                        try {
-                            Arc.shutdown();
-                        } finally {
-                            // Synthetic bean providers must stay available for the whole of bean destruction
-                            // (destroyers / @PreDestroy callbacks may resolve synthetic beans), so tear them
-                            // down only now, after the container has been fully destroyed.
-                            ArcRecorder.clearSyntheticBeans();
-                        }
-                    });
+                    // This service initialized the container, so it must also guarantee that it is destroyed.
+                    // Normally the runtime-init "io.quarkus.arc.beans" service has already done so and this
+                    // call does nothing. It matters when the runtime-init graph never ran, as after a
+                    // static-init failure.
+                    ctx.onStop(ArcRecorder::destroyContainer);
                     return container;
                 });
+    }
+
+    /**
+     * Register the service that owns the lifetime of the CDI bean instances. That is distinct from the
+     * lifetime of the container object, which belongs to the {@link ArcContainer} static-init service above.
+     * <p>
+     * Beans must be destroyed early in the shutdown sequence, because their destroyers and
+     * {@code @PreDestroy} callbacks may use Vert.x, the main thread pool or the context manager, all of which
+     * must still be running. Stop order is the reverse of start order, so stopping early means starting late.
+     * That is why this is a runtime-init service rather than part of the static-init container service.
+     * <p>
+     * Anything that beans may use while dying must therefore stop after this service. Each such edge is
+     * declared by whichever of the two modules depends on the other. A module that depends on ArC declares
+     * {@code before(BeanContainer#BEANS_SERVICE)} itself; edges to modules that ArC depends on, such as the
+     * main thread pool in core, are declared here instead.
+     *
+     * @param reg the service registrar
+     */
+    @BuildStep
+    @Produce(BeanLifetimeBuildItem.class)
+    void beanLifetime(ServiceRegistrar reg) {
+        reg
+                .forService(BeanContainer.BEANS_SERVICE)
+                .atPhase(Phase.INFRASTRUCTURE)
+                .require(BeanContainer.class)
+                // Beans log, and may read configuration, while being destroyed, so everything up to and
+                // including the LOGGING phase must stop after this service. The phase marker services are
+                // chained, so this single edge covers CONFIG and STATIC_INIT as well.
+                .after(Phase.LOGGING)
+                // The main thread pool shares this service's phase, so the marker above does not cover it.
+                // Beans may submit blocking work to it while being destroyed, and work already running on it
+                // must not be interrupted while the resources it uses are still open.
+                .after(ScheduledExecutorService.class)
+                .onStart((ctx, beanContainer) -> ctx.onStop(ArcRecorder::destroyContainer));
     }
 
     @BuildStep

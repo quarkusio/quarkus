@@ -21,6 +21,19 @@ public final class QuarkusConfigFactory extends SmallRyeConfigFactory {
         return config;
     }
 
+    /**
+     * Release the configuration registered for the current context classloader.
+     * <p>
+     * Called from the generated application teardown once both service graphs have stopped, so that no
+     * service action or stop handler can still be reading configuration. It does not clear {@link #config},
+     * so the build time configuration held by the augmentation classloader's factory is untouched. This is
+     * mostly useful to handle restarts in dev/test mode.
+     */
+    public static void releaseConfig() {
+        ((SmallRyeConfigProviderResolver) SmallRyeConfigProviderResolver.instance())
+                .releaseConfig(Thread.currentThread().getContextClassLoader());
+    }
+
     public static void setConfig(SmallRyeConfig config) {
         SmallRyeConfigProviderResolver configProviderResolver = (SmallRyeConfigProviderResolver) SmallRyeConfigProviderResolver
                 .instance();

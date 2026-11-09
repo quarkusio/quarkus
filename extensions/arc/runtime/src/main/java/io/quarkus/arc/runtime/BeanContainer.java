@@ -14,6 +14,20 @@ import io.quarkus.arc.ManagedContext;
 public interface BeanContainer {
 
     /**
+     * The name of the runtime-init service which owns the lifetime of the CDI bean instances, as distinct from
+     * the lifetime of the container itself. Its stop handler destroys the beans.
+     * <p>
+     * A service holding a resource that beans may use while they are being destroyed — from a bean destroyer or
+     * a {@code @PreDestroy} callback — should declare {@code before(BeanContainer.BEANS_SERVICE)}, which orders
+     * that service's stop <em>after</em> bean destruction. Conversely, a service whose own stop handler uses
+     * beans should declare {@code after(BeanContainer.BEANS_SERVICE)}.
+     * <p>
+     * Declare the edge from whichever of the two modules depends on the other, so that the dependency direction
+     * of the ordering constraint follows the build dependency direction.
+     */
+    String BEANS_SERVICE = "io.quarkus.arc.beans";
+
+    /**
      * Resolves a bean instance for given bean type and qualifiers.
      * <p/>
      * Performs standard CDI resolution meaning it either returns a bean instance or throws a corresponding exception

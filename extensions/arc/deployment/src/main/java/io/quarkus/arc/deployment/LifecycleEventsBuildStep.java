@@ -2,15 +2,13 @@ package io.quarkus.arc.deployment;
 
 import java.util.List;
 
-import io.quarkus.arc.Arc;
 import io.quarkus.arc.runtime.ArcRecorder;
-import io.quarkus.core.Phase;
+import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.ApplicationStartBuildItem;
 import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.deployment.builditem.ServiceStartBuildItem;
-import io.quarkus.runtime.Application;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
 
@@ -28,6 +26,9 @@ public class LifecycleEventsBuildStep {
         var builder = reg
                 .forService("io.quarkus.arc.startup-event")
                 .after("io.quarkus.arc.executor")
+                // the ShutdownEvent is fired from this service's stop handler, so it must be delivered while
+                // the beans are all still alive — that is, before bean destruction begins
+                .after(BeanContainer.BEANS_SERVICE)
                 .afterBuildItem(SyntheticBeansRuntimeInitBuildItem.class)
                 .afterBuildItem(ServiceStartBuildItem.class);
 
@@ -52,20 +53,6 @@ public class LifecycleEventsBuildStep {
             ArcRecorder.fireLifecycleEvent(new StartupEvent(), mockBeanClasses);
             ctx.onStop(() -> ArcRecorder.performShutdown(mockBeanClasses));
         });
-
-        reg
-                .forService("io.quarkus.arc.shutdown-gateway")
-                .atPhase(Phase.INFRASTRUCTURE)
-                .after("io.quarkus.core.last-runtime-shutdown-tasks")
-                .before("io.quarkus.arc.startup-event")
-                .onStart(ctx -> {
-                    ctx.onStop(() -> {
-                        Application app = Application.currentApplication();
-                        if (app == null || !app.hasStaticGraph()) {
-                            Arc.shutdown();
-                        }
-                    });
-                });
 
         return new ApplicationStartBuildItem();
     }

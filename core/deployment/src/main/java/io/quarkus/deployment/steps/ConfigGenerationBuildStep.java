@@ -62,6 +62,7 @@ import io.quarkus.deployment.IsProduction;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.ExecutionTime;
+import io.quarkus.deployment.annotations.Produce;
 import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
@@ -79,7 +80,7 @@ import io.quarkus.deployment.builditem.QuarkusBuildCloseablesBuildItem;
 import io.quarkus.deployment.builditem.ReproducibilityCheckBuildItem;
 import io.quarkus.deployment.builditem.RunTimeConfigBuilderBuildItem;
 import io.quarkus.deployment.builditem.RunTimeConfigurationDefaultBuildItem;
-import io.quarkus.deployment.builditem.ShutdownContextBuildItem;
+import io.quarkus.deployment.builditem.ServiceStartBuildItem;
 import io.quarkus.deployment.builditem.StaticInitConfigBuilderBuildItem;
 import io.quarkus.deployment.builditem.SuppressNonRuntimeConfigChangedWarningBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.LambdaReflectionBuildItem;
@@ -793,11 +794,12 @@ public class ConfigGenerationBuildStep {
      * configuration installed by {@link io.quarkus.deployment.ExtensionLoader#loadStepsFrom}.
      */
     @BuildStep
-    @Record(ExecutionTime.STATIC_INIT)
-    public void releaseConfigOnShutdown(ShutdownContextBuildItem shutdownContext,
-            CuratedApplicationShutdownBuildItem shutdownBuildItem,
-            ConfigRecorder recorder) {
-        recorder.releaseConfig(shutdownContext);
+    @Produce(ServiceStartBuildItem.class)
+    public void releaseConfigOnShutdown(CuratedApplicationShutdownBuildItem shutdownBuildItem) {
+        // The runtime configuration is released by the generated application teardown, after both service
+        // graphs have stopped; see MainClassBuildStep. It cannot be a shutdown task, because stop handlers
+        // run in reverse dependency order and nothing declares a dependency on the configuration.
+        //
         // Releases the build time configuration from both the deployment and the augmentation classloaders,
         // because setConfig releases the previous configuration by instance
         shutdownBuildItem.addCloseTask(() -> QuarkusConfigFactory.setConfig(null), true);

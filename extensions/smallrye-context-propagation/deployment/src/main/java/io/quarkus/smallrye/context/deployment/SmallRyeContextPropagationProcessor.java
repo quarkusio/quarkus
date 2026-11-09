@@ -31,6 +31,7 @@ import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.arc.processor.Annotations;
 import io.quarkus.arc.processor.InjectionPointInfo;
 import io.quarkus.arc.processor.InjectionPointsTransformer;
+import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.core.Phase;
 import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.Feature;
@@ -55,7 +56,6 @@ class SmallRyeContextPropagationProcessor {
 
     private static final String MANAGER_BUILDER_SERVICE = "io.quarkus.smallrye-context-propagation.manager-builder";
     private static final String MANAGER_SERVICE = "io.quarkus.smallrye-context-propagation.manager";
-    private static final String MANAGER_RELEASE_SERVICE = "io.quarkus.smallrye-context-propagation.manager-release";
 
     private static final String NAME_DELIMITER = "/";
 
@@ -109,13 +109,13 @@ class SmallRyeContextPropagationProcessor {
         serviceRegistrar.forService(MANAGER_SERVICE)
                 .atPhase(Phase.INFRASTRUCTURE)
                 .require(ScheduledExecutorService.class)
-                .onStart((ctx, executorService) -> SmallRyeContextPropagationRecorder.configureRuntime(executorService));
-
-        // the manager is released after the executor has stopped, as running tasks can re-create an implicit one
-        serviceRegistrar.forService(MANAGER_RELEASE_SERVICE)
-                .atPhase(Phase.INFRASTRUCTURE)
-                .before(ScheduledExecutorService.class)
-                .onStart(ctx -> ctx.onStop(SmallRyeContextPropagationRecorder::releaseContextManager));
+                // the manager must outlive bean destruction: tasks still running on behalf of beans being
+                // destroyed can re-create an implicit manager if it has already been released
+                .before(BeanContainer.BEANS_SERVICE)
+                .onStart((ctx, executorService) -> {
+                    SmallRyeContextPropagationRecorder.configureRuntime(executorService);
+                    ctx.onStop(SmallRyeContextPropagationRecorder::releaseContextManager);
+                });
 
         // the default ManagedExecutor stays a bean creator: it injects the ThreadContext bean and must stay lazy
         // so that @DefaultBean can disable it when the application produces its own executor

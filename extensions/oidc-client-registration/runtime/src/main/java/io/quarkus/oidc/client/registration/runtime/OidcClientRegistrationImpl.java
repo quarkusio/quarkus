@@ -102,10 +102,12 @@ public class OidcClientRegistrationImpl implements OidcClientRegistration {
         checkClosed();
         OidcRequestContextProperties requestProps = getRequestProps();
         return Multi.createFrom().iterable(metadataList)
-                .onItem().transformToUniAndMerge(metadata -> postRequest(requestProps, client, registrationUri, oidcConfig,
+                .onItem().transformToUni(metadata -> postRequest(requestProps, client, registrationUri, oidcConfig,
                         requestFilters, metadata.getMetadataString())
                         .transformToUni(resp -> newRegisteredClient(resp, client, oidcConfig, requestFilters,
-                                responseFilters, requestProps)));
+                                responseFilters, requestProps)))
+                .collectFailures()
+                .merge(Math.max(1, metadataList.size()));
     }
 
     private OidcRequestContextProperties getRequestProps() {

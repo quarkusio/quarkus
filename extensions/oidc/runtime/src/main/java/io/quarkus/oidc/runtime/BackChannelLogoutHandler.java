@@ -162,24 +162,30 @@ public final class BackChannelLogoutHandler implements Handler<RoutingContext> {
                         .subscribe().with(new Consumer<MultiMap>() {
                             @Override
                             public void accept(MultiMap form) {
-
-                                String encodedLogoutToken = form.get(OidcConstants.BACK_CHANNEL_LOGOUT_TOKEN);
-                                if (encodedLogoutToken == null) {
-                                    LOG.debug("Back channel logout token is missing");
-                                    context.response().setStatusCode(400).end();
-                                } else {
-                                    verifyLogoutToken(encodedLogoutToken)
-                                            .subscribe().with(new Consumer<TokenVerificationResult>() {
-                                                @Override
-                                                public void accept(TokenVerificationResult result) {
-                                                    processVerifiedLogoutToken(context, result);
-                                                }
-                                            }, new Consumer<Throwable>() {
-                                                @Override
-                                                public void accept(Throwable failure) {
-                                                    rejectLogoutToken(context, failure);
-                                                }
-                                            });
+                                try {
+                                    String encodedLogoutToken = form.get(OidcConstants.BACK_CHANNEL_LOGOUT_TOKEN);
+                                    if (encodedLogoutToken == null) {
+                                        LOG.debug("Back channel logout token is missing");
+                                        context.response().setStatusCode(400).end();
+                                    } else {
+                                        verifyLogoutToken(encodedLogoutToken)
+                                                .subscribe().with(new Consumer<TokenVerificationResult>() {
+                                                    @Override
+                                                    public void accept(TokenVerificationResult result) {
+                                                        processVerifiedLogoutToken(context, result);
+                                                    }
+                                                }, new Consumer<Throwable>() {
+                                                    @Override
+                                                    public void accept(Throwable failure) {
+                                                        rejectLogoutToken(context, failure);
+                                                    }
+                                                });
+                                    }
+                                } catch (Throwable t) {
+                                    LOG.warnf(t, "Back channel logout request for the tenant %s has failed", tenantId);
+                                    if (!context.response().ended()) {
+                                        context.response().setStatusCode(400).end();
+                                    }
                                 }
                             }
 

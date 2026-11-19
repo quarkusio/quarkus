@@ -2,10 +2,14 @@ package io.quarkus.arc.test.observers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedList;
 import java.util.List;
+import java.util.Vector;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.annotation.PostConstruct;
@@ -45,6 +49,19 @@ public class ParameterizedPayloadTest {
         assertNotNull(observedStr);
         assertEquals(1, observedStr.size());
         assertEquals("ping", observedStr.get(0));
+    }
+
+    @Test
+    public void infersSeveralRuntimeSubtypesAfterFirstDelivery() {
+        ListProducer producer = Arc.container().instance(ListProducer.class).get();
+        ListObserver observer = Arc.container().instance(ListObserver.class).get();
+        List<String> values = List.of("value");
+        List<List<String>> payloads = List.of(new ArrayList<>(values), new LinkedList<>(values),
+                new Vector<>(values), new CopyOnWriteArrayList<>(values));
+        for (List<String> payload : payloads) {
+            producer.produceStr(payload);
+            assertSame(payload, observer.getStrList());
+        }
     }
 
     @Singleton

@@ -61,7 +61,7 @@ class EventImpl<T> implements Event<T> {
     private static final int DEFAULT_CACHE_CAPACITY = 4;
     private static final NotificationOptions EMPTY_OPTIONS = NotificationOptions.builder().build();
 
-    private final HierarchyDiscovery injectionPointTypeHierarchy;
+    private final LazyValue<HierarchyDiscovery> injectionPointTypeHierarchy;
     private final Type eventType;
     private final Set<Annotation> qualifiers;
     private final ConcurrentMap<Class<?>, Notifier<? super T>> notifiers;
@@ -73,7 +73,7 @@ class EventImpl<T> implements Event<T> {
 
     EventImpl(Type eventType, Set<Annotation> qualifiers, InjectionPoint injectionPoint) {
         this.eventType = initEventType(eventType);
-        this.injectionPointTypeHierarchy = new HierarchyDiscovery(this.eventType);
+        this.injectionPointTypeHierarchy = new LazyValue<>(() -> new HierarchyDiscovery(this.eventType));
         this.qualifiers = Set.copyOf(qualifiers);
         this.notifiers = new ConcurrentHashMap<>(DEFAULT_CACHE_CAPACITY);
         this.injectionPoint = injectionPoint;
@@ -239,7 +239,7 @@ class EventImpl<T> implements Event<T> {
              * infer the parameterized type of
              * the event types.
              */
-            resolvedType = injectionPointTypeHierarchy.resolveType(resolvedType);
+            resolvedType = injectionPointTypeHierarchy.get().resolveType(resolvedType);
         }
         if (Types.containsTypeVariable(resolvedType)) {
             /*
@@ -249,7 +249,7 @@ class EventImpl<T> implements Event<T> {
              */
             Type canonicalEventType = Types.getCanonicalType(runtimeType);
             TypeResolver objectTypeResolver = new EventObjectTypeResolverBuilder(
-                    injectionPointTypeHierarchy.getResolver().getResolvedTypeVariables(),
+                    injectionPointTypeHierarchy.get().getResolver().getResolvedTypeVariables(),
                     new HierarchyDiscovery(canonicalEventType).getResolver().getResolvedTypeVariables()).build();
             resolvedType = objectTypeResolver.resolveType(canonicalEventType);
         }

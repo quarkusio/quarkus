@@ -1825,6 +1825,34 @@ public static class SupportUnquotedFields implements BiFunction<ObjectMapper, Ty
 }
 ----
 
+==== JSON-B-specific features
+
+===== Exception handling
+
+By default, Quarkus provides a built-in `ExceptionMapper` for `JsonParsingException` which returns an HTTP 400 status code
+when the request body is not valid JSON.
+In Dev and Test modes, the response also contains the details of what went wrong (the parsing failure message along with the line and column where it occurred).
+In production mode, the response body is left empty.
+
+[NOTE]
+====
+There are situations where the various JSON-related exceptions need to be handled in a uniform way. For example, the application may need to handle all `JsonException` the same way.
+This becomes a problem when taking JAX-RS / Jakarta REST rules into account, because the built-in `ExceptionMapper` for `JsonParsingException` would be used instead of the user provided
+`ExceptionMapper` for `JsonException` (as `JsonParsingException` is a subtype of `JsonException`).
+
+To handle this, you can disable the built-in exception mapper:
+
+[source,properties]
+----
+quarkus.rest.exception-mapping.disable-mapper-for=io.quarkus.resteasy.reactive.jsonb.runtime.mappers.BuiltinJsonParsingExceptionMapper
+----
+
+This allows your custom `ExceptionMapper` for `JsonException` to handle all its subclasses, including `JsonParsingException`.
+
+When the built-in exception mapper is disabled, the application is responsible for mapping `JsonParsingException`:
+if no `ExceptionMapper` applies to it, invalid JSON in the request body results in an HTTP 500 status code.
+====
+
 === XML serialisation
 
 [[xml]]

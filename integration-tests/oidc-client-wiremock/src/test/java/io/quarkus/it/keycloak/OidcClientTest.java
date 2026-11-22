@@ -124,6 +124,15 @@ public class OidcClientTest {
                 .body(equalTo("access_token_jwt_bearer_grant_file_client_auth"));
     }
 
+    @Order(23)
+    @Test
+    public void testEchoTokensExchangeGrantFromFile() {
+        RestAssured.when().get("/frontend/echoTokenExchangeGrantFromFile")
+                .then()
+                .statusCode(200)
+                .body(equalTo("access_token_exchange_file"));
+    }
+
     @Order(7)
     @Test
     public void testGetAccessTokenWithConfiguredExpiresIn() {

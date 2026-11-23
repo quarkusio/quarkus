@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import io.quarkus.runtime.annotations.ConfigGroup;
 import io.quarkus.tls.OtherTrustStoreConfiguration;
+import io.smallrye.config.Secret;
 
 /**
  * Configuration for a trust store with an arbitrary type, used for trust store formats not directly supported
@@ -59,7 +60,7 @@ public interface OtherTrustStoreConfig extends OtherTrustStoreConfiguration {
      * When not set, the password can be retrieved from the credential provider configured on the parent trust store.
      * If no credential provider is configured, the trust store is loaded without a password.
      */
-    Optional<String> password();
+    Optional<Secret<String>> password();
 
     /**
      * Alias of the certificate in the trust store.

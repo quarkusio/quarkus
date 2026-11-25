@@ -1,6 +1,5 @@
 package io.quarkus.hibernate.reactive.runtime.session;
 
-import static io.quarkus.reactive.transaction.runtime.TransactionalInterceptorBase.PERSISTENCE_UNIT_NAME_KEY;
 import static io.quarkus.reactive.transaction.runtime.TransactionalInterceptorBase.SESSION_ON_DEMAND_KEY;
 import static io.quarkus.reactive.transaction.runtime.TransactionalInterceptorBase.TRANSACTIONAL_METHOD_KEY;
 
@@ -91,7 +90,6 @@ public class ReactiveTransactionScopedStatelessSession extends MutinyStatelessSe
 
     private static Mutiny.StatelessSession openStatelessSession(String persistenceUnitName) {
         Context context = Vertx.currentContext();
-        ContextLocals.put(PERSISTENCE_UNIT_NAME_KEY, persistenceUnitName);
         LOG.debugf("Opening lazy stateless session for Persistence Unit '%s'", persistenceUnitName);
         return STATE.createNewSession(persistenceUnitName, context);
     }

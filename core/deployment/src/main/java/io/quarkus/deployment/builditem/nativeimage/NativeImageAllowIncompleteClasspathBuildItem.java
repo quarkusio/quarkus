@@ -4,8 +4,7 @@ import io.quarkus.builder.item.MultiBuildItem;
 
 /**
  * If any build item of this type is produced, the native-image build tool
- * will run with {@literal --allow-incomplete-classpath} set for versions prior to 22.1 or
- * without {@literal --link-at-build-time} set for versions later than 22.0.
+ * will run without {@literal --link-at-build-time}.
  * <p>
  * This should be strongly discouraged as it makes diagnostics of any issue
  * much more complex, and we have seen it affect error messages of code

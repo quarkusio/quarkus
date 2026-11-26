@@ -47,7 +47,7 @@
                 </exclusion>
             </exclusions>
         </dependency>
-        <!-- Required for native image: SSHD 2.12.x contains classes in
+        <!-- Required for native image: SSHD (2.12.x and later) contains classes in
              org.apache.sshd.common.util.security.eddsa that reference this
              library. GraalVM's closed-world analysis resolves all type
              references at build time, so the library must be on the classpath.
@@ -57,7 +57,7 @@
             <artifactId>eddsa</artifactId>
             <version>0.3.0</version>
         </dependency>
-        <!-- Required for native image: SSHD 2.12.x contains classes in
+        <!-- Required for native image: SSHD (2.12.x and later) contains classes in
              org.apache.sshd.common.util.security.bouncycastle that reference
              BouncyCastle types in method bodies. GraalVM's static analysis
              resolves all type references at build time even for classes that

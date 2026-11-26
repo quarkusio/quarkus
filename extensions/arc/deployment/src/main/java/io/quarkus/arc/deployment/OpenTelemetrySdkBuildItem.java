@@ -15,14 +15,11 @@ public final class OpenTelemetrySdkBuildItem extends SimpleBuildItem {
     private final boolean metricsBuildTimeEnabled;
     private final boolean loggingBuildTimeEnabled;
 
-    private final RuntimeValue<Boolean> runtimeEnabled;
-
     public OpenTelemetrySdkBuildItem(boolean tracingBuildTimeEnabled, boolean metricsBuildTimeEnabled,
-            boolean loggingBuildTimeEnabled, RuntimeValue<Boolean> runtimeEnabled) {
+            boolean loggingBuildTimeEnabled) {
         this.tracingBuildTimeEnabled = tracingBuildTimeEnabled;
         this.metricsBuildTimeEnabled = metricsBuildTimeEnabled;
         this.loggingBuildTimeEnabled = loggingBuildTimeEnabled;
-        this.runtimeEnabled = runtimeEnabled;
     }
 
     /**
@@ -47,12 +44,21 @@ public final class OpenTelemetrySdkBuildItem extends SimpleBuildItem {
     }
 
     /**
-     * True if the OpenTelemetry SDK is enabled at build and runtime.
+     * @return always {@code true}
+     * @deprecated This build item no longer knows whether the SDK is disabled at run time. Read the
+     *             {@code quarkus.otel.sdk.disabled} configuration property instead.
      */
+    @Deprecated(since = "4.0", forRemoval = true)
     public RuntimeValue<Boolean> isRuntimeEnabled() {
-        return runtimeEnabled;
+        return new RuntimeValue<>(Boolean.TRUE);
     }
 
+    /**
+     * @return an empty {@link Optional} if the build item is absent, otherwise a value that is always {@code true}
+     * @deprecated This build item no longer knows whether the SDK is disabled at run time. Check the presence of the
+     *             build item and read the {@code quarkus.otel.sdk.disabled} configuration property instead.
+     */
+    @Deprecated(since = "4.0", forRemoval = true)
     public static Optional<RuntimeValue<Boolean>> isOtelSdkEnabled(Optional<OpenTelemetrySdkBuildItem> buildItem) {
         // optional is empty if the extension is disabled at build time
         return buildItem.isPresent() ? Optional.of(buildItem.get().isRuntimeEnabled()) : Optional.empty();

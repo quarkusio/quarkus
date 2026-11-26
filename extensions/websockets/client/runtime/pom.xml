@@ -34,14 +34,6 @@
         <dependency>
             <groupId>io.quarkus.http</groupId>
             <artifactId>quarkus-http-websocket-core</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>org.jboss.spec.javax.websocket</groupId>
-                    <artifactId>
-                        jboss-websocket-api_1.1_spec
-                    </artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
     </dependencies>
 

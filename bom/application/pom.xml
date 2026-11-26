@@ -4340,11 +4340,6 @@
                         <artifactId>jakarta.activation-api</artifactId>
                     </exclusion>
                     <exclusion>
-                        <!-- https://github.com/quarkusio/quarkus/issues/1991 -->
-                        <groupId>com.sun.xml.bind</groupId>
-                        <artifactId>jaxb-osgi</artifactId>
-                    </exclusion>
-                    <exclusion>
                         <groupId>commons-logging</groupId>
                         <artifactId>commons-logging</artifactId>
                     </exclusion>
@@ -4365,11 +4360,6 @@
                         <artifactId>jsr305</artifactId>
                     </exclusion>
                     <exclusion>
-                        <!-- https://github.com/quarkusio/quarkus/issues/1991 -->
-                        <groupId>com.sun.xml.bind</groupId>
-                        <artifactId>jaxb-osgi</artifactId>
-                    </exclusion>
-                    <exclusion>
                         <groupId>commons-logging</groupId>
                         <artifactId>commons-logging</artifactId>
                     </exclusion>
@@ -4387,11 +4377,6 @@
                     <exclusion>
                         <groupId>javax.activation</groupId>
                         <artifactId>javax.activation-api</artifactId>
-                    </exclusion>
-                    <exclusion>
-                        <!-- https://github.com/quarkusio/quarkus/issues/1991 -->
-                        <groupId>com.sun.xml.bind</groupId>
-                        <artifactId>jaxb-osgi</artifactId>
                     </exclusion>
                     <exclusion>
                         <groupId>commons-logging</groupId>

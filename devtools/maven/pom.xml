@@ -27,7 +27,9 @@
             <dependency>
                 <groupId>com.networknt</groupId>
                 <artifactId>json-schema-validator</artifactId>
-                <!-- this needs to match what CycloneDX uses -->
+                <!-- this needs to match networknt-schema-validator.version in independent-projects/tools:
+                     devtools-common uses the 3.x API (Jackson 3). cyclonedx-core-java declares 2.x (Jackson 2),
+                     but Quarkus does not use its JSON schema validation. -->
                 <version>3.0.6</version>
             </dependency>
         </dependencies>

@@ -14,11 +14,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
-import java.util.logging.Level;
 
 import jakarta.persistence.PersistenceUnitTransactionType;
 
-import org.hibernate.reactive.provider.internal.ReactiveIntegrator;
 import org.jboss.logging.Logger;
 
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
@@ -35,7 +33,6 @@ import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
 import io.quarkus.deployment.builditem.HotDeploymentWatchedFileBuildItem;
 import io.quarkus.deployment.builditem.LaunchModeBuildItem;
-import io.quarkus.deployment.builditem.LogCategoryBuildItem;
 import io.quarkus.deployment.builditem.ShutdownContextBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
@@ -245,11 +242,6 @@ public final class HibernateReactiveProcessor {
     @Record(RUNTIME_INIT)
     void clearOpenedSessionsStateOnShutdown(HibernateReactiveRecorder recorder, ShutdownContextBuildItem shutdownContext) {
         recorder.clearOpenedSessionsStateOnShutdown(shutdownContext);
-    }
-
-    @BuildStep
-    void silenceLogging(BuildProducer<LogCategoryBuildItem> logCategories) {
-        logCategories.produce(new LogCategoryBuildItem(ReactiveIntegrator.class.getName(), Level.WARNING));
     }
 
     record QuarkusPersistenceUnitDescriptorWithSupportedDBKind(QuarkusPersistenceUnitDescriptor descriptor,

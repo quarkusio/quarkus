@@ -161,8 +161,8 @@ public class HttpSecurityProcessor {
     // reason.
     @BuildStep
     void registerFormAuthMechanism(BuildProducer<SyntheticBeanBuildItem> syntheticBeanProducer,
-            VertxHttpBuildTimeConfig buildTimeConfig) {
-        if (buildTimeConfig.auth().form()) {
+            VertxHttpBuildTimeConfig buildTimeConfig, Capabilities capabilities) {
+        if (buildTimeConfig.auth().form() && capabilities.isPresent(Capability.SECURITY)) {
             syntheticBeanProducer.produce(SyntheticBeanBuildItem
                     .configure(FormAuthenticationMechanism.class)
                     .types(io.quarkus.vertx.http.runtime.security.HttpAuthenticationMechanism.class)
@@ -176,13 +176,15 @@ public class HttpSecurityProcessor {
 
     // Kept separate from registerFormAuthMechanism to avoid a cycle in the service graph;
     // see the note on registerFormAuthMechanism above.
+    // Not gated on 'quarkus.http.auth.form.enabled', so that extensions also get a mechanism set up with the HttpSecurity API.
     @Produce(ServiceStartBuildItem.class)
     @BuildStep
-    void defineFormAuthService(ServiceRegistrar reg, VertxHttpBuildTimeConfig buildTimeConfig) {
-        if (buildTimeConfig.auth().form()) {
+    void defineFormAuthService(ServiceRegistrar reg, Capabilities capabilities) {
+        if (capabilities.isPresent(Capability.SECURITY)) {
             reg
                     .forService(FormAuthenticationMechanism.class)
                     .require(HttpSecurityConfiguration.class)
+                    .optional()
                     .onStart((ctx, httpSecurityConfiguration) -> httpSecurityConfiguration.getFormAuthenticationMechanism());
         }
     }

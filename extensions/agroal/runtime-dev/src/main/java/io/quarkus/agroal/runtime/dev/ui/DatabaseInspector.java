@@ -17,9 +17,11 @@ import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
@@ -37,6 +39,7 @@ import io.quarkus.arc.InactiveBeanException;
 import io.quarkus.arc.InjectableInstance;
 import io.quarkus.assistant.runtime.dev.Assistant;
 import io.quarkus.datasource.common.runtime.DataSourceUtil;
+import io.quarkus.datasource.common.runtime.DatabaseKind;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.annotations.DevMCPEnableByDefault;
 import io.quarkus.runtime.annotations.JsonRpcDescription;
@@ -335,6 +338,7 @@ public final class DatabaseInspector {
                     try (Connection connection = ads.getConnection();
                             StringWriter writer = new StringWriter()) {
                         DatabaseMetaData metaData = connection.getMetaData();
+                        Set<String> msShippedTables = isMsSQL(datasource) ? getMsShippedTables(connection) : Set.of();
                         try (ResultSet tables = metaData.getTables(null, null, "%", new String[] { "TABLE" })) {
                             while (tables.next()) {
                                 String tableName = tables.getString("TABLE_NAME");
@@ -342,8 +346,9 @@ public final class DatabaseInspector {
                                 if (tableSchema == null) {
                                     tableSchema = tables.getString("TABLE_CAT"); // fallback for MySQL
                                 }
-                                if ("INFORMATION_SCHEMA".equalsIgnoreCase(tableSchema)) {
-                                    // System tables (listed as TABLE by H2) are not application data
+                                if ("INFORMATION_SCHEMA".equalsIgnoreCase(tableSchema)
+                                        || msShippedTables.contains(tableSchema + "." + tableName)) {
+                                    // System tables (listed as TABLE by H2 and SQL Server) are not application data
                                     continue;
                                 }
                                 exportTable(connection, writer,
@@ -391,6 +396,24 @@ public final class DatabaseInspector {
 
         }
         return CompletableFuture.failedStage(new RuntimeException("Assistant is not available"));
+    }
+
+    private boolean isMsSQL(String datasource) {
+        AgroalDataSourceSupport.Entry entry = agroalDataSourceSupports.get().entries.get(datasource);
+        return entry != null && DatabaseKind.isMsSQL(entry.resolvedDbKind);
+    }
+
+    private Set<String> getMsShippedTables(Connection conn) throws SQLException {
+        // Tables created by SQL Server itself (e.g. sys.trace_xe_*, dbo.spt_* in master) are listed as TABLE
+        Set<String> msShippedTables = new HashSet<>();
+        try (Statement stmt = conn.createStatement();
+                ResultSet rs = stmt.executeQuery(
+                        "SELECT SCHEMA_NAME(schema_id), name FROM sys.all_objects WHERE type = 'U' AND is_ms_shipped = 1")) {
+            while (rs.next()) {
+                msShippedTables.add(rs.getString(1) + "." + rs.getString(2));
+            }
+        }
+        return msShippedTables;
     }
 
     private void exportTable(Connection conn, StringWriter writer, String tableName) throws SQLException, IOException {

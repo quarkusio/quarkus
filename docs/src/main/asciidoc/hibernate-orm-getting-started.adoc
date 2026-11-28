@@ -1,0 +1,302 @@
+////
+This guide is maintained in the main Quarkus repository
+and pull requests should be submitted there:
+https://github.com/quarkusio/quarkus/tree/main/docs/src/main/asciidoc
+////
+[id="hibernate-orm-getting-started"]
+= Getting Started with Hibernate ORM
+include::_attributes.adoc[]
+:diataxis-type: tutorial
+:categories: data
+:summary: A step-by-step guide to persisting and reading entities with Hibernate ORM in Quarkus
+:topics: data,hibernate-orm,sql,jdbc,getting-started
+:extensions: io.quarkus:quarkus-hibernate-orm
+
+Create a Quarkus application that stores an entity in a database and reads it back, using Hibernate ORM and the Jakarta Persistence API.
+
+For advanced topics such as multiple persistence units, caching, or multitenancy, see the
+xref:hibernate-orm.adoc[Hibernate ORM guide].
+
+== Prerequisites
+
+:prerequisites-no-graalvm:
+include::{includes}/prerequisites.adoc[]
+
+== Create the application
+
+You are building a small gift registry: a REST service that stores gifts in a PostgreSQL database.
+
+. Create a new Quarkus application:
++
+--
+:create-app-artifact-id: hibernate-orm-tutorial
+include::{includes}/devtools/create-app.adoc[]
+--
+
+. Add the `quarkus-hibernate-orm`, `quarkus-jdbc-postgresql` and `quarkus-rest-jackson` extensions:
++
+--
+:add-extension-extensions: quarkus-hibernate-orm,quarkus-jdbc-postgresql,quarkus-rest-jackson
+include::{includes}/devtools/extension-add.adoc[]
+
+* `quarkus-hibernate-orm` provides Hibernate ORM.
+* `quarkus-jdbc-postgresql` is the JDBC driver that lets Quarkus connect to PostgreSQL.
+To use another database, pick the corresponding `quarkus-jdbc-*` driver instead, see xref:datasource.adoc#configure-a-jdbc-datasource[Configure a JDBC datasource].
+* `quarkus-rest-jackson` lets you expose the data through a REST endpoint that produces JSON.
+--
+
+You do not need to install or configure a database.
+In dev mode and in tests, Quarkus starts a PostgreSQL container for you with xref:databases-dev-services.adoc[Dev Services for databases],
+and Hibernate ORM creates the schema on startup.
+
+== Map an entity
+
+An _entity_ is a Java class that Hibernate ORM maps to a database table.
+
+Create `src/main/java/org/acme/Gift.java`:
+
+[source,java]
+----
+package org.acme;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+
+@Entity // <1>
+public class Gift {
+
+    @Id // <2>
+    @GeneratedValue
+    private Long id;
+
+    private String name;
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+}
+----
+<1> Maps the class to a `Gift` table.
+Quarkus detects the entity automatically, so you do not need a `persistence.xml` file.
+<2> Marks the primary key, which Hibernate ORM generates when the entity is persisted.
+
+== Persist and read entities
+
+Create `src/main/java/org/acme/GiftService.java`:
+
+[source,java]
+----
+package org.acme;
+
+import java.util.List;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+
+import org.hibernate.Session;
+
+@ApplicationScoped
+public class GiftService {
+
+    @Inject
+    Session session; // <1>
+
+    @Transactional // <2>
+    public Gift create(String name) {
+        Gift gift = new Gift();
+        gift.setName(name);
+        session.persist(gift);
+        return gift;
+    }
+
+    public Gift findById(Long id) {
+        return session.find(Gift.class, id);
+    }
+
+    public List<Gift> listAll() {
+        return session.createSelectionQuery("from Gift order by name", Gift.class) // <3>
+                .getResultList();
+    }
+}
+----
+<1> Injects the Hibernate ORM `Session`.
+If you prefer the standard Jakarta Persistence API, you can inject an `EntityManager` instead.
+<2> Methods that modify the database must run in a transaction.
+`@Transactional` starts one before the method and commits it when the method returns.
+<3> Queries are written in HQL, the Hibernate Query Language; see the link:https://docs.hibernate.org/orm/{hibernate-orm-version-major-minor}/querylanguage/html_single/[HQL guide].
+
+== Expose the entities over REST
+
+Create `src/main/java/org/acme/GiftResource.java`:
+
+[source,java]
+----
+package org.acme;
+
+import java.util.List;
+
+import jakarta.inject.Inject;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+
+@Path("/gifts")
+public class GiftResource {
+
+    @Inject
+    GiftService giftService;
+
+    @POST
+    public Gift create(String name) {
+        return giftService.create(name);
+    }
+
+    @GET
+    @Path("/{id}")
+    public Gift get(Long id) {
+        Gift gift = giftService.findById(id);
+        if (gift == null) {
+            throw new NotFoundException();
+        }
+        return gift;
+    }
+
+    @GET
+    public List<Gift> list() {
+        return giftService.listAll();
+    }
+}
+----
+
+== Run the application
+
+. Start the application in dev mode:
++
+--
+include::{includes}/devtools/dev.adoc[]
+
+Quarkus starts a PostgreSQL container, then creates the `Gift` table.
+--
+
+. In a separate terminal, create two gifts:
++
+--
+[source,bash]
+----
+curl -X POST -H "Content-Type: text/plain" -d "Teddy bear" http://localhost:8080/gifts
+curl -X POST -H "Content-Type: text/plain" -d "Puzzle" http://localhost:8080/gifts
+----
+
+Each call returns the persisted gift with its generated identifier:
+
+[source,json]
+----
+{"id":1,"name":"Teddy bear"}
+----
+--
+
+. Read the gifts back:
++
+--
+[source,bash]
+----
+curl http://localhost:8080/gifts
+curl http://localhost:8080/gifts/1
+----
+
+The output is similar to the following:
+
+[source,json]
+----
+[{"id":2,"name":"Puzzle"},{"id":1,"name":"Teddy bear"}]
+{"id":1,"name":"Teddy bear"}
+----
+--
+
+Leave dev mode running.
+When you change your entities or code, Quarkus reloads the application and Hibernate ORM recreates the schema.
+For details, see xref:hibernate-orm.adoc#dev-mode[Hibernate ORM in development mode].
+
+== Test the application
+
+Create `src/test/java/org/acme/GiftServiceTest.java`:
+
+[source,java]
+----
+package org.acme;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
+import io.quarkus.test.junit.QuarkusTest;
+
+@QuarkusTest
+public class GiftServiceTest {
+
+    @Inject
+    GiftService giftService;
+
+    @Test
+    void persistAndReadBack() {
+        Gift created = giftService.create("Teddy bear");
+        assertNotNull(created.getId());
+
+        Gift found = giftService.findById(created.getId());
+        assertEquals("Teddy bear", found.getName());
+    }
+}
+----
+
+In the terminal where dev mode is running, press `r` to run the tests.
+The test passes against a PostgreSQL container started by Dev Services.
+
+== Configure the production database
+
+Dev Services only run in dev mode and in tests.
+For production, add the connection details of your database to `src/main/resources/application.properties`:
+
+[source,properties]
+----
+%prod.quarkus.datasource.username=hibernate
+%prod.quarkus.datasource.password=hibernate
+%prod.quarkus.datasource.jdbc.url=jdbc:postgresql://localhost:5432/hibernate_db
+----
+
+Hibernate ORM does not change the schema of a production database by default.
+To create or migrate it, see xref:hibernate-orm.adoc#hibernate-orm-in-production-mode[Hibernate ORM in production mode]
+and xref:hibernate-orm.adoc#flyway[Flyway integration].
+
+== Summary
+
+You created an application that:
+
+* maps a Java class to a database table with `@Entity`
+* persists entities in a transaction with the Hibernate ORM `Session`
+* reads entities back by identifier and with an HQL query
+* runs against a database started by Dev Services, without any configuration
+
+== Going further
+
+* xref:hibernate-orm.adoc[Hibernate ORM guide]: configuration, multiple persistence units, caching, multitenancy and more.
+* xref:quarkus-data-hibernate-getting-started.adoc[Getting Started with Quarkus Data Hibernate]: repositories with queries validated at compile time.
+* xref:datasource.adoc[Datasource guide]: configure database connections.
+* link:{hibernate-orm-docs-url}[Hibernate ORM documentation]: the full Hibernate ORM user guide.

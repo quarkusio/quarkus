@@ -13,6 +13,9 @@ include::_attributes.adoc[]
 Hibernate ORM is the de facto standard Jakarta Persistence (formerly known as JPA) implementation and offers you the full breadth of an Object Relational Mapper.
 It works beautifully in Quarkus.
 
+If you are new to Hibernate ORM in Quarkus, start with the
+xref:hibernate-orm-getting-started.adoc[Hibernate ORM getting started tutorial].
+
 == Solution
 
 We recommend that you follow the instructions in the next sections and create the application step by step.

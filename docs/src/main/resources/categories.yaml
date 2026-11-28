@@ -141,6 +141,7 @@ categories:
       - id: data-orm
         title: ORM and Hibernate
         guides:
+          - hibernate-orm-getting-started.adoc
           - hibernate-orm.adoc
           - quarkus-data-hibernate.adoc
           - quarkus-data-hibernate-getting-started.adoc

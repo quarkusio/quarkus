@@ -216,6 +216,7 @@ public class ValueResolverGenerator extends AbstractGenerator {
                 cc.defaultConstructor();
                 implementGetPriority(cc, priority);
                 implementAppliesTo(cc, clazz);
+                implementAppliesToBaseClass(cc, classDescOf(clazz));
                 implementResolve(cc, clazzName, clazz, result);
             });
         }

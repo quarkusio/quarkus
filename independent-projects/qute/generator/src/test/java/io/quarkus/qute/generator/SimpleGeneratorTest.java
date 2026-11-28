@@ -1,6 +1,8 @@
 package io.quarkus.qute.generator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.File;
@@ -101,6 +103,18 @@ public class SimpleGeneratorTest {
         Class<?> clazz = SimpleGeneratorTest.class.getClassLoader()
                 .loadClass("io.quarkus.qute.generator.MyService_ValueResolver");
         ValueResolver resolver = (ValueResolver) clazz.getDeclaredConstructor().newInstance();
+        assertTrue(resolver.appliesToBaseClass(MyService.class));
+        assertFalse(resolver.appliesToBaseClass(String.class));
+        assertFalse(resolver.appliesToBaseClass(null));
+        for (String generatedType : generatedTypes) {
+            if (generatedType.contains(ExtensionMethodGenerator.SUFFIX)
+                    && !generatedType.contains(ExtensionMethodGenerator.NAMESPACE_SUFFIX)) {
+                ValueResolver extResolver = (ValueResolver) newResolver(generatedType);
+                assertTrue(extResolver.appliesToBaseClass(MyService.class));
+                assertFalse(extResolver.appliesToBaseClass(String.class));
+                assertFalse(extResolver.appliesToBaseClass(null));
+            }
+        }
         assertEquals("Foo",
                 resolver.resolve(new TestEvalContext(new MyService(), "getName", null))
                         .toCompletableFuture().get(1, TimeUnit.SECONDS).toString());
@@ -192,6 +206,10 @@ public class SimpleGeneratorTest {
         assertEquals("bar::true::true::ping::false",
                 engine.parse("{some.image}::{some.hasImage}::{some.hasImage('bar')}::{some.png}::{some.hasPng('bar')}")
                         .data("some", new SomeBean("bar")).render());
+
+        // Outer-scope resolution with generated ValueResolver and ExtensionMethod resolvers
+        assertEquals("Foo::[dummy]",
+                engine.parse("{#let a=1}{#let b=2}{name}::{getDummy(2, 1l)}{/let}{/let}").render(new MyService()));
     }
 
     @Test

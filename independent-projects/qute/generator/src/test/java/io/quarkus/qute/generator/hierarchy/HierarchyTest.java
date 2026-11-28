@@ -1,6 +1,8 @@
 package io.quarkus.qute.generator.hierarchy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
@@ -41,7 +43,11 @@ public class HierarchyTest {
     public void testHierarchy() throws Exception {
         EngineBuilder builder = Engine.builder().addDefaults();
         for (String generatedType : generatedTypes) {
-            builder.addValueResolver((ValueResolver) SimpleGeneratorTest.newResolver(generatedType));
+            ValueResolver resolver = (ValueResolver) SimpleGeneratorTest.newResolver(generatedType);
+            assertTrue(resolver.appliesToBaseClass(Level4.class));
+            assertFalse(resolver.appliesToBaseClass(Level1.class));
+            assertFalse(resolver.appliesToBaseClass(null));
+            builder.addValueResolver(resolver);
         }
         Engine engine = builder.build();
 

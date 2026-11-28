@@ -201,6 +201,7 @@ public class ExtensionMethodGenerator extends AbstractGenerator {
                     pattern != null || !effectiveMatchNames.isEmpty() || effectiveMatchName.equals(TemplateExtension.ANY),
                     false);
             implementAppliesTo(cc, method, effectiveMatchName, effectiveMatchNames, pattern, params);
+            implementAppliesToBaseClass(cc, classDescOf(box(params.getFirst(ParamKind.BASE).type)));
             implementResolve(cc, declaringClass, method, effectiveMatchName, effectiveMatchNames, pattern, params);
 
         });

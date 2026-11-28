@@ -1,10 +1,10 @@
 package io.quarkus.qute;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -20,14 +20,23 @@ class EvaluatorImpl implements Evaluator {
 
     private static final Logger LOG = Logger.getLogger(EvaluatorImpl.class);
 
-    private final List<ValueResolver> resolvers;
+    private final ValueResolver[] resolvers;
+    private final ValueResolver[] nullBaseResolvers;
+    private final ClassValue<ValueResolver[]> resolversByClass;
     private final Map<String, NamespaceResolver[]> namespaceResolvers;
     private final boolean strictRendering;
     private final ErrorInitializer initializer;
 
     EvaluatorImpl(List<ValueResolver> valueResolvers, List<NamespaceResolver> namespaceResolvers, boolean strictRendering,
             ErrorInitializer errorInitializer) {
-        this.resolvers = valueResolvers;
+        this.resolvers = valueResolvers.toArray(ValueResolver[]::new);
+        this.nullBaseResolvers = filterResolversByBaseClass(null);
+        this.resolversByClass = new ClassValue<>() {
+            @Override
+            protected ValueResolver[] computeValue(Class<?> type) {
+                return filterResolversByBaseClass(type);
+            }
+        };
         Map<String, NamespaceResolver[]> namespaceResolversMap = new HashMap<>();
         for (NamespaceResolver namespaceResolver : namespaceResolvers) {
             NamespaceResolver[] matching = namespaceResolversMap.get(namespaceResolver.getNamespace());
@@ -124,6 +133,20 @@ class EvaluatorImpl implements Evaluator {
         });
     }
 
+    private ValueResolver[] filterResolversByBaseClass(Class<?> baseClass) {
+        List<ValueResolver> matching = new ArrayList<>();
+        for (ValueResolver resolver : resolvers) {
+            if (resolver.appliesToBaseClass(baseClass)) {
+                matching.add(resolver);
+            }
+        }
+        return matching.size() == resolvers.length ? resolvers : matching.toArray(ValueResolver[]::new);
+    }
+
+    private ValueResolver[] matchingResolvers(Object base) {
+        return base == null ? nullBaseResolvers : resolversByClass.get(base.getClass());
+    }
+
     private CompletionStage<Object> resolveReference(boolean tryParent, Object ref, List<Part> parts,
             ResolutionContext resolutionContext, final Expression expression, int partIndex) {
         Part part = parts.get(partIndex);
@@ -131,15 +154,15 @@ class EvaluatorImpl implements Evaluator {
                 : new TerminalEvalContextImpl(ref, resolutionContext, part);
         if (partIndex + 1 >= parts.size()) {
             // The last part - no need to compose
-            return resolve(evalContext, null, true, expression, true, partIndex);
+            return resolve(evalContext, null, 0, true, expression, true, partIndex);
         } else {
             // Next part - no need to try the parent context/outer scope
-            return resolve(evalContext, null, true, expression, false, partIndex)
+            return resolve(evalContext, null, 0, true, expression, false, partIndex)
                     .thenCompose(r -> resolveReference(false, r, parts, resolutionContext, expression, partIndex + 1));
         }
     }
 
-    private CompletionStage<Object> resolve(EvalContextImpl evalContext, Iterator<ValueResolver> resolvers,
+    private CompletionStage<Object> resolve(EvalContextImpl evalContext, ValueResolver[] resolvers, int resolverIndex,
             boolean tryCachedResolver, final Expression expression, boolean isLastPart, int partIndex) {
 
         if (tryCachedResolver) {
@@ -148,7 +171,7 @@ class EvaluatorImpl implements Evaluator {
             if (cached != null && cached.appliesTo(evalContext)) {
                 return cached.resolve(evalContext).thenCompose(r -> {
                     if (Results.isNotFound(r)) {
-                        return resolve(evalContext, null, false, expression, isLastPart, partIndex);
+                        return resolve(evalContext, null, 0, false, expression, isLastPart, partIndex);
                     } else {
                         return CompletionStageSupport.toCompletionStage(r);
                     }
@@ -157,15 +180,17 @@ class EvaluatorImpl implements Evaluator {
         }
 
         if (resolvers == null) {
-            // Iterate the resolvers lazily
-            resolvers = this.resolvers.iterator();
+            // Filter resolvers applicable to the base class
+            resolvers = matchingResolvers(evalContext.getBase());
         }
 
         ValueResolver applicableResolver = null;
-        while (applicableResolver == null && resolvers.hasNext()) {
-            ValueResolver next = resolvers.next();
+        int idx = resolverIndex;
+        while (idx < resolvers.length) {
+            ValueResolver next = resolvers[idx++];
             if (next.appliesTo(evalContext)) {
                 applicableResolver = next;
+                break;
             }
         }
         if (applicableResolver == null) {
@@ -175,7 +200,7 @@ class EvaluatorImpl implements Evaluator {
                 return resolve(
                         new EvalContextImpl(parent.getData(), parent,
                                 evalContext.part),
-                        null, false, expression, isLastPart, partIndex);
+                        null, 0, false, expression, isLastPart, partIndex);
             }
             LOG.tracef("Unable to resolve %s", evalContext);
             Object notFound;
@@ -209,12 +234,13 @@ class EvaluatorImpl implements Evaluator {
             return CompletedStage.of(notFound);
         }
 
-        final Iterator<ValueResolver> remainingResolvers = resolvers;
+        final ValueResolver[] currentResolvers = resolvers;
+        final int nextIndex = idx;
         final ValueResolver foundResolver = applicableResolver;
         return applicableResolver.resolve(evalContext).thenCompose(r -> {
             if (Results.isNotFound(r)) {
                 // Result not found - try the next resolver
-                return resolve(evalContext, remainingResolvers, false, expression, isLastPart, partIndex);
+                return resolve(evalContext, currentResolvers, nextIndex, false, expression, isLastPart, partIndex);
             } else {
                 // Cache the first resolver where a result is found
                 evalContext.setCachedResolver(foundResolver.getCachedResolver(evalContext));

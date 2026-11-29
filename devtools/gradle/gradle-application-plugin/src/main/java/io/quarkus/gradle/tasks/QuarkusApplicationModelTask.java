@@ -49,6 +49,7 @@ import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.MapProperty;
 import org.gradle.api.provider.Property;
+import org.gradle.api.tasks.Classpath;
 import org.gradle.api.tasks.CompileClasspath;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.Internal;
@@ -109,6 +110,12 @@ public abstract class QuarkusApplicationModelTask extends DefaultTask {
 
     @Input
     public abstract ListProperty<String> getDeploymentClasspathSnapshot();
+
+    /**
+     * The content of the deployment artifacts, which the model reads extension metadata from.
+     */
+    @Classpath
+    public abstract ConfigurableFileCollection getDeploymentClasspathFiles();
 
     @Nested
     public abstract QuarkusResolvedClasspath getPlatformConfiguration();
@@ -576,8 +583,8 @@ public abstract class QuarkusApplicationModelTask extends DefaultTask {
                 .setFlags(allFlags);
     }
 
-    public static List<String> deploymentClasspathSnapshot(ArtifactCollection artifactCollection, Path projectDir) {
-        return artifactCollection.getArtifacts().stream()
+    public static List<String> deploymentClasspathSnapshot(Collection<ResolvedArtifactResult> artifacts, Path projectDir) {
+        return artifacts.stream()
                 .map(artifact -> deploymentArtifactSnapshot(artifact, projectDir))
                 .sorted()
                 .collect(toList());
@@ -587,13 +594,6 @@ public abstract class QuarkusApplicationModelTask extends DefaultTask {
         var attributes = artifact.getVariant().getAttributes();
         return artifact.getId().getDisplayName() + "|" + artifact.getId().getComponentIdentifier().getDisplayName() + "|"
                 + artifact.getFile().getName() + "|"
-                // Use lastModified and length to distinguish rebuilt artifacts with the same name,
-                // identifier, version, and selected variant.
-                // A content checksum would be more precise, but it would add file I/O while Gradle
-                // calculates task inputs before execution. This task is not cacheable, so the
-                // timestamp/size pair is the pragmatic local up-to-date check here.
-                + artifact.getFile().lastModified() + "|"
-                + artifact.getFile().length() + "|"
                 + projectArtifactPath(artifact, projectDir) + "|"
                 + attributes.keySet().stream()
                         .sorted(Comparator.comparing(Attribute::getName))

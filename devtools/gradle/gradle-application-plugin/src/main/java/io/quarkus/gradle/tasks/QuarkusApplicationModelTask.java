@@ -13,6 +13,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -23,6 +24,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.inject.Inject;
 
@@ -218,6 +220,39 @@ public abstract class QuarkusApplicationModelTask extends DefaultTask {
         }
 
         return appArtifact.setWorkspaceModule(module);
+    }
+
+    /**
+     * The source directories of the application that hold files, since the model records only the output directories
+     * that exist. Read when the task runs, so the files are not configuration cache inputs.
+     */
+    @Input
+    public List<String> getNonEmptySourceDirs() throws IOException {
+        var mainSources = getProjectDescriptor().get().getWorkspaceModule().getMainSources();
+        if (mainSources == null) {
+            return List.of();
+        }
+        final List<String> dirs = new ArrayList<>();
+        for (SourceDir src : mainSources.getSourceDirs()) {
+            addIfNotEmpty(src.getDir(), dirs);
+        }
+        for (SourceDir src : mainSources.getResourceDirs()) {
+            addIfNotEmpty(src.getDir(), dirs);
+        }
+        // sorted, so the order the source sets list their directories in does not change the input
+        dirs.sort(null);
+        return dirs;
+    }
+
+    private static void addIfNotEmpty(Path dir, List<String> dirs) throws IOException {
+        if (!Files.isDirectory(dir)) {
+            return;
+        }
+        try (Stream<Path> files = Files.walk(dir)) {
+            if (files.anyMatch(Files::isRegularFile)) {
+                dirs.add(dir.toString());
+            }
+        }
     }
 
     private static void collectDestinationDirs(Collection<SourceDir> sources, final PathList.Builder paths) {

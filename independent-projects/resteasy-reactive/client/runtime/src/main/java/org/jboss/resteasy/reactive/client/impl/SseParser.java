@@ -81,6 +81,16 @@ public class SseParser implements Handler<Buffer> {
         this.contentTypeHeader = sseContentTypeHeader;
     }
 
+    /**
+     * Must be called before parsing a new response: drops any incomplete event left over from the previous one
+     * and allows a leading BOM again. The last event ID is kept.
+     */
+    public void reset() {
+        bytes = null;
+        i = 0;
+        firstByte = true;
+    }
+
     @Override
     public void handle(Buffer event) {
         byte[] newBytes = event.getBytes();
@@ -135,11 +145,14 @@ public class SseParser implements Handler<Buffer> {
     }
 
     private void parseEvent() {
-        // optional BOM
-        if (firstByte && i == 0 && 1 < bytes.length) {
-            if (bytes[0] == (byte) 0xFE
-                    && bytes[1] == (byte) 0xFF) {
-                i = 2;
+        // optional UTF-8 BOM
+        if (firstByte && i == 0 && 2 < bytes.length) {
+            if (bytes[0] == (byte) 0xEF
+                    && bytes[1] == (byte) 0xBB
+                    && bytes[2] == (byte) 0xBF) {
+                i = 3;
+                // the BOM may fill the whole buffer: don't strip a second one from the next buffer
+                firstByte = false;
             }
         }
         // comment or field

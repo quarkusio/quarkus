@@ -134,25 +134,61 @@ public class SseParserTest {
         // BOM
         testParserWithBytes(
                 Collections.singletonList(
-                        new byte[] { (byte) 0xFE, (byte) 0xFF, 'd', 'a', 't', 'a', ':', 'f', 'o', 'o', '\n', '\n' }),
+                        new byte[] { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF, 'd', 'a', 't', 'a', ':', 'f', 'o', 'o', '\n',
+                                '\n' }),
                 Collections.singletonList(new InboundSseEventImpl(null, null)
                         .setData("foo")));
 
-        // invalid BOM location
-        Assertions
-                .assertThrows(IllegalStateException.class,
-                        () -> testParserWithBytes(
-                                Arrays.asList(new byte[] { 'd', 'a', 't', 'a', ':', 'f', 'o', 'o', '\n', '\n' },
-                                        new byte[] { (byte) 0xFE, (byte) 0xFF, 'd', 'a', 't', 'a', ':', 'f', 'o', 'o', '\n',
-                                                '\n' }),
-                                Collections.singletonList(new InboundSseEventImpl(null, null)
-                                        .setData("foo"))));
+        // BOM not at the start of the stream: it is not skipped, and the BOM bytes are decoded as the
+        // (invisible) U+FEFF character, which is a valid name char. It ends up at the start of the field name,
+        // so the field is not "data" but U+FEFF followed by "data", an unknown field that is ignored.
+        // As a result, we get a second event with empty data instead of "foo".
+        testParserWithBytes(
+                Arrays.asList(new byte[] { 'd', 'a', 't', 'a', ':', 'f', 'o', 'o', '\n', '\n' },
+                        new byte[] { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF, 'd', 'a', 't', 'a', ':', 'f', 'o', 'o',
+                                '\n', '\n' }),
+                Arrays.asList(new InboundSseEventImpl(null, null)
+                        .setData("foo"),
+                        new InboundSseEventImpl(null, null)
+                                .setData("")));
+        // only the first BOM is skipped, even if it fills a whole buffer
+        testParserWithBytes(
+                Arrays.asList(new byte[] { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF },
+                        "\uFEFFevent:greet\ndata:ok\n\n".getBytes(StandardCharsets.UTF_8)),
+                Collections.singletonList(new InboundSseEventImpl(null, null)
+                        .setData("ok")));
+        // BOM split across buffers
+        byte[] bomEvent = "\uFEFFevent:greet\ndata:ok\n\n".getBytes(StandardCharsets.UTF_8);
+        InboundSseEvent greet = new InboundSseEventImpl(null, null)
+                .setName("greet")
+                .setData("ok");
+        for (int split = 1; split < 3; split++) {
+            testParserWithBytes(
+                    Arrays.asList(Arrays.copyOfRange(bomEvent, 0, split),
+                            Arrays.copyOfRange(bomEvent, split, bomEvent.length)),
+                    Collections.singletonList(greet));
+        }
+        // a new response can start with a BOM again
+        testReset("\uFEFFevent:greet\ndata:ok\n\n", "\uFEFFevent:greet\ndata:ok\n\n", Arrays.asList(greet, greet));
+        // and drops the incomplete event of the previous one
+        testReset("event:stale\ndata:par", "\uFEFFevent:greet\ndata:ok\n\n", Collections.singletonList(greet));
         // invalid UTF-8
         Assertions.assertThrows(IllegalStateException.class,
                 () -> testParserWithBytes(
                         Collections.singletonList(
                                 new byte[] { 'd', 'a', 't', 'a', ':', (byte) 0b1111_1000, 'f', 'o', 'o', '\n', '\n' }),
                         Collections.emptyList()));
+    }
+
+    private void testReset(String firstResponse, String secondResponse, List<InboundSseEvent> expectedEvents) {
+        SseEventSourceImpl eventSource = new SseEventSourceImpl(null, null, 500, TimeUnit.MILLISECONDS);
+        SseParser parser = eventSource.getSseParser();
+        List<InboundSseEvent> receivedEvents = new ArrayList<>();
+        eventSource.register(receivedEvents::add);
+        parser.handle(Buffer.buffer(firstResponse));
+        parser.reset();
+        parser.handle(Buffer.buffer(secondResponse));
+        Assertions.assertEquals(expectedEvents, receivedEvents);
     }
 
     private void testParser(String event, String data, String comment, String lastId, String name, long reconnectDelay) {

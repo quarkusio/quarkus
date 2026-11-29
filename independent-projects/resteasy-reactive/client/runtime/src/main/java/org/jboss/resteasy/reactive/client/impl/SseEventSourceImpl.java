@@ -175,6 +175,8 @@ public class SseEventSourceImpl implements SseEventSource, Handler<Long> {
         // we don't add a closeHandler handler on the connection as it can race with this handler
         // and close before the emitter emits anything
         // see: https://github.com/quarkusio/quarkus/pull/16438
+        // the parser is reused on reconnect
+        sseParser.reset();
         vertxClientResponse.handler(sseParser);
         vertxClientResponse.endHandler(v -> {
             close(true);

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8">
     <title>Login</title>
-    <script src="/webauthn/webauthn.js" type="text/javascript" charset="UTF-8"></script>
+    <script src="/q/webauthn/webauthn.js" type="text/javascript" charset="UTF-8"></script>
     <style>
      .container {
       display: grid;
@@ -47,7 +47,7 @@
       <li><a href="/api/public">Public API</a></li>
       <li><a href="/api/users/me">User API</a></li>
       <li><a href="/api/admin">Admin API</a></li>
-      <li><a href="/webauthn/logout">Logout</a></li>
+      <li><a href="/q/webauthn/logout">Logout</a></li>
     </nav>
     <div class="container">
      <div class="item">
@@ -72,11 +72,7 @@
      </div>
     </div>
     <script type="text/javascript">
-      const webAuthn = new WebAuthn({
-        callbackPath: '/webauthn/callback',
-        registerPath: '/webauthn/register',
-        loginPath: '/webauthn/login'
-      });
+      const webAuthn = new WebAuthn();
       
       const result = document.getElementById('result');
       
@@ -89,7 +85,7 @@
       loginButton.onclick = () => {
         var username = document.getElementById('usernameLogin').value;
         result.replaceChildren();
-        webAuthn.login({ name: username })
+        webAuthn.login({ username: username })
           .then(body => {
             result.append("User: "+username);
           })
@@ -106,7 +102,7 @@
         var firstName = document.getElementById('firstName').value;
         var lastName = document.getElementById('lastName').value;
         result.replaceChildren();
-        webAuthn.register({ name: username, displayName: firstName + " " + lastName })
+        webAuthn.register({ username: username, displayName: firstName + " " + lastName })
           .then(body => {
             result.append("User: "+username);
           })

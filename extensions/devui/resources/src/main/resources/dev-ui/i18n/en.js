@@ -322,5 +322,31 @@ export const templates = {
     // Dependencies (Menu)
     'dependencies-show-path-to': 'Show path to...',
     'dependencies-simple-description': 'Simple description',
-    'dependencies-direct-only': 'Direct Only'
+    'dependencies-direct-only': 'Direct Only',
+    // Updates
+    'project-update-checking': 'Checking for updates...',
+    'project-update-status-available': 'An update is available:',
+    'project-update-status-uptodate': 'The project is up to date',
+    'project-update-status-development': 'This project uses a development build of Quarkus, updates are not checked',
+    'project-update-status-noextensions': 'No Quarkus extensions were found among the project dependencies',
+    'project-update-status-nobom': 'The project does not import a Quarkus platform BOM, it can not be checked',
+    'project-update-status-unavailable': 'Unable to check for updates',
+    'project-update-check-again': 'Check again',
+    'project-update-java-warning': str`Some of the updated extensions require Java ${0} (the project uses ${1}).`,
+    'project-update-boms': 'Suggested platform BOM updates',
+    'project-update-extensions': 'Suggested extension updates',
+    'project-update-artifact': 'Artifact',
+    'project-update-current': 'Current',
+    'project-update-recommended': 'Recommended',
+    'project-update-applied': str`The update was applied to ${0} file(s). Dev UI reloads once dev mode has restarted.`,
+    'project-update-preview': 'Preview update',
+    'project-update-apply': 'Apply update',
+    'project-update-previewing': 'Running the update recipes with OpenRewrite in dry-run mode, this can take a few minutes...',
+    'project-update-applied-notification': 'The update was applied',
+    'project-update-changes': 'Changes',
+    'project-update-output': 'Update output',
+    'project-update-rewrite-log': 'OpenRewrite log',
+    'project-update-callout': 'Update available',
+    'project-update-available-title': str`Quarkus ${0} is available`,
+    'project-update-dialog-title': 'Quarkus update'
 };

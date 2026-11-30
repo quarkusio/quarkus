@@ -110,6 +110,16 @@ public class KeycloakRealmResourceManager implements QuarkusTestResourceLifecycl
                         .withHeader("Content-Type", MediaType.APPLICATION_JSON)
                         .withBody(
                                 "{\"access_token\":\"access_token_jwt_bearer_grant_file\", \"expires_in\":4}")));
+        // JWT bearer token is a JWT bearer grant assertion, the client is authenticated with the secret
+        server.stubFor(WireMock.post("/tokens-jwtbearer-grant-file-client-auth")
+                .withBasicAuth("quarkus-app", "secret")
+                .withRequestBody(matching("grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&"
+                        + "assertion=" + jwtBearerToken))
+                .willReturn(WireMock
+                        .aResponse()
+                        .withHeader("Content-Type", MediaType.APPLICATION_JSON)
+                        .withBody(
+                                "{\"access_token\":\"access_token_jwt_bearer_grant_file_client_auth\", \"expires_in\":4}")));
         String spiffeSvidToken = Jwt.subject("spiffe://example.org/workload")
                 .issuer("https://server.example.com")
                 .audience("https://service.example.com")

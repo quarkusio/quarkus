@@ -643,7 +643,7 @@ final class TenantContextFactory {
     private Uni<OidcProviderClientImpl> createOidcClientUni(OidcTenantConfig oidcConfig) {
 
         try {
-            OidcCommonUtils.validateCredentialsForAllEndpoints(oidcConfig.credentials());
+            OidcCommonUtils.validateCredentialsForAllEndpoints(oidcConfig.credentials(), true);
         } catch (ConfigurationException e) {
             return Uni.createFrom().failure(e);
         }

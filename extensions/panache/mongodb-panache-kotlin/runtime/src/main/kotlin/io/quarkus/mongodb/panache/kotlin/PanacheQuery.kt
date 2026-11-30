@@ -171,8 +171,8 @@ interface PanacheQuery<Entity : Any> {
     /**
      * Returns the current page of results as a [Stream].
      *
-     * The returned stream is backed by an in-memory list holding the results, so it does not hold any
-     * database resources and does not need to be closed.
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold
+     * any database resources and does not need to be closed.
      *
      * @return the current page of results as a [Stream].
      * @see [list]

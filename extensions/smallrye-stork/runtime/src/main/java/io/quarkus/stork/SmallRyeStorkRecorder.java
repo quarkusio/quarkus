@@ -2,42 +2,35 @@ package io.quarkus.stork;
 
 import java.util.List;
 
-import jakarta.enterprise.inject.Instance;
-import jakarta.enterprise.inject.spi.CDI;
-
-import io.quarkus.runtime.RuntimeValue;
-import io.quarkus.runtime.ShutdownContext;
-import io.quarkus.runtime.annotations.Recorder;
+import io.quarkus.arc.ArcContainer;
+import io.quarkus.arc.InjectableInstance;
 import io.smallrye.stork.Stork;
 import io.smallrye.stork.api.config.ServiceConfig;
 import io.smallrye.stork.api.observability.ObservationCollector;
 import io.vertx.core.Vertx;
 
-@Recorder
+/**
+ * Initializes Stork at application startup.
+ */
 public class SmallRyeStorkRecorder {
-    private final RuntimeValue<StorkConfiguration> runtimeConfig;
 
-    public SmallRyeStorkRecorder(final RuntimeValue<StorkConfiguration> runtimeConfig) {
-        this.runtimeConfig = runtimeConfig;
-    }
-
-    public void initialize(ShutdownContext shutdown, RuntimeValue<Vertx> vertx) {
-        List<ServiceConfig> serviceConfigs = StorkConfigUtil.toStorkServiceConfig(runtimeConfig.getValue());
+    /**
+     * Initializes Stork with the configured services.
+     *
+     * @param runtimeConfig the Stork configuration
+     * @param vertx the Vert.x instance
+     * @param arcContainer the container used to look up an {@link ObservationCollector}
+     */
+    public static void initialize(StorkConfiguration runtimeConfig, Vertx vertx, ArcContainer arcContainer) {
+        List<ServiceConfig> serviceConfigs = StorkConfigUtil.toStorkServiceConfig(runtimeConfig);
         StorkConfigProvider.init(serviceConfigs);
-        Instance<ObservationCollector> instance = CDI.current().select(ObservationCollector.class);
+        InjectableInstance<ObservationCollector> instance = arcContainer.select(ObservationCollector.class);
         if (instance.isResolvable()) {
-            Stork.initialize(new QuarkusStorkObservableInfrastructure(vertx.getValue(), instance.get()));
+            Stork.initialize(new QuarkusStorkObservableInfrastructure(vertx, instance.get()));
         } else {
-            QuarkusStorkInfrastructure infrastructure = new QuarkusStorkInfrastructure(vertx.getValue());
+            QuarkusStorkInfrastructure infrastructure = new QuarkusStorkInfrastructure(vertx);
             Stork.initialize(infrastructure);
         }
-
-        shutdown.addLastShutdownTask(new Runnable() {
-            @Override
-            public void run() {
-                Stork.shutdown();
-            }
-        });
     }
 
 }

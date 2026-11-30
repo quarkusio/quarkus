@@ -5,35 +5,38 @@ import static java.util.Arrays.asList;
 import org.jboss.jandex.DotName;
 import org.jboss.logging.Logger;
 
+import io.quarkus.arc.ArcContainer;
 import io.quarkus.arc.deployment.SyntheticBeansRuntimeInitBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
 import io.quarkus.builder.item.EmptyBuildItem;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.Consume;
-import io.quarkus.deployment.annotations.ExecutionTime;
 import io.quarkus.deployment.annotations.Produce;
-import io.quarkus.deployment.annotations.Record;
-import io.quarkus.deployment.builditem.ShutdownContextBuildItem;
+import io.quarkus.deployment.builditem.ServiceStartBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ServiceProviderBuildItem;
 import io.quarkus.runtime.configuration.ConfigurationException;
 import io.quarkus.stork.SmallRyeStorkRecorder;
 import io.quarkus.stork.SmallRyeStorkRegistrationRecorder;
 import io.quarkus.stork.StorkConfigProvider;
+import io.quarkus.stork.StorkConfiguration;
 import io.quarkus.stork.StorkRegistrarConfigRecorder;
 import io.quarkus.stork.deployment.builditem.StorkInitializedBuildItem;
 import io.quarkus.stork.deployment.builditem.StorkRegistrationConfigReadyBuildItem;
-import io.quarkus.vertx.deployment.VertxBuildItem;
 import io.smallrye.config.Config;
+import io.smallrye.stork.Stork;
 import io.smallrye.stork.spi.LoadBalancerProvider;
 import io.smallrye.stork.spi.ServiceDiscoveryProvider;
 import io.smallrye.stork.spi.ServiceRegistrarProvider;
 import io.smallrye.stork.spi.internal.LoadBalancerLoader;
 import io.smallrye.stork.spi.internal.ServiceDiscoveryLoader;
 import io.smallrye.stork.spi.internal.ServiceRegistrarLoader;
+import io.vertx.core.Vertx;
 
 public class SmallRyeStorkProcessor {
 
@@ -113,19 +116,9 @@ public class SmallRyeStorkProcessor {
         }
     }
 
-    @BuildStep
-    @Record(ExecutionTime.RUNTIME_INIT)
-    @Consume(AlwaysBuildItem.class)
-    @Consume(SyntheticBeansRuntimeInitBuildItem.class)
-    @Consume(StorkRegistrationConfigReadyBuildItem.class)
-    @Produce(StorkInitializedBuildItem.class)
-    void initializeStork(SmallRyeStorkRecorder storkRecorder, ShutdownContextBuildItem shutdown, VertxBuildItem vertx) {
-        storkRecorder.initialize(shutdown, vertx.getVertx());
-    }
-
     /**
-     * Build step to configure automatic service registration
-     * when using SmallRye Stork in a Quarkus application.
+     * Initializes Stork and, if a supported Stork service registrar is present, configures the automatic service
+     * registration and registers the service instances.
      * <p>
      * If a supported Stork service registrar is present (e.g., Consul or Eureka), this method
      * detects the registrar type and initializes its configuration, optionally including
@@ -135,30 +128,56 @@ public class SmallRyeStorkProcessor {
      * reducing manual configuration.
      */
     @BuildStep
-    @Record(ExecutionTime.RUNTIME_INIT)
-    void configuresAutomaticRegistration(BuildProducer<StorkRegistrationConfigReadyBuildItem> registration,
-            StorkRegistrarConfigRecorder registrarConfigRecorder, Capabilities capabilities) {
-        if (isStorkRegistrarPresentAtRuntime()) {
-            String smallryeHealthCheckDefaultPath = getDefaultHealthCheckPath(capabilities, Config.get());
-            String registrarType = "";
-            if (QuarkusClassLoader.isClassPresentAtRuntime(CONSUL_SERVICE_REGISTRAR_PROVIDER)) {
-                registrarType = CONSUL_SERVICE_REGISTRAR_TYPE;
-            } else if (QuarkusClassLoader.isClassPresentAtRuntime(EUREKA_SERVICE_REGISTRAR_PROVIDER)) {
-                registrarType = EUREKA_SERVICE_REGISTRAR_TYPE;
-            } else if (QuarkusClassLoader.isClassPresentAtRuntime(STATIC_SERVICE_REGISTRAR_PROVIDER)) {
-                registrarType = STATIC_SERVICE_REGISTRAR_TYPE;
-            }
-            registrarConfigRecorder.setupServiceRegistrarConfig(registrarType,
-                    smallryeHealthCheckDefaultPath);
-        }
-        registration.produce(new StorkRegistrationConfigReadyBuildItem());
-
+    @Consume(AlwaysBuildItem.class)
+    @Produce(StorkRegistrationConfigReadyBuildItem.class)
+    @Produce(StorkInitializedBuildItem.class)
+    ServiceStartBuildItem initializeStork(ServiceRegistrar serviceRegistrar, Capabilities capabilities) {
+        String registrarType = getRegistrarType();
+        boolean registrarPresent = registrarType != null;
+        String healthCheckPath = registrarPresent ? getDefaultHealthCheckPath(capabilities, Config.get()) : "";
+        serviceRegistrar
+                .forService("io.quarkus.stork.initialize")
+                .atPhase(Phase.DATA)
+                .require(StorkConfiguration.class)
+                .require(Vertx.class)
+                .require(ArcContainer.class)
+                // the ObservationCollector and the Stork providers can inject synthetic beans
+                // initialized during the RUNTIME_INIT
+                .afterBuildItem(SyntheticBeansRuntimeInitBuildItem.class)
+                // the ShutdownEvent observers can still use Stork, so stop it after them
+                .before("io.quarkus.arc.startup-event")
+                .onStart((ctx, config, vertx, arcContainer) -> {
+                    if (registrarPresent) {
+                        StorkRegistrarConfigRecorder.setupServiceRegistrarConfig(config, registrarType, healthCheckPath);
+                    }
+                    SmallRyeStorkRecorder.initialize(config, vertx, arcContainer);
+                    if (registrarPresent) {
+                        SmallRyeStorkRegistrationRecorder.registerServiceInstance(config);
+                    }
+                    ctx.onStop(() -> {
+                        if (registrarPresent) {
+                            SmallRyeStorkRegistrationRecorder.deregisterServiceInstance(config);
+                        }
+                        Stork.shutdown();
+                    });
+                });
+        return new ServiceStartBuildItem("smallrye-stork");
     }
 
-    private static boolean isStorkRegistrarPresentAtRuntime() {
-        return QuarkusClassLoader.isClassPresentAtRuntime(CONSUL_SERVICE_REGISTRAR_PROVIDER)
-                || QuarkusClassLoader.isClassPresentAtRuntime(EUREKA_SERVICE_REGISTRAR_PROVIDER)
-                || QuarkusClassLoader.isClassPresentAtRuntime(STATIC_SERVICE_REGISTRAR_PROVIDER);
+    /**
+     * Returns the type of the first supported Stork service registrar present at runtime.
+     *
+     * @return the registrar type, or {@code null} if no supported registrar is present
+     */
+    private static String getRegistrarType() {
+        if (QuarkusClassLoader.isClassPresentAtRuntime(CONSUL_SERVICE_REGISTRAR_PROVIDER)) {
+            return CONSUL_SERVICE_REGISTRAR_TYPE;
+        } else if (QuarkusClassLoader.isClassPresentAtRuntime(EUREKA_SERVICE_REGISTRAR_PROVIDER)) {
+            return EUREKA_SERVICE_REGISTRAR_TYPE;
+        } else if (QuarkusClassLoader.isClassPresentAtRuntime(STATIC_SERVICE_REGISTRAR_PROVIDER)) {
+            return STATIC_SERVICE_REGISTRAR_TYPE;
+        }
+        return null;
     }
 
     private static boolean isConsulPresentAtRuntime() {
@@ -175,16 +194,6 @@ public class SmallRyeStorkProcessor {
             LOGGER.debugf("Using Smallrye Health Check defaults: %s", smallryeHealthCheckDefaultPath);
         }
         return smallryeHealthCheckDefaultPath;
-    }
-
-    @BuildStep
-    @Record(ExecutionTime.RUNTIME_INIT)
-    void registerServiceInstance(StorkInitializedBuildItem storkInitializedBuildItem, ShutdownContextBuildItem shutdown,
-            SmallRyeStorkRegistrationRecorder registrationRecorder) {
-        if (isStorkRegistrarPresentAtRuntime()) {
-            registrationRecorder.registerServiceInstance();
-            registrationRecorder.deregisterServiceInstance(shutdown);
-        }
     }
 
     private static final class AlwaysBuildItem extends EmptyBuildItem {

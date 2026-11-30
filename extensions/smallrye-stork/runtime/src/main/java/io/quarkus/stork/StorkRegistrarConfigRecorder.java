@@ -5,21 +5,15 @@ import java.util.List;
 
 import org.jboss.logging.Logger;
 
-import io.quarkus.runtime.RuntimeValue;
-import io.quarkus.runtime.annotations.Recorder;
 import io.smallrye.config.Config;
 import io.smallrye.stork.api.config.ServiceConfig;
 
-@Recorder
+/**
+ * Completes the Stork service registration configuration at application startup.
+ */
 public class StorkRegistrarConfigRecorder {
 
     private static final Logger LOGGER = Logger.getLogger(StorkRegistrarConfigRecorder.class.getName());
-
-    private final RuntimeValue<StorkConfiguration> runtimeConfig;
-
-    public StorkRegistrarConfigRecorder(final RuntimeValue<StorkConfiguration> runtimeConfig) {
-        this.runtimeConfig = runtimeConfig;
-    }
 
     /**
      * Builds or completes the registration config for the current Quarkus application based on the given registrar type
@@ -43,24 +37,26 @@ public class StorkRegistrarConfigRecorder {
      * This method is intended to be used during application startup to ensure that service registration with
      * Stork is correctly configured, particularly for automatic registration with built-in registrars.
      *
+     * @param runtimeConfig the Stork configuration to complete
      * @param serviceRegistrarType the type of the service registrar (e.g., "consul", "eureka"); must not be blank
      * @param healthCheckUrl optional health check URL to register with the service (can be {@code null})
      * @throws IllegalArgumentException if {@code serviceRegistrarType} is blank
      * @throws RuntimeException if multiple services are configured for registration and any is missing a registrar type
      */
-    public void setupServiceRegistrarConfig(String serviceRegistrarType, String healthCheckUrl) {
+    public static void setupServiceRegistrarConfig(StorkConfiguration runtimeConfig, String serviceRegistrarType,
+            String healthCheckUrl) {
         StorkConfigUtil.requireRegistrarTypeNotBlank(serviceRegistrarType);
         Config quarkusConfig = Config.get();
-        List<ServiceConfig> serviceConfigs = StorkConfigUtil.toStorkServiceConfig(runtimeConfig.getValue());
+        List<ServiceConfig> serviceConfigs = StorkConfigUtil.toStorkServiceConfig(runtimeConfig);
         List<ServiceConfig> registrationConfigs = serviceConfigs.stream()
                 .filter(serviceConfig -> serviceConfig.serviceRegistrar() != null).toList();
         String serviceName = quarkusConfig.getValue("quarkus.application.name", String.class);
         if (registrationConfigs.isEmpty()) {
-            runtimeConfig.getValue().serviceConfiguration().put(serviceName,
+            runtimeConfig.serviceConfiguration().put(serviceName,
                     StorkConfigUtil.buildRegistrarOnlyConfiguration(serviceRegistrarType, healthCheckUrl));
         } else if (registrationConfigs.size() == 1) {
             serviceName = registrationConfigs.get(0).serviceName();
-            runtimeConfig.getValue().serviceConfiguration().computeIfPresent(serviceName,
+            runtimeConfig.serviceConfiguration().computeIfPresent(serviceName,
                     (k, serviceConfiguration) -> StorkConfigUtil.addRegistrarTypeIfAbsent(serviceRegistrarType,
                             serviceConfiguration, healthCheckUrl));
         } else {

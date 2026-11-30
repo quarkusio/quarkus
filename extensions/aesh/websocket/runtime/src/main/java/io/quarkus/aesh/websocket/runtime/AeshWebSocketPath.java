@@ -3,7 +3,7 @@ package io.quarkus.aesh.websocket.runtime;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Holds the configured WebSocket terminal path, set at build time via the recorder.
+ * Holds the configured WebSocket terminal path, set during static init by a service.
  */
 public class AeshWebSocketPath {
 

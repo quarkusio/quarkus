@@ -35,14 +35,14 @@ public class TemplateResponseUniHandler implements ServerRestHandler {
         requestContext.setResult(createUni(requestContext, (TemplateInstance) result, engine));
     }
 
-    private Uni<byte[]> createUni(ResteasyReactiveRequestContext requestContext, TemplateInstance result, Engine engine) {
+    private Uni<?> createUni(ResteasyReactiveRequestContext requestContext, TemplateInstance result, Engine engine) {
         MediaType mediaType = setSelectedVariant(result, requestContext.getRequest(),
                 requestContext.getHttpHeaders().getAcceptableLanguages());
         if (mediaType != null) {
             // A null value would clear the response content type
             requestContext.setResponseContentType(mediaType);
         }
-        return toUni(result, engine);
+        return toUni(result, engine, hasWriterInterceptors(requestContext));
     }
 
 }

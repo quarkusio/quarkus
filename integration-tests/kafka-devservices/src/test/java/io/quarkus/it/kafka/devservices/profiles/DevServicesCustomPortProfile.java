@@ -11,7 +11,7 @@ public class DevServicesCustomPortProfile implements QuarkusTestProfile {
     @Override
     public Map<String, String> getConfigOverrides() {
         return Map.of(
-                "quarkus.kafka.devservices.provider", "kafka-native",
+                "quarkus.kafka.devservices.provider", "upstream-kafka-native",
                 "quarkus.kafka.devservices.port", PORT);
     }
 

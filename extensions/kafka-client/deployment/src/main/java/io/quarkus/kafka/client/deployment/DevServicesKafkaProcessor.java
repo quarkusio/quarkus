@@ -102,14 +102,18 @@ public class DevServicesKafkaProcessor {
             KafkaDevServicesBuildTimeConfig config, boolean useSharedNetwork,
             LaunchModeBuildItem launchMode) {
         return switch (config.provider()) {
-            case REDPANDA -> new RedpandaKafkaContainer(DockerImageName.parse(config.effectiveImageName())
-                    .asCompatibleSubstituteFor("redpandadata/redpanda"),
-                    config.port().orElse(0),
-                    composeProjectBuildItem.getDefaultNetworkId(),
-                    useSharedNetwork,
-                    config.redpanda())
-                    .withEnv(config.containerEnv())
-                    .withSharedServiceLabel(launchMode.getLaunchMode(), config.serviceName());
+            case REDPANDA -> {
+                log.warnf("`redpanda` provider is deprecated and will be removed in future versions. " +
+                        "Please switch to upstream-kafka-native provider or another supported provider.");
+                yield new RedpandaKafkaContainer(DockerImageName.parse(config.effectiveImageName())
+                        .asCompatibleSubstituteFor("redpandadata/redpanda"),
+                        config.port().orElse(0),
+                        composeProjectBuildItem.getDefaultNetworkId(),
+                        useSharedNetwork,
+                        config.redpanda())
+                        .withEnv(config.containerEnv())
+                        .withSharedServiceLabel(launchMode.getLaunchMode(), config.serviceName());
+            }
             case STRIMZI -> {
                 StrimziKafkaCluster cluster = new StrimziKafkaCluster.StrimziKafkaClusterBuilder()
                         .withImage(config.effectiveImageName())

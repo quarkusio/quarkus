@@ -22,7 +22,10 @@ public class MicrometerLatencyUtilsProcessor {
             return;
         }
         if (!QuarkusClassLoader.isClassPresentAtRuntime(LatencyUtilsStrippingClassVisitor.ABSTRACT_TIMER)) {
-            return;
+            // micrometer-core is a dependency of the extension so this should never happen:
+            // if it does, Micrometer has been refactored and the transformation needs to be revisited
+            throw new IllegalStateException("Unable to find " + LatencyUtilsStrippingClassVisitor.ABSTRACT_TIMER
+                    + ", " + MicrometerLatencyUtilsProcessor.class.getName() + " needs to be updated");
         }
 
         bytecodeTransformers.produce(new BytecodeTransformerBuildItem.Builder()

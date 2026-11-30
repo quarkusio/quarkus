@@ -29,7 +29,8 @@ import io.quarkus.gizmo.Gizmo;
  * The {@code Class.forName()} check is kept untouched so the behavior is exactly the one of Micrometer without LatencyUtils:
  * pause detection is disabled, and a warning is logged if a {@code ClockDriftPauseDetector} is configured.
  * <p>
- * Any other kind of reference to LatencyUtils makes the transformation fail so that we detect changes in Micrometer early.
+ * Any other kind of reference to LatencyUtils, or the absence of any reference to LatencyUtils, makes the transformation
+ * fail so that we detect changes in Micrometer early.
  */
 class LatencyUtilsStrippingClassVisitor extends ClassVisitor {
 
@@ -39,6 +40,7 @@ class LatencyUtilsStrippingClassVisitor extends ClassVisitor {
     private static final String LATENCY_UTILS_PACKAGE = "org/LatencyUtils/";
 
     private final String className;
+    private boolean transformed;
 
     LatencyUtilsStrippingClassVisitor(String className, ClassVisitor classVisitor) {
         super(Gizmo.ASM_API_VERSION, classVisitor);
@@ -77,6 +79,7 @@ class LatencyUtilsStrippingClassVisitor extends ClassVisitor {
                 super.visitTypeInsn(opcode, type);
                 return;
             }
+            transformed = true;
             switch (opcode) {
                 case Opcodes.CHECKCAST:
                     // the value is kept as is, it is an Object anyway
@@ -97,6 +100,7 @@ class LatencyUtilsStrippingClassVisitor extends ClassVisitor {
         @Override
         public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean isInterface) {
             if (isLatencyUtilsType(owner)) {
+                transformed = true;
                 popArguments(descriptor);
                 if (opcode != Opcodes.INVOKESTATIC) {
                     // the receiver, which is null for constructors as we replaced the NEW instruction
@@ -115,6 +119,7 @@ class LatencyUtilsStrippingClassVisitor extends ClassVisitor {
         public void visitInvokeDynamicInsn(String name, String descriptor, Handle bootstrapMethodHandle,
                 Object... bootstrapMethodArguments) {
             if (isLatencyUtilsReference(descriptor) || isLatencyUtilsReference(bootstrapMethodArguments)) {
+                transformed = true;
                 popArguments(descriptor);
                 pushDefaultValue(Type.getReturnType(descriptor));
                 return;
@@ -202,6 +207,17 @@ class LatencyUtilsStrippingClassVisitor extends ClassVisitor {
                     break;
             }
         }
+    }
+
+    @Override
+    public void visitEnd() {
+        if (!transformed) {
+            throw new IllegalStateException("No reference to LatencyUtils found in " + className.replace('/', '.')
+                    + ": Micrometer has probably stopped using LatencyUtils and "
+                    + LatencyUtilsStrippingClassVisitor.class.getName() + " and "
+                    + MicrometerLatencyUtilsProcessor.class.getName() + " can be removed.");
+        }
+        super.visitEnd();
     }
 
     private IllegalStateException unsupported(String member, String reference) {

@@ -22,7 +22,10 @@ import tools.jackson.databind.ObjectMapper;
 
 public final class AmazonLambdaCommonProcessor {
 
-    static final String OBJECT_MAPPER_SERVICE = "io.quarkus.amazon-lambda.object-mapper";
+    /**
+     * The name of the static-init service that creates the Lambda {@code ObjectMapper}.
+     */
+    public static final String OBJECT_MAPPER_SERVICE = "io.quarkus.amazon-lambda.object-mapper";
 
     @BuildStep
     public SnapStartDefaultValueBuildItem enableSnapStartByDefault() {

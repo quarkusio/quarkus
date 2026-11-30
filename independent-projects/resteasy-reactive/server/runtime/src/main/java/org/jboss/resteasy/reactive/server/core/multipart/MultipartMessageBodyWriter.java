@@ -33,6 +33,7 @@ import org.jboss.resteasy.reactive.server.NoopCloseAndFlushOutputStream;
 import org.jboss.resteasy.reactive.server.core.CurrentRequestManager;
 import org.jboss.resteasy.reactive.server.core.ResteasyReactiveRequestContext;
 import org.jboss.resteasy.reactive.server.core.ServerSerialisers;
+import org.jboss.resteasy.reactive.server.mapping.RuntimeResource;
 import org.jboss.resteasy.reactive.server.multipart.MultipartFormDataOutput;
 import org.jboss.resteasy.reactive.server.multipart.PartItem;
 import org.jboss.resteasy.reactive.server.spi.ResteasyReactiveResourceInfo;
@@ -54,7 +55,7 @@ public class MultipartMessageBodyWriter implements ServerMessageBodyWriter<Objec
             return true;
         }
         if (isMultipartFormData(mediaType)) {
-            return annotationsContainMultipartProduces(annotations);
+            return currentMethodProducesMultipart();
         }
         return false;
     }
@@ -87,23 +88,16 @@ public class MultipartMessageBodyWriter implements ServerMessageBodyWriter<Objec
         if (target == null) {
             return false;
         }
-        return annotationsContainMultipartProduces(target.getAnnotations());
+        return target.isProducesMultipartFormData();
     }
 
-    private static boolean annotationsContainMultipartProduces(Annotation[] annotations) {
-        if (annotations == null) {
+    private static boolean currentMethodProducesMultipart() {
+        ResteasyReactiveRequestContext requestContext = CurrentRequestManager.get();
+        if (requestContext == null) {
             return false;
         }
-        for (Annotation annotation : annotations) {
-            if (annotation instanceof jakarta.ws.rs.Produces produces) {
-                for (String value : produces.value()) {
-                    if (MediaType.MULTIPART_FORM_DATA.equals(value)) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        RuntimeResource target = requestContext.getTarget();
+        return target != null && methodProducesMultipart(target.getLazyMethod());
     }
 
     @Override

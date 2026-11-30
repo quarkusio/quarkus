@@ -1,6 +1,5 @@
 package io.quarkus.infinispan.client.deployment;
 
-import static io.quarkus.deployment.annotations.ExecutionTime.RUNTIME_INIT;
 import static io.quarkus.infinispan.client.runtime.InfinispanClientProducer.PROTOBUF_FILE_PREFIX;
 import static io.quarkus.infinispan.client.runtime.InfinispanClientUtil.DEFAULT_INFINISPAN_CLIENT_NAME;
 
@@ -11,7 +10,6 @@ import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,7 +21,7 @@ import java.util.Optional;
 import java.util.Properties;
 import java.util.Scanner;
 import java.util.Set;
-import java.util.function.Supplier;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -52,21 +50,27 @@ import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.AnnotationValue;
 import org.jboss.jandex.ClassInfo;
+import org.jboss.jandex.ClassType;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.Type;
 
+import io.quarkus.arc.ArcContainer;
+import io.quarkus.arc.BeanCreator;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
-import io.quarkus.arc.deployment.BeanContainerBuildItem;
 import io.quarkus.arc.deployment.BeanContainerListenerBuildItem;
 import io.quarkus.arc.deployment.BeanDiscoveryFinishedBuildItem;
 import io.quarkus.arc.deployment.BeanRegistrationPhaseBuildItem;
 import io.quarkus.arc.deployment.InjectionPointTransformerBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
+import io.quarkus.arc.deployment.SyntheticBeansRuntimeInitBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
 import io.quarkus.arc.processor.Annotations;
 import io.quarkus.arc.processor.DotNames;
 import io.quarkus.arc.processor.InjectionPointsTransformer;
+import io.quarkus.arc.runtime.BeanContainer;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.ApplicationArchive;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
@@ -89,10 +93,12 @@ import io.quarkus.deployment.builditem.nativeimage.ServiceProviderBuildItem;
 import io.quarkus.deployment.pkg.steps.NativeOrNativeSourcesBuild;
 import io.quarkus.infinispan.client.InfinispanClientName;
 import io.quarkus.infinispan.client.Remote;
+import io.quarkus.infinispan.client.runtime.InfinispanClientBeanCreators;
 import io.quarkus.infinispan.client.runtime.InfinispanClientBuildTimeConfig;
 import io.quarkus.infinispan.client.runtime.InfinispanClientProducer;
 import io.quarkus.infinispan.client.runtime.InfinispanClientUtil;
 import io.quarkus.infinispan.client.runtime.InfinispanClientsBuildTimeConfig;
+import io.quarkus.infinispan.client.runtime.InfinispanClientsRuntimeConfig;
 import io.quarkus.infinispan.client.runtime.InfinispanRecorder;
 import io.quarkus.infinispan.client.runtime.InfinispanServiceBindingConverter;
 import io.quarkus.infinispan.client.runtime.cache.CacheInvalidateAllInterceptor;
@@ -519,10 +525,8 @@ class InfinispanClientProcessor {
         });
     }
 
-    @Record(RUNTIME_INIT)
     @BuildStep
-    void generateClientBeans(InfinispanRecorder recorder,
-            BeanRegistrationPhaseBuildItem registrationPhase,
+    void generateClientBeans(BeanRegistrationPhaseBuildItem registrationPhase,
             BeanDiscoveryFinishedBuildItem finishedBuildItem,
             List<InfinispanClientNameBuildItem> infinispanClientNames,
             BeanDiscoveryFinishedBuildItem beans,
@@ -560,44 +564,30 @@ class InfinispanClientProcessor {
         for (String clientName : clientNames) {
             syntheticBeanBuildItemBuildProducer.produce(
                     configureAndCreateSyntheticBean(clientName, RemoteCacheManager.class,
-                            recorder.infinispanRemoteCacheManagerSupplier(clientName)));
+                            InfinispanClientBeanCreators.RemoteCacheManagerCreator.class));
             syntheticBeanBuildItemBuildProducer.produce(
                     configureAndCreateSyntheticBean(clientName, CounterManager.class,
-                            recorder.infinispanCounterManagerSupplier(clientName)));
+                            InfinispanClientBeanCreators.CounterManagerCreator.class));
         }
 
         // Produce RemoteCache beans
         for (RemoteCacheBean remoteCacheBean : remoteCacheBeans) {
-            syntheticBeanBuildItemBuildProducer.produce(
-                    configureAndCreateSyntheticBean(remoteCacheBean,
-                            recorder.infinispanRemoteCacheSupplier(remoteCacheBean.clientName,
-                                    remoteCacheBean.cacheName)));
+            syntheticBeanBuildItemBuildProducer.produce(configureAndCreateSyntheticBean(remoteCacheBean));
         }
-    }
-
-    @Record(RUNTIME_INIT)
-    @BuildStep
-    ServiceStartBuildItem eagerInitInfinispanCaches(InfinispanRecorder recorder,
-            @SuppressWarnings("unused") BeanContainerBuildItem beanContainer,
-            @SuppressWarnings("unused") List<InfinispanClientBuildItem> infinispanClients) {
-        // There could be some blocking code when getting a cache for the first time.
-        // Needs to be eager to avoid blocking the vert.x loop.
-        // Consuming InfinispanClientBuildItem ensures RemoteCacheManager is initialized first.
-        // Producing ServiceStartBuildItem ensures this completes before serving requests.
-        recorder.eagerInitAllCaches();
-        return new ServiceStartBuildItem("infinispan");
     }
 
     static <T> SyntheticBeanBuildItem configureAndCreateSyntheticBean(String name,
             Class<T> type,
-            Supplier<T> supplier) {
+            Class<? extends BeanCreator<T>> creator) {
 
         SyntheticBeanBuildItem.ExtendedBeanConfigurator configurator = SyntheticBeanBuildItem
                 .configure(type)
-                .supplier(supplier)
                 .scope(ApplicationScoped.class)
                 .unremovable()
-                .setRuntimeInit();
+                .setRuntimeInit()
+                .addInjectionPoint(ClassType.create(DotName.createSimple(InfinispanClientProducer.class)))
+                .creator(creator)
+                .param(InfinispanClientBeanCreators.CLIENT_NAME_PARAM, name);
 
         if (InfinispanClientUtil.isDefault(name)) {
             configurator.addQualifier(Default.class);
@@ -609,13 +599,16 @@ class InfinispanClientProcessor {
         return configurator.done();
     }
 
-    static <T> SyntheticBeanBuildItem configureAndCreateSyntheticBean(RemoteCacheBean remoteCacheBean, Supplier<T> supplier) {
+    static SyntheticBeanBuildItem configureAndCreateSyntheticBean(RemoteCacheBean remoteCacheBean) {
         SyntheticBeanBuildItem.ExtendedBeanConfigurator configurator = SyntheticBeanBuildItem.configure(RemoteCache.class)
                 .types(remoteCacheBean.type)
                 .scope(ApplicationScoped.class)
-                .supplier(supplier)
                 .unremovable()
-                .setRuntimeInit();
+                .setRuntimeInit()
+                .addInjectionPoint(ClassType.create(DotName.createSimple(InfinispanClientProducer.class)))
+                .creator(InfinispanClientBeanCreators.RemoteCacheCreator.class)
+                .param(InfinispanClientBeanCreators.CLIENT_NAME_PARAM, remoteCacheBean.clientName)
+                .param(InfinispanClientBeanCreators.CACHE_NAME_PARAM, remoteCacheBean.cacheName);
 
         configurator.addQualifier().annotation(INFINISPAN_REMOTE_ANNOTATION).addValue("value", remoteCacheBean.cacheName)
                 .done();
@@ -626,16 +619,43 @@ class InfinispanClientProcessor {
     }
 
     @BuildStep
-    @Record(value = RUNTIME_INIT)
-    List<InfinispanClientBuildItem> infinispanClients(InfinispanRecorder recorder,
+    @SuppressWarnings({ "deprecation", "removal" })
+    ServiceStartBuildItem infinispanClients(ServiceRegistrar serviceRegistrar,
             List<InfinispanClientNameBuildItem> infinispanClientNames,
-            // make sure all beans have been initialized
-            @SuppressWarnings("unused") BeanContainerBuildItem beanContainer) {
-        List<InfinispanClientBuildItem> result = new ArrayList<>(infinispanClientNames.size());
+            BuildProducer<InfinispanClientBuildItem> infinispanClients) {
+        Set<String> names = new TreeSet<>();
         for (InfinispanClientNameBuildItem ic : infinispanClientNames) {
-            String name = ic.getName();
-            result.add(new InfinispanClientBuildItem(recorder.initializeClient(name), name));
+            names.add(ic.getName());
         }
-        return result;
+        for (String name : names) {
+            serviceRegistrar.forService(RemoteCacheManager.class, name)
+                    .atPhase(Phase.DATA)
+                    // the client resolves Schema, FileDescriptorSource and BaseMarshaller beans,
+                    // which can be synthetic beans initialized during RUNTIME_INIT
+                    .afterBuildItem(SyntheticBeansRuntimeInitBuildItem.class)
+                    .after(InfinispanClientsRuntimeConfig.class)
+                    .require(BeanContainer.class)
+                    .onStart((ctx, beanContainer) -> InfinispanRecorder.initializeClient(beanContainer, name));
+            infinispanClients.produce(
+                    new InfinispanClientBuildItem(serviceRegistrar.serviceAsRuntimeValue(RemoteCacheManager.class, name),
+                            name));
+        }
+
+        // There could be some blocking code when getting a cache for the first time.
+        // Needs to be eager to avoid blocking the vert.x loop.
+        // Ordering after the RemoteCacheManager services ensures each RemoteCacheManager is initialized first.
+        // Ordering before the startup event ensures this completes before StartupEvent observers run.
+        // TODO: the HTTP socket is opened by VertxHttpProcessor#openSocket, still a recorder step that waits for
+        //      ServiceStartBuildItem; when it is a service, replace the ServiceStartBuildItem with a before() on it
+        var eagerInit = serviceRegistrar.forService("io.quarkus.infinispan-client.eager-init-caches")
+                .atPhase(Phase.DATA)
+                .before("io.quarkus.arc.startup-event")
+                .afterBuildItem(SyntheticBeansRuntimeInitBuildItem.class);
+        for (String name : names) {
+            eagerInit.after(RemoteCacheManager.class, name);
+        }
+        eagerInit.require(ArcContainer.class)
+                .onStart((ctx, container) -> InfinispanRecorder.eagerInitAllCaches(container));
+        return new ServiceStartBuildItem("infinispan");
     }
 }

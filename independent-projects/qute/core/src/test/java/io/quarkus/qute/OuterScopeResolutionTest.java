@@ -3,6 +3,7 @@ package io.quarkus.qute;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.lang.ref.WeakReference;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +11,8 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
+
+import io.quarkus.qute.EngineBuilder.EngineListener;
 
 public class OuterScopeResolutionTest {
 
@@ -319,6 +322,72 @@ public class OuterScopeResolutionTest {
         // appliesToBaseClass is checked once per distinct runtime base class (plus once for null in constructor)
         // Distinct classes: null, MapperMapWrapper, DataMap, OuterPojo -> 4 * 150 = 600 checks total across 100 renders
         assertThat(unrelatedBaseClassChecks.get()).isEqualTo(4 * 150);
+    }
+
+    private interface EngineRetainingResolver extends ValueResolver, EngineListener {
+    }
+
+    @Test
+    public void testClassValueDoesNotRetainEngineOnJvmClasses() throws InterruptedException {
+        WeakReference<Engine> engineRef = createAndExerciseEngineRetainingResolver();
+        for (int i = 0; i < 50 && !engineRef.refersTo(null); i++) {
+            System.gc();
+            Thread.sleep(20);
+        }
+        assertThat(engineRef.refersTo(null)).isTrue();
+    }
+
+    private static WeakReference<Engine> createAndExerciseEngineRetainingResolver() {
+        Engine engine = Engine.builder()
+                .addDefaults()
+                .addValueResolver(new EngineRetainingResolver() {
+                    @SuppressWarnings("unused")
+                    volatile Engine retainedEngine;
+
+                    @Override
+                    public void engineBuilt(Engine engine) {
+                        this.retainedEngine = engine;
+                    }
+
+                    @Override
+                    public boolean appliesTo(EvalContext context) {
+                        return "val".equals(context.getName()) && context.getBase() instanceof String;
+                    }
+
+                    @Override
+                    public CompletionStage<Object> resolve(EvalContext context) {
+                        return CompletedStage.of(context.getBase() + "-ok");
+                    }
+                })
+                .build();
+        Template template = engine.parse("{#let a=1}{val}{/let}");
+        assertThat(template.render("hello")).isEqualTo("hello-ok");
+        assertThat(template.render(Map.of("val", "map-ok"))).isEqualTo("map-ok");
+        return new WeakReference<>(engine);
+    }
+
+    @Test
+    public void testEmptyAndAllMatchingResolverIndices() {
+        Engine emptyEngine = Engine.builder()
+                .addDefaultSectionHelpers()
+                .strictRendering(false)
+                .build();
+        assertThat(emptyEngine.parse("{#let a=1}{missing}{/let}").render(new OuterPojo()))
+                .contains("NOT_FOUND");
+
+        Engine allMatchingEngine = Engine.builder()
+                .addDefaultSectionHelpers()
+                .addValueResolver(new ValueResolver() {
+                    @Override
+                    public CompletionStage<Object> resolve(EvalContext context) {
+                        return "outer".equals(context.getName()) && context.getBase() instanceof OuterPojo pojo
+                                ? CompletedStage.of(pojo.outer)
+                                : Results.notFound(context);
+                    }
+                })
+                .build();
+        assertThat(allMatchingEngine.parse("{#with 'x'}{outer}{/with}")
+                .render(new OuterPojo())).isEqualTo("from-pojo");
     }
 
 }

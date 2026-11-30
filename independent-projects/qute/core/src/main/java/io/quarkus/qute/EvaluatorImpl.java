@@ -1,6 +1,5 @@
 package io.quarkus.qute;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
@@ -19,10 +18,12 @@ import io.quarkus.qute.Results.NotFound;
 class EvaluatorImpl implements Evaluator {
 
     private static final Logger LOG = Logger.getLogger(EvaluatorImpl.class);
+    private static final int[] EMPTY_INDICES = new int[0];
 
     private final ValueResolver[] resolvers;
-    private final ValueResolver[] nullBaseResolvers;
-    private final ClassValue<ValueResolver[]> resolversByClass;
+    private final int[] allResolverIndices;
+    private final int[] nullBaseResolverIndices;
+    private final ClassValue<int[]> resolverIndicesByClass;
     private final Map<String, NamespaceResolver[]> namespaceResolvers;
     private final boolean strictRendering;
     private final ErrorInitializer initializer;
@@ -30,11 +31,15 @@ class EvaluatorImpl implements Evaluator {
     EvaluatorImpl(List<ValueResolver> valueResolvers, List<NamespaceResolver> namespaceResolvers, boolean strictRendering,
             ErrorInitializer errorInitializer) {
         this.resolvers = valueResolvers.toArray(ValueResolver[]::new);
-        this.nullBaseResolvers = filterResolversByBaseClass(null);
-        this.resolversByClass = new ClassValue<>() {
+        this.allResolverIndices = new int[this.resolvers.length];
+        for (int i = 0; i < this.allResolverIndices.length; i++) {
+            this.allResolverIndices[i] = i;
+        }
+        this.nullBaseResolverIndices = filterResolverIndicesByBaseClass(null);
+        this.resolverIndicesByClass = new ClassValue<>() {
             @Override
-            protected ValueResolver[] computeValue(Class<?> type) {
-                return filterResolversByBaseClass(type);
+            protected int[] computeValue(Class<?> type) {
+                return filterResolverIndicesByBaseClass(type);
             }
         };
         Map<String, NamespaceResolver[]> namespaceResolversMap = new HashMap<>();
@@ -133,18 +138,25 @@ class EvaluatorImpl implements Evaluator {
         });
     }
 
-    private ValueResolver[] filterResolversByBaseClass(Class<?> baseClass) {
-        List<ValueResolver> matching = new ArrayList<>();
-        for (ValueResolver resolver : resolvers) {
-            if (resolver.appliesToBaseClass(baseClass)) {
-                matching.add(resolver);
+    private int[] filterResolverIndicesByBaseClass(Class<?> baseClass) {
+        int[] matching = new int[resolvers.length];
+        int count = 0;
+        for (int i = 0; i < resolvers.length; i++) {
+            if (resolvers[i].appliesToBaseClass(baseClass)) {
+                matching[count++] = i;
             }
         }
-        return matching.size() == resolvers.length ? resolvers : matching.toArray(ValueResolver[]::new);
+        if (count == 0) {
+            return EMPTY_INDICES;
+        }
+        if (count == resolvers.length) {
+            return allResolverIndices;
+        }
+        return Arrays.copyOf(matching, count);
     }
 
-    private ValueResolver[] matchingResolvers(Object base) {
-        return base == null ? nullBaseResolvers : resolversByClass.get(base.getClass());
+    private int[] matchingResolverIndices(Object base) {
+        return base == null ? nullBaseResolverIndices : resolverIndicesByClass.get(base.getClass());
     }
 
     private CompletionStage<Object> resolveReference(boolean tryParent, Object ref, List<Part> parts,
@@ -162,7 +174,7 @@ class EvaluatorImpl implements Evaluator {
         }
     }
 
-    private CompletionStage<Object> resolve(EvalContextImpl evalContext, ValueResolver[] resolvers, int resolverIndex,
+    private CompletionStage<Object> resolve(EvalContextImpl evalContext, int[] resolverIndices, int index,
             boolean tryCachedResolver, final Expression expression, boolean isLastPart, int partIndex) {
 
         if (tryCachedResolver) {
@@ -179,15 +191,15 @@ class EvaluatorImpl implements Evaluator {
             }
         }
 
-        if (resolvers == null) {
-            // Filter resolvers applicable to the base class
-            resolvers = matchingResolvers(evalContext.getBase());
+        if (resolverIndices == null) {
+            // Filter resolver indices applicable to the base class
+            resolverIndices = matchingResolverIndices(evalContext.getBase());
         }
 
         ValueResolver applicableResolver = null;
-        int idx = resolverIndex;
-        while (idx < resolvers.length) {
-            ValueResolver next = resolvers[idx++];
+        int idx = index;
+        while (idx < resolverIndices.length) {
+            ValueResolver next = resolvers[resolverIndices[idx++]];
             if (next.appliesTo(evalContext)) {
                 applicableResolver = next;
                 break;
@@ -234,13 +246,13 @@ class EvaluatorImpl implements Evaluator {
             return CompletedStage.of(notFound);
         }
 
-        final ValueResolver[] currentResolvers = resolvers;
+        final int[] currentResolverIndices = resolverIndices;
         final int nextIndex = idx;
         final ValueResolver foundResolver = applicableResolver;
         return applicableResolver.resolve(evalContext).thenCompose(r -> {
             if (Results.isNotFound(r)) {
                 // Result not found - try the next resolver
-                return resolve(evalContext, currentResolvers, nextIndex, false, expression, isLastPart, partIndex);
+                return resolve(evalContext, currentResolverIndices, nextIndex, false, expression, isLastPart, partIndex);
             } else {
                 // Cache the first resolver where a result is found
                 evalContext.setCachedResolver(foundResolver.getCachedResolver(evalContext));

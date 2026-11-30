@@ -5,6 +5,8 @@ import static org.jboss.jandex.gizmo2.Jandex2Gizmo.classDescOf;
 import static org.jboss.jandex.gizmo2.Jandex2Gizmo.fieldDescOf;
 import static org.jboss.jandex.gizmo2.Jandex2Gizmo.methodDescOf;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -35,6 +37,7 @@ import org.jboss.jandex.AnnotationValue;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.FieldInfo;
+import org.jboss.jandex.Index;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.MethodInfo;
 import org.jboss.jandex.PrimitiveType;
@@ -259,6 +262,15 @@ public class ValueResolverGenerator extends AbstractGenerator {
                 }
             }
             DotName superName = target.superName();
+            if (target.isEnum() && !ignoreSuperclasses) {
+                // java.lang.Enum is usually not in the index
+                for (MethodInfo method : EnumMethods.METHODS) {
+                    // Methods declared on the enum take precedence, e.g. getName() for "name"
+                    if (filter.test(method) && !matchesProperty(methods, method.name())) {
+                        methods.add(new MethodKey(method));
+                    }
+                }
+            }
             if (ignoreSuperclasses || target.isEnum() || superName == null || superName.equals(DotNames.OBJECT)) {
                 target = null;
             } else {
@@ -298,6 +310,36 @@ public class ValueResolverGenerator extends AbstractGenerator {
         List<MethodKey> sortedMethods = methods.stream().sorted().toList();
 
         return new ScanResult(fields, sortedMethods);
+    }
+
+    private static boolean matchesProperty(Set<MethodKey> methods, String propertyName) {
+        for (MethodKey methodKey : methods) {
+            MethodInfo method = methodKey.method;
+            if (method.parametersCount() == 0
+                    && (method.name().equals(propertyName)
+                            || (isGetterName(method.name(), method.returnType())
+                                    && getPropertyName(method.name()).equals(propertyName)))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Methods declared on {@link java.lang.Enum} that should be accessible in templates.
+     */
+    private static final class EnumMethods {
+
+        static final List<MethodInfo> METHODS;
+
+        static {
+            try {
+                ClassInfo enumClass = Index.singleClass(Enum.class);
+                METHODS = List.of(enumClass.method("name"), enumClass.method("ordinal"));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
     }
 
     /**

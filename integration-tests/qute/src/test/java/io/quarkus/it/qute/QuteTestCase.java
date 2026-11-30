@@ -29,6 +29,7 @@ public class QuteTestCase {
         RestAssured.when().get("/beer").then().body(containsString("Beer Pilsner, completed: true, done: true"));
         RestAssured.when().get("/defaultmethod").then().body(containsString("Hello MK"));
         RestAssured.when().get("/messagebundle").then().statusCode(200).body(equalTo("degraded:3 failures"));
+        RestAssured.when().get("/enum").then().statusCode(200).body(equalTo("OFFLINE:1"));
         RestAssured
                 .given()
                 .contentType("application/json")

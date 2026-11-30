@@ -45,8 +45,8 @@ public class SimpleGeneratorTest {
     public static void init() throws IOException {
         ClassOutput classOutput = ClassOutput.fileWriter(new File("target/test-classes/").toPath());
         Index index = index(MyService.class, PublicMyService.class, BaseService.class, MyItem.class, String.class,
-                CompletionStage.class, List.class, MyEnum.class, StringBuilder.class, SomeBean.class, SomeInterface.class,
-                NamespaceExtensionMethods.class);
+                CompletionStage.class, List.class, MyEnum.class, PlainEnum.class, StringBuilder.class, SomeBean.class,
+                SomeInterface.class, NamespaceExtensionMethods.class);
         ClassInfo myServiceClazz = index.getClassByName(DotName.createSimple(MyService.class.getName()));
         ValueResolverGenerator generator = ValueResolverGenerator.builder().setIndex(index).setClassOutput(classOutput)
                 .addClass(myServiceClazz)
@@ -55,6 +55,7 @@ public class SimpleGeneratorTest {
                 .addClass(index.getClassByName(String.class))
                 .addClass(index.getClassByName(List.class))
                 .addClass(index.getClassByName(MyEnum.class))
+                .addClass(index.getClassByName(PlainEnum.class))
                 .addClass(index.getClassByName(StringBuilder.class), stringBuilderTemplateData())
                 .addClass(index.getClassByName(SomeBean.class))
                 .build();
@@ -173,6 +174,10 @@ public class SimpleGeneratorTest {
         // Namespace resolvers
         assertEquals("OK", engine.parse("{#if enum is MyEnum:BAR}OK{/if}").data("enum", MyEnum.BAR).render());
         assertEquals("one", engine.parse("{MyEnum:valueOf('ONE').name}").render());
+        // java.lang.Enum#ordinal(); MyEnum#getName() takes precedence over java.lang.Enum#name()
+        assertEquals("1:bar", engine.parse("{enum.ordinal}:{enum.name}").data("enum", MyEnum.BAR).render());
+        // java.lang.Enum#name() and java.lang.Enum#ordinal()
+        assertEquals("OFFLINE:1", engine.parse("{enum.name}:{enum.ordinal}").data("enum", PlainEnum.OFFLINE).render());
         assertEquals("10", engine.parse("{io_quarkus_qute_generator_MyService:getDummy(5)}").render());
         assertEquals("foo", engine.parse("{builder.append('foo')}").data("builder", new StringBuilder()).render());
 

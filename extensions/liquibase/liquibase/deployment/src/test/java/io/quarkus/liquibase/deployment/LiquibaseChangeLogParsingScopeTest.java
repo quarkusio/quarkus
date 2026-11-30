@@ -75,7 +75,7 @@ class LiquibaseChangeLogParsingScopeTest {
             ChangeLogParserFactory factory = ChangeLogParserFactory.getInstance();
             factory.register(parser);
             try {
-                new LiquibaseProcessor().liquibaseNativeLogicalPathMappings(buildConfig,
+                new LiquibaseProcessor().nativeImageChangeLogResources(buildConfig,
                         List.of(new JdbcDataSourceBuildItem("<default>", "h2", Optional.empty(), false, true, false,
                                 true)),
                         mappings::add, mappingResources::add);
@@ -89,6 +89,7 @@ class LiquibaseChangeLogParsingScopeTest {
         assertThat(mappings).singleElement().satisfies(mapping -> assertThat(
                 new String(mapping.getData(), StandardCharsets.UTF_8))
                 .contains("db/changelog/db.changelog-1.0.0.xml=included-with-logical.xml"));
-        assertThat(mappingResources).hasSize(1);
+        // one item for the resources referenced by the change log, one for the mapping resource
+        assertThat(mappingResources).hasSize(2);
     }
 }

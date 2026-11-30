@@ -1336,6 +1336,76 @@ public class QuteProcessor {
         return pattern.toString();
     }
 
+    /**
+     * Merges the synthetic template data of all build items registered for the same class.
+     * <p>
+     * A member must only be ignored if it's ignored by all build items. Since arbitrary ignore patterns cannot be easily
+     * merged, all ignore patterns are discarded if they are not equal, i.e. all members are considered. The remaining
+     * attributes must be equal; otherwise the build fails.
+     *
+     * @param clazz
+     * @param items
+     * @return the merged template data, or {@code null} if no build item declares the synthetic template data
+     */
+    static AnnotationInstance mergeTemplateData(ClassInfo clazz, List<ImplicitValueResolverBuildItem> items) {
+        if (items.size() == 1) {
+            return items.get(0).getTemplateData();
+        }
+        AnnotationInstance merged = null;
+        boolean unrestricted = false;
+        for (ImplicitValueResolverBuildItem item : items) {
+            AnnotationInstance templateData = item.getTemplateData();
+            if (templateData == null) {
+                // No synthetic template data - all members are considered
+                unrestricted = true;
+                continue;
+            }
+            if (getIgnorePatterns(templateData).isEmpty()) {
+                unrestricted = true;
+            }
+            if (merged == null) {
+                merged = templateData;
+            } else {
+                if (!getValuesExceptIgnore(merged).equals(getValuesExceptIgnore(templateData))) {
+                    throw new IllegalStateException(
+                            "Multiple implicit value resolvers with incompatible template data registered for " + clazz
+                                    + ": " + merged + " and " + templateData);
+                }
+                if (!getIgnorePatterns(merged).equals(getIgnorePatterns(templateData))) {
+                    unrestricted = true;
+                }
+            }
+        }
+        if (merged == null || !unrestricted) {
+            return merged;
+        }
+        // Discard the ignore patterns
+        List<AnnotationValue> values = new ArrayList<>();
+        for (AnnotationValue value : merged.values()) {
+            if (value.name().equals(ValueResolverGenerator.IGNORE)) {
+                values.add(AnnotationValue.createArrayValue(ValueResolverGenerator.IGNORE, new AnnotationValue[] {}));
+            } else {
+                values.add(value);
+            }
+        }
+        return AnnotationInstance.create(merged.name(), merged.target(), values);
+    }
+
+    private static Set<String> getIgnorePatterns(AnnotationInstance templateData) {
+        AnnotationValue ignore = templateData.value(ValueResolverGenerator.IGNORE);
+        return ignore == null ? Set.of() : new HashSet<>(Arrays.asList(ignore.asStringArray()));
+    }
+
+    private static Map<String, AnnotationValue> getValuesExceptIgnore(AnnotationInstance templateData) {
+        Map<String, AnnotationValue> values = new HashMap<>();
+        for (AnnotationValue value : templateData.values()) {
+            if (!value.name().equals(ValueResolverGenerator.IGNORE)) {
+                values.put(value.name(), value);
+            }
+        }
+        return values;
+    }
+
     @SuppressForbidden(reason = "Type#toString() is what we want to use here")
     static MatchResult validateNestedExpressions(QuteConfig config, TemplateAnalysis templateAnalysis, ClassInfo rootClazz,
             Map<String, MatchResult> results,
@@ -2163,8 +2233,14 @@ public class QuteProcessor {
             processTemplateData(data, controlled, uncontrolled, builder);
         }
 
+        // Multiple build items may be produced for the same class, e.g. by QuteProcessor and MessageBundleProcessor
+        Map<DotName, List<ImplicitValueResolverBuildItem>> implicitClassToItems = new LinkedHashMap<>();
         for (ImplicitValueResolverBuildItem implicit : implicitClasses) {
-            DotName implicitClassName = implicit.getClazz().name();
+            implicitClassToItems.computeIfAbsent(implicit.getClazz().name(), k -> new ArrayList<>()).add(implicit);
+        }
+        for (List<ImplicitValueResolverBuildItem> items : implicitClassToItems.values()) {
+            ClassInfo implicitClass = items.get(0).getClazz();
+            DotName implicitClassName = implicitClass.name();
             if (controlled.contains(implicitClassName)) {
                 LOGGER.debugf("Implicit value resolver for %s ignored: class is annotated with @TemplateData",
                         implicitClassName);
@@ -2176,7 +2252,7 @@ public class QuteProcessor {
                         uncontrolled.get(implicitClassName).target());
                 continue;
             }
-            builder.addClass(implicit.getClazz(), implicit.getTemplateData());
+            builder.addClass(implicitClass, mergeTemplateData(implicitClass, items));
         }
 
         ValueResolverGenerator generator = builder.build();

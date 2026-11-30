@@ -23,11 +23,6 @@ public class CaffeineProcessor {
 
     private static final String CACHE_LOADER_CLASS_NAME = "com.github.benmanes.caffeine.cache.CacheLoader";
 
-    /**
-     * This specific implementation is always found, and doesn't need reflective registrations.
-     */
-    private static final String CACHE_LOADER_TO_EXCLUDE = "com.github.benmanes.caffeine.cache.BoundedLocalCache$BoundedLocalAsyncLoadingCache$AsyncLoader";
-
     private static final DotName CACHE_LOADER_NAME = DotName.createSimple(CACHE_LOADER_CLASS_NAME);
 
     @BuildStep
@@ -35,9 +30,6 @@ public class CaffeineProcessor {
         final Collection<ClassInfo> implementors = combinedIndex.getIndex().getAllKnownImplementors(CACHE_LOADER_NAME);
         List<String> effectiveImplementorNames = new ArrayList<>(implementors.size());
         for (ClassInfo info : implementors) {
-            if (CACHE_LOADER_TO_EXCLUDE.equals(info.name().toString())) {
-                continue;
-            }
             effectiveImplementorNames.add(info.name().toString());
         }
         if (!effectiveImplementorNames.isEmpty()) {

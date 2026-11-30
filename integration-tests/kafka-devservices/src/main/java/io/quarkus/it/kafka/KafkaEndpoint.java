@@ -24,10 +24,4 @@ public class KafkaEndpoint {
     public Integer port() throws ExecutionException, InterruptedException {
         return admin.port();
     }
-
-    @GET
-    @Path("/image")
-    public String image() throws ExecutionException, InterruptedException {
-        return admin.image();
-    }
 }

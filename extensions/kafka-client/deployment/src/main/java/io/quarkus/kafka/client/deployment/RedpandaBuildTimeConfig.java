@@ -9,7 +9,11 @@ import io.smallrye.config.WithDefault;
  * Notice that Redpanda is not a "genuine" Kafka, it's a 100% compatible implementation of the protocol.
  *
  * Find more info about Redpanda on <a href="https://redpanda.com/">https://redpanda.com/</a>.
+ *
+ * @deprecated the Redpanda provider is deprecated for removal.
+ *             Use the {@code upstream-kafka-native} or {@code upstream-kafka} provider instead.
  */
+@Deprecated(since = "4.1", forRemoval = true)
 public interface RedpandaBuildTimeConfig {
 
     /**

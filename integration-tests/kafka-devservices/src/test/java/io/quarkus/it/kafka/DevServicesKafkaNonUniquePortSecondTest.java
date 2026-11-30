@@ -24,7 +24,8 @@ public class DevServicesKafkaNonUniquePortSecondTest {
 
     @Test
     public void shouldBeCorrectImage() {
-        RestAssured.when().get("/kafka/image").then().body(Matchers.is("redpanda"));
+        String image = KafkaContainerImages.imageOnPort(5050);
+        Assertions.assertTrue(image.contains("apache/kafka:"), image);
     }
 
 }

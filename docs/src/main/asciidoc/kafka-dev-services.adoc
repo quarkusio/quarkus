@@ -71,6 +71,9 @@ You can select any version from https://hub.docker.com/r/redpandadata/redpanda.
 quarkus.kafka.devservices.provider=redpanda
 ----
 
+WARNING: The `redpanda` provider is deprecated and will be removed in a future version.
+Use the `upstream-kafka-native` (default) or `upstream-kafka` provider instead.
+
 **Strimzi** provides container images and Operators for running Apache Kafka on Kubernetes.
 While Strimzi is optimized for Kubernetes, the images work perfectly in classic container environments.
 Strimzi container images run a Kafka broker on JVM, which is slower to start.
@@ -112,7 +115,9 @@ without trying to re-partition the existing topic to a different number of parti
 You can configure timeout for Kafka admin client calls used in topic creation using `quarkus.kafka.devservices.topic-partitions-timeout`, it defaults to 2 seconds.
 
 [[redpanda-transactions]]
-== Transactional and Idempotent producers support
+== Transactional and Idempotent producers support with Redpanda
+
+WARNING: This section only applies to the deprecated `redpanda` provider.
 
 By default, the Redpanda broker is configured to enable transactions and idempotence features.
 You can disable those using:

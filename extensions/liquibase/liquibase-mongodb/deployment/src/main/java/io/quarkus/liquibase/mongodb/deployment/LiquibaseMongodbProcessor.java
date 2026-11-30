@@ -60,6 +60,7 @@ import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.maven.dependency.Dependency;
 import io.quarkus.mongodb.runtime.MongoConfig;
 import io.quarkus.paths.PathFilter;
+import liquibase.Scope;
 import liquibase.change.DatabaseChangeProperty;
 import liquibase.changelog.ChangeLogParameters;
 import liquibase.changelog.DatabaseChangeLog;
@@ -67,6 +68,7 @@ import liquibase.parser.ChangeLogParser;
 import liquibase.parser.ChangeLogParserFactory;
 import liquibase.plugin.AbstractPluginFactory;
 import liquibase.resource.ClassLoaderResourceAccessor;
+import liquibase.resource.ResourceAccessor;
 
 class LiquibaseMongodbProcessor {
     private static final String LIQUIBASE_MONGODB_BEAN_NAME_PREFIX = "liquibase_mongodb_";
@@ -231,7 +233,8 @@ class LiquibaseMongodbProcessor {
                     continue;
                 }
                 ChangeLogParser parser = changeLogParserFactory.getParser(changeLog, classLoaderResourceAccessor);
-                DatabaseChangeLog root = parser.parse(changeLog, changeLogParameters, classLoaderResourceAccessor);
+                DatabaseChangeLog root = parseInChildScope(parser, changeLog, changeLogParameters,
+                        classLoaderResourceAccessor);
                 if (root != null) {
                     allAliases.addAll(LiquibaseChangeLogResourceDiscovery.scan(root).logicalPhysicalAliases());
                 }
@@ -346,6 +349,12 @@ class LiquibaseMongodbProcessor {
                 .withSharedFilesystem(true);
     }
 
+    private static DatabaseChangeLog parseInChildScope(ChangeLogParser parser, String changeLog,
+            ChangeLogParameters changeLogParameters, ResourceAccessor resourceAccessor) throws Exception {
+        // Liquibase keys MDC cleanup lists by scope id, so concurrent build steps need their own child scope.
+        return Scope.child(Map.of(), () -> parser.parse(changeLog, changeLogParameters, resourceAccessor));
+    }
+
     /**
      * Collect the configured changeLog file for the default and all named clients.
      * <p>
@@ -367,7 +376,7 @@ class LiquibaseMongodbProcessor {
                     continue;
                 }
                 ChangeLogParser parser = changeLogParserFactory.getParser(changeLog, classLoaderResourceAccessor);
-                DatabaseChangeLog changelog = parser.parse(changeLog, changeLogParameters,
+                DatabaseChangeLog changelog = parseInChildScope(parser, changeLog, changeLogParameters,
                         classLoaderResourceAccessor);
                 if (changelog != null) {
                     resources.addAll(LiquibaseChangeLogResourceDiscovery.scan(changelog).resourcePaths());

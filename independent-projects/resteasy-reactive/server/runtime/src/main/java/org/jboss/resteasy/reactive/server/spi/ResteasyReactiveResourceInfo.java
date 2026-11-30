@@ -27,6 +27,11 @@ public class ResteasyReactiveResourceInfo implements ResourceInfo {
      * This class name will only differ from {@link this#declaringClass} name when the {@link this#method} was inherited.
      */
     private final String actualDeclaringClassName;
+    /**
+     * Whether the method was determined at build time to produce {@code multipart/form-data}. This is recorded here
+     * so that it can be consulted at runtime without loading the {@link Method} reflectively.
+     */
+    private final boolean producesMultipartFormData;
     private volatile Method method;
     private volatile Annotation[] annotations;
     private volatile Type returnType;
@@ -34,12 +39,13 @@ public class ResteasyReactiveResourceInfo implements ResourceInfo {
 
     public ResteasyReactiveResourceInfo(String name, Class<?> declaringClass, Class[] parameterTypes,
             boolean isNonBlocking,
-            String actualDeclaringClassName) {
+            String actualDeclaringClassName, boolean producesMultipartFormData) {
         this.name = name;
         this.declaringClass = declaringClass;
         this.parameterTypes = parameterTypes;
         this.isNonBlocking = isNonBlocking;
         this.actualDeclaringClassName = actualDeclaringClassName;
+        this.producesMultipartFormData = producesMultipartFormData;
     }
 
     public String getName() {
@@ -95,6 +101,10 @@ public class ResteasyReactiveResourceInfo implements ResourceInfo {
     public Annotation[] getParameterAnnotations(int index) {
         // Should we cache this?
         return getMethod().getParameterAnnotations()[index];
+    }
+
+    public boolean isProducesMultipartFormData() {
+        return producesMultipartFormData;
     }
 
     public String getMethodId() {

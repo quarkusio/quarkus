@@ -30,7 +30,7 @@ public class EntityPartOutputTest {
                 @Override
                 public JavaArchive get() {
                     return ShrinkWrap.create(JavaArchive.class)
-                            .addClasses(Resource.class);
+                            .addClasses(Resource.class, ClassLevelProducesResource.class);
                 }
             });
 
@@ -73,6 +73,20 @@ public class EntityPartOutputTest {
         assertThat(body).contains("from response");
     }
 
+    @Test
+    public void responseWrappedEntityPartsWithClassLevelProduces() {
+        ExtractableResponse<?> response = given()
+                .accept("multipart/form-data")
+                .when()
+                .get("/entity-part-output-class-level/response")
+                .then()
+                .statusCode(200)
+                .extract();
+
+        assertThat(response.contentType()).startsWith("multipart/form-data");
+        assertThat(response.body().asString()).contains("message").contains("from response");
+    }
+
     @Path("/entity-part-output")
     public static class Resource {
 
@@ -94,6 +108,22 @@ public class EntityPartOutputTest {
         @GET
         @Path("response")
         @Produces(MediaType.MULTIPART_FORM_DATA)
+        public Response getResponse() throws IOException {
+            List<EntityPart> parts = List.of(
+                    EntityPart.withName("message")
+                            .content("from response")
+                            .mediaType(MediaType.TEXT_PLAIN_TYPE)
+                            .build());
+            return Response.ok(parts).build();
+        }
+    }
+
+    @Path("/entity-part-output-class-level")
+    @Produces(MediaType.MULTIPART_FORM_DATA)
+    public static class ClassLevelProducesResource {
+
+        @GET
+        @Path("response")
         public Response getResponse() throws IOException {
             List<EntityPart> parts = List.of(
                     EntityPart.withName("message")

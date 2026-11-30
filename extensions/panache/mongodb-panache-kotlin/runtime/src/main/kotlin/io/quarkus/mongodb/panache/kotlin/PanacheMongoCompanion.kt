@@ -317,6 +317,9 @@ interface PanacheMongoCompanionBase<Entity : PanacheMongoEntityBase, Id : Any> {
      * Find entities matching a query, with optional indexed parameters. This method is a shortcut
      * for `find(query, params).stream()`.
      *
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold
+     * any database resources and does not need to be closed.
+     *
      * @param query a query string
      * @param params optional sequence of indexed parameters
      * @return a Stream containing all results, without paging
@@ -331,6 +334,9 @@ interface PanacheMongoCompanionBase<Entity : PanacheMongoEntityBase, Id : Any> {
     /**
      * Find entities matching a query and the given sort options, with optional indexed parameters.
      * This method is a shortcut for `find(query, sort, params).stream()`.
+     *
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold
+     * any database resources and does not need to be closed.
      *
      * @param query a query string
      * @param sort the sort strategy to use
@@ -348,6 +354,9 @@ interface PanacheMongoCompanionBase<Entity : PanacheMongoEntityBase, Id : Any> {
      * Find entities matching a query, with named parameters. This method is a shortcut for
      * `find(query, params).stream()`.
      *
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold
+     * any database resources and does not need to be closed.
+     *
      * @param query a query string
      * @param params [Map] of named parameters
      * @return a Stream containing all results, without paging
@@ -362,6 +371,9 @@ interface PanacheMongoCompanionBase<Entity : PanacheMongoEntityBase, Id : Any> {
     /**
      * Find entities matching a query and the given sort options, with named parameters. This method
      * is a shortcut for `find(query, sort, params).stream()`.
+     *
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold
+     * any database resources and does not need to be closed.
      *
      * @param query a query string
      * @param sort the sort strategy to use
@@ -379,6 +391,9 @@ interface PanacheMongoCompanionBase<Entity : PanacheMongoEntityBase, Id : Any> {
      * Find entities matching a query, with named parameters. This method is a shortcut for
      * `find(query, params).stream()`.
      *
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold
+     * any database resources and does not need to be closed.
+     *
      * @param query a query string
      * @param params Parameters of named parameters
      * @return a Stream containing all results, without paging
@@ -393,6 +408,9 @@ interface PanacheMongoCompanionBase<Entity : PanacheMongoEntityBase, Id : Any> {
     /**
      * Find entities matching a query and the given sort options, with named parameters. This method
      * is a shortcut for `find(query, sort, params).stream()`.
+     *
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold
+     * any database resources and does not need to be closed.
      *
      * @param query a query string
      * @param sort the sort strategy to use
@@ -409,6 +427,9 @@ interface PanacheMongoCompanionBase<Entity : PanacheMongoEntityBase, Id : Any> {
     /**
      * Find entities using a BSON query. This method is a shortcut for `find(query).stream()`.
      *
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold
+     * any database resources and does not need to be closed.
+     *
      * @param query a query Document
      * @return a Stream containing all results, without paging
      * @see [stream]
@@ -421,6 +442,9 @@ interface PanacheMongoCompanionBase<Entity : PanacheMongoEntityBase, Id : Any> {
     /**
      * Find entities using a BSON query and a BSON sort. This method is a shortcut for `find(query,
      * sort).stream()`.
+     *
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold
+     * any database resources and does not need to be closed.
      *
      * @param query a query Document
      * @param sort the sort strategy to use
@@ -436,6 +460,9 @@ interface PanacheMongoCompanionBase<Entity : PanacheMongoEntityBase, Id : Any> {
     /**
      * Find all entities of this type. This method is a shortcut for `findAll().stream()`.
      *
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold
+     * any database resources and does not need to be closed.
+     *
      * @return a Stream containing all results, without paging
      * @see [streamAll]
      * @see [findAll]
@@ -447,6 +474,9 @@ interface PanacheMongoCompanionBase<Entity : PanacheMongoEntityBase, Id : Any> {
     /**
      * Find all entities of this type, in the given order. This method is a shortcut for
      * `findAll(sort).stream()`.
+     *
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold
+     * any database resources and does not need to be closed.
      *
      * @param sort the sort order to use
      * @return a Stream containing all results, without paging

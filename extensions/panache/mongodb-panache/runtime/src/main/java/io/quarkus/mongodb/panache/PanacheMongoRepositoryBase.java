@@ -442,6 +442,10 @@ public interface PanacheMongoRepositoryBase<Entity, Id> {
      * Find entities matching a query, with optional indexed parameters.
      * This method is a shortcut for <code>find(query, params).stream()</code>.
      *
+     * <p>
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold any
+     * database resources and does not need to be closed.
+     *
      * @param query a {@link io.quarkus.mongodb.panache query string}
      * @param params optional sequence of indexed parameters
      * @return a {@link Stream} containing all results, without paging
@@ -458,6 +462,10 @@ public interface PanacheMongoRepositoryBase<Entity, Id> {
     /**
      * Find entities matching a query and the given sort options, with optional indexed parameters.
      * This method is a shortcut for <code>find(query, sort, params).stream()</code>.
+     *
+     * <p>
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold any
+     * database resources and does not need to be closed.
      *
      * @param query a {@link io.quarkus.mongodb.panache query string}
      * @param sort the sort strategy to use
@@ -477,6 +485,10 @@ public interface PanacheMongoRepositoryBase<Entity, Id> {
      * Find entities matching a query, with named parameters.
      * This method is a shortcut for <code>find(query, params).stream()</code>.
      *
+     * <p>
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold any
+     * database resources and does not need to be closed.
+     *
      * @param query a {@link io.quarkus.mongodb.panache query string}
      * @param params {@link Map} of named parameters
      * @return a {@link Stream} containing all results, without paging
@@ -493,6 +505,10 @@ public interface PanacheMongoRepositoryBase<Entity, Id> {
     /**
      * Find entities matching a query and the given sort options, with named parameters.
      * This method is a shortcut for <code>find(query, sort, params).stream()</code>.
+     *
+     * <p>
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold any
+     * database resources and does not need to be closed.
      *
      * @param query a {@link io.quarkus.mongodb.panache query string}
      * @param sort the sort strategy to use
@@ -512,6 +528,10 @@ public interface PanacheMongoRepositoryBase<Entity, Id> {
      * Find entities matching a query, with named parameters.
      * This method is a shortcut for <code>find(query, params).stream()</code>.
      *
+     * <p>
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold any
+     * database resources and does not need to be closed.
+     *
      * @param query a {@link io.quarkus.mongodb.panache query string}
      * @param params {@link Parameters} of named parameters
      * @return a {@link Stream} containing all results, without paging
@@ -528,6 +548,10 @@ public interface PanacheMongoRepositoryBase<Entity, Id> {
     /**
      * Find entities matching a query and the given sort options, with named parameters.
      * This method is a shortcut for <code>find(query, sort, params).stream()</code>.
+     *
+     * <p>
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold any
+     * database resources and does not need to be closed.
      *
      * @param query a {@link io.quarkus.mongodb.panache query string}
      * @param sort the sort strategy to use
@@ -547,6 +571,10 @@ public interface PanacheMongoRepositoryBase<Entity, Id> {
      * Find entities using a BSON query.
      * This method is a shortcut for <code>find(query).stream()</code>.
      *
+     * <p>
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold any
+     * database resources and does not need to be closed.
+     *
      * @param query a {@link org.bson.conversions.Bson} query
      * @return a {@link Stream} containing all results, without paging
      * @see #find(Bson)
@@ -563,6 +591,10 @@ public interface PanacheMongoRepositoryBase<Entity, Id> {
     /**
      * Find entities using a BSON query and a BSON sort.
      * This method is a shortcut for <code>find(query, sort).stream()</code>.
+     *
+     * <p>
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold any
+     * database resources and does not need to be closed.
      *
      * @param query a {@link org.bson.conversions.Bson} query
      * @param sort the {@link org.bson.conversions.Bson} sort
@@ -582,6 +614,10 @@ public interface PanacheMongoRepositoryBase<Entity, Id> {
      * Find all entities of this type.
      * This method is a shortcut for <code>findAll().stream()</code>.
      *
+     * <p>
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold any
+     * database resources and does not need to be closed.
+     *
      * @return a {@link Stream} containing all results, without paging
      * @see #streamAll(Sort)
      * @see #findAll()
@@ -595,6 +631,10 @@ public interface PanacheMongoRepositoryBase<Entity, Id> {
     /**
      * Find all entities of this type, in the given order.
      * This method is a shortcut for <code>findAll(sort).stream()</code>.
+     *
+     * <p>
+     * The returned stream is backed by an in-memory list holding the results, so it does not hold any
+     * database resources and does not need to be closed.
      *
      * @return a {@link Stream} containing all results, without paging
      * @see #streamAll()

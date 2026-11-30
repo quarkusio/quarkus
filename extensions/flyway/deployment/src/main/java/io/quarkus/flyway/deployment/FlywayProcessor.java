@@ -1,7 +1,5 @@
 package io.quarkus.flyway.deployment;
 
-import static io.quarkus.deployment.annotations.ExecutionTime.STATIC_INIT;
-
 import java.io.IOException;
 import java.lang.reflect.Modifier;
 import java.nio.file.Files;
@@ -11,6 +9,7 @@ import java.util.AbstractCollection;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -41,17 +40,18 @@ import io.quarkus.agroal.spi.JdbcDataSourceBuildItem;
 import io.quarkus.agroal.spi.JdbcDataSourceSchemaReadyBuildItem;
 import io.quarkus.agroal.spi.JdbcInitialSQLGeneratorBuildItem;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
-import io.quarkus.arc.deployment.BeanContainerBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeansRuntimeInitBuildItem;
 import io.quarkus.arc.processor.DotNames;
+import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.builder.item.SimpleBuildItem;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.datasource.common.runtime.DataSourceUtil;
 import io.quarkus.datasource.deployment.spi.component.DataSourceRequestBuildItem;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.BuildSteps;
-import io.quarkus.deployment.annotations.Consume;
 import io.quarkus.deployment.annotations.ExecutionTime;
 import io.quarkus.deployment.annotations.Produce;
 import io.quarkus.deployment.annotations.Record;
@@ -64,7 +64,6 @@ import io.quarkus.deployment.builditem.ServiceStartBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveHierarchyBuildItem;
-import io.quarkus.deployment.recording.RecorderContext;
 import io.quarkus.flyway.FlywayDataSource;
 import io.quarkus.flyway.runtime.FlywayBuildTimeConfig;
 import io.quarkus.flyway.runtime.FlywayContainer;
@@ -72,6 +71,7 @@ import io.quarkus.flyway.runtime.FlywayContainerProducer;
 import io.quarkus.flyway.runtime.FlywayContainerUtil;
 import io.quarkus.flyway.runtime.FlywayDataSourceBuildTimeConfig;
 import io.quarkus.flyway.runtime.FlywayRecorder;
+import io.quarkus.flyway.runtime.FlywayRuntimeConfig;
 import io.quarkus.runtime.util.ClassPathUtils;
 import io.quarkus.runtime.util.ProgrammingParadigm;
 
@@ -85,6 +85,8 @@ class FlywayProcessor {
     private static final String FLYWAY_BEAN_NAME_PREFIX = "flyway_";
 
     private static final DotName JAVA_MIGRATION = DotName.createSimple(JavaMigration.class.getName());
+
+    private static final String APPLICATION_MIGRATIONS_SERVICE = "io.quarkus.flyway.application-migrations";
 
     private static final Logger LOGGER = Logger.getLogger(FlywayProcessor.class);
 
@@ -130,13 +132,11 @@ class FlywayProcessor {
         //  Find a way to collect injection points for a given DS that have no matching user-defined producer
     }
 
-    @Record(STATIC_INIT)
     @BuildStep
     MigrationStateBuildItem build(BuildProducer<NativeImageResourceBuildItem> resourceProducer,
             BuildProducer<ReflectiveClassBuildItem> reflectiveClassProducer,
             BuildProducer<HotDeploymentWatchedFileBuildItem> hotDeploymentProducer,
-            FlywayRecorder recorder,
-            RecorderContext context,
+            ServiceRegistrar serviceRegistrar,
             CombinedIndexBuildItem combinedIndexBuildItem,
             List<JdbcDataSourceBuildItem> jdbcDataSourceBuildItems,
             FlywayBuildTimeConfig flywayBuildTimeConfig) throws Exception {
@@ -166,7 +166,7 @@ class FlywayProcessor {
                 hotDeploymentProducer.produce(new HotDeploymentWatchedFileBuildItem(applicationMigrationPath));
             }
         }
-        recorder.setApplicationMigrationFiles(applicationMigrations);
+        List<String> migrationFiles = List.copyOf(applicationMigrations);
 
         Set<Class<? extends JavaMigration>> javaMigrationClasses = new LinkedHashSet<>();
         // TODO: this can be reverted once Jandex outputs stably ordered collections
@@ -174,30 +174,40 @@ class FlywayProcessor {
                 .stream()
                 .sorted(Comparator.comparing(ClassInfo::name))
                 .toList();
-        addJavaMigrations(allKnownImplementors, context,
-                reflectiveClassProducer, javaMigrationClasses);
-        recorder.setApplicationMigrationClasses(javaMigrationClasses);
+        addJavaMigrations(allKnownImplementors, reflectiveClassProducer, javaMigrationClasses);
+        List<Class<? extends JavaMigration>> migrationClasses = List.copyOf(javaMigrationClasses);
 
         final Map<String, Collection<Callback>> callbacks = FlywayCallbacksLocator.with(
                 dataSourceNames,
                 flywayBuildTimeConfig,
                 combinedIndexBuildItem,
                 reflectiveClassProducer).getCallbacks();
-        recorder.setApplicationCallbackClasses(callbacks);
+        Map<String, List<Class<? extends Callback>>> callbackClasses = new HashMap<>();
+        callbacks.forEach((dataSourceName, instances) -> callbackClasses.put(dataSourceName,
+                instances.stream().<Class<? extends Callback>> map(callback -> callback.getClass()).toList()));
+        Map<String, List<Class<? extends Callback>>> capturedCallbackClasses = Map.copyOf(callbackClasses);
+
+        serviceRegistrar.forService(APPLICATION_MIGRATIONS_SERVICE)
+                .atPhase(Phase.STATIC_INIT)
+                .onStart(ctx -> {
+                    FlywayRecorder.setApplicationMigrationFiles(migrationFiles);
+                    FlywayRecorder.setApplicationMigrationClasses(migrationClasses);
+                    FlywayRecorder.setApplicationCallbackClasses(capturedCallbackClasses);
+                });
 
         resourceProducer.produce(new NativeImageResourceBuildItem(applicationMigrations.toArray(new String[0])));
         return new MigrationStateBuildItem(migrationState);
     }
 
-    @SuppressWarnings("unchecked")
-    private void addJavaMigrations(List<ClassInfo> candidates, RecorderContext context,
+    private void addJavaMigrations(List<ClassInfo> candidates,
             BuildProducer<ReflectiveClassBuildItem> reflectiveClassProducer,
-            Set<Class<? extends JavaMigration>> javaMigrationClasses) {
+            Set<Class<? extends JavaMigration>> javaMigrationClasses) throws ClassNotFoundException {
         for (ClassInfo javaMigration : candidates) {
             if (Modifier.isAbstract(javaMigration.flags())) {
                 continue;
             }
-            javaMigrationClasses.add((Class<JavaMigration>) context.classProxy(javaMigration.name().toString()));
+            javaMigrationClasses.add(Class.forName(javaMigration.name().toString(), false,
+                    Thread.currentThread().getContextClassLoader()).asSubclass(JavaMigration.class));
             reflectiveClassProducer.produce(
                     ReflectiveClassBuildItem.builder(javaMigration.name().toString()).build());
         }
@@ -293,19 +303,25 @@ class FlywayProcessor {
     }
 
     @BuildStep
-    @Consume(BeanContainerBuildItem.class)
-    @Record(ExecutionTime.RUNTIME_INIT)
-    public ServiceStartBuildItem startActions(FlywayRecorder recorder,
+    public ServiceStartBuildItem startActions(ServiceRegistrar serviceRegistrar,
             BuildProducer<JdbcDataSourceSchemaReadyBuildItem> schemaReadyBuildItem,
             BuildProducer<InitTaskCompletedBuildItem> initializationCompleteBuildItem,
             List<JdbcDataSourceBuildItem> jdbcDataSourceBuildItems,
             MigrationStateBuildItem migrationsBuildItem) {
 
-        Collection<String> dataSourceNames = getDataSourceNames(jdbcDataSourceBuildItems);
-
-        for (String dataSourceName : dataSourceNames) {
-            recorder.doStartActions(dataSourceName);
-        }
+        List<String> dataSourceNames = List.copyOf(getDataSourceNames(jdbcDataSourceBuildItems));
+        serviceRegistrar.forService("io.quarkus.flyway.start")
+                .atPhase(Phase.INIT)
+                .after(APPLICATION_MIGRATIONS_SERVICE)
+                .require(FlywayRuntimeConfig.class)
+                .require(BeanContainer.class)
+                .afterBuildItem(JdbcDataSourceBuildItem.class)
+                .afterBuildItem(SyntheticBeansRuntimeInitBuildItem.class)
+                .onStart((ctx, config, beanContainer) -> {
+                    for (String dataSourceName : dataSourceNames) {
+                        FlywayRecorder.doStartActions(config, dataSourceName);
+                    }
+                });
 
         // once we are done running the migrations, we produce a build item indicating that the
         // schema is "ready"

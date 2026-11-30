@@ -1,6 +1,9 @@
 package io.quarkus.flyway.runtime;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -27,7 +30,6 @@ import io.quarkus.arc.ActiveResult;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.InjectableInstance;
 import io.quarkus.arc.SyntheticCreationalContext;
-import io.quarkus.runtime.RuntimeValue;
 import io.quarkus.runtime.annotations.Recorder;
 
 @Recorder
@@ -35,25 +37,46 @@ public class FlywayRecorder {
 
     private static final Logger log = Logger.getLogger(FlywayRecorder.class);
 
-    private final RuntimeValue<FlywayRuntimeConfig> config;
-
-    public FlywayRecorder(RuntimeValue<FlywayRuntimeConfig> config) {
-        this.config = config;
-    }
-
-    public void setApplicationMigrationFiles(Collection<String> migrationFiles) {
+    /**
+     * Sets the migration files found at build time.
+     *
+     * @param migrationFiles the paths of the migration files
+     */
+    public static void setApplicationMigrationFiles(Collection<String> migrationFiles) {
         log.debugv("Setting the following application migration files: {0}", migrationFiles);
         QuarkusPathLocationScanner.setApplicationMigrationFiles(migrationFiles);
     }
 
-    public void setApplicationMigrationClasses(Collection<Class<? extends JavaMigration>> migrationClasses) {
+    /**
+     * Sets the Java migration classes found at build time.
+     *
+     * @param migrationClasses the Java migration classes
+     */
+    public static void setApplicationMigrationClasses(Collection<Class<? extends JavaMigration>> migrationClasses) {
         log.debugv("Setting the following application migration classes: {0}", migrationClasses);
         QuarkusPathLocationScanner.setApplicationMigrationClasses(migrationClasses);
     }
 
-    public void setApplicationCallbackClasses(Map<String, Collection<Callback>> callbackClasses) {
-        log.debugv("Setting application callbacks: {0} total", callbackClasses.values().size());
-        QuarkusPathLocationScanner.setApplicationCallbackClasses(callbackClasses);
+    /**
+     * Creates the configured callbacks of each datasource and sets them.
+     *
+     * @param callbackClasses the callback classes, by datasource name
+     */
+    public static void setApplicationCallbackClasses(Map<String, List<Class<? extends Callback>>> callbackClasses) {
+        Map<String, Collection<Callback>> callbacks = new HashMap<>();
+        for (Map.Entry<String, List<Class<? extends Callback>>> entry : callbackClasses.entrySet()) {
+            List<Callback> instances = new ArrayList<>(entry.getValue().size());
+            for (Class<? extends Callback> callbackClass : entry.getValue()) {
+                try {
+                    instances.add(callbackClass.getConstructor().newInstance());
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("Unable to create the Flyway callback " + callbackClass.getName(), e);
+                }
+            }
+            callbacks.put(entry.getKey(), instances);
+        }
+        log.debugv("Setting application callbacks: {0} total", callbacks.values().size());
+        QuarkusPathLocationScanner.setApplicationCallbackClasses(callbacks);
     }
 
     public Supplier<ActiveResult> flywayCheckActiveSupplier(String dataSourceName) {
@@ -110,8 +133,14 @@ public class FlywayRecorder {
         };
     }
 
-    public void doStartActions(String dataSourceName) {
-        FlywayDataSourceRuntimeConfig flywayDataSourceRuntimeConfig = config.getValue()
+    /**
+     * Runs the configured start actions (clean, validate, baseline, repair, migrate) for a datasource.
+     *
+     * @param config the Flyway runtime configuration
+     * @param dataSourceName the datasource name
+     */
+    public static void doStartActions(FlywayRuntimeConfig config, String dataSourceName) {
+        FlywayDataSourceRuntimeConfig flywayDataSourceRuntimeConfig = config
                 .datasources().get(dataSourceName);
 
         if (flywayDataSourceRuntimeConfig.active().isPresent()

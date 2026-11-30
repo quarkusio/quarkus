@@ -79,8 +79,8 @@ public abstract class BaseDevServiceTest {
     }
 
     static boolean isKafkaContainer(Container container) {
-        // This could be redpanda or kafka-native or other variants
-        return container.getImage().contains("kafka") || container.getImage().contains("redpanda");
+        // This could be upstream kafka, upstream kafka-native, strimzi or other variants
+        return container.getImage().contains("kafka");
     }
 
     static String prettyPrintContainerList(List<Container> newContainers) {

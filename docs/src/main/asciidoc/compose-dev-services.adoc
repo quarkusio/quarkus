@@ -201,7 +201,7 @@ The following is the list of platform extensions with dev services support:
 | 1521
 
 | Kafka
-| kafka, strimzi, redpanda
+| kafka, strimzi, redpanda (deprecated)
 | 9092
 
 | Keycloak

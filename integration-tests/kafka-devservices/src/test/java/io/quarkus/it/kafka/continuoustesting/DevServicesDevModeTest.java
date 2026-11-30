@@ -36,7 +36,7 @@ public class DevServicesDevModeTest extends BaseDevServiceTest {
                     .addClass(KafkaAdminManager.class)
                     .addAsResource(new StringAsset(
                             "quarkus.test.continuous-testing=disabled\n" +
-                                    "quarkus.kafka.devservices.provider=kafka-native\n" +
+                                    "quarkus.kafka.devservices.provider=upstream-kafka-native\n" +
                                     "quarkus.kafka.devservices.topic-partitions.test=2\n"),
                             "application.properties"))
             .setTestArchiveProducer(() -> ShrinkWrap.create(JavaArchive.class).addClass(KafkaAdminTest.class));

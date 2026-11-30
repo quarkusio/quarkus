@@ -291,4 +291,70 @@ class JarTreeShakerReachabilityTest {
 
         assertThat(keptDependencyClasses(input)).containsExactlyInAnyOrder("lib.Annotated", "lib.Anno", "lib.Target");
     }
+
+    @Test
+    void providersOfJdkServiceInterfaceAreKept() {
+        JarTreeShakeInput input = TreeShakeInputFixture.builder()
+                .application(classReferencing("app.App"))
+                .dependency(LIB,
+                        classImplementing("lib.Driver", "java.sql.Driver"),
+                        classReferencing("lib.Other"))
+                .serviceProvider("java.sql.Driver", "lib.Driver")
+                .build();
+
+        assertThat(keptDependencyClasses(input)).containsExactly("lib.Driver");
+    }
+
+    @Test
+    void providersOfServiceInterfaceMissingFromClasspathAreRemoved() {
+        JarTreeShakeInput input = TreeShakeInputFixture.builder()
+                .application(classReferencing("app.App"))
+                .dependency(LIB,
+                        classImplementing("lib.Integration", "missing.Integration"),
+                        classReferencing("lib.Other"))
+                .serviceProvider("missing.Integration", "lib.Integration")
+                .build();
+
+        assertThat(keptDependencyClasses(input)).isEmpty();
+    }
+
+    @Test
+    void providersOfReachableDependencyServiceInterfaceAreKept() {
+        JarTreeShakeInput input = TreeShakeInputFixture.builder()
+                .application(classReferencing("app.App", "lib.Service"))
+                .dependency(LIB,
+                        classReferencing("lib.Service"),
+                        classImplementing("lib.ServiceImpl", "lib.Service"),
+                        classReferencing("lib.Other"))
+                .serviceProvider("lib.Service", "lib.ServiceImpl")
+                .build();
+
+        assertThat(keptDependencyClasses(input)).containsExactlyInAnyOrder("lib.Service", "lib.ServiceImpl");
+    }
+
+    @Test
+    void providersOfUnreachableDependencyServiceInterfaceAreRemoved() {
+        JarTreeShakeInput input = TreeShakeInputFixture.builder()
+                .application(classReferencing("app.App"))
+                .dependency(LIB,
+                        classReferencing("lib.Service"),
+                        classImplementing("lib.ServiceImpl", "lib.Service"))
+                .serviceProvider("lib.Service", "lib.ServiceImpl")
+                .build();
+
+        assertThat(keptDependencyClasses(input)).isEmpty();
+    }
+
+    @Test
+    void providersOfReachableApplicationServiceInterfaceAreKept() {
+        JarTreeShakeInput input = TreeShakeInputFixture.builder()
+                .application(classReferencing("app.App", "app.Service"), classReferencing("app.Service"))
+                .dependency(LIB,
+                        classImplementing("lib.ServiceImpl", "app.Service"),
+                        classReferencing("lib.Other"))
+                .serviceProvider("app.Service", "lib.ServiceImpl")
+                .build();
+
+        assertThat(keptDependencyClasses(input)).containsExactly("lib.ServiceImpl");
+    }
 }

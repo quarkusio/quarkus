@@ -397,11 +397,15 @@ class JarTreeShakeInput implements AutoCloseable {
      * isn't analyzed and its ServiceLoader.load() calls can't be traced.
      * Non-JDK service providers are discovered through ServiceLoader.load() call
      * tracing in reachable dependency/app code.
+     * Providers of service interfaces that aren't on the classpath at all can never be loaded, so they aren't roots.
      */
-    private void addServiceProviderRoots() {
+    void addServiceProviderRoots() {
         for (Map.Entry<String, Set<String>> entry : serviceProviders.entrySet()) {
             String serviceInterface = entry.getKey();
-            if (!classToDep.containsKey(serviceInterface) && !generatedBytecode.containsKey(serviceInterface)) {
+            if (!classToDep.containsKey(serviceInterface)
+                    && !generatedBytecode.containsKey(serviceInterface)
+                    && !appBytecode.containsKey(serviceInterface)
+                    && isPlatformClass(serviceInterface)) {
                 roots.addAll(entry.getValue());
             }
         }

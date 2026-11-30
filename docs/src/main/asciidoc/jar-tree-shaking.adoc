@@ -140,6 +140,8 @@ Direct class references:: Superclasses, implemented interfaces, field types, met
 Annotations and generics:: Class references appearing in annotation values and generic type signatures.
 
 ServiceLoader / SPI:: `ServiceLoader.load()` calls where the service interface is a compile-time constant, and implementations listed in `META-INF/services` files.
+Implementations of a JDK service interface are always kept, since JDK code is not analyzed; those of other service interfaces are kept once the interface is reachable.
+Implementations of a service interface that is not on the class path are removed, since they can never be loaded.
 
 Dynamic class loading:: `Class.forName()`, `ClassLoader.loadClass()`, and `MethodHandles.Lookup.findClass()` calls where the class name is a string constant in the bytecode. For cases where class names are constructed at runtime (e.g., via `StringBuilder` or `invokedynamic` string concatenation), the tree-shaker traces the call chain up to the class whose constructor or static initializer triggers the loading, then executes it in a forked JVM with an isolated class loader to dynamically capture which classes are loaded. This handles libraries like BouncyCastle that build class names from package prefixes and algorithm name arrays.
 

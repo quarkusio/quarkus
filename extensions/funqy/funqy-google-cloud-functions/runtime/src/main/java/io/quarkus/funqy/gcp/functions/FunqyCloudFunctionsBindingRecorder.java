@@ -7,12 +7,10 @@ import io.quarkus.arc.ManagedContext;
 import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.funqy.runtime.FunctionConstructor;
 import io.quarkus.funqy.runtime.FunctionInvoker;
-import io.quarkus.funqy.runtime.FunctionRecorder;
+import io.quarkus.funqy.runtime.FunctionRegistry;
 import io.quarkus.funqy.runtime.FunqyConfig;
 import io.quarkus.funqy.runtime.FunqyServerResponse;
 import io.quarkus.funqy.runtime.RequestContextImpl;
-import io.quarkus.runtime.RuntimeValue;
-import io.quarkus.runtime.annotations.Recorder;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.ObjectReader;
@@ -22,25 +20,24 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Provides the runtime methods to bootstrap Quarkus Funqy
  */
-@Recorder
 public class FunqyCloudFunctionsBindingRecorder {
-    private static FunctionInvoker invoker;
-    private static BeanContainer beanContainer;
-    private static JsonMapper objectMapper;
-    private static ObjectReader reader;
-    private static ObjectWriter writer;
+    private static volatile FunctionInvoker invoker;
+    private static volatile BeanContainer beanContainer;
+    private static volatile JsonMapper objectMapper;
+    private static volatile ObjectReader reader;
+    private static volatile ObjectWriter writer;
 
-    private final RuntimeValue<FunqyConfig> config;
-
-    public FunqyCloudFunctionsBindingRecorder(final RuntimeValue<FunqyConfig> config) {
-        this.config = config;
-    }
-
-    public void init(BeanContainer bc) {
+    /**
+     * Create the JSON reader and writer of each function at static init.
+     *
+     * @param bc the bean container
+     * @param registry the Funqy function registry
+     */
+    public static void init(BeanContainer bc, FunctionRegistry registry) {
         beanContainer = bc;
         objectMapper = beanContainer.beanInstance(JsonMapper.class);
 
-        for (FunctionInvoker invoker : FunctionRecorder.registry.invokers()) {
+        for (FunctionInvoker invoker : registry.invokers()) {
             if (invoker.hasInput()) {
                 JavaType javaInputType = objectMapper.constructType(invoker.getInputType());
                 ObjectReader reader = objectMapper.readerFor(javaInputType);
@@ -56,21 +53,27 @@ public class FunqyCloudFunctionsBindingRecorder {
         FunctionConstructor.CONTAINER = bc;
     }
 
-    public void chooseInvoker() {
+    /**
+     * Choose the function to invoke at runtime init.
+     *
+     * @param config the Funqy runtime config
+     * @param registry the Funqy function registry
+     */
+    public static void chooseInvoker(FunqyConfig config, FunctionRegistry registry) {
         // this is done at Runtime so that we can change it with an environment variable.
-        if (config.getValue().export().isPresent()) {
-            invoker = FunctionRecorder.registry.matchInvoker(config.getValue().export().get());
+        if (config.export().isPresent()) {
+            invoker = registry.matchInvoker(config.export().get());
             if (invoker == null) {
                 throw new RuntimeException(
-                        "quarkus.funqy.export does not match a function: " + config.getValue().export().get());
+                        "quarkus.funqy.export does not match a function: " + config.export().get());
             }
-        } else if (FunctionRecorder.registry.invokers().size() == 0) {
+        } else if (registry.invokers().size() == 0) {
             throw new RuntimeException("There are no functions to process lambda");
 
-        } else if (FunctionRecorder.registry.invokers().size() > 1) {
+        } else if (registry.invokers().size() > 1) {
             throw new RuntimeException("Too many functions.  You need to set quarkus.funqy.export");
         } else {
-            invoker = FunctionRecorder.registry.invokers().iterator().next();
+            invoker = registry.invokers().iterator().next();
         }
         if (invoker.hasInput()) {
             reader = (ObjectReader) invoker.getBindingContext().get(ObjectReader.class.getName());

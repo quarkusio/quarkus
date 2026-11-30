@@ -24,6 +24,7 @@ import org.jboss.jandex.DotName;
 import org.jboss.jandex.MethodParameterInfo;
 import org.jboss.jandex.Type;
 
+import io.quarkus.arc.ArcContainer;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.BeanDiscoveryFinishedBuildItem;
 import io.quarkus.arc.deployment.InjectionPointTransformerBuildItem;
@@ -111,10 +112,12 @@ class SmallRyeContextPropagationProcessor {
                 .require(ScheduledExecutorService.class)
                 .onStart((ctx, executorService) -> SmallRyeContextPropagationRecorder.configureRuntime(executorService));
 
-        // the manager is released after the executor has stopped, as running tasks can re-create an implicit one
+        // The manager is released after the executor has stopped, as running tasks can re-create an implicit one,
+        // and after the ArC container has stopped, as bean destruction (e.g. the final OpenTelemetry flush)
+        // still needs the manager. Both start after this static init service, so they stop before it.
         serviceRegistrar.forService(MANAGER_RELEASE_SERVICE)
-                .atPhase(Phase.INFRASTRUCTURE)
-                .before(ScheduledExecutorService.class)
+                .atPhase(Phase.STATIC_INIT)
+                .before(ArcContainer.class)
                 .onStart(ctx -> ctx.onStop(SmallRyeContextPropagationRecorder::releaseContextManager));
 
         // the default ManagedExecutor stays a bean creator: it injects the ThreadContext bean and must stay lazy

@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.net.InetSocketAddress;
 
 import jakarta.inject.Inject;
-import jakarta.inject.Named;
 
 import org.jboss.shrinkwrap.api.asset.StringAsset;
 import org.junit.jupiter.api.Test;
@@ -13,6 +12,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.runtime.Address;
 import io.quarkus.test.QuarkusExtensionTest;
+import io.smallrye.common.annotation.Identifier;
 
 class VertxHttpManagementAddressTest {
     @RegisterExtension
@@ -24,11 +24,11 @@ class VertxHttpManagementAddressTest {
             .addBuildChainCustomizer(AddressServiceConsumer.buildStep());
 
     @Inject
-    @Named("vertx-http")
+    @Identifier("vertx-http")
     Address main;
 
     @Inject
-    @Named("vertx-management")
+    @Identifier("vertx-management")
     Address management;
 
     @Inject

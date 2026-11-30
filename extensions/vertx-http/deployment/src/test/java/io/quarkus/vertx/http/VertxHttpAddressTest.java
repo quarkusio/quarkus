@@ -7,7 +7,6 @@ import java.net.InetSocketAddress;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
-import jakarta.inject.Named;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -15,6 +14,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import io.quarkus.runtime.Address;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkus.test.QuarkusExtensionTest;
+import io.smallrye.common.annotation.Identifier;
 
 class VertxHttpAddressTest {
     @RegisterExtension
@@ -24,7 +24,7 @@ class VertxHttpAddressTest {
             .addBuildChainCustomizer(AddressServiceConsumer.buildStep());
 
     @Inject
-    @Named("vertx-http")
+    @Identifier("vertx-http")
     Address address;
 
     @Inject
@@ -65,7 +65,7 @@ class VertxHttpAddressTest {
     public static class StartupObserver {
         private volatile Address address;
 
-        void onStart(@Observes StartupEvent event, @Named("vertx-http") Address address) {
+        void onStart(@Observes StartupEvent event, @Identifier("vertx-http") Address address) {
             this.address = address;
         }
 

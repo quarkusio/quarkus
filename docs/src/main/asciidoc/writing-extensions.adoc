@@ -1745,14 +1745,14 @@ Prefer `request()` over `require()`, since an `Address` is only available when t
 
 A URL read from configuration may reference an `Address` as `quarkus://<name>/path`. Use
 `io.quarkus.runtime.AddressResolver.resolve(String)` to resolve it. Plain URLs are returned unchanged, so the same
-code path handles both. `AddressResolver` looks up the `Address` as a `@Named` CDI bean, so it can only be called
-after the target service is bound.
+code path handles both. `AddressResolver` looks up the `Address` as a CDI bean with the `@Identifier` qualifier,
+so it can only be called after the target service is bound.
 
 To publish the `Address` of your own service:
 
 * Register it after the sockets are bound, with the actual values (such as the resolved port) rather than the configured ones.
 * Name the service after your server, and mark it `.optional()` if the server may not be bound depending on configuration.
-* Expose it as a `@Named` synthetic bean, so that applications can inject it and `AddressResolver` can resolve it.
+* Expose it as a synthetic bean with the `@Identifier` qualifier, so that applications can inject it and `AddressResolver` can resolve it.
 
 [source%nowrap,java]
 ----
@@ -1768,7 +1768,7 @@ SyntheticBeanBuildItem.configure(Address.class)
    .setRuntimeInit()
    .unremovable()
    .scope(Singleton.class)
-   .addQualifier().annotation(DotNames.NAMED).addValue("value", "my-server").done()
+   .addQualifier().annotation(Identifier.class).addValue("value", "my-server").done()
    .serviceValue(Address.class, "my-server")
    .done();
 ----

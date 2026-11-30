@@ -570,6 +570,18 @@ public abstract class EndpointIndexer<T extends EndpointIndexer<T, PARAM, METHOD
         return (mod & 0x1000) != 0; //0x1000 == SYNTHETIC
     }
 
+    /**
+     * Whether the value of a parameter must be left encoded (not decoded).
+     *
+     * @param parameterAnnotations the annotations of the parameter
+     * @param methodInfo the resource method declaring the parameter
+     * @param resourceClass the resource class
+     */
+    protected boolean isEncoded(Map<DotName, AnnotationInstance> parameterAnnotations, MethodInfo methodInfo,
+            ClassInfo resourceClass) {
+        return parameterAnnotations.containsKey(ENCODED);
+    }
+
     private ResourceMethod createResourceMethod(ClassInfo currentClassInfo, ClassInfo actualEndpointInfo,
             BasicResourceClassInfo basicResourceClassInfo, Set<String> classNameBindings, DotName httpMethod,
             MethodInfo currentMethodInfo, String methodPath) {
@@ -602,7 +614,7 @@ public abstract class EndpointIndexer<T extends EndpointIndexer<T, PARAM, METHOD
             for (int i = 0; i < methodParameters.length; ++i) {
                 Map<DotName, AnnotationInstance> anns = parameterAnnotations[i];
                 PARAM parameterResult = null;
-                boolean encoded = anns.containsKey(ENCODED);
+                boolean encoded = isEncoded(anns, currentMethodInfo, actualEndpointInfo);
                 Type paramType = currentMethodInfo.parameterType(i);
 
                 if (skipParameter(anns) || skipNotRestParameters(skipNotRestParameters).apply(anns)) {

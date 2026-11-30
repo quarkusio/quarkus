@@ -17,6 +17,8 @@ public final class RenderedTemplate implements ChunkWriter, CharSequence {
     private final List<byte[]> chunks = new ArrayList<>();
     private int byteLength;
     private String string;
+    // bytes decoded into string: more may be written after toString()
+    private int stringByteLength;
 
     RenderedTemplate() {
     }
@@ -63,8 +65,9 @@ public final class RenderedTemplate implements ChunkWriter, CharSequence {
     @Override
     public String toString() {
         String s = string;
-        if (s == null) {
+        if (s == null || stringByteLength != byteLength) {
             s = string = new String(chunks.size() == 1 ? chunks.get(0) : toByteArray(), StandardCharsets.UTF_8);
+            stringByteLength = byteLength;
         }
         return s;
     }

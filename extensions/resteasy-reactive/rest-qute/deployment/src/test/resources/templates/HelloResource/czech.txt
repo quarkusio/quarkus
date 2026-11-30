@@ -1,1 +1,0 @@
-Čau, {name}! Toto je statický text.

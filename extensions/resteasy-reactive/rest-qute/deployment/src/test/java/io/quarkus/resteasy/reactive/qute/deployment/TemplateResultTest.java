@@ -24,7 +24,8 @@ public class TemplateResultTest {
                     .addClass(Templates.class)
                     .addAsResource("templates/toplevel.txt")
                     .addAsResource("templates/HelloResource/hello.txt")
-                    .addAsResource("templates/HelloResource/czech.txt")
+                    .addAsResource(new StringAsset("Čau, {name}! Toto je statický text.\n"),
+                            "templates/HelloResource/czech.txt")
                     .addAsResource("templates/HelloResource/typedTemplate.txt")
                     .addAsResource("templates/HelloResource/typedTemplate.html")
                     .addAsResource("templates/HelloResource/typedTemplatePrimitives.txt")

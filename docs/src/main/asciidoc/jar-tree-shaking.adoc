@@ -128,6 +128,10 @@ The algorithm runs in several stages:
 The analysis starts by collecting root classes — classes that must be preserved regardless of bytecode references.
 Roots include the application main class, all generated classes, classes registered for reflection or JNI access (by extensions or in `reflect-config.json` and `jni-config.json` files under `META-INF/native-image`), and service provider implementations.
 
+A `reflect-config.json` or `jni-config.json` file bundled in a dependency describes what the code of that dependency accesses dynamically, so the classes it lists are roots only if a class of that dependency is reachable from other roots.
+Being listed in its own configuration does not make the dependency reachable, so the configuration of an unused dependency does not keep any classes.
+The classes are unconditional roots if the dependency is excluded from tree shaking, or if it contains no classes (e.g. an artifact bundling configuration for other libraries).
+
 Building a native executable adds more roots, see <<native-builds>>.
 
 === BFS reachability
@@ -205,7 +209,7 @@ When tree-shaking is enabled for a native build, it applies to the JARs passed t
 
 In addition to the <<root-collection,roots of all builds>>, the tree-shaker keeps the following classes when building a native executable:
 
-* GraalVM Features: `--features` arguments in `native-image.properties` files and Features registered by extensions. `native-image` loads them.
+* GraalVM Features: `--features` arguments in `native-image.properties` files and Features registered by extensions. `native-image` loads them, so a Feature bundled in a dependency also makes the reflection and JNI configuration of that dependency apply.
 * Classes named in class initialization settings: `--initialize-at-run-time` and `--initialize-at-build-time` arguments in `native-image.properties` files, and runtime-initialized classes registered by extensions.
 These settings don't make `native-image` include a class, but the tree-shaker currently keeps the classes they name.
 * Security providers registered by extensions, which `native-image` fails to build without.

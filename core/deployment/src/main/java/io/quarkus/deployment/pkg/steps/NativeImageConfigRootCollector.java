@@ -16,6 +16,7 @@ import org.jboss.logging.Logger;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.pkg.builditem.JarTreeShakeRootBytecodeBuildItem;
 import io.quarkus.deployment.pkg.builditem.JarTreeShakeRootClassBuildItem;
+import io.quarkus.maven.dependency.ArtifactKey;
 import io.quarkus.paths.OpenPathTree;
 import io.quarkus.paths.PathTree;
 import io.smallrye.classfile.ClassFile;
@@ -25,9 +26,13 @@ import io.smallrye.classfile.ClassFile;
  * <p>
  * Classes referenced in {@code reflect-config.json} and {@code jni-config.json} are roots in all modes,
  * since they describe dynamic access performed by the library at runtime.
+ * Each root records the dependency the file belongs to as its declaring dependency: the file describes what
+ * the code of that dependency does, so the root applies only if a class of the dependency is reachable.
  * Classes referenced in {@code native-image.properties} ({@code --initialize-at-run-time},
  * {@code --initialize-at-build-time} and {@code --features}) are only meaningful to {@code native-image},
- * so these files are read only when building a native executable. The same applies to
+ * so these files are read only when building a native executable. Their roots have no declaring dependency:
+ * {@code native-image} fails if a listed feature class is missing, and runs the feature whether or not
+ * the dependency is otherwise used. The same applies to
  * {@code predefined-classes-config.json}, which lists classes defined at runtime from bytecode stored next to it:
  * their bytecode is reported as root bytecode, so the classes they reference are kept.
  */
@@ -54,11 +59,14 @@ final class NativeImageConfigRootCollector {
      * Collects roots from the native-image configuration files found in the given tree.
      *
      * @param tree content tree to scan
+     * @param dependency the dependency the tree belongs to, recorded as the declaring dependency of the roots
+     *        from {@code reflect-config.json} and {@code jni-config.json}
      * @param nativeTarget whether a native executable is being built
      * @param roots receives the root classes, possibly more than once
      * @param rootBytecode receives the bytecode of predefined classes
      */
-    static void collect(PathTree tree, boolean nativeTarget, BuildProducer<JarTreeShakeRootClassBuildItem> roots,
+    static void collect(PathTree tree, ArtifactKey dependency, boolean nativeTarget,
+            BuildProducer<JarTreeShakeRootClassBuildItem> roots,
             BuildProducer<JarTreeShakeRootBytecodeBuildItem> rootBytecode) {
         try (OpenPathTree openTree = tree.open()) {
             openTree.walkIfContains(META_INF_NATIVE_IMAGE, visit -> {
@@ -68,7 +76,7 @@ final class NativeImageConfigRootCollector {
                         parseNativeImageProperties(visit.getPath(), roots);
                     }
                 } else if (path.endsWith("reflect-config.json") || path.endsWith("jni-config.json")) {
-                    parseJsonClassConfig(visit.getPath(), roots);
+                    parseJsonClassConfig(visit.getPath(), dependency, roots);
                 } else if (nativeTarget && path.endsWith(PREDEFINED_CLASSES_CONFIG)) {
                     parsePredefinedClassesConfig(visit.getPath(), rootBytecode);
                 }
@@ -160,8 +168,13 @@ final class NativeImageConfigRootCollector {
      * Parses a {@code reflect-config.json} or {@code jni-config.json} file and
      * extracts the {@code name} of each entry of the top-level array.
      * Files whose top level is not an array are ignored.
+     *
+     * @param file the configuration file
+     * @param dependency the dependency bundling the file, recorded as the declaring dependency of the roots
+     * @param roots receives the root classes
      */
-    private static void parseJsonClassConfig(Path file, BuildProducer<JarTreeShakeRootClassBuildItem> roots) {
+    private static void parseJsonClassConfig(Path file, ArtifactKey dependency,
+            BuildProducer<JarTreeShakeRootClassBuildItem> roots) {
         try (InputStream is = Files.newInputStream(file);
                 JsonParser parser = Json.createParser(is)) {
             if (!parser.hasNext() || parser.next() != JsonParser.Event.START_ARRAY) {
@@ -179,7 +192,7 @@ final class NativeImageConfigRootCollector {
                             if (value == JsonParser.Event.VALUE_STRING) {
                                 String name = parser.getString();
                                 if (!name.isEmpty()) {
-                                    roots.produce(new JarTreeShakeRootClassBuildItem(name));
+                                    roots.produce(new JarTreeShakeRootClassBuildItem(name, dependency));
                                 }
                             } else if (value == JsonParser.Event.START_ARRAY || value == JsonParser.Event.START_OBJECT) {
                                 depth++;

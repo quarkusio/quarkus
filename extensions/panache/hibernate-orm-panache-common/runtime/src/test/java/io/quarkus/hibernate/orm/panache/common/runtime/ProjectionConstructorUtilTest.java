@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.hibernate.orm.panache.common.ProjectedConstructor;
+import io.quarkus.hibernate.orm.panache.common.ProjectedFieldName;
+import io.quarkus.panache.common.exception.PanacheQueryException;
 import io.quarkus.panache.hibernate.common.runtime.ProjectionConstructorUtil;
 
 public class ProjectionConstructorUtilTest {
@@ -94,5 +96,88 @@ public class ProjectionConstructorUtilTest {
                 .getProjectionConstructor(DoubleConstructorWithOneEmpty.class);
         Assertions.assertEquals(1, doubleConstructor.getParameterCount());
         Assertions.assertEquals("name", doubleConstructor.getParameters()[0].getName());
+    }
+
+    public static class TwoProjectedConstructors {
+        @ProjectedConstructor
+        public TwoProjectedConstructors(Long id) {
+        }
+
+        @ProjectedConstructor
+        public TwoProjectedConstructors(Long id, String name) {
+        }
+    }
+
+    public static class TwoConstructorsWithProjectedFieldName {
+        public TwoConstructorsWithProjectedFieldName(@ProjectedFieldName("owner.name") String ownerName) {
+        }
+
+        public TwoConstructorsWithProjectedFieldName(@ProjectedFieldName("owner.name") String ownerName, Long id) {
+        }
+    }
+
+    public static class ProjectedConstructorWinsOverProjectedFieldName {
+        public ProjectedConstructorWinsOverProjectedFieldName(@ProjectedFieldName("owner.name") String ownerName) {
+        }
+
+        @ProjectedConstructor
+        public ProjectedConstructorWinsOverProjectedFieldName(Long id, String name) {
+        }
+    }
+
+    public static class TwoConstructorsWithMinimalParameters {
+        public TwoConstructorsWithMinimalParameters(Long id) {
+        }
+
+        public TwoConstructorsWithMinimalParameters(String name) {
+        }
+
+        public TwoConstructorsWithMinimalParameters(Long id, String name) {
+        }
+    }
+
+    public static class AnnotationBreaksMinimalParametersTie {
+        public AnnotationBreaksMinimalParametersTie(Long id) {
+        }
+
+        @ProjectedConstructor
+        public AnnotationBreaksMinimalParametersTie(String name) {
+        }
+    }
+
+    @Test
+    public void testRejectsMultipleProjectedConstructors() {
+        PanacheQueryException e = Assertions.assertThrows(PanacheQueryException.class,
+                () -> ProjectionConstructorUtil.getProjectionConstructor(TwoProjectedConstructors.class));
+        Assertions.assertTrue(e.getMessage().contains("@ProjectedConstructor"), e.getMessage());
+        Assertions.assertTrue(e.getMessage().contains(TwoProjectedConstructors.class.getName()), e.getMessage());
+    }
+
+    @Test
+    public void testRejectsMultipleConstructorsWithProjectedFieldName() {
+        PanacheQueryException e = Assertions.assertThrows(PanacheQueryException.class,
+                () -> ProjectionConstructorUtil.getProjectionConstructor(TwoConstructorsWithProjectedFieldName.class));
+        Assertions.assertTrue(e.getMessage().contains("@ProjectedFieldName"), e.getMessage());
+    }
+
+    @Test
+    public void testProjectedConstructorWinsOverProjectedFieldName() {
+        Constructor<?> constructor = ProjectionConstructorUtil
+                .getProjectionConstructor(ProjectedConstructorWinsOverProjectedFieldName.class);
+        Assertions.assertEquals(2, constructor.getParameterCount());
+    }
+
+    @Test
+    public void testRejectsMultipleConstructorsWithMinimalParameters() {
+        PanacheQueryException e = Assertions.assertThrows(PanacheQueryException.class,
+                () -> ProjectionConstructorUtil.getProjectionConstructor(TwoConstructorsWithMinimalParameters.class));
+        Assertions.assertTrue(e.getMessage().contains("minimal number of parameters"), e.getMessage());
+    }
+
+    @Test
+    public void testAnnotationBreaksMinimalParametersTie() {
+        Constructor<?> constructor = ProjectionConstructorUtil
+                .getProjectionConstructor(AnnotationBreaksMinimalParametersTie.class);
+        Assertions.assertEquals(String.class, constructor.getParameterTypes()[0]);
     }
 }

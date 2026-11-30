@@ -3,6 +3,7 @@ package org.jboss.resteasy.reactive.server.processor;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_FORM_URLENCODED;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 import static org.jboss.resteasy.reactive.common.processor.ResteasyReactiveDotNames.DATE_FORMAT;
+import static org.jboss.resteasy.reactive.common.processor.ResteasyReactiveDotNames.ENCODED;
 import static org.jboss.resteasy.reactive.common.processor.ResteasyReactiveDotNames.INSTANT;
 import static org.jboss.resteasy.reactive.common.processor.ResteasyReactiveDotNames.JAX_RS_ANNOTATIONS_FOR_FIELDS;
 import static org.jboss.resteasy.reactive.common.processor.ResteasyReactiveDotNames.JSONP_JSON_ARRAY;
@@ -471,6 +472,29 @@ public class ServerEndpointIndexer
         }
         currentInjectableBean.setInjectionRequired(!fieldExtractors.isEmpty() || superTypeIsInjectable);
         return currentInjectableBean;
+    }
+
+    /**
+     * Per the Jakarta REST {@code @Encoded} javadoc, the annotation on a resource method or on the resource class
+     * disables decoding for all the parameters of the method or class.
+     */
+    @Override
+    protected boolean isEncoded(Map<DotName, AnnotationInstance> parameterAnnotations, MethodInfo methodInfo,
+            ClassInfo resourceClass) {
+        return super.isEncoded(parameterAnnotations, methodInfo, resourceClass)
+                || hasEncodedOnMethod(methodInfo)
+                || getAnnotationStore().hasAnnotation(resourceClass, ENCODED);
+    }
+
+    // in Jandex compatible mode, the annotations of a method also include the ones of its parameters, so only keep the
+    // one declared on the method itself
+    private boolean hasEncodedOnMethod(MethodInfo methodInfo) {
+        for (AnnotationInstance annotation : getAnnotationStore().getAnnotations(methodInfo)) {
+            if (annotation.name().equals(ENCODED) && annotation.target().kind() == AnnotationTarget.Kind.METHOD) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

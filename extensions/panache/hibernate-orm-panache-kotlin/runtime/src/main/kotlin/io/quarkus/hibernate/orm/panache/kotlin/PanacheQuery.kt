@@ -217,6 +217,9 @@ interface PanacheQuery<Entity : Any> {
     /**
      * Returns the current page of results as a Stream.
      *
+     * The returned stream holds open database resources, so it must be closed after use, preferably
+     * with `use { }`, to release them promptly.
+     *
      * @return the current page of results as a Stream.
      * @see [PanacheQuery.list]
      * @see [PanacheQuery.page]

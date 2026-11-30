@@ -51,6 +51,10 @@ public interface BlockingDataQuery<Entity>
     /**
      * Returns the current page of results as a {@link Stream}.
      *
+     * <p>
+     * The returned stream holds open database resources, so it must be closed after use, preferably
+     * with a try-with-resources statement, to release them promptly.
+     *
      * @return the current page of results as a {@link Stream}.
      * @see #list()
      * @see #page(Page)

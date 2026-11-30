@@ -35,6 +35,9 @@ public interface BlockingRepositoryQueries<Entity, Id>
      * This method is a shortcut for <code>find(query, params).stream()</code>.
      * It requires a transaction to work.
      * Without a transaction, the underlying cursor can be closed before the end of the stream.
+     * <p>
+     * The returned stream holds open database resources, so it must be closed after use, preferably
+     * with a try-with-resources statement, to release them promptly.
      *
      * @param query a {@link io.quarkus.data.hibernate query string}
      * @param params optional sequence of indexed parameters
@@ -50,6 +53,9 @@ public interface BlockingRepositoryQueries<Entity, Id>
      * This method is a shortcut for <code>find(query, params).stream()</code>.
      * It requires a transaction to work.
      * Without a transaction, the underlying cursor can be closed before the end of the stream.
+     * <p>
+     * The returned stream holds open database resources, so it must be closed after use, preferably
+     * with a try-with-resources statement, to release them promptly.
      *
      * @param query a {@link io.quarkus.data.hibernate query string}
      * @param params {@link Map} of named parameters
@@ -65,6 +71,9 @@ public interface BlockingRepositoryQueries<Entity, Id>
      * This method is a shortcut for <code>findAll().stream()</code>.
      * It requires a transaction to work.
      * Without a transaction, the underlying cursor can be closed before the end of the stream.
+     * <p>
+     * The returned stream holds open database resources, so it must be closed after use, preferably
+     * with a try-with-resources statement, to release them promptly.
      *
      * @return a {@link Stream} containing all results, without paging
      * @see #findAll()

@@ -1,6 +1,9 @@
 package io.quarkus.aesh.websocket.deployment;
 
+import java.util.List;
+
 import jakarta.enterprise.inject.Vetoed;
+import jakarta.inject.Singleton;
 
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTransformation;
@@ -11,19 +14,19 @@ import org.jboss.logging.Logger;
 import io.quarkus.aesh.deployment.AeshRemoteTransportBuildItem;
 import io.quarkus.aesh.websocket.runtime.AeshWebSocketConfig;
 import io.quarkus.aesh.websocket.runtime.AeshWebSocketEndpoint;
-import io.quarkus.aesh.websocket.runtime.AeshWebSocketRecorder;
+import io.quarkus.aesh.websocket.runtime.AeshWebSocketPath;
 import io.quarkus.aesh.websocket.runtime.AeshWebSocketSecurityCheck;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.AnnotationsTransformerBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.Feature;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
-import io.quarkus.deployment.annotations.ExecutionTime;
 import io.quarkus.deployment.annotations.Produce;
-import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.deployment.pkg.builditem.ArtifactResultBuildItem;
@@ -112,18 +115,19 @@ class AeshWebSocketProcessor {
     }
 
     @BuildStep
-    @Record(ExecutionTime.STATIC_INIT)
-    void recordWebSocketPath(AeshWebSocketConfig config, AeshWebSocketRecorder recorder) {
+    void registerWebSocketPath(AeshWebSocketConfig config, ServiceRegistrar serviceRegistrar) {
         if (config.enabled()) {
-            recorder.setWebSocketPath(config.path());
+            String path = config.path();
+            serviceRegistrar.forService("io.quarkus.aesh-websocket.path")
+                    .atPhase(Phase.STATIC_INIT)
+                    .onStart(ctx -> AeshWebSocketPath.setPath(path));
         }
     }
 
     @BuildStep
-    @Record(ExecutionTime.STATIC_INIT)
     void addSecurityCheck(AeshWebSocketConfig config,
             Capabilities capabilities,
-            AeshWebSocketRecorder recorder,
+            ServiceRegistrar serviceRegistrar,
             BuildProducer<SyntheticBeanBuildItem> syntheticBeans) {
         if (!config.enabled()) {
             return;
@@ -139,13 +143,18 @@ class AeshWebSocketProcessor {
             return;
         }
 
+        List<String> rolesAllowed = hasRolesAllowed ? List.copyOf(config.rolesAllowed().get()) : null;
+        serviceRegistrar.forService(AeshWebSocketSecurityCheck.class)
+                .atPhase(Phase.STATIC_INIT)
+                .onStart(ctx -> new AeshWebSocketSecurityCheck(rolesAllowed));
+
         syntheticBeans.produce(SyntheticBeanBuildItem
                 .configure(AeshWebSocketSecurityCheck.class)
                 .types(HttpUpgradeCheck.class)
+                .scope(Singleton.class)
                 .defaultBean()
                 .unremovable()
-                .supplier(recorder.createSecurityCheck(
-                        hasRolesAllowed ? config.rolesAllowed().get() : null))
+                .serviceValue(AeshWebSocketSecurityCheck.class)
                 .done());
     }
 

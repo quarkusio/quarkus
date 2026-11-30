@@ -127,11 +127,12 @@ quarkus.security.users.embedded.roles.noadmin=user
 
 As with the first example, this file has usernames and passwords stored in plain text, which is not recommended.
 If plain text is set to false (or omitted) in the config, then passwords must be stored in the form `ALGORITHM ( username : realm : password )`, where the algorithm is the one set by `quarkus.security.users.embedded.algorithm`.
-That property defaults to SHA-512, so the hash for the first example above can be generated with the following command:
+The realm is the value of `quarkus.security.users.embedded.realm-name`, `Quarkus` by default.
+The algorithm defaults to SHA-512, so the hash for the first example above can be generated with the following command:
 
 [source,shell]
 ----
-echo -n scott:MyRealm:jb0ss | sha512sum | cut -d ' ' -f 1 <1>
+echo -n scott:Quarkus:jb0ss | sha512sum | cut -d ' ' -f 1 <1>
 ----
 <1> On macOS, `shasum -a 512` can be used in place of `sha512sum`.
 

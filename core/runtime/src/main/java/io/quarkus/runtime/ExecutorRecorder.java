@@ -26,6 +26,8 @@ public class ExecutorRecorder {
 
     private static volatile Executor current;
     private static volatile EnhancedQueueExecutor underlying;
+    private static volatile ThreadPoolConfig shutdownConfig;
+    private static volatile LaunchMode shutdownLaunchMode;
 
     private ExecutorRecorder() {
     }
@@ -50,6 +52,8 @@ public class ExecutorRecorder {
             eqe.prestartAllCoreThreads();
         }
         underlying = eqe;
+        shutdownConfig = threadPoolConfig;
+        shutdownLaunchMode = launchMode;
         ScheduledExecutorService managed = eqe;
         // In prod and test mode, wrap so that application code cannot shut down the executor prematurely
         // (see https://github.com/quarkusio/quarkus/issues/16833#issuecomment-1917042589
@@ -59,6 +63,17 @@ public class ExecutorRecorder {
         }
         current = managed;
         return managed;
+    }
+
+    /**
+     * Shut down the executor synchronously, using the configuration and launch mode that
+     * {@link #setupRunTime} was called with.
+     * <p>
+     * Like {@link #shutdownExecutor(ThreadPoolConfig, LaunchMode)}, this does nothing if the
+     * executor was never created: that check is on the executor itself, so it stays in one place.
+     */
+    public static void shutdownExecutor() {
+        shutdownExecutor(shutdownConfig, shutdownLaunchMode);
     }
 
     /**

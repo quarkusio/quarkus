@@ -35,9 +35,21 @@ public class ThreadPoolSetup {
                             launchMode,
                             threadFactoryOpt.orElse(null),
                             contextHandlerOpt.orElse(null));
-                    ctx.onStop(() -> ExecutorRecorder.shutdownExecutor(config, launchMode));
                     return executor;
                 });
+        // The pool must outlive CDI bean destruction: bean destroyers and @PreDestroy callbacks may
+        // submit blocking work to it, and application work still running on it must not be interrupted
+        // while the resources it uses (data sources, clients, ...) are still open — an interrupted
+        // @Transactional method would otherwise commit instead of rolling back. Because the ArC
+        // container is a static-init service, the shutdown has to be one too: the runtime-init graph is
+        // stopped in full before the static-init graph. before("io.quarkus.core.last-shutdown-tasks")
+        // places this stop handler after that service, which the ArC container service is in turn
+        // ordered after, so the pool is the very last thing to go.
+        reg
+                .forService("io.quarkus.core.thread-pool-shutdown")
+                .atPhase(Phase.STATIC_INIT)
+                .before("io.quarkus.core.last-shutdown-tasks")
+                .onStart(ctx -> ctx.onStop(ExecutorRecorder::shutdownExecutor));
         return new ExecutorBuildItem(reg.getRecorderProxy(ScheduledExecutorService.class));
     }
 

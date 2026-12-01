@@ -10,8 +10,7 @@ public final class HibernateReactiveLogFilter {
 
     @BuildStep
     void setupLogFilters(BuildProducer<LogCleanupFilterBuildItem> filters) {
-        filters.produce(new LogCleanupFilterBuildItem(
-                "org.hibernate.engine.jdbc.connections.internal.ConnectionProviderInitiator", "HHH000181"));
+        filters.produce(new LogCleanupFilterBuildItem("org.hibernate.reactive.info", "HR000001"));
     }
 
 }

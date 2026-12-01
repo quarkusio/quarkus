@@ -8,9 +8,9 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import jakarta.enterprise.inject.Instance;
-import jakarta.enterprise.inject.literal.NamedLiteral;
 import jakarta.enterprise.inject.spi.CDI;
 
+import io.smallrye.common.annotation.Identifier;
 import io.smallrye.common.constraint.Assert;
 import io.smallrye.common.net.Inet;
 
@@ -21,10 +21,10 @@ import io.smallrye.common.net.Inet;
  * port it is bound to, known only at application startup.
  * <p>
  * The authority of a reference is the name of the {@link Address}, such as {@code vertx-http}, {@code vertx-https} or
- * {@code vertx-management}, with which the service exposes it as a {@code @Named} CDI bean. The resolved URL takes its
- * scheme from {@link Address#protocol()}, and its host and port from {@link Address#inet()}. The user info, path, query
- * and fragment of the reference are kept as written, so a reference to the management interface specifies its root
- * path, as in {@code quarkus://vertx-management/q/health}.
+ * {@code vertx-management}, with which the service exposes it as a CDI bean with the {@code @Identifier} qualifier.
+ * The resolved URL takes its scheme from {@link Address#protocol()}, and its host and port from {@link Address#inet()}.
+ * The user info, path, query and fragment of the reference are kept as written, so a reference to the management
+ * interface specifies its root path, as in {@code quarkus://vertx-management/q/health}.
  * <p>
  * A value with any other scheme is returned as is, so a consumer handles a plain URL and a reference with the same
  * code path.
@@ -43,8 +43,8 @@ public final class AddressResolver {
     }
 
     /**
-     * Resolves the specified reference with the {@code @Named} {@link Address} beans of the running application. A
-     * plain URL is returned as is, and does not require a running application.
+     * Resolves the specified reference with the {@link Address} beans of the running application. A plain URL
+     * is returned as is, and does not require a running application.
      *
      * @param value the reference to resolve, such as {@code quarkus://vertx-http/hello}, or a plain URL
      * @return the URL to which the specified reference resolves
@@ -107,12 +107,12 @@ public final class AddressResolver {
     }
 
     /**
-     * Looks up the {@code @Named} {@link Address} bean with the specified name. The bean of a service that is not
-     * bound, such as {@code vertx-https} without TLS, has no value and fails on access, which counts as no
-     * {@link Address} being available.
+     * Looks up the {@link Address} bean with the specified name as the value of the {@code @Identifier} qualifier.
+     * The bean of a service that is not bound, such as {@code vertx-https} without TLS, has no value and fails
+     * on access, which counts as no {@link Address} being available.
      */
     private static Optional<Address> lookup(final String name) {
-        Instance<Address> instance = CDI.current().select(Address.class, NamedLiteral.of(name));
+        Instance<Address> instance = CDI.current().select(Address.class, Identifier.Literal.of(name));
         if (instance.isUnsatisfied()) {
             return Optional.empty();
         }

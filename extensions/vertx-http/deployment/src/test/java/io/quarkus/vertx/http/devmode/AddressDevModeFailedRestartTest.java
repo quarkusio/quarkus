@@ -7,7 +7,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
-import jakarta.inject.Named;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -16,6 +15,7 @@ import io.quarkus.runtime.Address;
 import io.quarkus.test.QuarkusDevModeTest;
 import io.quarkus.value.registry.ValueRegistry;
 import io.quarkus.vertx.http.HttpServer;
+import io.smallrye.common.annotation.Identifier;
 import io.vertx.ext.web.Router;
 
 public class AddressDevModeFailedRestartTest {
@@ -42,7 +42,7 @@ public class AddressDevModeFailedRestartTest {
     @ApplicationScoped
     public static class AddressEndpoint {
         @Inject
-        @Named(HttpServer.VERTX_HTTP)
+        @Identifier(HttpServer.VERTX_HTTP)
         Instance<Address> address;
 
         @Inject

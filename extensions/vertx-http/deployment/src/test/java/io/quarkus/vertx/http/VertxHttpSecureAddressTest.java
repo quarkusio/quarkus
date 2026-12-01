@@ -6,7 +6,6 @@ import java.io.File;
 import java.net.InetSocketAddress;
 
 import jakarta.inject.Inject;
-import jakarta.inject.Named;
 
 import org.jboss.shrinkwrap.api.asset.StringAsset;
 import org.junit.jupiter.api.Test;
@@ -17,6 +16,7 @@ import io.quarkus.test.QuarkusExtensionTest;
 import io.smallrye.certs.Format;
 import io.smallrye.certs.junit5.Certificate;
 import io.smallrye.certs.junit5.Certificates;
+import io.smallrye.common.annotation.Identifier;
 
 @Certificates(baseDir = "target/certs", certificates = @Certificate(name = "address-test", password = "secret", formats = {
         Format.PEM }))
@@ -33,11 +33,11 @@ class VertxHttpSecureAddressTest {
                     .addAsResource(new File("target/certs/address-test.crt"), "server-cert.crt"));
 
     @Inject
-    @Named("vertx-http")
+    @Identifier("vertx-http")
     Address http;
 
     @Inject
-    @Named("vertx-https")
+    @Identifier("vertx-https")
     Address https;
 
     @Inject

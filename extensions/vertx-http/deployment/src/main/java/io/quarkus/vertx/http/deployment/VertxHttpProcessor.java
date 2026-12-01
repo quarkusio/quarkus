@@ -30,7 +30,6 @@ import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeansRuntimeInitBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
 import io.quarkus.arc.processor.BuiltinScope;
-import io.quarkus.arc.processor.DotNames;
 import io.quarkus.bootstrap.classloading.ClassPathElement;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
 import io.quarkus.builder.BuildException;
@@ -98,6 +97,7 @@ import io.quarkus.vertx.http.runtime.filters.GracefulShutdownFilter;
 import io.quarkus.vertx.http.runtime.management.ManagementInterfaceBuildTimeConfig;
 import io.quarkus.vertx.http.runtime.security.HttpSecurityConfiguration;
 import io.quarkus.vertx.http.runtime.security.SecurityHandlerPriorities;
+import io.smallrye.common.annotation.Identifier;
 import io.smallrye.config.Config;
 import io.vertx.core.http.impl.http1.Http1ServerRequest;
 import io.vertx.core.impl.VertxImpl;
@@ -631,7 +631,7 @@ class VertxHttpProcessor {
      * Other services depend on them with {@code require(HttpServer.class)} or {@code request(Address.class, "vertx-http")}.
      * The addresses are optional services, since a port may not be available.
      * <p>
-     * Each address is also available as a CDI bean, and can be injected as {@code @Named("vertx-http") Address}.
+     * Each address is also available as a CDI bean, and can be injected as {@code @Identifier("vertx-http") Address}.
      */
     @BuildStep
     void httpServerAddresses(ServiceRegistrar serviceRegistrar) {
@@ -679,7 +679,7 @@ class VertxHttpProcessor {
                     .unremovable()
                     .serviceValue(Address.class, name)
                     .scope(Singleton.class)
-                    .addQualifier().annotation(DotNames.NAMED).addValue("value", name).done()
+                    .addQualifier().annotation(Identifier.class).addValue("value", name).done()
                     .done());
         }
     }

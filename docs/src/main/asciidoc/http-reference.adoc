@@ -599,14 +599,14 @@ You can inject an `Address` with its name as a qualifier:
 ----
 import java.net.InetSocketAddress;
 import jakarta.inject.Inject;
-import jakarta.inject.Named;
 import jakarta.inject.Singleton;
+import io.smallrye.common.annotation.Identifier;
 import io.quarkus.runtime.Address;
 
 @Singleton
 public class MyService  {
     @Inject
-    @Named("vertx-http") // <1>
+    @Identifier("vertx-http") // <1>
     Address address;
 
     public void connectToServer() {

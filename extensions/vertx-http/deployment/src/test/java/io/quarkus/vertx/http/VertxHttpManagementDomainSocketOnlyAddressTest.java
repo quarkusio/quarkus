@@ -8,7 +8,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import jakarta.inject.Inject;
-import jakarta.inject.Named;
 
 import org.jboss.shrinkwrap.api.asset.StringAsset;
 import org.junit.jupiter.api.AfterAll;
@@ -19,6 +18,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.runtime.Address;
 import io.quarkus.test.QuarkusExtensionTest;
+import io.smallrye.common.annotation.Identifier;
 
 @DisabledOnOs(OS.WINDOWS)
 class VertxHttpManagementDomainSocketOnlyAddressTest {
@@ -36,7 +36,7 @@ class VertxHttpManagementDomainSocketOnlyAddressTest {
             .overrideRuntimeConfigKey("quarkus.vertx.native-transport", "disabled");
 
     @Inject
-    @Named("vertx-management")
+    @Identifier("vertx-management")
     Address management;
 
     @Inject

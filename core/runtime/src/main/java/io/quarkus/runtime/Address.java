@@ -29,8 +29,8 @@ import io.smallrye.common.constraint.Assert;
  * <p>
  * An {@link Address} is available to a service as a dependency, with {@code require(Address.class, "<name>")} or
  * {@code request(Address.class, "<name>")} when the service may not be bound, and to CDI beans as an injection point,
- * with {@code @Named("<name>") Address}. A URL in configuration refers to it as {@code quarkus://<name>/path}, which
- * the {@link AddressResolver} resolves with the {@code @Named} bean.
+ * with {@code @Identifier("<name>") Address}. A URL in configuration refers to it as {@code quarkus://<name>/path}, which
+ * the {@link AddressResolver} resolves using the CDI bean.
  */
 public final class Address {
     private final String protocol;

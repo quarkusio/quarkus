@@ -30,12 +30,6 @@
         <dependency>
             <groupId>org.jboss.narayana.lra</groupId>
             <artifactId>lra-service-base</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>org.jboss.spec.javax.ws.rs</groupId>
-                    <artifactId>jboss-jaxrs-api_3.0_spec</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.jboss.narayana.lra</groupId>

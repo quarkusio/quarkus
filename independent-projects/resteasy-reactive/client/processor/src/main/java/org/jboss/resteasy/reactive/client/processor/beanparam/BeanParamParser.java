@@ -66,7 +66,7 @@ public class BeanParamParser {
             resultList.addAll(paramItemsForFieldsAndMethods(beanParamClass, QUERY_PARAM,
                     (annotationValue, fieldInfo) -> new QueryParamItem(fieldInfo.name(), annotationValue,
                             fieldInfo.hasDeclaredAnnotation(ENCODED),
-                            new FieldExtractor(null, fieldInfo.name(), fieldInfo.declaringClass().name().toString()),
+                            new FieldExtractor(fieldInfo),
                             fieldInfo.type()),
                     (annotationValue, getterMethod) -> new QueryParamItem(getterMethod.name(), annotationValue,
                             getterMethod.hasDeclaredAnnotation(ENCODED),
@@ -77,7 +77,7 @@ public class BeanParamParser {
                     (annotationValue, fieldInfo) -> new QueryParamItem(fieldInfo.name(),
                             annotationValue != null ? annotationValue : fieldInfo.name(),
                             fieldInfo.hasDeclaredAnnotation(ENCODED),
-                            new FieldExtractor(null, fieldInfo.name(), fieldInfo.declaringClass().name().toString()),
+                            new FieldExtractor(fieldInfo),
                             fieldInfo.type()),
                     (annotationValue, getterMethod) -> new QueryParamItem(getterMethod.name(),
                             annotationValue != null ? annotationValue : getterName(getterMethod),
@@ -88,7 +88,7 @@ public class BeanParamParser {
             resultList.addAll(paramItemsForFieldsAndMethods(beanParamClass, MATRIX_PARAM,
                     (annotationValue, fieldInfo) -> new MatrixParamItem(fieldInfo.name(), annotationValue,
                             fieldInfo.hasDeclaredAnnotation(ENCODED),
-                            new FieldExtractor(null, fieldInfo.name(), fieldInfo.declaringClass().name().toString()),
+                            new FieldExtractor(fieldInfo),
                             fieldInfo.type()),
                     (annotationValue, getterMethod) -> new MatrixParamItem(getterMethod.name(), annotationValue,
                             getterMethod.hasDeclaredAnnotation(ENCODED),
@@ -99,7 +99,7 @@ public class BeanParamParser {
                     (annotationValue, fieldInfo) -> new MatrixParamItem(fieldInfo.name(),
                             annotationValue != null ? annotationValue : fieldInfo.name(),
                             fieldInfo.hasDeclaredAnnotation(ENCODED),
-                            new FieldExtractor(null, fieldInfo.name(), fieldInfo.declaringClass().name().toString()),
+                            new FieldExtractor(fieldInfo),
                             fieldInfo.type()),
                     (annotationValue, getterMethod) -> new MatrixParamItem(getterMethod.name(),
                             annotationValue != null ? annotationValue : getterName(getterMethod),
@@ -115,7 +115,7 @@ public class BeanParamParser {
                             List<Item> subBeanParamItems = parseInternal(index.getClassByName(beanParamClassName), index,
                                     processedBeanParamClasses);
                             return new BeanParamItem(fieldInfo.name(), subBeanParamItems, beanParamClassName.toString(),
-                                    new FieldExtractor(null, fieldInfo.name(), fieldInfo.declaringClass().name().toString()));
+                                    new FieldExtractor(fieldInfo));
                         } else {
                             throw new IllegalArgumentException("BeanParam annotation used on a field that is not an object: "
                                     + beanParamClass.name() + "." + fieldInfo.name());
@@ -131,8 +131,7 @@ public class BeanParamParser {
 
             resultList.addAll(paramItemsForFieldsAndMethods(beanParamClass, COOKIE_PARAM,
                     (annotationValue, fieldInfo) -> new CookieParamItem(fieldInfo.name(), annotationValue,
-                            new FieldExtractor(null, fieldInfo.name(),
-                                    fieldInfo.declaringClass().name().toString()),
+                            new FieldExtractor(fieldInfo),
                             fieldInfo.type().name().toString()),
                     (annotationValue, getterMethod) -> new CookieParamItem(getterMethod.name(), annotationValue,
                             new GetterExtractor(getterMethod), getterMethod.returnType().name().toString())));
@@ -140,8 +139,7 @@ public class BeanParamParser {
             resultList.addAll(paramItemsForFieldsAndMethods(beanParamClass, REST_COOKIE_PARAM,
                     (annotationValue, fieldInfo) -> new CookieParamItem(fieldInfo.name(),
                             annotationValue != null ? annotationValue : fieldInfo.name(),
-                            new FieldExtractor(null, fieldInfo.name(),
-                                    fieldInfo.declaringClass().name().toString()),
+                            new FieldExtractor(fieldInfo),
                             fieldInfo.type().name().toString()),
                     (annotationValue, getterMethod) -> new CookieParamItem(getterMethod.name(),
                             annotationValue != null ? annotationValue : getterName(getterMethod),
@@ -149,7 +147,7 @@ public class BeanParamParser {
 
             resultList.addAll(paramItemsForFieldsAndMethods(beanParamClass, HEADER_PARAM,
                     (annotationValue, fieldInfo) -> new HeaderParamItem(fieldInfo.name(), annotationValue,
-                            new FieldExtractor(null, fieldInfo.name(), fieldInfo.declaringClass().name().toString()),
+                            new FieldExtractor(fieldInfo),
                             fieldInfo.type()),
                     (annotationValue, getterMethod) -> new HeaderParamItem(getterMethod.name(), annotationValue,
                             new GetterExtractor(getterMethod), getterMethod.returnType())));
@@ -159,7 +157,7 @@ public class BeanParamParser {
                     (annotationValue, fieldInfo) -> new HeaderParamItem(fieldInfo.name(),
                             annotationValue != null ? annotationValue
                                     : StringUtil.hyphenateWithCapitalFirstLetter(fieldInfo.name()),
-                            new FieldExtractor(null, fieldInfo.name(), fieldInfo.declaringClass().name().toString()),
+                            new FieldExtractor(fieldInfo),
                             fieldInfo.type()),
                     (annotationValue, getterMethod) -> new HeaderParamItem(getterMethod.name(),
                             annotationValue != null ? annotationValue
@@ -169,7 +167,7 @@ public class BeanParamParser {
             resultList.addAll(paramItemsForFieldsAndMethods(beanParamClass, PATH_PARAM,
                     (annotationValue, fieldInfo) -> new PathParamItem(fieldInfo.name(), annotationValue,
                             fieldInfo.type().name().toString(), fieldInfo.hasDeclaredAnnotation(ENCODED),
-                            new FieldExtractor(null, fieldInfo.name(), fieldInfo.declaringClass().name().toString())),
+                            new FieldExtractor(fieldInfo)),
                     (annotationValue, getterMethod) -> new PathParamItem(getterMethod.name(), annotationValue,
                             getterMethod.returnType().name().toString(), getterMethod.hasDeclaredAnnotation(ENCODED),
                             new GetterExtractor(getterMethod))));
@@ -178,7 +176,7 @@ public class BeanParamParser {
                     (annotationValue, fieldInfo) -> new PathParamItem(fieldInfo.name(),
                             annotationValue != null ? annotationValue : fieldInfo.name(), fieldInfo.type().name().toString(),
                             fieldInfo.hasDeclaredAnnotation(ENCODED),
-                            new FieldExtractor(null, fieldInfo.name(), fieldInfo.declaringClass().name().toString())),
+                            new FieldExtractor(fieldInfo)),
                     (annotationValue, getterMethod) -> new PathParamItem(getterMethod.name(),
                             annotationValue != null ? annotationValue : getterName(getterMethod),
                             getterMethod.returnType().name().toString(), getterMethod.hasDeclaredAnnotation(ENCODED),
@@ -189,7 +187,7 @@ public class BeanParamParser {
                             fieldInfo.type(), AsmUtil.getSignature(fieldInfo.type()),
                             fieldInfo.name(),
                             partType(fieldInfo), fileName(fieldInfo), fieldInfo.hasDeclaredAnnotation(ENCODED),
-                            new FieldExtractor(null, fieldInfo.name(), fieldInfo.declaringClass().name().toString())),
+                            new FieldExtractor(fieldInfo)),
                     (annotationValue, getterMethod) -> new FormParamItem(getterMethod.name(), annotationValue,
                             getterMethod.returnType(),
                             AsmUtil.getSignature(getterMethod.returnType()),
@@ -203,7 +201,7 @@ public class BeanParamParser {
                             fieldInfo.type(), AsmUtil.getSignature(fieldInfo.type()),
                             fieldInfo.name(),
                             partType(fieldInfo), fileName(fieldInfo), fieldInfo.hasDeclaredAnnotation(ENCODED),
-                            new FieldExtractor(null, fieldInfo.name(), fieldInfo.declaringClass().name().toString())),
+                            new FieldExtractor(fieldInfo)),
                     (annotationValue, getterMethod) -> new FormParamItem(getterMethod.name(),
                             annotationValue != null ? annotationValue : getterName(getterMethod),
                             getterMethod.returnType(),

@@ -490,6 +490,12 @@ public class JaxrsClientReactiveProcessor {
             }
         }
 
+        for (Map.Entry<DotName, Map<String, FieldInfo>> entry : clientEndpointIndexer.getBeanParamFieldsNeedingAccessor()
+                .entrySet()) {
+            bytecodeTransformerBuildItemBuildProducer.produce(new BytecodeTransformerBuildItem(entry.getKey().toString(),
+                    new BeanParamFieldAccessorTransformer(entry.getValue().values())));
+        }
+
         recorder.setupClientProxies(clientImplementations, failures);
         jaxrsClientReactiveInfoBuildItemProducer.produce(new JaxrsClientReactiveInfoBuildItem(clientImplementations.keySet()));
 

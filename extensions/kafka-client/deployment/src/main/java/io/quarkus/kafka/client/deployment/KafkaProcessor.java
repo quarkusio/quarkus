@@ -66,7 +66,6 @@ import io.quarkus.deployment.builditem.NativeImageFeatureBuildItem;
 import io.quarkus.deployment.builditem.RunTimeConfigurationDefaultBuildItem;
 import io.quarkus.deployment.builditem.ServiceStartBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageConfigBuildItem;
-import io.quarkus.deployment.builditem.nativeimage.NativeImageProxyDefinitionBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBundleBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageSecurityProviderBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
@@ -244,7 +243,6 @@ public class KafkaProcessor {
             CombinedIndexBuildItem indexBuildItem,
             BuildProducer<ReflectiveClassBuildItem> reflectiveClass,
             BuildProducer<ServiceProviderBuildItem> serviceProviders,
-            BuildProducer<NativeImageProxyDefinitionBuildItem> proxies,
             BuildProducer<RunTimeConfigurationDefaultBuildItem> runtimeConfig,
             Capabilities capabilities,
             BuildProducer<UnremovableBeanBuildItem> beans,
@@ -329,7 +327,7 @@ public class KafkaProcessor {
                 .reason(getClass().getName() + " built-in partitioner and partition assignors")
                 .build());
 
-        handleAvro(reflectiveClass, proxies, serviceProviders, sslNativeSupport, capabilities);
+        handleAvro(capabilities);
 
         reflectiveClass.produce(
                 ReflectiveClassBuildItem.builder(QuarkusKafkaSslEngineFactory.class).build());
@@ -373,11 +371,7 @@ public class KafkaProcessor {
         }
     }
 
-    private void handleAvro(BuildProducer<ReflectiveClassBuildItem> reflectiveClass,
-            BuildProducer<NativeImageProxyDefinitionBuildItem> proxies,
-            BuildProducer<ServiceProviderBuildItem> serviceProviders,
-            BuildProducer<ExtensionSslNativeSupportBuildItem> sslNativeSupport,
-            Capabilities capabilities) {
+    private void handleAvro(Capabilities capabilities) {
         // Avro - for both Confluent and Apicurio
 
         // --- Confluent ---
@@ -385,30 +379,6 @@ public class KafkaProcessor {
                 && !capabilities.isPresent(Capability.CONFLUENT_REGISTRY_AVRO)) {
             throw new RuntimeException(
                     "Confluent Avro classes detected, please use the quarkus-confluent-registry-avro extension");
-        }
-
-        // --- Apicurio Registry 1.x ---
-        if (QuarkusClassLoader.isClassPresentAtRuntime("io.apicurio.registry.utils.serde.AvroKafkaDeserializer")) {
-            reflectiveClass.produce(ReflectiveClassBuildItem.builder(
-                    "io.apicurio.registry.utils.serde.AvroKafkaDeserializer",
-                    "io.apicurio.registry.utils.serde.AvroKafkaSerializer",
-                    "io.apicurio.registry.utils.serde.avro.DefaultAvroDatumProvider",
-                    "io.apicurio.registry.utils.serde.avro.ReflectAvroDatumProvider",
-                    "io.apicurio.registry.utils.serde.strategy.AutoRegisterIdStrategy",
-                    "io.apicurio.registry.utils.serde.strategy.CachedSchemaIdStrategy",
-                    "io.apicurio.registry.utils.serde.strategy.FindBySchemaIdStrategy",
-                    "io.apicurio.registry.utils.serde.strategy.FindLatestIdStrategy",
-                    "io.apicurio.registry.utils.serde.strategy.GetOrCreateIdStrategy",
-                    "io.apicurio.registry.utils.serde.strategy.RecordIdStrategy",
-                    "io.apicurio.registry.utils.serde.strategy.SimpleTopicIdStrategy",
-                    "io.apicurio.registry.utils.serde.strategy.TopicIdStrategy",
-                    "io.apicurio.registry.utils.serde.strategy.TopicRecordIdStrategy")
-                    .reason(getClass().getName() + " apicurio registry 1.x support")
-                    .methods().build());
-
-            // Apicurio uses dynamic proxies, register them
-            proxies.produce(new NativeImageProxyDefinitionBuildItem("io.apicurio.registry.client.RegistryService",
-                    "java.lang.AutoCloseable"));
         }
 
         // --- Apicurio Registry 2.x Avro ---

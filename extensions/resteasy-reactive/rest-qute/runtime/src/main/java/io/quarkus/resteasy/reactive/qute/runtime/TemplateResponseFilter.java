@@ -1,5 +1,6 @@
 package io.quarkus.resteasy.reactive.qute.runtime;
 
+import static io.quarkus.resteasy.reactive.qute.runtime.Util.hasWriterInterceptors;
 import static io.quarkus.resteasy.reactive.qute.runtime.Util.setSelectedVariant;
 import static io.quarkus.resteasy.reactive.qute.runtime.Util.toUni;
 
@@ -9,6 +10,7 @@ import jakarta.ws.rs.core.MediaType;
 
 import org.jboss.resteasy.reactive.common.headers.HeaderUtil;
 import org.jboss.resteasy.reactive.server.ServerResponseFilter;
+import org.jboss.resteasy.reactive.server.core.ResteasyReactiveRequestContext;
 import org.jboss.resteasy.reactive.server.spi.ResteasyReactiveContainerRequestContext;
 
 import io.quarkus.qute.Engine;
@@ -39,7 +41,10 @@ public class TemplateResponseFilter {
             mediaType = selectedMediaType;
         }
 
-        Uni<String> uni = toUni(instance, engine);
+        // without a media type only a String keeps the text/plain default
+        Uni<?> uni = toUni(instance, engine, mediaType == null
+                || requestContext.getServerRequestContext() instanceof ResteasyReactiveRequestContext context
+                        && hasWriterInterceptors(context));
         return uni.chain(r -> {
             if (mediaType != null) {
                 responseContext.setEntity(r, null, mediaType);

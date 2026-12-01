@@ -15,6 +15,8 @@ public class TypeErrorTest {
             .withApplicationRoot((jar) -> jar
                     .addClass(HelloResource.class)
                     .addAsResource("templates/HelloResource/hello.txt")
+                    .addAsResource(new StringAsset("Čau, {name}! Toto je statický text.\n"),
+                            "templates/HelloResource/czech.txt")
                     .addAsResource("templates/HelloResource/typeError.txt")
                     .addAsResource("templates/HelloResource/typedTemplate.txt")
                     .addAsResource("templates/HelloResource/typedTemplatePrimitives.txt")

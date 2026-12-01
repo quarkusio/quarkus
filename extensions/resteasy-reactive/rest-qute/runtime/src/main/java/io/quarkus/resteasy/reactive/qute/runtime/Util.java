@@ -8,6 +8,8 @@ import java.util.Locale;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Request;
 
+import org.jboss.resteasy.reactive.server.core.ResteasyReactiveRequestContext;
+
 import io.quarkus.qute.Engine;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateException;
@@ -20,8 +22,22 @@ final class Util {
     private Util() {
     }
 
-    static Uni<String> toUni(TemplateInstance instance, Engine engine) {
-        Uni<String> uni = instance.createUni();
+    static Uni<?> toUni(TemplateInstance instance, Engine engine, boolean asString) {
+        if (asString) {
+            return withTimeout(instance.createUni(), instance, engine);
+        }
+        return withTimeout(Uni.createFrom().completionStage(() -> {
+            RenderedTemplate rendered = new RenderedTemplate();
+            return instance.consume(rendered).thenApply(unused -> rendered);
+        }), instance, engine);
+    }
+
+    static boolean hasWriterInterceptors(ResteasyReactiveRequestContext requestContext) {
+        // RESTEasy Reactive runs the writer interceptors whenever the array is set
+        return requestContext.getWriterInterceptors() != null;
+    }
+
+    private static <T> Uni<T> withTimeout(Uni<T> uni, TemplateInstance instance, Engine engine) {
         if (!engine.useAsyncTimeout()) {
             // Make sure the timeout is always used
             long timeout = instance.getTimeout();

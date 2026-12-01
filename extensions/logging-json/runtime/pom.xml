@@ -45,7 +45,7 @@
                 <artifactId>quarkus-extension-maven-plugin</artifactId>
                 <configuration>
                     <runnerParentFirstArtifacts>
-                        <!-- Needed because org.jboss.logmanager.formatters.JsonFormatter loads javax.json.Json in its constructor -->
+                        <!-- Needed because org.jboss.logmanager.formatters.JsonFormatter loads jakarta.json.Json in its constructor -->
                         <runnerParentFirstArtifact>org.eclipse.parsson:parsson</runnerParentFirstArtifact>
                         <runnerParentFirstArtifact>jakarta.json:jakarta.json-api</runnerParentFirstArtifact>
                     </runnerParentFirstArtifacts>

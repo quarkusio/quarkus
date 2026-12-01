@@ -282,8 +282,8 @@ public class ApplicationLifecycleManager {
 
     private static void registerHooks() {
         /*
-         * After GraalVM/Mandrel 24.2, JCMD becomes available. The Quarkus thread dumper handles SIGQUIT which
-         * interferes with JCMD. Use the thread dumper built into GraalVM instead of registering a signal handler.
+         * Since GraalVM/Mandrel 24.2, JCMD is available. A Quarkus thread dumper on SIGQUIT would interfere with
+         * JCMD. Use the thread dumper built into GraalVM instead of registering a signal handler.
          */
         shutdownHookThread = new ShutdownHookThread();
         Runtime.getRuntime().addShutdownHook(shutdownHookThread);

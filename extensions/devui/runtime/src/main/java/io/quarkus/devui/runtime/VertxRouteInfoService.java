@@ -27,7 +27,8 @@ public class VertxRouteInfoService {
         this.router = router;
         // The order and the handlers are only available on the route state, which Vert.x does not expose publicly.
         // Everything else comes from the public Route API.
-        // TODO: Remove the reflection once https://github.com/vert-x3/vertx-web/issues/2952 is available
+        // TODO: Remove the reflection once Vert.x Web exposes this state (https://github.com/vert-x3/vertx-web/issues/2952,
+        // fixed by https://github.com/vert-x3/vertx-web/pull/2953, planned for 5.3.0)
         this.stateAccess = RouteStateAccess.create();
     }
 

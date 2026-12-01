@@ -1348,8 +1348,9 @@ class ReactiveRoutesProcessor {
                                 String path = pathValue.asString();
                                 // Validate the name if used as a path parameter
                                 if (path.contains(":" + paramName) && !PATH_PARAM_PATTERN.matcher(paramName).matches()) {
-                                    // TODO This requirement should be relaxed in vertx 4.0.3+
-                                    // https://github.com/vert-x3/vertx-web/pull/1881
+                                    // Vert.x Web accepts a wider name pattern only if the system property
+                                    // io.vertx.web.route.param.extended-pattern is true
+                                    // (https://github.com/vert-x3/vertx-web/pull/1881). The default is still [A-Za-z0-9_]+.
                                     throw new IllegalStateException(String.format(
                                             "A path param name must only contain word characters (a-zA-Z_0-9): %s [route method %s declared on %s]",
                                             paramName, method, bean.getBeanClass()));

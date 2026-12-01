@@ -71,6 +71,9 @@ final class SerializedCaptureEmitter {
     /** CollSer tag: unmodifiable map. */
     private static final int TAG_MAP = 3;
 
+    /** The maximum number of array elements that one generated method stores. */
+    private static final int ELEMENTS_PER_METHOD = 256;
+
     /** Tracks dedup: Serialized identity → emitter (to avoid re-emitting shared nodes). */
     private final IdentityHashMap<Serialized, CaptureEmitter> dedupMap = new IdentityHashMap<>();
 
@@ -100,7 +103,7 @@ final class SerializedCaptureEmitter {
                 doDedup = true;
                 yield res;
             }
-            case SerializedNull ignored -> CodeBuilder::aconst_null;
+            case SerializedNull ignored -> (code, helpers) -> code.aconst_null();
             case SerializedRecord sr -> {
                 var res = emitRecord(sr);
                 doDedup = true;
@@ -144,7 +147,7 @@ final class SerializedCaptureEmitter {
         if (targetType.isPrimitive()) {
             // target is primitive — load as primitive constant
             // Boolean/Byte/Short/Character are already stored as int by ConstantDescSerializer
-            return code -> code.loadConstant(cd);
+            return (code, helpers) -> code.loadConstant(cd);
         }
         // target is reference — may need boxing
         ClassDesc boxType = sc.boxType();
@@ -155,12 +158,12 @@ final class SerializedCaptureEmitter {
         if (boxType != null) {
             ClassDesc bt = boxType;
             ClassDesc primType = inferPrimType(cd);
-            return code -> {
+            return (code, helpers) -> {
                 code.loadConstant(cd);
                 code.invokestatic(bt, "valueOf", MethodTypeDesc.of(bt, primType));
             };
         }
-        return code -> code.loadConstant(cd);
+        return (code, helpers) -> code.loadConstant(cd);
     }
 
     /**
@@ -212,7 +215,7 @@ final class SerializedCaptureEmitter {
     private static CaptureEmitter emitConfigMapping(SerializedConfigMapping cm) {
         ClassDesc configType = cm.configInterface();
         String prefix = cm.prefix();
-        return code -> {
+        return (code, helpers) -> {
             code.loadConstant(configType);
             code.loadConstant(prefix);
             code.invokestatic(CD_ConfigLookup, "getConfigMapping",
@@ -237,9 +240,9 @@ final class SerializedCaptureEmitter {
         if (needsDynamicLoad(classDesc)) {
             DynamicConstantDesc<?> condy = DynamicConstantDesc.of(
                     BSM_Bootstraps_loadClass, classDesc.descriptorString());
-            return code -> code.loadConstant(condy);
+            return (code, helpers) -> code.loadConstant(condy);
         }
-        return code -> code.loadConstant(classDesc);
+        return (code, helpers) -> code.loadConstant(classDesc);
     }
 
     /**
@@ -273,7 +276,7 @@ final class SerializedCaptureEmitter {
 
     private static CaptureEmitter emitQuarkusClassLoader(SerializedQuarkusClassLoader scl) {
         return switch (scl.kind()) {
-            case RUNTIME -> code -> {
+            case RUNTIME -> (code, helpers) -> {
                 code.invokestatic(CD_Thread, "currentThread", MethodTypeDesc.of(CD_Thread));
                 code.invokevirtual(CD_Thread, "getContextClassLoader", MethodTypeDesc.of(CD_ClassLoader));
             };
@@ -308,26 +311,26 @@ final class SerializedCaptureEmitter {
      */
     private static CaptureEmitter emitJavaTime(SerializedJavaTime sjt) {
         return switch (sjt) {
-            case SerializedJavaTime.OfDuration d -> code -> {
+            case SerializedJavaTime.OfDuration d -> (code, helpers) -> {
                 code.loadConstant(d.seconds());
                 code.loadConstant((long) d.nanos());
                 code.invokestatic(CD_Duration, "ofSeconds",
                         MethodTypeDesc.of(CD_Duration, CD_long, CD_long));
             };
-            case SerializedJavaTime.OfInstant i -> code -> {
+            case SerializedJavaTime.OfInstant i -> (code, helpers) -> {
                 code.loadConstant(i.seconds());
                 code.loadConstant((long) i.nanos());
                 code.invokestatic(CD_Instant, "ofEpochSecond",
                         MethodTypeDesc.of(CD_Instant, CD_long, CD_long));
             };
-            case SerializedJavaTime.OfLocalDate ld -> code -> {
+            case SerializedJavaTime.OfLocalDate ld -> (code, helpers) -> {
                 code.loadConstant(ld.year());
                 code.loadConstant(ld.month());
                 code.loadConstant(ld.day());
                 code.invokestatic(CD_LocalDate, "of",
                         MethodTypeDesc.of(CD_LocalDate, CD_int, CD_int, CD_int));
             };
-            case SerializedJavaTime.OfLocalTime lt -> code -> {
+            case SerializedJavaTime.OfLocalTime lt -> (code, helpers) -> {
                 code.loadConstant(lt.hour());
                 code.loadConstant(lt.minute());
                 code.loadConstant(lt.second());
@@ -335,7 +338,7 @@ final class SerializedCaptureEmitter {
                 code.invokestatic(CD_LocalTime, "of",
                         MethodTypeDesc.of(CD_LocalTime, CD_int, CD_int, CD_int, CD_int));
             };
-            case SerializedJavaTime.OfLocalDateTime ldt -> code -> {
+            case SerializedJavaTime.OfLocalDateTime ldt -> (code, helpers) -> {
                 code.loadConstant(ldt.year());
                 code.loadConstant(ldt.month());
                 code.loadConstant(ldt.day());
@@ -346,17 +349,17 @@ final class SerializedCaptureEmitter {
                 code.invokestatic(CD_LocalDateTime, "of",
                         MethodTypeDesc.of(CD_LocalDateTime, CD_int, CD_int, CD_int, CD_int, CD_int, CD_int, CD_int));
             };
-            case SerializedJavaTime.OfZoneOffset zo -> code -> {
+            case SerializedJavaTime.OfZoneOffset zo -> (code, helpers) -> {
                 code.loadConstant(zo.totalSeconds());
                 code.invokestatic(CD_ZoneOffset, "ofTotalSeconds",
                         MethodTypeDesc.of(CD_ZoneOffset, CD_int));
             };
-            case SerializedJavaTime.OfZoneId z -> code -> {
+            case SerializedJavaTime.OfZoneId z -> (code, helpers) -> {
                 code.loadConstant(z.id());
                 code.invokestatic(CD_ZoneId, "of",
                         MethodTypeDesc.of(CD_ZoneId, CD_String));
             };
-            case SerializedJavaTime.OfZonedDateTime zdt -> code -> {
+            case SerializedJavaTime.OfZonedDateTime zdt -> (code, helpers) -> {
                 // LocalDateTime.of(year, month, day, hour, minute, second, nano)
                 code.loadConstant(zdt.year());
                 code.loadConstant(zdt.month());
@@ -379,7 +382,7 @@ final class SerializedCaptureEmitter {
                 code.invokestatic(CD_ZonedDateTime, "ofStrict",
                         MethodTypeDesc.of(CD_ZonedDateTime, CD_LocalDateTime, CD_ZoneOffset, CD_ZoneId));
             };
-            case SerializedJavaTime.OfOffsetTime ot -> code -> {
+            case SerializedJavaTime.OfOffsetTime ot -> (code, helpers) -> {
                 // LocalTime.of(hour, minute, second, nano)
                 code.loadConstant(ot.hour());
                 code.loadConstant(ot.minute());
@@ -395,7 +398,7 @@ final class SerializedCaptureEmitter {
                 code.invokestatic(CD_OffsetTime, "of",
                         MethodTypeDesc.of(CD_OffsetTime, CD_LocalTime, CD_ZoneOffset));
             };
-            case SerializedJavaTime.OfOffsetDateTime odt -> code -> {
+            case SerializedJavaTime.OfOffsetDateTime odt -> (code, helpers) -> {
                 // LocalDateTime.of(year, month, day, hour, minute, second, nano)
                 code.loadConstant(odt.year());
                 code.loadConstant(odt.month());
@@ -414,24 +417,24 @@ final class SerializedCaptureEmitter {
                 code.invokestatic(CD_OffsetDateTime, "of",
                         MethodTypeDesc.of(CD_OffsetDateTime, CD_LocalDateTime, CD_ZoneOffset));
             };
-            case SerializedJavaTime.OfYear y -> code -> {
+            case SerializedJavaTime.OfYear y -> (code, helpers) -> {
                 code.loadConstant(y.year());
                 code.invokestatic(CD_Year, "of",
                         MethodTypeDesc.of(CD_Year, CD_int));
             };
-            case SerializedJavaTime.OfYearMonth ym -> code -> {
+            case SerializedJavaTime.OfYearMonth ym -> (code, helpers) -> {
                 code.loadConstant(ym.year());
                 code.loadConstant(ym.month());
                 code.invokestatic(CD_YearMonth, "of",
                         MethodTypeDesc.of(CD_YearMonth, CD_int, CD_int));
             };
-            case SerializedJavaTime.OfMonthDay md -> code -> {
+            case SerializedJavaTime.OfMonthDay md -> (code, helpers) -> {
                 code.loadConstant(md.month());
                 code.loadConstant(md.day());
                 code.invokestatic(CD_MonthDay, "of",
                         MethodTypeDesc.of(CD_MonthDay, CD_int, CD_int));
             };
-            case SerializedJavaTime.OfPeriod p -> code -> {
+            case SerializedJavaTime.OfPeriod p -> (code, helpers) -> {
                 code.loadConstant(p.years());
                 code.loadConstant(p.months());
                 code.loadConstant(p.days());
@@ -458,19 +461,19 @@ final class SerializedCaptureEmitter {
                         .toArray(CaptureEmitter[]::new);
                 CaptureEmitter ownerClass = emitFor(pt.ownerClass(), CD_Object);
 
-                yield code -> {
+                yield (code, helpers) -> {
                     code.new_(CD_ParameterizedTypeImpl);
                     code.dup();
-                    genericClass.emit(code);
+                    genericClass.emit(code, helpers);
                     code.loadConstant(typeArguments.length);
                     code.anewarray(CD_Type);
                     for (int i = 0; i < typeArguments.length; i++) {
                         code.dup();
                         code.loadConstant(i);
-                        typeArguments[i].emit(code);
+                        typeArguments[i].emit(code, helpers);
                         code.arrayStore(TypeKind.REFERENCE);
                     }
-                    ownerClass.emit(code);
+                    ownerClass.emit(code, helpers);
                     code.invokespecial(
                             CD_ParameterizedTypeImpl,
                             ExtraConstantDescs.INIT_NAME,
@@ -480,7 +483,7 @@ final class SerializedCaptureEmitter {
             }
             case SerializedJavaType.OfWildcardType wt -> {
                 CaptureEmitter bound = emitFor(wt.bound(), CD_Object);
-                yield code -> {
+                yield (code, helpers) -> {
                     switch (wt.kind()) {
                         case SerializedJavaType.OfWildcardType.UNBOUNDED -> {
                             code.invokestatic(
@@ -489,14 +492,14 @@ final class SerializedCaptureEmitter {
                                     MethodTypeDesc.of(CD_WildcardType));
                         }
                         case SerializedJavaType.OfWildcardType.UPPER_BOUND -> {
-                            bound.emit(code);
+                            bound.emit(code, helpers);
                             code.invokestatic(
                                     CD_WildcardTypeImpl,
                                     "withUpperBound",
                                     MethodTypeDesc.of(CD_WildcardType, CD_Type));
                         }
                         case SerializedJavaType.OfWildcardType.LOWER_BOUND -> {
-                            bound.emit(code);
+                            bound.emit(code, helpers);
                             code.invokestatic(
                                     CD_WildcardTypeImpl,
                                     "withLowerBound",
@@ -508,10 +511,10 @@ final class SerializedCaptureEmitter {
             }
             case SerializedJavaType.OfGenericArrayType gat -> {
                 CaptureEmitter component = emitFor(gat.component(), CD_Object);
-                yield code -> {
+                yield (code, helpers) -> {
                     code.new_(CD_GenericArrayTypeImpl);
                     code.dup();
-                    component.emit(code);
+                    component.emit(code, helpers);
                     code.invokespecial(
                             CD_GenericArrayTypeImpl,
                             ExtraConstantDescs.INIT_NAME,
@@ -563,11 +566,11 @@ final class SerializedCaptureEmitter {
         }
 
         MethodTypeDesc ctorType = MethodTypeDesc.of(CD_void, componentTypes);
-        return code -> {
+        return (code, helpers) -> {
             code.new_(recordDesc);
             code.dup();
             for (CaptureEmitter emitter : componentEmitters) {
-                emitter.emit(code);
+                emitter.emit(code, helpers);
             }
             code.invokespecial(recordDesc, ExtraConstantDescs.INIT_NAME, ctorType);
         };
@@ -578,14 +581,14 @@ final class SerializedCaptureEmitter {
      */
     private static CaptureEmitter emitPrimitiveField(SerialData data, SerialField field) {
         return switch (field.typeCode()) {
-            case 'Z' -> code -> code.loadConstant(data.getBoolean(field.name()) ? 1 : 0);
-            case 'B' -> code -> code.loadConstant(data.getByte(field.name()));
-            case 'C' -> code -> code.loadConstant(data.getChar(field.name()));
-            case 'S' -> code -> code.loadConstant(data.getShort(field.name()));
-            case 'I' -> code -> code.loadConstant(data.getInt(field.name()));
-            case 'J' -> code -> code.loadConstant(data.getLong(field.name()));
-            case 'F' -> code -> code.loadConstant(data.getFloat(field.name()));
-            case 'D' -> code -> code.loadConstant(data.getDouble(field.name()));
+            case 'Z' -> (code, helpers) -> code.loadConstant(data.getBoolean(field.name()) ? 1 : 0);
+            case 'B' -> (code, helpers) -> code.loadConstant(data.getByte(field.name()));
+            case 'C' -> (code, helpers) -> code.loadConstant(data.getChar(field.name()));
+            case 'S' -> (code, helpers) -> code.loadConstant(data.getShort(field.name()));
+            case 'I' -> (code, helpers) -> code.loadConstant(data.getInt(field.name()));
+            case 'J' -> (code, helpers) -> code.loadConstant(data.getLong(field.name()));
+            case 'F' -> (code, helpers) -> code.loadConstant(data.getFloat(field.name()));
+            case 'D' -> (code, helpers) -> code.loadConstant(data.getDouble(field.name()));
             default -> throw new LambdaTransliterator.TransliterationException(
                     "Unknown primitive type code: " + field.typeCode());
         };
@@ -811,22 +814,15 @@ final class SerializedCaptureEmitter {
             ClassDesc[] params = new ClassDesc[count];
             Arrays.fill(params, CD_Object);
             MethodTypeDesc mtd = MethodTypeDesc.of(owner, params);
-            return code -> {
+            return (code, helpers) -> {
                 for (CaptureEmitter e : elements) {
-                    e.emit(code);
+                    e.emit(code, helpers);
                 }
                 code.invokestatic(owner, method, mtd, true);
             };
         } else {
-            return code -> {
-                code.loadConstant(count);
-                code.anewarray(CD_Object);
-                for (int i = 0; i < count; i++) {
-                    code.dup();
-                    code.loadConstant(i);
-                    elements[i].emit(code);
-                    code.aastore();
-                }
+            return (code, helpers) -> {
+                emitArray(code, helpers, CD_Object, elements);
                 code.invokestatic(owner, method,
                         MethodTypeDesc.of(owner, CD_Object.arrayType()), true);
             };
@@ -839,11 +835,11 @@ final class SerializedCaptureEmitter {
     private static CaptureEmitter emitMapOf(CaptureEmitter[] keys, CaptureEmitter[] values) {
         int count = keys.length;
         if (count <= 10) {
-            return code -> {
+            return (code, helpers) -> {
                 ClassDesc[] params = new ClassDesc[count * 2];
                 for (int i = 0; i < count; i++) {
-                    keys[i].emit(code);
-                    values[i].emit(code);
+                    keys[i].emit(code, helpers);
+                    values[i].emit(code, helpers);
                     params[i << 1] = CD_Object;
                     params[(i << 1) + 1] = CD_Object;
                 }
@@ -851,21 +847,76 @@ final class SerializedCaptureEmitter {
                         MethodTypeDesc.of(CD_Map, params), true);
             };
         } else {
-            return code -> {
-                code.loadConstant(count);
-                code.anewarray(CD_Map_Entry);
-                for (int i = 0; i < count; i++) {
-                    code.dup();
-                    code.loadConstant(i);
-                    keys[i].emit(code);
-                    values[i].emit(code);
+            CaptureEmitter[] entries = new CaptureEmitter[count];
+            for (int i = 0; i < count; i++) {
+                CaptureEmitter key = keys[i];
+                CaptureEmitter value = values[i];
+                entries[i] = (code, helpers) -> {
+                    key.emit(code, helpers);
+                    value.emit(code, helpers);
                     code.invokestatic(CD_Map, "entry",
                             MethodTypeDesc.of(CD_Map_Entry, CD_Object, CD_Object), true);
-                    code.aastore();
-                }
+                };
+            }
+            return (code, helpers) -> {
+                emitArray(code, helpers, CD_Map_Entry, entries);
                 code.invokestatic(CD_Map, "ofEntries",
                         MethodTypeDesc.of(CD_Map, CD_Map_Entry.arrayType()), true);
             };
+        }
+    }
+
+    /**
+     * Emit a new array that holds the given elements.
+     * <p>
+     * If there are more than {@link #ELEMENTS_PER_METHOD} elements, helper methods store them
+     * in groups of at most {@link #ELEMENTS_PER_METHOD}. Thus a large captured collection
+     * does not make the calling method exceed the code size limit of the JVM.
+     *
+     * @param code the code builder to emit into
+     * @param helpers the helper methods of the generated class
+     * @param componentType the component type of the array
+     * @param elements the emitters of the array elements
+     */
+    private static void emitArray(CodeBuilder code, CaptureEmitter.HelperMethods helpers, ClassDesc componentType,
+            CaptureEmitter[] elements) {
+        code.loadConstant(elements.length);
+        code.anewarray(componentType);
+        if (elements.length <= ELEMENTS_PER_METHOD) {
+            storeElements(code, helpers, elements, 0, elements.length);
+            return;
+        }
+        MethodTypeDesc helperType = MethodTypeDesc.of(CD_void, componentType.arrayType());
+        for (int start = 0; start < elements.length; start += ELEMENTS_PER_METHOD) {
+            int from = start;
+            int to = Math.min(start + ELEMENTS_PER_METHOD, elements.length);
+            code.dup();
+            helpers.invoke(code, helperType, helper -> {
+                helper.aload(0);
+                storeElements(helper, helpers, elements, from, to);
+                helper.pop();
+                helper.return_();
+            });
+        }
+    }
+
+    /**
+     * Emit the stores of a range of array elements into the array on top of the operand stack.
+     * The array stays on the operand stack.
+     *
+     * @param code the code builder to emit into
+     * @param helpers the helper methods of the generated class
+     * @param elements the emitters of the array elements
+     * @param from the index of the first element to store (inclusive)
+     * @param to the index of the last element to store (exclusive)
+     */
+    private static void storeElements(CodeBuilder code, CaptureEmitter.HelperMethods helpers, CaptureEmitter[] elements,
+            int from, int to) {
+        for (int i = from; i < to; i++) {
+            code.dup();
+            code.loadConstant(i);
+            elements[i].emit(code, helpers);
+            code.aastore();
         }
     }
 
@@ -1021,10 +1072,11 @@ final class SerializedCaptureEmitter {
 
     /**
      * Reuse the existing DedupEmitter from LambdaTransliterator.
-     * Emits the delegate once and stores in a local; subsequent calls load from local.
+     * Emits the delegate once per method and stores in a local; subsequent calls in the same method load from local.
      */
     private static final class DedupEmitter implements CaptureEmitter {
         private final CaptureEmitter delegate;
+        private CodeBuilder method;
         private int slot = -1;
 
         DedupEmitter(CaptureEmitter delegate) {
@@ -1032,9 +1084,10 @@ final class SerializedCaptureEmitter {
         }
 
         @Override
-        public void emit(CodeBuilder code) {
-            if (slot == -1) {
-                delegate.emit(code);
+        public void emit(CodeBuilder code, HelperMethods helpers) {
+            if (method != code) {
+                delegate.emit(code, helpers);
+                method = code;
                 slot = code.allocateLocal(TypeKind.REFERENCE);
                 code.dup();
                 code.astore(slot);

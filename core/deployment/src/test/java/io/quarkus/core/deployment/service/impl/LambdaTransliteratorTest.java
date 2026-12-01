@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
@@ -558,6 +559,65 @@ class LambdaTransliteratorTest {
         Map<String, String> result = (Map<String, String>) node.value();
         assertThat(result).containsEntry("k1", "v1").containsEntry("k2", "v2").hasSize(2);
 
+    }
+
+    @Test
+    void capturedVeryLargeListTransliterates() throws Exception {
+        List<String> captured = IntStream.range(0, 20_000).mapToObj(i -> "element-" + i).toList();
+        Action1<Object, StartContext> action = (StartContext ctx) -> captured;
+
+        TransliteratedAction.ActionService extracted = LambdaTransliterator.extract(
+                action, Object.class, List.of(), List.of(), List.of(), List.of(), false, false, false, "test");
+
+        ServiceNode node = deployAndReturn(extracted);
+        assertThat(node.value()).isEqualTo(captured);
+    }
+
+    @Test
+    void capturedVeryLargeSetTransliterates() throws Exception {
+        Set<String> captured = Set.copyOf(IntStream.range(0, 20_000).mapToObj(i -> "element-" + i).toList());
+        Action1<Object, StartContext> action = (StartContext ctx) -> captured;
+
+        TransliteratedAction.ActionService extracted = LambdaTransliterator.extract(
+                action, Object.class, List.of(), List.of(), List.of(), List.of(), false, false, false, "test");
+
+        ServiceNode node = deployAndReturn(extracted);
+        @SuppressWarnings("unchecked")
+        Set<String> result = (Set<String>) node.value();
+        assertThat(result).hasSize(20_000).contains("element-0", "element-12345", "element-19999");
+        assertThat(result).isEqualTo(captured);
+    }
+
+    @Test
+    void capturedVeryLargeMapTransliterates() throws Exception {
+        Map<String, String> captured = IntStream.range(0, 10_000).boxed()
+                .collect(Collectors.toUnmodifiableMap(i -> "key-" + i, i -> "value-" + i));
+        Action1<Object, StartContext> action = (StartContext ctx) -> captured;
+
+        TransliteratedAction.ActionService extracted = LambdaTransliterator.extract(
+                action, Object.class, List.of(), List.of(), List.of(), List.of(), false, false, false, "test");
+
+        ServiceNode node = deployAndReturn(extracted);
+        @SuppressWarnings("unchecked")
+        Map<String, String> result = (Map<String, String>) node.value();
+        assertThat(result).hasSize(10_000).containsEntry("key-1234", "value-1234");
+        assertThat(result).isEqualTo(captured);
+    }
+
+    @Test
+    void capturedVeryLargeListWithSharedRecordTransliterates() throws Exception {
+        SimpleRecord shared = new SimpleRecord("shared", 1);
+        List<SimpleRecord> captured = List.copyOf(Collections.nCopies(1_000, shared));
+        Action1<Object, StartContext> action = (StartContext ctx) -> List.of(shared, captured);
+
+        TransliteratedAction.ActionService extracted = LambdaTransliterator.extract(
+                action, Object.class, List.of(), List.of(), List.of(), List.of(), false, false, false, "test");
+
+        ServiceNode node = deployAndReturn(extracted);
+        @SuppressWarnings("unchecked")
+        List<Object> result = (List<Object>) node.value();
+        assertThat(result.get(0)).isEqualTo(shared);
+        assertThat(result.get(1)).isEqualTo(captured);
     }
 
     @Test

@@ -102,7 +102,16 @@ final class TreeShakeInputFixture {
         return this;
     }
 
+    /**
+     * Registers a provider of a service interface, as if listed in a {@code META-INF/services/} file.
+     */
+    TreeShakeInputFixture serviceProvider(String serviceInterface, String provider) {
+        input.serviceProviders.computeIfAbsent(serviceInterface, k -> new HashSet<>()).add(provider);
+        return this;
+    }
+
     JarTreeShakeInput build() {
+        input.addServiceProviderRoots();
         input.allKnownClasses.addAll(input.depBytecode.keySet());
         return input;
     }

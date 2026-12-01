@@ -23,7 +23,6 @@ import jakarta.inject.Singleton;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jboss.logging.Logger;
-import org.jboss.logmanager.Level;
 import org.jboss.logmanager.LogManager;
 import org.jboss.threads.ContextHandler;
 
@@ -47,7 +46,6 @@ import io.quarkus.deployment.builditem.ContextHandlerBuildItem;
 import io.quarkus.deployment.builditem.ExecutorBuildItem;
 import io.quarkus.deployment.builditem.IOThreadDetectorBuildItem;
 import io.quarkus.deployment.builditem.LaunchModeBuildItem;
-import io.quarkus.deployment.builditem.LogCategoryBuildItem;
 import io.quarkus.deployment.builditem.ModuleExportBuildItem;
 import io.quarkus.deployment.builditem.PreInitRunnableBuildItem;
 import io.quarkus.deployment.builditem.ServiceStartBuildItem;
@@ -154,22 +152,6 @@ class VertxCoreProcessor {
                 });
         // recorder bridge for the build item (until consumers are converted)
         return new EventLoopCountBuildItem(recorder.calculateEventLoopThreads());
-    }
-
-    @BuildStep
-    LogCleanupFilterBuildItem cleanupVertxWarnings() {
-        return new LogCleanupFilterBuildItem("io.vertx.core.impl.ContextImpl", "You have disabled TCCL checks");
-    }
-
-    @BuildStep
-    LogCategoryBuildItem preventLoggerContention() {
-        //Prevent the Logging warning about the TCCL checks being disabled to be logged;
-        //this is similar to #cleanupVertxWarnings but prevents it by changing the level:
-        // it takes advantage of the fact that there is a single other log in this class,
-        // and it happens to be at error level.
-        //This is more effective than the LogCleanupFilterBuildItem as we otherwise have
-        //contention since this message could be logged very frequently.
-        return new LogCategoryBuildItem("io.vertx.core.impl.ContextImpl", Level.ERROR);
     }
 
     @BuildStep

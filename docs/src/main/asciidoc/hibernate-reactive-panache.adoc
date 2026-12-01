@@ -493,7 +493,8 @@ If your update query does not start with `update`, the following additional form
 
 - `from EntityName ...` which will expand to `update EntityName ...`
 - `<singleAttribute>` (and single parameter) which will expand to `update EntityName set <singleAttribute> = ?1`
-- `set? <update-query>` will expand to `update EntityName set <update-query>`
+- `set <update-query>` will expand to `update EntityName set <update-query>`
+- `<update-query>` will expand to `update EntityName set <update-query>`
 
 If your delete query does not start with `delete`, the following additional forms are supported:
 
@@ -513,16 +514,18 @@ Person.update("update Person set name = 'Mortal' where status = ?1", Status.Aliv
 === Named queries
 
 You can reference a named query instead of a (simplified) HQL query by prefixing its name with the '#' character.
-You can also use named queries for count, update, and delete queries.
+Use `@NamedQuery` for select and count queries and `@NamedStatement` for update and delete statements.
 
 [source,java]
 ----
 @Entity
 @NamedQueries({
     @NamedQuery(name = "Person.getByName", query = "from Person where name = ?1"),
-    @NamedQuery(name = "Person.countByStatus", query = "select count(*) from Person p where p.status = :status"),
-    @NamedQuery(name = "Person.updateStatusById", query = "update Person p set p.status = :status where p.id = :id"),
-    @NamedQuery(name = "Person.deleteById", query = "delete from Person p where p.id = ?1")
+    @NamedQuery(name = "Person.countByStatus", query = "select count(*) from Person p where p.status = :status")
+})
+@NamedStatements({
+    @NamedStatement(name = "Person.updateStatusById", statement = "update Person p set p.status = :status where p.id = :id"),
+    @NamedStatement(name = "Person.deleteById", statement = "delete from Person p where p.id = ?1")
 })
 public class Person extends PanacheEntity {
     public String name;
@@ -549,8 +552,7 @@ public class Person extends PanacheEntity {
 
 [WARNING]
 ====
-Named queries can only be defined inside your Jakarta Persistence entity classes,
-or on one of their super classes.
+Declare these annotations on a Jakarta Persistence entity or one of its superclasses.
 ====
 
 === Query parameters

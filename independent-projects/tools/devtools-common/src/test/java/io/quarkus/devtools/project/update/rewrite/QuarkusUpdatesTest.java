@@ -17,7 +17,7 @@ import io.quarkus.maven.dependency.ArtifactCoords;
 class QuarkusUpdatesTest {
 
     @Test
-    void mavenRecipeUpdatesThePluginVersionProperties() {
+    void mavenRecipeUpgradesTheBuildPlugins() {
         QuarkusUpdates.ProjectUpdateRequest request = new QuarkusUpdates.ProjectUpdateRequest(BuildTool.MAVEN, "3.20.3",
                 "3.27.0", null, "3.14.0", "3.5.3", Optional.empty(), new ProjectExtensionsUpdateInfo(Map.of()));
 
@@ -25,14 +25,18 @@ class QuarkusUpdatesTest {
 
         assertThat(yaml)
                 .contains("key: quarkus.platform.version")
-                .contains("key: compiler-plugin.version")
-                .contains("newValue: 3.14.0")
-                .contains("key: surefire-plugin.version")
-                .contains("newValue: 3.5.3");
+                .contains("org.openrewrite.maven.UpgradePluginVersion")
+                .contains("artifactId: maven-compiler-plugin")
+                .contains("newVersion: 3.14.0")
+                .contains("artifactId: maven-surefire-plugin")
+                .contains("newVersion: 3.5.3")
+                // the properties must not be set unconditionally as it could downgrade the plugins
+                .doesNotContain("key: compiler-plugin.version")
+                .doesNotContain("key: surefire-plugin.version");
     }
 
     @Test
-    void pluginVersionPropertiesAreLeftAloneWhenTheCatalogDoesNotProvideThem() {
+    void buildPluginsAreLeftAloneWhenTheCatalogDoesNotProvideTheirVersions() {
         QuarkusUpdates.ProjectUpdateRequest request = new QuarkusUpdates.ProjectUpdateRequest(BuildTool.MAVEN, "3.20.3",
                 "3.27.0", null, null, null, Optional.empty(), new ProjectExtensionsUpdateInfo(Map.of()));
 
@@ -40,8 +44,8 @@ class QuarkusUpdatesTest {
 
         assertThat(yaml)
                 .contains("key: quarkus.platform.version")
-                .doesNotContain("compiler-plugin.version")
-                .doesNotContain("surefire-plugin.version");
+                .doesNotContain("maven-compiler-plugin")
+                .doesNotContain("maven-surefire-plugin");
     }
 
     @Test

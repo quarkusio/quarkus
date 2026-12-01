@@ -382,6 +382,13 @@ public class WebAuthnSecurity {
             throw new IllegalStateException("Unable to find the TLS configuration " + tlsConfigurationName
                     + " for the WebAuthn attestation trust anchors.");
         }
+        return defaultAttestationTrustStore();
+    }
+
+    /**
+     * @return a trust store with the root certificates trusted by default to verify attestations
+     */
+    static KeyStore defaultAttestationTrustStore() {
         try {
             KeyStore trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
             trustStore.load(null, null);
@@ -397,7 +404,7 @@ public class WebAuthnSecurity {
         }
     }
 
-    private void addCert(KeyStore keyStore, String pemCertificate) throws CertificateException, KeyStoreException {
+    private static void addCert(KeyStore keyStore, String pemCertificate) throws CertificateException, KeyStoreException {
         X509Certificate cert = JWS.parseX5c(pemCertificate);
         CertInfo info = CertificateHelper.getCertInfo(cert);
         // some roots, such as the Google Hardware Attestation Root, have no common name

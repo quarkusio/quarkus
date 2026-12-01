@@ -27,6 +27,7 @@ import io.quarkus.runtime.ApplicationLifecycleManager;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.RuntimeValue;
 import io.quarkus.runtime.ShutdownContext;
+import io.quarkus.runtime.ShutdownDelayInitiatedEvent;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupContext;
 import io.quarkus.runtime.StartupEvent;
@@ -233,6 +234,16 @@ public class ArcRecorder {
      */
     public static void performShutdown(List<Class<?>> mockBeanClasses) {
         fireLifecycleEvent(new ShutdownEvent(ApplicationLifecycleManager.shutdownReason), mockBeanClasses);
+    }
+
+    /**
+     * Fire the {@link ShutdownDelayInitiatedEvent}, notifying observers that the application is about to shut
+     * down but is still serving requests. Invoked from a graceful pre-shutdown handler, which runs before the
+     * service graph begins to tear down, so every bean is still live. Unlike {@link #performShutdown}, observers
+     * are never mocked here.
+     */
+    public static void fireShutdownDelayInitiated() {
+        fireLifecycleEvent(new ShutdownDelayInitiatedEvent(), List.of());
     }
 
     /**

@@ -10,6 +10,7 @@ import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.ApplicationStartBuildItem;
 import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.deployment.builditem.ServiceStartBuildItem;
+import io.quarkus.deployment.shutdown.ShutdownBuildTimeConfig;
 import io.quarkus.runtime.Application;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
@@ -21,9 +22,11 @@ public class LifecycleEventsBuildStep {
             List<ServiceStartBuildItem> startList,
             List<SyntheticBeanBuildItem> syntheticBeans,
             BeanContainerBuildItem beanContainer,
-            LaunchModeBuildItem launchMode, ArcConfig config) {
+            LaunchModeBuildItem launchMode, ArcConfig config,
+            ShutdownBuildTimeConfig shutdownConfig) {
         LaunchMode mode = launchMode.getLaunchMode();
         boolean disableObservers = config.test().disableApplicationLifecycleObservers();
+        boolean delayEnabled = shutdownConfig.delayEnabled();
 
         var builder = reg
                 .forService("io.quarkus.arc.startup-event")
@@ -50,6 +53,11 @@ public class LifecycleEventsBuildStep {
         builder.onStart(ctx -> {
             List<Class<?>> mockBeanClasses = ArcRecorder.computeMockBeanClasses(mode, disableObservers);
             ArcRecorder.fireLifecycleEvent(new StartupEvent(), mockBeanClasses);
+            if (delayEnabled) {
+                // the graceful pre-shutdown phase runs before anything is torn down, so this is delivered
+                // while the application is still serving requests
+                ctx.onGracefulPreShutdown(ArcRecorder::fireShutdownDelayInitiated);
+            }
             ctx.onStop(() -> ArcRecorder.performShutdown(mockBeanClasses));
         });
 

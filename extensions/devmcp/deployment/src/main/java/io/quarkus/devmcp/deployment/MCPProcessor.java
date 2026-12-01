@@ -4,7 +4,10 @@ import java.util.List;
 
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.processor.BuiltinScope;
+import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.builder.Version;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.IsDevelopment;
 import io.quarkus.deployment.IsLocalDevelopment;
 import io.quarkus.deployment.annotations.BuildProducer;
@@ -15,6 +18,7 @@ import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.devjsonrpc.deployment.JsonRpcMapperBuildItem;
 import io.quarkus.devjsonrpc.deployment.JsonRpcRouterBuildItem;
+import io.quarkus.devjsonrpc.runtime.jsonrpc.json.JsonMapper;
 import io.quarkus.devjsonrpc.spi.JsonRPCProvidersBuildItem;
 import io.quarkus.devmcp.runtime.DevMcpRecorder;
 import io.quarkus.devmcp.runtime.McpBuildTimeData;
@@ -123,21 +127,25 @@ public class MCPProcessor {
      * The JSON mapper used by the JsonRPC router and the MCP endpoint, which knows about the Vert.x JSON types.
      */
     @BuildStep(onlyIf = IsLocalDevelopment.class)
-    @Record(ExecutionTime.RUNTIME_INIT)
-    JsonRpcMapperBuildItem createJsonRpcMapper(DevMcpRecorder recorder) {
-        return new JsonRpcMapperBuildItem(recorder.createJsonMapper());
+    JsonRpcMapperBuildItem createJsonRpcMapper(ServiceRegistrar serviceRegistrar) {
+        serviceRegistrar.forService(JsonMapper.class)
+                .atPhase(Phase.APPLICATION)
+                .onStart(ctx -> DevMcpRecorder.createJsonMapper());
+        return new JsonRpcMapperBuildItem(serviceRegistrar.serviceAsRuntimeValue(JsonMapper.class));
     }
 
     @BuildStep(onlyIf = IsDevelopment.class)
-    @Record(ExecutionTime.RUNTIME_INIT)
-    void logDevMcpEndpoint(DevMcpRecorder recorder,
+    void logDevMcpEndpoint(ServiceRegistrar serviceRegistrar,
             NonApplicationRootPathBuildItem nonApplicationRootPathBuildItem,
             LaunchModeBuildItem launchModeBuildItem) {
         if (launchModeBuildItem.isNotLocalDevModeType()) {
             return;
         }
         String path = nonApplicationRootPathBuildItem.resolvePath(DEVMCP);
-        recorder.logDevMcpEndpoint(path);
+        serviceRegistrar.forService("io.quarkus.devmcp.log-endpoint")
+                .atPhase(Phase.APPLICATION)
+                .require(BeanContainer.class)
+                .onStart((ctx, beanContainer) -> DevMcpRecorder.logDevMcpEndpoint(beanContainer, path));
     }
 
     @BuildStep(onlyIf = IsDevelopment.class)

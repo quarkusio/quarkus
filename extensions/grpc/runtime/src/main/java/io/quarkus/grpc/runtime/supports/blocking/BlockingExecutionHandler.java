@@ -51,7 +51,6 @@ class BlockingExecutionHandler<ReqT> implements Callable<Void> {
                 grpcContext.detach(previous);
                 io.vertx.core.Context vertxDc = Vertx.currentContext();
                 if (vertxDc != null) {
-                    GrpcContextLocalsProvider.GRPC_CALL_IN_PROGRESS_LOCAL.remove(vertxDc);
                     GrpcContextLocalsProvider.GRPC_CONTEXT_LOCAL.remove(vertxDc);
                 }
             }

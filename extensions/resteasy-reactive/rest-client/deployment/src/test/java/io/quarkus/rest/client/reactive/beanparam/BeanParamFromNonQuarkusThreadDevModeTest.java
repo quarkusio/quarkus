@@ -19,7 +19,6 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.test.QuarkusDevModeTest;
 
-
 public class BeanParamFromNonQuarkusThreadDevModeTest {
 
     @RegisterExtension
@@ -77,9 +76,6 @@ public class BeanParamFromNonQuarkusThreadDevModeTest {
         @GET
         @Path("call")
         public String call() {
-            // the client is created lazily, which needs the Quarkus ClassLoader, so make sure that has already happened
-            client.greet(new MyBeanParam("warmup", "warmup"));
-
             CompletableFuture<String> result = new CompletableFuture<>();
             Thread thread = new Thread(() -> {
                 try {

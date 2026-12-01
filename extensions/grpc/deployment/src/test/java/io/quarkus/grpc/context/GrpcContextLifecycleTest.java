@@ -1,5 +1,6 @@
 package io.quarkus.grpc.context;
 
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.concurrent.TimeUnit;
@@ -12,10 +13,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import io.grpc.Context;
 import io.quarkus.grpc.GrpcClient;
 import io.quarkus.grpc.context.proto.CheckRequest;
 import io.quarkus.grpc.context.proto.ContextCheckGrpc;
 import io.quarkus.test.QuarkusExtensionTest;
+import io.smallrye.common.vertx.VertxContext;
+import io.vertx.core.Vertx;
 
 /**
  * Tests verifying that the gRPC context is correctly attached and cleaned up
@@ -33,6 +37,9 @@ public class GrpcContextLifecycleTest {
 
     @GrpcClient("context-check")
     ContextCheckGrpc.ContextCheckBlockingStub stub;
+
+    @Inject
+    Vertx vertx;
 
     @Inject
     ContextWatcherInterceptor watcher;
@@ -246,5 +253,21 @@ public class GrpcContextLifecycleTest {
         assertThat(result)
                 .as("outer context must survive the inner call's full lifecycle")
                 .isEqualTo("ok,ok,ok,same");
+    }
+
+    // -------------------------------------------------------------------------
+    // Cancelled scope must not break later calls on the same duplicated context
+    // -------------------------------------------------------------------------
+
+    @Test
+    void cancelledScopeDoesNotBreakLaterCallsOnSameDuplicatedContext() throws Exception {
+        io.vertx.core.Context dc = VertxContext.createNewDuplicatedContext(vertx.getOrCreateContext());
+        String result = dc.executeBlocking(() -> {
+            try (Context.CancellableContext c = Context.current().withCancellation()) {
+                c.run(() -> stub.check(CheckRequest.getDefaultInstance()));
+            }
+            return stub.check(CheckRequest.getDefaultInstance()).getContextState();
+        }).toCompletionStage().toCompletableFuture().get(10, SECONDS);
+        assertThat(result).isEqualTo("ok");
     }
 }

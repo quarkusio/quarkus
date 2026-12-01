@@ -15,6 +15,7 @@ import io.quarkus.amazon.lambda.runtime.LambdaInputReader;
 import io.quarkus.amazon.lambda.runtime.LambdaOutputWriter;
 import io.quarkus.arc.ManagedContext;
 import io.quarkus.arc.runtime.BeanContainer;
+import io.quarkus.core.StartContext;
 import io.quarkus.funqy.lambda.config.FunqyAmazonBuildTimeConfig;
 import io.quarkus.funqy.lambda.config.FunqyAmazonConfig;
 import io.quarkus.funqy.lambda.event.AwsEventInputReader;
@@ -22,14 +23,11 @@ import io.quarkus.funqy.lambda.event.AwsEventOutputWriter;
 import io.quarkus.funqy.lambda.event.EventProcessor;
 import io.quarkus.funqy.runtime.FunctionConstructor;
 import io.quarkus.funqy.runtime.FunctionInvoker;
-import io.quarkus.funqy.runtime.FunctionRecorder;
+import io.quarkus.funqy.runtime.FunctionRegistry;
 import io.quarkus.funqy.runtime.FunqyConfig;
 import io.quarkus.funqy.runtime.FunqyServerResponse;
 import io.quarkus.funqy.runtime.RequestContextImpl;
 import io.quarkus.runtime.LaunchMode;
-import io.quarkus.runtime.RuntimeValue;
-import io.quarkus.runtime.ShutdownContext;
-import io.quarkus.runtime.annotations.Recorder;
 import io.quarkus.value.registry.ValueRegistry;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.ObjectMapper;
@@ -40,7 +38,6 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Provides the runtime methods to bootstrap Quarkus Funq
  */
-@Recorder
 public class FunqyLambdaBindingRecorder {
     private static FunctionInvoker invoker;
     private static BeanContainer beanContainer;
@@ -48,28 +45,18 @@ public class FunqyLambdaBindingRecorder {
     private static LambdaOutputWriter writer;
     private static EventProcessor eventProcessor;
 
-    private final RuntimeValue<FunqyConfig> runtimeConfig;
-    private final FunqyAmazonBuildTimeConfig amazonBuildTimeConfig;
-    private final RuntimeValue<FunqyAmazonConfig> amazonRuntimeConfig;
-    private final RuntimeValue<ValueRegistry> valueRegistry;
-
-    public FunqyLambdaBindingRecorder(
-            final RuntimeValue<FunqyConfig> runtimeConfig,
-            final FunqyAmazonBuildTimeConfig amazonBuildTimeConfig,
-            final RuntimeValue<FunqyAmazonConfig> amazonRuntimeConfig,
-            final RuntimeValue<ValueRegistry> valueRegistry) {
-        this.runtimeConfig = runtimeConfig;
-        this.amazonBuildTimeConfig = amazonBuildTimeConfig;
-        this.amazonRuntimeConfig = amazonRuntimeConfig;
-        this.valueRegistry = valueRegistry;
-    }
-
-    public void init(BeanContainer bc) {
+    /**
+     * Keep the bean container and create the JSON readers and writers of every function.
+     *
+     * @param bc the bean container
+     * @param registry the registry of the Funqy functions
+     */
+    public static void init(BeanContainer bc, FunctionRegistry registry) {
         beanContainer = bc;
         FunctionConstructor.CONTAINER = bc;
         ObjectMapper objectMapper = AmazonLambdaMapperRecorder.objectMapper;
 
-        for (FunctionInvoker invoker : FunctionRecorder.registry.invokers()) {
+        for (FunctionInvoker invoker : registry.invokers()) {
             if (invoker.hasInput()) {
                 JavaType javaInputType = objectMapper.constructType(invoker.getInputType());
                 ObjectReader reader = objectMapper.readerFor(javaInputType);
@@ -83,21 +70,30 @@ public class FunqyLambdaBindingRecorder {
         }
     }
 
-    public void chooseInvoker() {
+    /**
+     * Choose the function that processes the Lambda events, and create its input reader and output writer.
+     *
+     * @param registry the registry of the Funqy functions
+     * @param runtimeConfig the Funqy configuration
+     * @param amazonBuildTimeConfig the Funqy Amazon Lambda build time configuration
+     * @param amazonRuntimeConfig the Funqy Amazon Lambda runtime configuration
+     */
+    public static void chooseInvoker(FunctionRegistry registry, FunqyConfig runtimeConfig,
+            FunqyAmazonBuildTimeConfig amazonBuildTimeConfig, FunqyAmazonConfig amazonRuntimeConfig) {
         // this is done at Runtime so that we can change it with an environment variable.
-        if (runtimeConfig.getValue().export().isPresent()) {
-            invoker = FunctionRecorder.registry.matchInvoker(runtimeConfig.getValue().export().get());
+        if (runtimeConfig.export().isPresent()) {
+            invoker = registry.matchInvoker(runtimeConfig.export().get());
             if (invoker == null) {
                 throw new RuntimeException(
-                        "quarkus.funqy.export does not match a function: " + runtimeConfig.getValue().export().get());
+                        "quarkus.funqy.export does not match a function: " + runtimeConfig.export().get());
             }
-        } else if (FunctionRecorder.registry.invokers().size() == 0) {
+        } else if (registry.invokers().size() == 0) {
             throw new RuntimeException("There are no functions to process lambda");
 
-        } else if (FunctionRecorder.registry.invokers().size() > 1) {
+        } else if (registry.invokers().size() > 1) {
             throw new RuntimeException("Too many functions.  You need to set quarkus.funqy.export");
         } else {
-            invoker = FunctionRecorder.registry.invokers().iterator().next();
+            invoker = registry.invokers().iterator().next();
         }
 
         ObjectReader objectReader = null;
@@ -126,7 +122,7 @@ public class FunqyLambdaBindingRecorder {
             ObjectMapper objectMapper = AmazonLambdaMapperRecorder.objectMapper.rebuild().build();
             writer = new AwsEventOutputWriter(objectMapper);
 
-            eventProcessor = new EventProcessor(objectReader, amazonBuildTimeConfig, amazonRuntimeConfig.getValue());
+            eventProcessor = new EventProcessor(objectReader, amazonBuildTimeConfig, amazonRuntimeConfig);
         }
     }
 
@@ -155,8 +151,15 @@ public class FunqyLambdaBindingRecorder {
         }
     }
 
+    /**
+     * Start the thread that polls the Lambda runtime API for events.
+     *
+     * @param valueRegistry the registry that gets the base URI of the Lambda runtime API
+     * @param context the start context of the service, which stops the poll loop
+     * @param launchMode the launch mode of the application
+     */
     @SuppressWarnings("rawtypes")
-    public void startPollLoop(ShutdownContext context, LaunchMode launchMode) {
+    public static void startPollLoop(ValueRegistry valueRegistry, StartContext context, LaunchMode launchMode) {
         AbstractLambdaPollLoop loop = new AbstractLambdaPollLoop(AmazonLambdaMapperRecorder.objectMapper,
                 AmazonLambdaMapperRecorder.cognitoIdReader, AmazonLambdaMapperRecorder.clientCtxReader, launchMode) {
 
@@ -187,7 +190,7 @@ public class FunqyLambdaBindingRecorder {
                 throw new RuntimeException("Unreachable!");
             }
         };
-        loop.startPollLoop(valueRegistry.getValue(), context);
+        loop.startPollLoop(valueRegistry, context);
     }
 
     private static FunqyServerResponse dispatch(Object input, Context context) throws IOException {

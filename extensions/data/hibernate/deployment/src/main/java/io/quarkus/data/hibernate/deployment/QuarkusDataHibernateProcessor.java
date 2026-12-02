@@ -256,12 +256,17 @@ public final class QuarkusDataHibernateProcessor {
             PanacheHibernateRecorder recorder,
             Capabilities capabilities) {
         // PU
-        // FIXME: for now, this ignores the reactive PUs, but reactive PUs are not supported yet by Panache Reactive
-        Map<String, String> map = new HashMap<>();
+        Map<String, String> blockingPersistenceUnits = new HashMap<>();
+        Map<String, String> reactivePersistenceUnits = new HashMap<>();
         for (EntityToPersistenceUnitBuildItem item : items) {
-            map.put(item.getEntityClass(), item.getPersistenceUnitName());
+            if (item.getPersistenceUnitName() != null) {
+                blockingPersistenceUnits.put(item.getEntityClass(), item.getPersistenceUnitName());
+            }
+            if (item.getReactivePersistenceUnitName() != null) {
+                reactivePersistenceUnits.put(item.getEntityClass(), item.getReactivePersistenceUnitName());
+            }
         }
-        recorder.setEntityToPersistenceUnit(map,
+        recorder.setEntityToPersistenceUnit(blockingPersistenceUnits, reactivePersistenceUnits,
                 jpaModelPersistenceUnitMapping.map(JpaModelPersistenceUnitMappingBuildItem::isIncomplete)
                         // This happens if there is no persistence unit, in which case we definitely know this metadata is complete.
                         .orElse(false),

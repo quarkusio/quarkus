@@ -379,6 +379,14 @@ updates:
       - dependency-name: org.jsoup:*
       - dependency-name: com.google.code.gson:gson
       - dependency-name: org.eclipse.yasson:yasson
+      # JDBC drivers — micros only (see ignore)
+      - dependency-name: org.postgresql:postgresql
+      - dependency-name: com.h2database:h2
+      - dependency-name: org.mariadb.jdbc:mariadb-java-client
+      - dependency-name: com.mysql:mysql-connector-j
+      - dependency-name: com.microsoft.sqlserver:mssql-jdbc
+      - dependency-name: com.ibm.db2:jcc
+      - dependency-name: com.oracle.database.jdbc:ojdbc-bom
       # BouncyCastle — minors + micros: security fixes ship as minor bumps (e.g. 1.86 -> 1.87)
       - dependency-name: org.bouncycastle:*
     groups:
@@ -436,6 +444,20 @@ updates:
       - dependency-name: com.google.code.gson:gson
         update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
       - dependency-name: org.eclipse.yasson:yasson
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.postgresql:postgresql
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: com.h2database:h2
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.mariadb.jdbc:mariadb-java-client
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: com.mysql:mysql-connector-j
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: com.microsoft.sqlserver:mssql-jdbc
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: com.ibm.db2:jcc
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: com.oracle.database.jdbc:ojdbc-bom
         update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
       # BouncyCastle: allow minors (security fixes) and micros, block only majors.
       - dependency-name: org.bouncycastle:*

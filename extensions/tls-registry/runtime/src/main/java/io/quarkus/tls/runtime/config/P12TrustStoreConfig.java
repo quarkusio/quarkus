@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.Optional;
 
 import io.quarkus.runtime.annotations.ConfigGroup;
+import io.smallrye.config.Secret;
 
 @ConfigGroup
 public interface P12TrustStoreConfig {
@@ -18,7 +19,7 @@ public interface P12TrustStoreConfig {
      * If not set, the password is retrieved from the credential provider, if configured.
      * Otherwise, the trust store is loaded without a password.
      */
-    Optional<String> password();
+    Optional<Secret<String>> password();
 
     /**
      * Alias of the trust store.

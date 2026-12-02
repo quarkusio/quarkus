@@ -66,7 +66,6 @@ public class StartupActionImpl implements StartupAction {
 
     private final CuratedApplication curatedApplication;
     private final QuarkusClassLoader runtimeClassLoader;
-    private ClassLoader deploymentClassLoader;
 
     private final String mainClassName;
     private final String applicationClassName;
@@ -96,7 +95,6 @@ public class StartupActionImpl implements StartupAction {
         this.devServicesRegistry = buildResult.consumeOptional(DevServicesRegistryBuildItem.class);
         this.devServicesCustomizers = buildResult.consumeMulti(DevServicesCustomizerBuildItem.class);
         this.additionalConfigBuildItems = buildResult.consumeMulti(DevServicesAdditionalConfigBuildItem.class);
-        this.deploymentClassLoader = buildResult.getDeploymentClassLoader();
 
         QuarkusClassLoader baseClassLoader = curatedApplication.getOrCreateBaseRuntimeClassLoader();
         QuarkusClassLoader runtimeClassLoader;
@@ -228,7 +226,6 @@ public class StartupActionImpl implements StartupAction {
 
     private void doClose() {
         devServicesStarted = false;
-        deploymentClassLoader = null;
         try {
             runtimeClassLoader.loadClass(Quarkus.class.getName()).getMethod("blockingExit").invoke(null);
         } catch (InvocationTargetException | NoSuchMethodException | IllegalAccessException
@@ -340,14 +337,16 @@ public class StartupActionImpl implements StartupAction {
         }
         devServicesStarted = true;
         if (devServicesRegistry != null) {
-            if (deploymentClassLoader == null) {
-                throw new IllegalStateException("Dev services cannot be started without a deployment class loader.");
-            }
-            DevServicesRegistryBuildItem.DevServicesStartResult startResult = devServicesRegistry.startAll(
-                    devServicesResults, devServicesCustomizers, additionalConfigBuildItems, deploymentClassLoader);
+            // AugmentActionImpl closes the deployment classloader created for augmentation before returning
+            // this StartupAction, so create a fresh one here so that dev services can load both deployment
+            // classes and application resources (such as datasource init scripts) while starting.
+            try (QuarkusClassLoader deploymentClassLoader = curatedApplication.createDeploymentClassLoader()) {
+                DevServicesRegistryBuildItem.DevServicesStartResult startResult = devServicesRegistry.startAll(
+                        devServicesResults, devServicesCustomizers, additionalConfigBuildItems, deploymentClassLoader);
 
-            devServicesProperties.putAll(startResult.configs());
-            setDevServicesConfigSourceValues(startResult);
+                devServicesProperties.putAll(startResult.configs());
+                setDevServicesConfigSourceValues(startResult);
+            }
         }
     }
 

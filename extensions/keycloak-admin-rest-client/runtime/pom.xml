@@ -57,11 +57,6 @@
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-keycloak-admin-client-common</artifactId>
         </dependency>
-        <!-- Required because deployment module depends on quarkus-devservices-keycloak -->
-        <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-devservices</artifactId>
-        </dependency>
     </dependencies>
 
     <build>
@@ -70,6 +65,9 @@
                 <groupId>io.quarkus</groupId>
                 <artifactId>quarkus-extension-maven-plugin</artifactId>
                 <configuration>
+                    <conditionalDependencies>
+                        <artifact>${project.groupId}:quarkus-devservices:${project.version}</artifact>
+                    </conditionalDependencies>
                     <removedResources>
                         <artifact>
                             <!-- Keycloak's providers require RESTEasy Classic (excluded above), so they and their service file

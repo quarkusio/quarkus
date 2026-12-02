@@ -20,8 +20,9 @@ public class DevServicesPostgresqlDatasourceWithMultipleInitScriptsTestCase {
 
     @RegisterExtension
     static QuarkusExtensionTest test = new QuarkusExtensionTest()
-            .withApplicationRoot(javaArchive -> javaArchive.addAsResource("init-db.sql"))
-            .withApplicationRoot(javaArchive -> javaArchive.addAsResource("init-db-2.sql"))
+            .withApplicationRoot(javaArchive -> javaArchive
+                    .addAsResource("init-db.sql")
+                    .addAsResource("init-db-2.sql"))
             .overrideConfigKey("quarkus.datasource.db-kind", "postgresql")
             .overrideConfigKey("quarkus.datasource.devservices.init-script-path", "init-db.sql, init-db-2.sql");
 

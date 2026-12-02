@@ -37,6 +37,18 @@
             <plugin>
                 <groupId>io.quarkus</groupId>
                 <artifactId>quarkus-extension-maven-plugin</artifactId>
+                <configuration>
+                    <!--
+                        Resolve this extension, and with it the compose dev services and Testcontainers
+                        that its deployment module brings in, only when the dev services marker is in the
+                        application model, that is in the launch modes that support dev services. The
+                        extensions that may run a dev service each declare this artifact as a conditional
+                        dependency, which is what makes any of them able to pull it in.
+                    -->
+                    <dependencyCondition>
+                        <artifact>${project.groupId}:quarkus-devservices-bootstrap</artifact>
+                    </dependencyCondition>
+                </configuration>
             </plugin>
             <plugin>
                 <artifactId>maven-compiler-plugin</artifactId>

@@ -73,6 +73,17 @@
                     <capabilities>
                         <provides>io.quarkus.reactive-mysql-client</provides>
                     </capabilities>
+                    <!--
+                        The MariaDB and MySQL dev services. They are themselves conditional on the dev
+                        services marker, so these resolve only in the launch modes that support dev
+                        services, and a production build never sees Testcontainers. Declared here,
+                        rather than as compile dependencies of the deployment module, because either
+                        this extension or the matching JDBC extension is enough to want them.
+                    -->
+                    <conditionalDependencies>
+                        <artifact>io.quarkus:quarkus-devservices-mariadb:${project.version}</artifact>
+                        <artifact>io.quarkus:quarkus-devservices-mysql:${project.version}</artifact>
+                    </conditionalDependencies>
                 </configuration>
             </plugin>
             <plugin>

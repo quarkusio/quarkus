@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>quarkus-devservices-mssql-parent</artifactId>
+        <groupId>io.quarkus</groupId>
+        <version>999-SNAPSHOT</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>quarkus-devservices-mssql</artifactId>
+    <name>Quarkus - DevServices - MSSQL - Runtime</name>
+    <description>
+        Marker for the MSSQL dev service. Carries no code: its only purpose is to hold the extension
+        descriptor, so that the dev service deployment module is resolved only when dev services may run.
+    </description>
+    <dependencies>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-arc</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>io.quarkus</groupId>
+                <artifactId>quarkus-extension-maven-plugin</artifactId>
+                <configuration>
+                    <!--
+                        Resolve this dev service, and with it Testcontainers, only when the dev services marker is in the
+                        application model: that is, in the launch modes that support dev services but not
+                        in a production build. The driver extensions (quarkus-jdbc-mssql and quarkus-reactive-mssql-client) each declare this artifact as a conditional
+                        dependency, which is what makes any of them able to pull it in.
+                    -->
+                    <dependencyCondition>
+                        <artifact>io.quarkus:quarkus-devservices-bootstrap</artifact>
+                    </dependencyCondition>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

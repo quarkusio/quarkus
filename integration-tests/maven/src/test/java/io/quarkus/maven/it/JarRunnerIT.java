@@ -551,6 +551,7 @@ public class JarRunnerIT extends MojoTestBase {
 
         ProcessBuilder processBuilder = doLaunch(runJar, output);
         processBuilder.environment().put("QUARKUS_LAUNCH_DEVMODE", "true");
+        processBuilder.environment().put("QUARKUS_DATASOURCE_JDBC_URL", "jdbc:h2:mem:test");
         Process process = processBuilder.start();
         try {
             dumpFileContentOnFailure(() -> {

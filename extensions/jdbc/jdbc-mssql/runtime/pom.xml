@@ -56,6 +56,16 @@
                     <parentFirstArtifacts>
                         <parentFirstArtifact>com.microsoft.sqlserver:mssql-jdbc</parentFirstArtifact>
                     </parentFirstArtifacts>
+                    <!--
+                        The MSSQL dev service. It is itself conditional on the dev services marker, so this
+                        resolves only in the launch modes that support dev services, and a production build
+                        never sees Testcontainers. Declared here, rather than as a compile dependency of the
+                        deployment module, because either this extension or quarkus-reactive-mssql-client is enough to
+                        want it.
+                    -->
+                    <conditionalDependencies>
+                        <artifact>io.quarkus:quarkus-devservices-mssql:${project.version}</artifact>
+                    </conditionalDependencies>
                 </configuration>
             </plugin>
             <plugin>

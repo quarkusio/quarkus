@@ -68,7 +68,7 @@ public enum LaunchMode {
     }
 
     public boolean isDevServicesSupported() {
-        return devServicesSupported;
+        return devServicesSupported && !isRemoteDev();
     }
 
     public boolean isDevResourcesSupported() {

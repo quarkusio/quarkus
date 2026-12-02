@@ -1,0 +1,9 @@
+---
+artifact: ${project.groupId}:${project.artifactId}:${project.version}
+name: "H2 Dev Service"
+description: "Starts an H2 server in dev and test mode."
+metadata:
+  categories:
+  - "data"
+  status: "stable"
+  unlisted: true

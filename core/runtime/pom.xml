@@ -222,6 +222,22 @@
                         <parentFirstArtifact>org.apache.groovy:groovy-json</parentFirstArtifact>
                         <parentFirstArtifact>org.apache.groovy:groovy-xml</parentFirstArtifact>
                     </parentFirstArtifacts>
+                    <!--
+                        The dev services marker artifact, enabled only in the launch modes that support
+                        dev services (which is exactly LaunchMode.isDevServicesSupported()). Dev services
+                        extensions declare this artifact in their dependency-condition, so the set of
+                        modes is named in one place.
+                    -->
+                    <launchModeConditionalDependencies>
+                        <conditionalDependency>
+                            <artifact>${project.groupId}:quarkus-devservices-bootstrap:${project.version}</artifact>
+                            <launchModes>
+                                <mode>dev</mode>
+                                <mode>test</mode>
+                                <mode>run</mode>
+                            </launchModes>
+                        </conditionalDependency>
+                    </launchModeConditionalDependencies>
                     <runnerParentFirstArtifacts>
                         <runnerParentFirstArtifact>org.graalvm.sdk:nativeimage</runnerParentFirstArtifact>
                         <!-- support for GraalVM js -->

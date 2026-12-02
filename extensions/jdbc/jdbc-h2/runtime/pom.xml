@@ -55,6 +55,14 @@
                     <capabilities>
                         <provides>io.quarkus.jdbc.h2</provides>
                     </capabilities>
+                    <!--
+                        The H2 dev service. It is itself conditional on the dev services marker, so this
+                        resolves only in the launch modes that support dev services and is left out of a
+                        production build.
+                    -->
+                    <conditionalDependencies>
+                        <artifact>io.quarkus:quarkus-devservices-h2:${project.version}</artifact>
+                    </conditionalDependencies>
                 </configuration>
             </plugin>
             <plugin>

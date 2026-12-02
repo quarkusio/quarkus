@@ -51,6 +51,16 @@
                     <parentFirstArtifacts>
                         <parentFirstArtifact>com.mysql:mysql-connector-j</parentFirstArtifact>
                     </parentFirstArtifacts>
+                    <!--
+                        The MySQL dev service. It is itself conditional on the dev services marker, so this
+                        resolves only in the launch modes that support dev services, and a production build
+                        never sees Testcontainers. Declared here, rather than as a compile dependency of the
+                        deployment module, because either this extension or quarkus-reactive-mysql-client is enough to
+                        want it.
+                    -->
+                    <conditionalDependencies>
+                        <artifact>io.quarkus:quarkus-devservices-mysql:${project.version}</artifact>
+                    </conditionalDependencies>
                 </configuration>
             </plugin>
             <plugin>

@@ -22,10 +22,6 @@
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-spiffe-client-api</artifactId>
         </dependency>
-        <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-devservices</artifactId>
-        </dependency>
         <!-- Exclusions follow the vertx-grpc pattern used by the OTel exporter (integration-tests/opentelemetry-vertx-exporter). -->
         <dependency>
             <groupId>io.vertx</groupId>
@@ -71,6 +67,9 @@
                 <groupId>io.quarkus</groupId>
                 <artifactId>quarkus-extension-maven-plugin</artifactId>
                 <configuration>
+                    <conditionalDependencies>
+                        <artifact>${project.groupId}:quarkus-devservices:${project.version}</artifact>
+                    </conditionalDependencies>
                     <capabilities>
                         <provides>io.quarkus.spiffe-client</provides>
                     </capabilities>

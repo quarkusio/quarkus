@@ -1,6 +1,6 @@
 package io.quarkus.bootstrap.app;
 
-import io.quarkus.bootstrap.resolver.maven.EffectiveModelResolver;
+import io.quarkus.sbom.PomMetadataResolver;
 
 public interface DependencyInfoProvider {
 
@@ -12,5 +12,5 @@ public interface DependencyInfoProvider {
         return "default";
     }
 
-    EffectiveModelResolver getMavenModelResolver();
+    PomMetadataResolver getPomMetadataResolver();
 }

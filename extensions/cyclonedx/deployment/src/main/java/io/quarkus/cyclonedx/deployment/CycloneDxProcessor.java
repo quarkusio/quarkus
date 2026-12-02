@@ -73,7 +73,7 @@ public class CycloneDxProcessor {
             List<SbomContribution> contributions = collectContributions(manifestConfig.toSbomContribution(), sbomContributions);
             for (SbomResult sbom : CycloneDxSbomGenerator.newInstance()
                     .setOutputDirectory(outputTargetBuildItem.getOutputDirectory())
-                    .setEffectiveModelResolver(depInfoProvider == null ? null : depInfoProvider.getMavenModelResolver())
+                    .setPomMetadataResolver(depInfoProvider == null ? null : depInfoProvider.getPomMetadataResolver())
                     .setFormat(cdxSbomConfig.format())
                     .setSchemaVersion(cdxSbomConfig.schemaVersion().orElse(null))
                     .setIncludeLicenseText(cdxSbomConfig.includeLicenseText())
@@ -172,7 +172,7 @@ public class CycloneDxProcessor {
 
         var depInfoProvider = getDependencyInfoProvider(appModelProviderBuildItem);
         List<String> result = CycloneDxSbomGenerator.newInstance()
-                .setEffectiveModelResolver(depInfoProvider == null ? null : depInfoProvider.getMavenModelResolver())
+                .setPomMetadataResolver(depInfoProvider == null ? null : depInfoProvider.getPomMetadataResolver())
                 .setFormat(getFormat(resourceName))
                 .setSchemaVersion(cdxConfig.schemaVersion().orElse(null))
                 .setIncludeLicenseText(cdxConfig.includeLicenseText())

@@ -1,22 +1,22 @@
 package io.quarkus.bootstrap.app;
 
-import io.quarkus.bootstrap.resolver.maven.EffectiveModelResolver;
+import io.quarkus.sbom.PomMetadataResolver;
 
 public class DependencyInfoProviderBuilder {
 
-    private EffectiveModelResolver mavenModelResolver;
+    private PomMetadataResolver pomMetadataResolver;
 
-    public DependencyInfoProviderBuilder setMavenModelResolver(EffectiveModelResolver mavenModelResolver) {
-        this.mavenModelResolver = mavenModelResolver;
+    public DependencyInfoProviderBuilder setPomMetadataResolver(PomMetadataResolver pomMetadataResolver) {
+        this.pomMetadataResolver = pomMetadataResolver;
         return this;
     }
 
     public DependencyInfoProvider build() {
-        var mmr = mavenModelResolver;
+        var resolver = pomMetadataResolver;
         return new DependencyInfoProvider() {
             @Override
-            public EffectiveModelResolver getMavenModelResolver() {
-                return mmr;
+            public PomMetadataResolver getPomMetadataResolver() {
+                return resolver;
             }
         };
     }

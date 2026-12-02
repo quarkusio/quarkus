@@ -117,7 +117,7 @@ public class DependencySbomMojo extends AbstractMojo {
                 .setContributions(List.of(contribution))
                 .setOutputFile(outputFilePath)
                 .setFormat(format)
-                .setEffectiveModelResolver(EffectiveModelResolver.of(getResolver()))
+                .setPomMetadataResolver(EffectiveModelResolver.of(getResolver()).asPomMetadataResolver())
                 .setSchemaVersion(schemaVersion)
                 .setIncludeLicenseText(includeLicenseText)
                 .setPrettyPrint(prettyPrint)

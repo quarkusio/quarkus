@@ -119,7 +119,6 @@ import org.jboss.resteasy.reactive.client.processor.scanning.ClientEndpointIndex
 import org.jboss.resteasy.reactive.client.spi.ClientRestHandler;
 import org.jboss.resteasy.reactive.client.spi.FieldFiller;
 import org.jboss.resteasy.reactive.client.spi.MultipartResponseData;
-import org.jboss.resteasy.reactive.common.core.GenericTypeMapping;
 import org.jboss.resteasy.reactive.common.core.ResponseBuilderFactory;
 import org.jboss.resteasy.reactive.common.core.Serialisers;
 import org.jboss.resteasy.reactive.common.jaxrs.UriBuilderImpl;
@@ -147,6 +146,8 @@ import io.quarkus.arc.deployment.ValidationPhaseBuildItem;
 import io.quarkus.arc.processor.DotNames;
 import io.quarkus.arc.processor.Types;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.GeneratedClassGizmoAdaptor;
@@ -776,24 +777,25 @@ public class JaxrsClientReactiveProcessor {
     }
 
     @BuildStep
-    @Record(ExecutionTime.STATIC_INIT)
-    public void registerInvocationCallbacks(CombinedIndexBuildItem index, JaxrsClientReactiveRecorder recorder) {
+    public void registerInvocationCallbacks(CombinedIndexBuildItem index, ServiceRegistrar serviceRegistrar) {
 
         Collection<ClassInfo> invocationCallbacks = index.getComputingIndex()
                 .getAllKnownImplementors(ResteasyReactiveDotNames.INVOCATION_CALLBACK);
 
-        GenericTypeMapping genericTypeMapping = new GenericTypeMapping();
+        Map<String, String> invocationCallbackTypes = new HashMap<>();
         for (ClassInfo invocationCallback : invocationCallbacks) {
             try {
                 List<Type> typeParameters = JandexUtil.resolveTypeParameters(invocationCallback.name(),
                         ResteasyReactiveDotNames.INVOCATION_CALLBACK, index.getComputingIndex());
-                recorder.registerInvocationHandlerGenericType(genericTypeMapping, invocationCallback.name().toString(),
-                        typeParameters.get(0).name().toString());
+                invocationCallbackTypes.put(invocationCallback.name().toString(), typeParameters.get(0).name().toString());
             } catch (Exception ignored) {
 
             }
         }
-        recorder.setGenericTypeMapping(genericTypeMapping);
+        Map<String, String> capturedInvocationCallbackTypes = Map.copyOf(invocationCallbackTypes);
+        serviceRegistrar.forService("io.quarkus.rest-client-jaxrs.generic-type-mapping")
+                .atPhase(Phase.STATIC_INIT)
+                .onStart(ctx -> JaxrsClientReactiveRecorder.setGenericTypeMapping(capturedInvocationCallbackTypes));
     }
 
     /*

@@ -83,12 +83,17 @@ public class JaxrsClientReactiveRecorder extends ResteasyReactiveCommonRecorder 
         return new ClientProxies(map, failures);
     }
 
-    public void setGenericTypeMapping(GenericTypeMapping typeMapping) {
+    /**
+     * Sets the generic type mapping of the application {@code InvocationCallback} classes.
+     *
+     * @param invocationCallbackTypes the {@code InvocationCallback} class names mapped to the names of their resolved
+     *        response types
+     */
+    public static void setGenericTypeMapping(Map<String, String> invocationCallbackTypes) {
+        GenericTypeMapping typeMapping = new GenericTypeMapping();
+        for (Map.Entry<String, String> entry : invocationCallbackTypes.entrySet()) {
+            typeMapping.addInvocationCallback(loadClass(entry.getKey()), loadClass(entry.getValue()));
+        }
         genericTypeMapping = typeMapping;
-    }
-
-    public void registerInvocationHandlerGenericType(GenericTypeMapping genericTypeMapping, String invocationHandlerClass,
-            String resolvedType) {
-        genericTypeMapping.addInvocationCallback(loadClass(invocationHandlerClass), loadClass(resolvedType));
     }
 }

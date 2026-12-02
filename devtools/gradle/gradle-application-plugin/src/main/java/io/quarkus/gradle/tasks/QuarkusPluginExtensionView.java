@@ -1,6 +1,5 @@
 package io.quarkus.gradle.tasks;
 
-import static io.quarkus.gradle.QuarkusPlugin.BUILD_NATIVE_TASK_NAME;
 import static io.quarkus.gradle.QuarkusPlugin.TEST_NATIVE_TASK_NAME;
 import static io.quarkus.gradle.tasks.AbstractQuarkusExtension.QUARKUS_PROFILE;
 import static org.gradle.api.tasks.SourceSet.MAIN_SOURCE_SET_NAME;
@@ -35,8 +34,8 @@ public abstract class QuarkusPluginExtensionView {
     @Inject
     public QuarkusPluginExtensionView(Project project, QuarkusPluginExtension extension) {
         project.getGradle().getTaskGraph().whenReady(taskGraph -> {
-            if (taskGraph.hasTask(project.getPath() + BUILD_NATIVE_TASK_NAME)
-                    || taskGraph.hasTask(project.getPath() + TEST_NATIVE_TASK_NAME)) {
+            String prefix = project.getPath().endsWith(":") ? project.getPath() : project.getPath() + ":";
+            if (taskGraph.hasTask(prefix + TEST_NATIVE_TASK_NAME)) {
                 getNativeBuild().set(true);
             } else {
                 getNativeBuild().set(false);

@@ -21,7 +21,7 @@ public class BasicJavaNativeBuildIT extends QuarkusNativeGradleITBase {
         final File projectDir = getProjectDir("basic-java-native-module");
         gradleConfigurationCache(false);
 
-        final BuildResult build = runGradleWrapper(projectDir, "clean", "buildNative");
+        final BuildResult build = runGradleWrapper(projectDir, "clean", "quarkusBuild", "-Dquarkus.native.enabled=true");
 
         assertThat(build.getTasks().get(":quarkusBuild")).isEqualTo(BuildResult.SUCCESS_OUTCOME);
         final String buildOutput = build.getOutput();
@@ -50,8 +50,8 @@ public class BasicJavaNativeBuildIT extends QuarkusNativeGradleITBase {
         final File projectDir = getProjectDir("basic-java-native-module");
         gradleConfigurationCache(false);
 
-        runGradleWrapper(projectDir, "clean", "buildNative", "--build-cache");
-        runGradleWrapper(projectDir, "clean", "buildNative", "--build-cache");
+        runGradleWrapper(projectDir, "clean", "testNative", "--build-cache");
+        runGradleWrapper(projectDir, "clean", "testNative", "--build-cache");
 
         assertThat(projectDir.toPath().resolve("build").resolve(NATIVE_IMAGE_NAME)).exists();
     }
@@ -61,7 +61,7 @@ public class BasicJavaNativeBuildIT extends QuarkusNativeGradleITBase {
         final File projectDir = getProjectDir("basic-java-native-module");
         gradleConfigurationCache(false);
 
-        final BuildResult build = runGradleWrapper(projectDir, "clean", "buildNative",
+        final BuildResult build = runGradleWrapper(projectDir, "clean", "quarkusBuild", "-Dquarkus.native.enabled=true",
                 "-Dquarkus.package.output-name=test");
 
         assertThat(build.getTasks().get(":quarkusBuild")).isEqualTo(BuildResult.SUCCESS_OUTCOME);
@@ -92,7 +92,7 @@ public class BasicJavaNativeBuildIT extends QuarkusNativeGradleITBase {
         final File projectDir = getProjectDir("basic-java-native-module");
         gradleConfigurationCache(false);
 
-        final BuildResult build = runGradleWrapper(projectDir, "clean", "buildNative",
+        final BuildResult build = runGradleWrapper(projectDir, "clean", "quarkusBuild", "-Dquarkus.native.enabled=true",
                 "-Dquarkus.package.output-name=test", "-Dquarkus.package.jar.add-runner-suffix=false");
 
         assertThat(build.getTasks().get(":quarkusBuild")).isEqualTo(BuildResult.SUCCESS_OUTCOME);

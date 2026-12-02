@@ -134,7 +134,7 @@ public abstract class QuarkusBuildTask extends QuarkusTaskWithExtensionView {
     }
 
     /**
-     * Whether buildNative or testNative runs, which enable native once the task graph is known, after the configuration
+     * Whether testNative runs, which enables native once the task graph is known, after the configuration
      * that {@link #getNativeEnabled()} and {@link #getJarEnabled()} come from.
      */
     private boolean nativeBuildTask() {
@@ -304,9 +304,17 @@ public abstract class QuarkusBuildTask extends QuarkusTaskWithExtensionView {
         });
 
         ApplicationModel appModel = resolveAppModelForBuild();
-        Map<String, String> quarkusProperties = effectiveProvider()
+        Map<String, String> quarkusProperties = new HashMap<>(effectiveProvider()
                 .buildEffectiveConfiguration(appModel, getAdditionalForcedProperties().get().getProperties())
-                .getQuarkusValues();
+                .getQuarkusValues());
+        Map<String, String> buildSystemProperties = buildSystemProperties(appModel.getAppArtifact(), quarkusProperties);
+        if (nativeEnabled() && !jarEnabled()) {
+            // The JAR package may only be disabled by default (see NativeJarEnabledDefaultValueConfigInterceptor),
+            // so the Quarkus build must be told explicitly to not build it. Set it in both the forked system
+            // properties and the build system properties, so it also applies when the worker is not process isolated
+            quarkusProperties.put("quarkus.package.jar.enabled", "false");
+            buildSystemProperties.put("quarkus.package.jar.enabled", "false");
+        }
 
         if (nativeEnabled()) {
             if (nativeSourcesOnly()) {
@@ -329,7 +337,7 @@ public abstract class QuarkusBuildTask extends QuarkusTaskWithExtensionView {
         WorkQueue workQueue = workQueue(quarkusProperties, getExtensionView().getBuildForkOptions().get());
 
         workQueue.submit(BuildWorker.class, params -> {
-            params.getBuildSystemProperties().putAll(buildSystemProperties(appModel.getAppArtifact(), quarkusProperties));
+            params.getBuildSystemProperties().putAll(buildSystemProperties);
             params.getForkedSystemProperties().putAll(quarkusProperties);
             params.getProcessIsolated().set(isWorkerProcessIsolated());
             params.getBaseName().set(getExtensionView().getFinalName());

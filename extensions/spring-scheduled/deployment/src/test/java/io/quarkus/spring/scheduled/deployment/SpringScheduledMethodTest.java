@@ -19,7 +19,8 @@ public class SpringScheduledMethodTest {
                     .addClasses(SpringScheduledMethodsBean.class)
                     .addAsResource(
                             new StringAsset(
-                                    "springScheduledSimpleJobs.cron=0/1 * * * * ?\nspringScheduledSimpleJobs.fixedRate=1000"),
+                                    "springScheduledSimpleJobs.cron=0/1 * * * * ?\nspringScheduledSimpleJobs.fixedRate=1000\n"
+                                            + "springScheduledSimpleJobs.seconds=0/1"),
                             "application.properties"));
 
     @Test

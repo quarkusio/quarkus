@@ -31,6 +31,14 @@ public class RestClientAnnotationExpressionParserTest {
                 Arguments.of("only verbatim", List.of(new Verbatim("only verbatim"))),
                 Arguments.of("${only.config}", List.of(new ConfigName("only.config"))),
                 Arguments.of("{only.methodCall}", List.of(new ConfigName("only.methodCall"))),
+                Arguments.of("${config:default}", List.of(new ConfigName("config:default"))),
+                Arguments.of("${config:${other.config:default}}", List.of(new ConfigName("config:${other.config:default}"))),
+                Arguments.of("before ${config:${other.config}} {methodCall}",
+                        List.of(
+                                new Verbatim("before "),
+                                new ConfigName("config:${other.config}"),
+                                new Verbatim(" "),
+                                new Accessible("methodCall"))),
                 Arguments.of(
                         "first use a ${config.name} then a {methodCall} then a {fieldAccess} then another ${config} and we're done",
                         List.of(

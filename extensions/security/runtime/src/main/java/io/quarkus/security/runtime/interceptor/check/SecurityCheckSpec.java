@@ -11,20 +11,15 @@ public sealed interface SecurityCheckSpec
         AUTHENTICATED
     }
 
-    record RolesAllowed(List<String> roles, List<Integer> configExpressionIndexes,
-            List<Integer> configKeys) implements SecurityCheckSpec {
+    record RolesAllowed(List<String> roles, List<Integer> configExpressionIndexes) implements SecurityCheckSpec {
 
         public RolesAllowed {
             roles = List.copyOf(roles);
             configExpressionIndexes = List.copyOf(configExpressionIndexes);
-            configKeys = List.copyOf(configKeys);
-            if (configExpressionIndexes.size() != configKeys.size()) {
-                throw new IllegalArgumentException("Each configuration expression index requires exactly one key");
-            }
         }
 
         public static RolesAllowed of(List<String> roles) {
-            return new RolesAllowed(roles, List.of(), List.of());
+            return new RolesAllowed(roles, List.of());
         }
 
         public boolean hasConfigExpressions() {

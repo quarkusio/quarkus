@@ -125,7 +125,6 @@ public class SpringScheduledProcessor {
 
     AnnotationValue buildCronParam(List<AnnotationValue> springAnnotationValues) {
         String cronExpression = getAnnotationValueByName(springAnnotationValues, "cron").get().asString();
-        cronExpression = cronExpression.replace("${", "{");
         return AnnotationValue.createStringValue("cron", cronExpression);
     }
 
@@ -163,10 +162,7 @@ public class SpringScheduledProcessor {
 
     private long valueOf(String paramName, String paramValueString) {
         long paramValue;
-        if (paramValueString.startsWith("${")) {
-            paramValueString = paramValueString.replace("${", "{").trim();
-            paramValueString = SchedulerUtils.lookUpPropertyValue(paramValueString);
-        }
+        paramValueString = SchedulerUtils.lookUpPropertyValue(paramValueString).trim();
         try {
             paramValue = Long.valueOf(paramValueString);
         } catch (NumberFormatException e) {

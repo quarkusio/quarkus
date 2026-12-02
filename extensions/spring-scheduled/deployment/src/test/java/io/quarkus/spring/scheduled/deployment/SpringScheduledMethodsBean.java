@@ -20,6 +20,8 @@ public class SpringScheduledMethodsBean {
         LATCHES.put("fixedRateString", new CountDownLatch(2));
         LATCHES.put("cron", new CountDownLatch(2));
         LATCHES.put("cronConfig", new CountDownLatch(2));
+        LATCHES.put("cronCompositeConfig", new CountDownLatch(2));
+        LATCHES.put("fixedRateNestedDefaultConfig", new CountDownLatch(2));
     }
 
     @Scheduled(cron = "0/1 * * * * ?")
@@ -40,6 +42,16 @@ public class SpringScheduledMethodsBean {
     @Scheduled(fixedRateString = "${springScheduledSimpleJobs.fixedRate}")
     void checkEverySecondConfig() {
         LATCHES.get("fixedRateConfig").countDown();
+    }
+
+    @Scheduled(cron = "${springScheduledSimpleJobs.seconds} * * * * ?")
+    void checkEverySecondCronCompositeConfig() {
+        LATCHES.get("cronCompositeConfig").countDown();
+    }
+
+    @Scheduled(fixedRateString = "${springScheduledSimpleJobs.missing:${springScheduledSimpleJobs.fixedRate}}")
+    void checkEverySecondNestedDefaultConfig() {
+        LATCHES.get("fixedRateNestedDefaultConfig").countDown();
     }
 
     @Scheduled(fixedRateString = "1000")

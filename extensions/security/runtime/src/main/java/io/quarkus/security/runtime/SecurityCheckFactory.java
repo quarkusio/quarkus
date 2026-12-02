@@ -1,7 +1,5 @@
 package io.quarkus.security.runtime;
 
-import static io.quarkus.security.runtime.QuarkusSecurityRolesAllowedConfigBuilder.transformToKey;
-
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -145,12 +143,8 @@ public final class SecurityCheckFactory {
             return RolesAllowedCheck.of(allowedRoles);
         }
         int[] configExpIndexes = toIntArray(spec.configExpressionIndexes());
-        // the expressions are registered with the roles allowed config source under these keys by a separate service,
-        // so we get all features available from Config when the expressions are resolved
-        int[] configKeys = toIntArray(spec.configKeys());
 
-        var check = new ConfigExpressionRolesAllowedCheck(
-                resolveRolesAllowedConfigExp(allowedRoles, configExpIndexes, configKeys));
+        var check = new ConfigExpressionRolesAllowedCheck(resolveRolesAllowedConfigExp(allowedRoles, configExpIndexes));
         configExpressionChecks.add(check);
         return check;
     }
@@ -159,17 +153,14 @@ public final class SecurityCheckFactory {
      * Creates the suppliers of the roles resolved from the configuration expressions that other extensions accept
      * in place of role names.
      *
-     * @param configExpressionKeys the artificial configuration keys under which the expressions are registered
-     *        with the roles allowed configuration source, keyed by expression
+     * @param configExpressions the configuration expressions to resolve
      */
-    public static RolesAllowedConfigExpressions createRolesAllowedConfigExpressions(
-            Map<String, Integer> configExpressionKeys) {
+    public static RolesAllowedConfigExpressions createRolesAllowedConfigExpressions(List<String> configExpressions) {
         Map<String, Supplier<String[]>> rolesSuppliers = new HashMap<>();
-        for (Map.Entry<String, Integer> entry : configExpressionKeys.entrySet()) {
-            String configExpression = entry.getKey();
+        for (String configExpression : configExpressions) {
             // one configuration expression resolves to string array because the expression can be list treated as list
-            rolesSuppliers.put(configExpression, resolveRolesAllowedConfigExp(new String[] { configExpression },
-                    new int[] { 0 }, new int[] { entry.getValue() }));
+            rolesSuppliers.put(configExpression,
+                    resolveRolesAllowedConfigExp(new String[] { configExpression }, new int[] { 0 }));
         }
         return new RolesAllowedConfigExpressions(rolesSuppliers);
     }
@@ -177,8 +168,7 @@ public final class SecurityCheckFactory {
     /**
      * Creates a supplier of the allowed roles that resolves the configuration expressions among them.
      */
-    private static Supplier<String[]> resolveRolesAllowedConfigExp(String[] allowedRoles, int[] configExpIndexes,
-            int[] configKeys) {
+    private static Supplier<String[]> resolveRolesAllowedConfigExp(String[] allowedRoles, int[] configExpIndexes) {
 
         final List<String> roles = new ArrayList<>(Arrays.asList(allowedRoles));
         return new Supplier<String[]>() {
@@ -190,7 +180,8 @@ public final class SecurityCheckFactory {
                     // property expressions are enabled
                     for (int i = 0; i < configExpIndexes.length; i++) {
                         // resolve configuration expressions specified as value of the @RolesAllowed annotation
-                        var strVal = config.getValue(transformToKey(configKeys[i]), String.class);
+                        var strVal = config.convertValue(config.expandExpression(allowedRoles[configExpIndexes[i]]),
+                                config.requireConverter(String.class));
 
                         // treat config value that contains collection separator as a list
                         // @RolesAllowed({"${my.roles}"}) => my.roles=one,two <=> @RolesAllowed({"one", "two"})

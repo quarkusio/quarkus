@@ -1,19 +1,14 @@
 package io.quarkus.vertx.runtime;
 
 import static io.quarkus.vertx.core.runtime.context.VertxContextSafetyToggle.setCurrentContextSafe;
-import static io.smallrye.common.expression.Expression.Flag.LENIENT_SYNTAX;
-import static io.smallrye.common.expression.Expression.Flag.NO_TRIM;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
-import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -27,9 +22,8 @@ import io.quarkus.runtime.annotations.Recorder;
 import io.quarkus.vertx.ConsumeEvent;
 import io.quarkus.vertx.LocalEventBusCodec;
 import io.quarkus.virtual.threads.VirtualThreadsRecorder;
-import io.smallrye.common.expression.Expression;
-import io.smallrye.common.expression.ResolveContext;
 import io.smallrye.config.Config;
+import io.smallrye.config.ConfigValue;
 import io.vertx.core.AsyncResult;
 import io.vertx.core.Future;
 import io.vertx.core.Handler;
@@ -282,44 +276,19 @@ public class VertxEventBusConsumerRecorder {
      */
     private static String lookUpPropertyValue(String propertyValue) {
         String value = propertyValue.stripLeading();
-        if (!value.isEmpty() && isConfigExpression(value)) {
-            value = resolvePropertyExpression(value);
-        }
-        return value;
+        return value.isEmpty() ? value : resolvePropertyExpression(value);
     }
 
     /**
-     * Adapted from {@link io.smallrye.config.ExpressionConfigSourceInterceptor}
+     * Expands the configuration expressions in the specified value.
      */
     private static String resolvePropertyExpression(String expr) {
-        final Config config = Config.get();
-        final Expression expression = Expression.compile(expr, LENIENT_SYNTAX, NO_TRIM);
-        final String expanded = expression.evaluate(new BiConsumer<ResolveContext<RuntimeException>, StringBuilder>() {
-            @Override
-            public void accept(ResolveContext<RuntimeException> resolveContext, StringBuilder stringBuilder) {
-                final Optional<String> resolve = config.getOptionalValue(resolveContext.getKey(), String.class);
-                if (resolve.isPresent()) {
-                    stringBuilder.append(resolve.get());
-                } else if (resolveContext.hasDefault()) {
-                    resolveContext.expandDefault();
-                } else {
-                    throw new NoSuchElementException(String.format("Could not expand value %s in property %s",
-                            resolveContext.getKey(), expr));
-                }
-            }
-        });
-        return expanded;
-    }
-
-    private static boolean isConfigExpression(String val) {
-        if (val == null) {
-            return false;
+        Config config = Config.get();
+        ConfigValue expanded = config.expandExpression(expr);
+        if (expanded.hasProblems()) {
+            // throws the exception that describes the expression that could not be expanded
+            return config.convertValue(expanded, config.requireConverter(String.class));
         }
-        int exprStart = val.indexOf("${");
-        int exprEnd = -1;
-        if (exprStart >= 0) {
-            exprEnd = val.indexOf('}', exprStart + 2);
-        }
-        return exprEnd > 0;
+        return expanded.getValue();
     }
 }

@@ -43,6 +43,15 @@ public class AdvancedClientHeaderParamExpressionTest {
         assertThat(client.call3(null, "1234", null)).isEqualTo("property-foobar-value/method-test-call/Bearer 1234");
     }
 
+    @Test
+    void configExpressionWithDefaultValue() {
+        Client client = RestClientBuilder.newBuilder().baseUri(baseUri)
+                .build(Client.class);
+
+        assertThat(client.callWithDefault()).isEqualTo("property-foobar-value/method-test-call/default-test");
+        assertThat(client.callWithNestedDefault()).isEqualTo("property-foobar-value/method-test-call/foobar-test");
+    }
+
     @Path("/")
     @ApplicationScoped
     public static class Resource {
@@ -70,6 +79,14 @@ public class AdvancedClientHeaderParamExpressionTest {
         @GET
         @ClientHeaderParam(name = "method-header", value = "Bearer {token}{returnNull}")
         String call3(@NotBody Object unused, String token, @NotBody Object alsoUnused);
+
+        @GET
+        @ClientHeaderParam(name = "method-header", value = "${non-existent-property:default}-{calculate}")
+        String callWithDefault();
+
+        @GET
+        @ClientHeaderParam(name = "method-header", value = "${non-existent-property:${my.property-value}}-{calculate}")
+        String callWithNestedDefault();
 
         default String calculate() {
             return "test";

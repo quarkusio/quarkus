@@ -7,15 +7,18 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectOutputStream;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -244,7 +248,7 @@ abstract class AbstractFastJarBuilder extends AbstractJarBuilder<JarBuildItem> {
         final Map<ArtifactKey, List<Path>> copiedArtifacts = new HashMap<>();
         Path bootstrapRunnerPath = null;
         List<ArtifactCoords> bootArtifacts = new ArrayList<>();
-        Set<PosixFilePermission> newFilePermissions = probeNewFilePermissions(baseLib);
+        Set<PosixFilePermission> newFilePermissions = probeNewFilePermissions(quarkus);
         for (ResolvedDependency appDep : curateOutcome.getApplicationModel().getRuntimeDependencies()) {
             if (!rebuild) {
                 copyDependency(parentFirstArtifactKeys, outputTarget, copiedArtifacts, mainLib, baseLib,
@@ -293,7 +297,7 @@ abstract class AbstractFastJarBuilder extends AbstractJarBuilder<JarBuildItem> {
             writeSerializedApplication(out, buildDir, allJars, sortedParentFirst);
         }
 
-        runnerJar.toFile().setReadable(true, false);
+        makeReadable(runnerJar, newFilePermissions);
         Path initJar = buildDir.resolve(FastJarFormat.QUARKUS_RUN_JAR);
         List<ArtifactCoords> mainDeps = new ArrayList<>(bootArtifacts);
         manifestConfig.setMainPurl(Purl.generic(initJar.getFileName().toString(), appArtifact.getVersion()))
@@ -411,7 +415,7 @@ abstract class AbstractFastJarBuilder extends AbstractJarBuilder<JarBuildItem> {
             files.forEach(new Consumer<Path>() {
                 @Override
                 public void accept(Path path) {
-                    path.toFile().setReadable(true, false);
+                    makeReadable(path, newFilePermissions);
                 }
             });
         }
@@ -511,16 +515,55 @@ abstract class AbstractFastJarBuilder extends AbstractJarBuilder<JarBuildItem> {
         }
     }
 
-    private static Set<PosixFilePermission> probeNewFilePermissions(Path dir) {
+    static void makeReadable(Path path, Set<PosixFilePermission> newFilePermissions) {
+        if (newFilePermissions == null) {
+            path.toFile().setReadable(true, false);
+            return;
+        }
         try {
-            Path probe = Files.createTempFile(dir, ".permissions-probe", null);
-            try {
-                return Files.getPosixFilePermissions(probe);
-            } finally {
-                Files.deleteIfExists(probe);
+            if (path.getFileSystem().supportedFileAttributeViews().contains("unix")) {
+                // PosixFilePermission cannot represent the setuid, setgid and sticky bits.
+                int mode = (int) Files.getAttribute(path, "unix:mode");
+                int readableMode = mode | 0400;
+                if (newFilePermissions.contains(PosixFilePermission.GROUP_READ)) {
+                    readableMode |= 0040;
+                }
+                if (newFilePermissions.contains(PosixFilePermission.OTHERS_READ)) {
+                    readableMode |= 0004;
+                }
+                if (mode != readableMode) {
+                    Files.setAttribute(path, "unix:mode", readableMode);
+                }
+                return;
             }
-        } catch (IOException | UnsupportedOperationException e) {
+            Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(path);
+            Set<PosixFilePermission> requested = EnumSet.of(PosixFilePermission.OWNER_READ);
+            if (newFilePermissions.contains(PosixFilePermission.GROUP_READ)) {
+                requested.add(PosixFilePermission.GROUP_READ);
+            }
+            if (newFilePermissions.contains(PosixFilePermission.OTHERS_READ)) {
+                requested.add(PosixFilePermission.OTHERS_READ);
+            }
+            if (permissions.addAll(requested)) {
+                Files.setPosixFilePermissions(path, permissions);
+            }
+        } catch (IOException e) {
+            if (e instanceof NoSuchFileException && Files.isSymbolicLink(path)) {
+                return;
+            }
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    static Set<PosixFilePermission> probeNewFilePermissions(Path dir) throws IOException {
+        if (!Files.getFileStore(dir).supportsFileAttributeView(PosixFileAttributeView.class)) {
             return null;
+        }
+        Path probe = Files.createFile(dir.resolve(".permissions-probe-" + UUID.randomUUID()));
+        try {
+            return Files.getPosixFilePermissions(probe);
+        } finally {
+            Files.delete(probe);
         }
     }
 

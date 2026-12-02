@@ -45,6 +45,7 @@ import org.jboss.logging.Logger;
 
 import io.quarkus.bootstrap.BootstrapConstants;
 import io.quarkus.bootstrap.BootstrapDependencyProcessingException;
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 import io.quarkus.bootstrap.model.ApplicationModelBuilder;
 import io.quarkus.bootstrap.model.PlatformImportsImpl;
 import io.quarkus.bootstrap.resolver.AppModelResolverException;
@@ -102,7 +103,7 @@ public class ApplicationDependencyResolver {
     private DependencyLoggingConfig depLogging;
     private List<Dependency> collectCompileOnly;
     private boolean runtimeModelOnly;
-    private boolean devMode;
+    private AppModelLaunchMode launchMode = AppModelLaunchMode.PROD;
 
     /**
      * Maven artifact resolver that should be used to resolve application dependencies
@@ -172,13 +173,13 @@ public class ApplicationDependencyResolver {
     }
 
     /**
-     * Whether an application model is resolved for dev mode
+     * Sets the launch mode an application model is resolved for.
      *
-     * @param devMode whether an application model is resolved for dev mode
+     * @param launchMode the launch mode an application model is resolved for
      * @return self
      */
-    public ApplicationDependencyResolver setDevMode(boolean devMode) {
-        this.devMode = devMode;
+    public ApplicationDependencyResolver setLaunchMode(AppModelLaunchMode launchMode) {
+        this.launchMode = launchMode;
         return this;
     }
 
@@ -892,7 +893,7 @@ public class ApplicationDependencyResolver {
             return EXT_INFO_NONE;
         }
         try {
-            return new ExtensionInfo(artifact, descriptor, devMode);
+            return new ExtensionInfo(artifact, descriptor, launchMode);
         } catch (BootstrapDependencyProcessingException e) {
             throw new RuntimeException("Failed to collect extension information for " + artifact, e);
         }

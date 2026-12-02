@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 import java.io.File;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -14,6 +16,8 @@ import org.apache.maven.shared.invoker.MavenInvocationException;
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.maven.it.continuoustesting.ContinuousTestingMavenTestUtils;
+import io.quarkus.maven.it.verifier.MavenProcessInvocationResult;
+import io.quarkus.maven.it.verifier.RunningInvoker;
 import io.quarkus.runtime.LaunchMode;
 
 /**
@@ -85,5 +89,26 @@ public abstract class LaunchMojoTestBase extends RunAndCheckMojoTestBase {
 
         ContinuousTestingMavenTestUtils.TestStatus tests = getTestingTestUtils().waitForNextCompletion();
         assertEquals(7, tests.getTestsPassed());
+    }
+
+    @Test
+    public void testLaunchModeConditionalDependencies()
+            throws MavenInvocationException, IOException, InterruptedException {
+        File projectDir = initProject("projects/conditional-dependencies", "projects/conditional-dependencies-ct");
+        RunningInvoker installer = new RunningInvoker(projectDir, false);
+        MavenProcessInvocationResult installResult = installer.execute(
+                List.of("install", "-DskipTests", "-pl", "!runner"), Map.of());
+        assertEquals(0, installResult.getProcess().waitFor());
+
+        testDir = new File(projectDir, "runner");
+        run(false);
+
+        if (getDefaultLaunchMode() == LaunchMode.DEVELOPMENT) {
+            assertEquals("false", devModeClient.getHttpResponse("/hello/ext-e"));
+        }
+
+        ContinuousTestingMavenTestUtils.TestStatus tests = getTestingTestUtils().waitForNextCompletion();
+        assertEquals(0, tests.getTestsFailed(), "Actual results: " + tests);
+        assertEquals(1, tests.getTestsPassed(), "Actual results: " + tests);
     }
 }

@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -33,6 +34,7 @@ import org.gradle.api.model.ObjectFactory;
 import org.gradle.api.provider.Property;
 import org.gradle.api.provider.Provider;
 
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 import io.quarkus.gradle.tooling.dependency.DependencyUtils;
 import io.quarkus.gradle.tooling.dependency.ExtensionDependency;
 import io.quarkus.maven.dependency.ArtifactCoords;
@@ -83,7 +85,7 @@ public class QuarkusComponentVariants {
     private static Attribute<String> getConditionalDependencyAttribute(String projectName, LaunchMode mode) {
         var sb = new StringBuilder()
                 .append("quarkus.")
-                .append(mode.getDefaultProfile())
+                .append(ApplicationDeploymentClasspathBuilder.getLaunchModeAlias(mode).toLowerCase(Locale.ROOT))
                 .append(".conditional-dependency.")
                 .append(projectName);
         return Attribute.of(sb.toString(), String.class);
@@ -101,7 +103,7 @@ public class QuarkusComponentVariants {
     private static Attribute<String> getDeploymentDependencyAttribute(String projectName, LaunchMode mode) {
         var sb = new StringBuilder()
                 .append("quarkus.")
-                .append(mode.getDefaultProfile())
+                .append(ApplicationDeploymentClasspathBuilder.getLaunchModeAlias(mode).toLowerCase(Locale.ROOT))
                 .append(".deployment-dependency.")
                 .append(projectName);
         return Attribute.of(sb.toString(), String.class);
@@ -280,11 +282,13 @@ public class QuarkusComponentVariants {
     private final List<ConditionalDependencyVariant> dependencyVariantQueue = new ArrayList<>();
     private final Map<String, SatisfiedExtensionDeps> satisfiedExtensionDeps = new HashMap<>();
     private final LaunchMode mode;
+    private final AppModelLaunchMode appModelLaunchMode;
 
     private QuarkusComponentVariants(Project project, LaunchMode mode,
             Property<PlatformSpec> platformSpecProperty) {
         this.project = project;
         this.mode = mode;
+        this.appModelLaunchMode = DependencyUtils.toAppModelLaunchMode(mode);
         this.platformSpecProperty = platformSpecProperty;
         this.quarkusDepAttr = getConditionalDependencyAttribute(project.getName(), mode);
         project.getDependencies().getAttributesSchema().attribute(quarkusDepAttr);
@@ -636,10 +640,8 @@ public class QuarkusComponentVariants {
             for (var dep : extension.getConditionalDependencies()) {
                 queueConditionalDependency(this, dep);
             }
-            if (mode == LaunchMode.DEVELOPMENT) {
-                for (var dep : extension.getConditionalDevDependencies()) {
-                    queueConditionalDependency(this, dep);
-                }
+            for (var dep : extension.getConditionalDependencies(appModelLaunchMode)) {
+                queueConditionalDependency(this, dep);
             }
         }
 

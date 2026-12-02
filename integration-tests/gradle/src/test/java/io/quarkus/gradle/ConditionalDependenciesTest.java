@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.MethodOrderer;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
+import io.quarkus.bootstrap.model.ApplicationModel;
 import io.quarkus.bootstrap.utils.BuildToolHelper;
 
 /**
@@ -69,6 +71,8 @@ public class ConditionalDependenciesTest extends QuarkusGradleWrapperTestBase {
                 ":ext-t:deployment:publishToMavenLocal",
                 ":ext-u:runtime:publishToMavenLocal",
                 ":ext-u:deployment:publishToMavenLocal",
+                ":ext-v:runtime:publishToMavenLocal",
+                ":ext-v:deployment:publishToMavenLocal",
                 ":extension-transitive-dependency:publishToMavenLocal",
                 ":dev-mode-only-lib:publishToMavenLocal");
     }
@@ -94,6 +98,9 @@ public class ConditionalDependenciesTest extends QuarkusGradleWrapperTestBase {
         assertThat(mainLib.resolve("org.acme.ext-e-1.0-SNAPSHOT.jar")).exists();
         assertThat(mainLib.resolve("org.acme.ext-t-1.0-SNAPSHOT.jar")).exists();
         assertThat(mainLib.resolve("org.acme.ext-d-1.0-SNAPSHOT.jar")).doesNotExist();
+        assertThat(mainLib.resolve("org.acme.ext-v-1.0-SNAPSHOT.jar"))
+                .as("an extension conditioned on the dev, test and run launch modes should not be packaged")
+                .doesNotExist();
         assertThat(mainLib.resolve("org.acme.transitive-dependency-1.0-SNAPSHOT.jar")).doesNotExist();
 
         final Path deploymentLib = buildDir.toPath().resolve("quarkus-app").resolve("lib").resolve("deployment");
@@ -199,12 +206,7 @@ public class ConditionalDependenciesTest extends QuarkusGradleWrapperTestBase {
 
         var appModel = BuildToolHelper
                 .enableGradleAppModelForDevMode(getProjectDir("conditional-test-project/runner").toPath());
-        final Set<String> acmeArtifacts = new HashSet<>();
-        for (var d : appModel.getDependencies()) {
-            if (d.getGroupId().equals("org.acme")) {
-                acmeArtifacts.add(d.getArtifactId());
-            }
-        }
+        final Set<String> acmeArtifacts = collectAcmeArtifacts(appModel);
         assertThat(acmeArtifacts)
                 .as("deployment artifact of an extension declared directly and reachable through an API dependency")
                 .contains("ext-t-deployment");
@@ -218,6 +220,7 @@ public class ConditionalDependenciesTest extends QuarkusGradleWrapperTestBase {
                 "ext-s", "ext-s-deployment",
                 "ext-u", "ext-u-deployment",
                 "ext-t", "ext-t-deployment",
+                "ext-v", "ext-v-deployment",
                 "simple-dependency", "transitive-dependency", "extension-transitive-dependency",
                 "dev-mode-only-lib");
     }
@@ -235,13 +238,7 @@ public class ConditionalDependenciesTest extends QuarkusGradleWrapperTestBase {
 
         var appModel = BuildToolHelper
                 .enableGradleAppModelForProdMode(getProjectDir("conditional-test-project/runner").toPath());
-        final Set<String> acmeArtifacts = new HashSet<>();
-        for (var d : appModel.getDependencies()) {
-            if (d.getGroupId().equals("org.acme")) {
-                acmeArtifacts.add(d.getArtifactId());
-            }
-        }
-        assertThat(acmeArtifacts).containsExactlyInAnyOrder(
+        assertThat(collectAcmeArtifacts(appModel)).containsExactlyInAnyOrder(
                 "ext-a", "ext-a-deployment",
                 "ext-b", "ext-b-deployment",
                 "ext-c", "ext-c-deployment",
@@ -250,4 +247,33 @@ public class ConditionalDependenciesTest extends QuarkusGradleWrapperTestBase {
                 "simple-dependency", "transitive-dependency", "extension-transitive-dependency");
     }
 
+    /**
+     * ext-v is a conditional dependency of ext-a that enables itself only in the dev, test and run launch
+     * modes, the way a dev services extension would.
+     */
+    @Test
+    @Order(8)
+    public void launchModeConditionalDependencyInTestMode() throws Exception {
+        var appModel = BuildToolHelper
+                .enableGradleAppModelForTest(getProjectDir("conditional-test-project/runner").toPath());
+        assertThat(collectAcmeArtifacts(appModel)).contains("ext-v", "ext-v-deployment");
+    }
+
+    @Test
+    @Order(9)
+    public void launchModeConditionalDependencyInRunMode() throws Exception {
+        var appModel = BuildToolHelper.enableGradleAppModel(
+                getProjectDir("conditional-test-project/runner").toPath(), "RUN", List.of());
+        assertThat(collectAcmeArtifacts(appModel)).contains("ext-v", "ext-v-deployment");
+    }
+
+    private static Set<String> collectAcmeArtifacts(ApplicationModel appModel) {
+        final Set<String> acmeArtifacts = new HashSet<>();
+        for (var d : appModel.getDependencies()) {
+            if (d.getGroupId().equals("org.acme")) {
+                acmeArtifacts.add(d.getArtifactId());
+            }
+        }
+        return acmeArtifacts;
+    }
 }

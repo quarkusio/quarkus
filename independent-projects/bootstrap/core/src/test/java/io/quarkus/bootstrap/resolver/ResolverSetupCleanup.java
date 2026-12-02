@@ -18,6 +18,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 
 import io.quarkus.bootstrap.app.QuarkusBootstrap;
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 import io.quarkus.bootstrap.resolver.maven.BootstrapMavenException;
 import io.quarkus.bootstrap.resolver.maven.MavenArtifactResolver;
 import io.quarkus.bootstrap.resolver.maven.workspace.LocalProject;
@@ -161,6 +162,9 @@ public class ResolverSetupCleanup {
                 break;
             case DEV:
                 appModelResolver.setDevMode(true);
+                break;
+            case RUN:
+                appModelResolver.setLaunchMode(AppModelLaunchMode.RUN);
                 break;
             default:
                 throw new IllegalArgumentException("Not supported bootstrap mode " + getBootstrapMode());

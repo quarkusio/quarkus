@@ -21,6 +21,7 @@ import org.apache.maven.plugins.annotations.ResolutionScope;
 import org.apache.maven.project.MavenProject;
 import org.eclipse.aether.repository.RemoteRepository;
 
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 import io.quarkus.bootstrap.resolver.BootstrapAppModelResolver;
 import io.quarkus.bootstrap.resolver.maven.BootstrapMavenContext;
 import io.quarkus.bootstrap.resolver.maven.DependencyLoggingConfig;
@@ -48,7 +49,10 @@ public class DependencyTreeMojo extends AbstractMojo {
 
     /**
      * Target launch mode corresponding to {@link io.quarkus.runtime.LaunchMode} for which the dependency tree should be built.
-     * {@code io.quarkus.runtime.LaunchMode.NORMAL} is the default.
+     * One of {@code prod} (the default), {@code dev}, {@code test} or {@code run}.
+     * <p>
+     * {@code run} is the mode the {@code quarkus:run} goal resolves: a production build that the build
+     * tool launches itself, which unlike {@code prod} does support dev services.
      */
     @Parameter(property = "mode", defaultValue = "prod")
     String mode;
@@ -141,17 +145,19 @@ public class DependencyTreeMojo extends AbstractMojo {
         try {
             modelResolver = new BootstrapAppModelResolver(resolver())
                     .setRuntimeModelOnly(runtimeOnly);
-            if (mode != null) {
-                if (mode.equalsIgnoreCase("test")) {
-                    modelResolver.setTest(true);
-                } else if (mode.equalsIgnoreCase("dev") || mode.equalsIgnoreCase("development")) {
-                    modelResolver.setDevMode(true);
-                } else if (mode.equalsIgnoreCase("prod") || mode.isEmpty()) {
-                    // ignore, that's the default
+            if (mode != null && !mode.isEmpty()) {
+                final AppModelLaunchMode launchMode;
+                if (mode.trim().equalsIgnoreCase("development")) {
+                    launchMode = AppModelLaunchMode.DEV;
                 } else {
-                    throw new MojoExecutionException(
-                            "Parameter 'mode' was set to '" + mode + "' while expected one of 'dev', 'test' or 'prod'");
+                    try {
+                        launchMode = AppModelLaunchMode.of(mode);
+                    } catch (IllegalArgumentException e) {
+                        throw new MojoExecutionException("Parameter 'mode' was set to '" + mode
+                                + "' while expected one of 'dev', 'test', 'run' or 'prod'", e);
+                    }
                 }
+                modelResolver.setLaunchMode(launchMode);
             }
             modelResolver.setLegacyModelResolver(BootstrapAppModelResolver.isLegacyModelResolver(project.getProperties()));
             modelResolver.setDepLogConfig(DependencyLoggingConfig.builder()

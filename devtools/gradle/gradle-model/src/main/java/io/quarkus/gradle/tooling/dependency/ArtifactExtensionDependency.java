@@ -1,10 +1,12 @@
 package io.quarkus.gradle.tooling.dependency;
 
 import java.util.List;
+import java.util.Map;
 
 import org.gradle.api.artifacts.Dependency;
 import org.gradle.api.artifacts.ModuleVersionIdentifier;
 
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.maven.dependency.ArtifactKey;
 
@@ -12,9 +14,9 @@ public class ArtifactExtensionDependency extends ExtensionDependency<ArtifactCoo
     public ArtifactExtensionDependency(ModuleVersionIdentifier extensionId,
             ArtifactCoords deploymentModule,
             List<Dependency> conditionalDependencies,
-            List<Dependency> conditionalDevDeps,
+            Map<AppModelLaunchMode, List<Dependency>> launchModeConditionalDeps,
             List<ArtifactKey> dependencyConditions) {
-        super(extensionId, deploymentModule, conditionalDependencies, conditionalDevDeps, dependencyConditions);
+        super(extensionId, deploymentModule, conditionalDependencies, launchModeConditionalDeps, dependencyConditions);
     }
 
     @Override

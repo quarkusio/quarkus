@@ -74,6 +74,9 @@ public class ApplicationDeploymentClasspathBuilder {
         if (mode == LaunchMode.TEST) {
             return "Test";
         }
+        if (mode == LaunchMode.RUN) {
+            return "Run";
+        }
         return "Prod";
     }
 
@@ -127,6 +130,17 @@ public class ApplicationDeploymentClasspathBuilder {
                     }
                 });
 
+        // The runtime classpath of an application launched by the build tool. It matches the production one,
+        // except that extensions enabling themselves in the run launch mode, such as dev services, are included.
+        configContainer
+                .register(ApplicationDeploymentClasspathBuilder.getBaseRuntimeConfigName(LaunchMode.RUN), config -> {
+                    config.extendsFrom(configContainer.getByName(JavaPlugin.RUNTIME_CLASSPATH_CONFIGURATION_NAME));
+                    config.setCanBeConsumed(false);
+                    if (!isDisableComponentVariants(project)) {
+                        QuarkusComponentVariants.setConditionalAttributes(config, project, LaunchMode.RUN);
+                    }
+                });
+
         configContainer
                 .register(ApplicationDeploymentClasspathBuilder.getBaseRuntimeConfigName(LaunchMode.DEVELOPMENT), config -> {
                     config.extendsFrom(
@@ -147,6 +161,7 @@ public class ApplicationDeploymentClasspathBuilder {
                 configurationNames = List.of(JavaPlugin.TEST_RUNTIME_CLASSPATH_CONFIGURATION_NAME);
                 break;
             case NORMAL:
+            case RUN:
                 configurationNames = List.of(JavaPlugin.RUNTIME_CLASSPATH_CONFIGURATION_NAME);
                 break;
             case DEVELOPMENT:

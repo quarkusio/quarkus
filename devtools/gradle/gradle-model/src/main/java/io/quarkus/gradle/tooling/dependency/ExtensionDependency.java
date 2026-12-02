@@ -1,6 +1,7 @@
 package io.quarkus.gradle.tooling.dependency;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import org.gradle.api.GradleException;
@@ -8,6 +9,7 @@ import org.gradle.api.artifacts.Dependency;
 import org.gradle.api.artifacts.ModuleVersionIdentifier;
 import org.gradle.api.artifacts.dsl.DependencyHandler;
 
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 import io.quarkus.maven.dependency.ArtifactKey;
 
 public abstract class ExtensionDependency<T> {
@@ -15,22 +17,24 @@ public abstract class ExtensionDependency<T> {
     private final ModuleVersionIdentifier extensionId;
     private final T deploymentModule;
     private final List<Dependency> conditionalDependencies;
-    private final List<Dependency> conditionalDevDeps;
+    private final Map<AppModelLaunchMode, List<Dependency>> launchModeConditionalDeps;
     private final List<ArtifactKey> dependencyConditions;
     private boolean isConditional;
 
     public ExtensionDependency(ModuleVersionIdentifier extensionId, T deploymentModule,
-            List<Dependency> conditionalDependencies, List<Dependency> conditionalDevDeps,
+            List<Dependency> conditionalDependencies,
+            Map<AppModelLaunchMode, List<Dependency>> launchModeConditionalDeps,
             List<ArtifactKey> dependencyConditions) {
         this.extensionId = extensionId;
         this.deploymentModule = deploymentModule;
         this.conditionalDependencies = conditionalDependencies;
-        this.conditionalDevDeps = conditionalDevDeps;
+        this.launchModeConditionalDeps = launchModeConditionalDeps;
         this.dependencyConditions = dependencyConditions;
     }
 
-    public void importConditionalDependency(DependencyHandler dependencies, ModuleVersionIdentifier capability) {
-        Dependency dependency = findConditionalDependency(capability);
+    public void importConditionalDependency(DependencyHandler dependencies, AppModelLaunchMode launchMode,
+            ModuleVersionIdentifier capability) {
+        final Dependency dependency = findConditionalDependency(launchMode, capability);
 
         if (dependency == null) {
             throw new GradleException("Trying to add " + capability.getName() + " variant which is not declared by "
@@ -42,12 +46,9 @@ public abstract class ExtensionDependency<T> {
                         .withDependencies(d -> d.add(DependencyUtils.asDependencyNotation(dependency))))));
     }
 
-    private Dependency findConditionalDependency(ModuleVersionIdentifier capability) {
+    private Dependency findConditionalDependency(AppModelLaunchMode launchMode, ModuleVersionIdentifier capability) {
         final Dependency dep = findConditionalDependency(capability, conditionalDependencies);
-        if (dep != null) {
-            return dep;
-        }
-        return findConditionalDependency(capability, conditionalDevDeps);
+        return dep != null ? dep : findConditionalDependency(capability, getConditionalDependencies(launchMode));
     }
 
     private static Dependency findConditionalDependency(ModuleVersionIdentifier capability, List<Dependency> deps) {
@@ -96,8 +97,18 @@ public abstract class ExtensionDependency<T> {
         return conditionalDependencies;
     }
 
+    public List<Dependency> getConditionalDependencies(AppModelLaunchMode launchMode) {
+        return launchModeConditionalDeps.getOrDefault(launchMode, List.of());
+    }
+
+    /**
+     * @deprecated in favor of {@link #getConditionalDependencies(AppModelLaunchMode)}
+     *
+     * @return dev mode-only conditional dependencies
+     */
+    @Deprecated
     public List<Dependency> getConditionalDevDependencies() {
-        return conditionalDevDeps;
+        return getConditionalDependencies(AppModelLaunchMode.DEV);
     }
 
     public T getDeploymentModule() {

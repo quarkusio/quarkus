@@ -1,10 +1,12 @@
 package io.quarkus.extension.gradle;
 
 import java.util.List;
+import java.util.Map;
 
 import org.gradle.api.Action;
 import org.gradle.api.Project;
 import org.gradle.api.provider.ListProperty;
+import org.gradle.api.provider.MapProperty;
 import org.gradle.api.provider.Property;
 
 import io.quarkus.extension.gradle.dsl.Capabilities;
@@ -25,6 +27,7 @@ public class QuarkusExtensionConfiguration {
     private ListProperty<String> lesserPriorityArtifacts;
     private ListProperty<String> conditionalDependencies;
     private ListProperty<String> conditionalDevDependencies;
+    private MapProperty<String, List<String>> launchModeConditionalDependencies;
     private ListProperty<String> dependencyCondition;
     private RemovedResources removedResources = new RemovedResources();
     private Capabilities capabilities = new Capabilities();
@@ -47,6 +50,9 @@ public class QuarkusExtensionConfiguration {
         lesserPriorityArtifacts = project.getObjects().listProperty(String.class);
         conditionalDependencies = project.getObjects().listProperty(String.class);
         conditionalDevDependencies = project.getObjects().listProperty(String.class);
+        @SuppressWarnings("unchecked")
+        Class<List<String>> listClass = (Class<List<String>>) (Class<?>) List.class;
+        launchModeConditionalDependencies = project.getObjects().mapProperty(String.class, listClass);
         dependencyCondition = project.getObjects().listProperty(String.class);
     }
 
@@ -139,12 +145,36 @@ public class QuarkusExtensionConfiguration {
         this.conditionalDependencies.addAll(conditionalDependencies);
     }
 
+    /**
+     * @deprecated Use {@link #getLaunchModeConditionalDependencies()} with launch mode {@code dev} instead.
+     */
+    @Deprecated
     public ListProperty<String> getConditionalDevDependencies() {
         return conditionalDevDependencies;
     }
 
+    /**
+     * @deprecated Use {@link #setLaunchModeConditionalDependencies(Map)} with launch mode {@code dev} instead.
+     */
+    @Deprecated
     public void setConditionalDevDependencies(List<String> conditionalDependencies) {
         this.conditionalDevDependencies.addAll(conditionalDependencies);
+    }
+
+    /**
+     * Conditional dependencies enabled only in the specified launch modes ({@code prod}, {@code run},
+     * {@code dev}, {@code test}), keyed by artifact coordinates. Works for both Quarkus extensions and
+     * regular Maven artifacts. If all launch modes (or none) are configured for an entry, it is recorded
+     * as a regular conditional dependency.
+     *
+     * @return map of artifact coordinates to launch mode names
+     */
+    public MapProperty<String, List<String>> getLaunchModeConditionalDependencies() {
+        return launchModeConditionalDependencies;
+    }
+
+    public void setLaunchModeConditionalDependencies(Map<String, List<String>> launchModeConditionalDependencies) {
+        this.launchModeConditionalDependencies.putAll(launchModeConditionalDependencies);
     }
 
     public ListProperty<String> getDependencyConditions() {

@@ -129,6 +129,7 @@ class BuildIT extends MojoTestBase {
         assertThat(mainLib.resolve("org.acme.acme-quarkus-ext-b-1.0-SNAPSHOT.jar")).exists();
         assertThat(mainLib.resolve("org.acme.acme-quarkus-ext-c-1.0-SNAPSHOT.jar")).exists();
         assertThat(mainLib.resolve("org.acme.acme-quarkus-ext-d-1.0-SNAPSHOT.jar")).doesNotExist();
+        assertThat(mainLib.resolve("org.acme.acme-quarkus-ext-e-1.0-SNAPSHOT.jar")).doesNotExist();
     }
 
     @Test

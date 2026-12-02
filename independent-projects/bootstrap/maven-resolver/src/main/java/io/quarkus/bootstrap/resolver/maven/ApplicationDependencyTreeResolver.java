@@ -50,6 +50,7 @@ import org.jboss.logging.Logger;
 
 import io.quarkus.bootstrap.BootstrapConstants;
 import io.quarkus.bootstrap.BootstrapDependencyProcessingException;
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 import io.quarkus.bootstrap.model.ApplicationModelBuilder;
 import io.quarkus.bootstrap.model.PlatformImportsImpl;
 import io.quarkus.bootstrap.resolver.AppModelResolverException;
@@ -114,7 +115,7 @@ public class ApplicationDependencyTreeResolver {
     private Consumer<String> buildTreeConsumer;
     private List<Dependency> collectCompileOnly;
     private boolean runtimeModelOnly;
-    private boolean devMode;
+    private AppModelLaunchMode launchMode = AppModelLaunchMode.PROD;
 
     public ApplicationDependencyTreeResolver setArtifactResolver(MavenArtifactResolver resolver) {
         this.resolver = resolver;
@@ -160,13 +161,13 @@ public class ApplicationDependencyTreeResolver {
     }
 
     /**
-     * Whether an application model is resolved for dev mode
+     * Sets the launch mode an application model is resolved for.
      *
-     * @param devMode whether an application model is resolved for dev mode
+     * @param launchMode the launch mode an application model is resolved for
      * @return self
      */
-    public ApplicationDependencyTreeResolver setDevMode(boolean devMode) {
-        this.devMode = devMode;
+    public ApplicationDependencyTreeResolver setLaunchMode(AppModelLaunchMode launchMode) {
+        this.launchMode = launchMode;
         return this;
     }
 
@@ -596,7 +597,7 @@ public class ApplicationDependencyTreeResolver {
         final Properties descriptor = PathTree.ofDirectoryOrArchive(path).apply(BootstrapConstants.DESCRIPTOR_PATH,
                 ApplicationDependencyTreeResolver::readExtensionProperties);
         if (descriptor != null) {
-            ext = new ExtensionInfo(artifact, descriptor, devMode);
+            ext = new ExtensionInfo(artifact, descriptor, launchMode);
             allExtensions.put(extKey, ext);
         }
         return ext;

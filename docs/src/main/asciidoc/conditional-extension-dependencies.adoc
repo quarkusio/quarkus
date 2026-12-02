@@ -276,3 +276,69 @@ For example
 <4> the artifact coordinates of a conditional dependency.
 
 In this example `library-b` is a regular Maven artifact that will be added as a dependency of the `quarkus-extension-a` only when an application is launched in dev mode.
+
+== Launch mode conditional dependencies
+
+In addition to `conditionalDependencies` (which are evaluated in every launch mode), an extension may declare conditional dependencies that are evaluated only in specific launch modes by configuring `launchModeConditionalDependencies` in its extension descriptor.
+This generalizes `conditionalDevDependencies` (which is now deprecated) and works for both Quarkus extensions and regular Maven artifacts — for example, enabling an artifact in all launch modes that support dev services (`dev`, `test`, and `run`, excluding `prod`).
+
+[source,xml,role="primary asciidoc-tabs-target-sync-cli asciidoc-tabs-target-sync-maven"]
+.pom.xml
+----
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+  <!-- SKIPPED CONTENT -->
+
+  <artifactId>quarkus-extension-a</artifactId> <1>
+
+  <!-- SKIPPED CONTENT -->
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>io.quarkus</groupId>
+        <artifactId>quarkus-extension-maven-plugin</artifactId>
+        <version>${quarkus.version}</version>
+        <executions>
+          <execution>
+            <phase>process-resources</phase>
+            <goals>
+              <goal>extension-descriptor</goal> <2>
+            </goals>
+            <configuration>
+              <launchModeConditionalDependencies> <3>
+                <conditionalDependency>
+                  <artifact>org.acme:quarkus-extension-b:${b.version}</artifact>
+                  <launchModes>
+                    <mode>dev</mode>
+                    <mode>test</mode>
+                    <mode>run</mode>
+                  </launchModes>
+                </conditionalDependency>
+              </launchModeConditionalDependencies>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+  <!-- SKIPPED CONTENT -->
+----
+<1> runtime Quarkus extension artifact ID;
+<2> the goal that generates the extension descriptor;
+<3> conditional dependencies evaluated only in the specified launch modes.
+
+[source,groovy,role="secondary asciidoc-tabs-target-sync-gradle"]
+.build.gradle
+----
+quarkusExtension {
+    launchModeConditionalDependencies = [
+        "org.acme:quarkus-extension-b:${bVersion}": ["dev", "test", "run"]
+    ]
+}
+----
+
+The supported launch mode values are `prod`, `dev`, `test`, and `run`.
+If all launch modes (or none) are configured for an entry, it is recorded as a regular conditional dependency.
+If the target artifact is a Quarkus extension that also defines a `dependencyCondition`, both the launch mode and the target's `dependencyCondition` must be satisfied for the dependency to be activated.

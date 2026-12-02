@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 import io.quarkus.bootstrap.BootstrapAppModelFactory;
 import io.quarkus.bootstrap.BootstrapException;
 import io.quarkus.bootstrap.classloading.ClassLoaderEventListener;
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 import io.quarkus.bootstrap.model.ApplicationModel;
 import io.quarkus.bootstrap.resolver.AppModelResolver;
 import io.quarkus.bootstrap.resolver.maven.MavenArtifactResolver;
@@ -172,19 +173,31 @@ public class QuarkusBootstrap implements Serializable {
                 .setExcludedDependencies(excludedDependencies)
                 .setLocalArtifacts(localArtifacts)
                 .setProjectRoot(projectRoot);
-        if (mode == Mode.TEST || test) {
+        appModelFactory.setLaunchMode(toAppModelLaunchMode(mode));
+        if (test) {
             appModelFactory.setTest(true);
-            if (!disableClasspathCache) {
-                appModelFactory.setEnableClasspathCache(true);
-            }
         }
-        if (mode == Mode.DEV) {
-            appModelFactory.setDevMode(true);
-            if (!disableClasspathCache) {
-                appModelFactory.setEnableClasspathCache(true);
-            }
+        if ((mode == Mode.TEST || test || mode == Mode.DEV) && !disableClasspathCache) {
+            appModelFactory.setEnableClasspathCache(true);
         }
         return appModelFactory;
+    }
+
+    private static AppModelLaunchMode toAppModelLaunchMode(Mode mode) {
+        if (mode == null) {
+            return AppModelLaunchMode.PROD;
+        }
+        switch (mode) {
+            case DEV:
+                return AppModelLaunchMode.DEV;
+            case TEST:
+            case CONTINUOUS_TEST:
+                return AppModelLaunchMode.TEST;
+            case RUN:
+                return AppModelLaunchMode.RUN;
+            default:
+                return AppModelLaunchMode.PROD;
+        }
     }
 
     public PathCollection getApplicationRoot() {

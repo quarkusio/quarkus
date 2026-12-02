@@ -7,6 +7,7 @@ import java.util.Properties;
 import java.util.stream.Collectors;
 
 import io.quarkus.bootstrap.BootstrapConstants;
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 
 public class TsQuarkusExt {
 
@@ -72,6 +73,26 @@ public class TsQuarkusExt {
             buf.append(' ').append(exts[i++].getKey());
         }
         return setDescriptorProp(BootstrapConstants.DEPENDENCY_CONDITION, buf.toString());
+    }
+
+    public TsQuarkusExt setConditionalDeps(AppModelLaunchMode mode, TsQuarkusExt... exts) {
+        final StringBuilder buf = new StringBuilder();
+        int i = 0;
+        buf.append(exts[i++].getRuntime().toString());
+        while (i < exts.length) {
+            buf.append(' ').append(exts[i++].getRuntime().toString());
+        }
+        return setDescriptorProp(mode.getConditionalDependenciesProperty(), buf.toString());
+    }
+
+    public TsQuarkusExt setConditionalDeps(AppModelLaunchMode mode, TsArtifact... artifacts) {
+        final StringBuilder buf = new StringBuilder();
+        int i = 0;
+        buf.append(artifacts[i++]);
+        while (i < artifacts.length) {
+            buf.append(' ').append(artifacts[i++]);
+        }
+        return setDescriptorProp(mode.getConditionalDependenciesProperty(), buf.toString());
     }
 
     public TsQuarkusExt setDescriptorProp(String name, String value) {

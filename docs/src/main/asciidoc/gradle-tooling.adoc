@@ -526,6 +526,8 @@ include::{includes}/devtools/build-native.adoc[]
 
 A native executable will be present in `build/`.
 
+NOTE: The Gradle plugin builds either a native executable or a JAR package, not both. When `quarkus.native.enabled` is `true`, `quarkus.package.jar.enabled` defaults to `false`. Explicitly setting `quarkus.package.jar.enabled=true` together with `quarkus.native.enabled=true` fails the build.
+
 Native related properties can either be added in `application.properties` file, as command line arguments or in the `quarkusBuild` task.
 Configuring the `quarkusBuild` task can be done as following:
 

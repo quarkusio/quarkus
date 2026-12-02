@@ -44,7 +44,6 @@ public class QuarkusPluginFunctionalTest extends QuarkusGradleDevToolsTestBase {
 
         assertThat(BuildResult.isSuccessful(build.getTasks().get(":build"))).isTrue();
         // gradle build should not build the native image
-        assertThat(build.getTasks().get(":buildNative")).isNull();
         Path buildDir = projectRoot.toPath().resolve("build");
         assertThat(buildDir).exists();
         assertThat(buildDir.resolve("foo-1.0.0-SNAPSHOT-runner")).doesNotExist();

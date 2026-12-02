@@ -203,7 +203,7 @@ public class RestClientCDIDelegateBuilder<T> {
                     }
                     proxyConfig.nonProxyHosts().ifPresent(nonProxyHosts -> {
                         if (!nonProxyHosts.isEmpty()) {
-                            builder.nonProxyHosts(String.join(",", nonProxyHosts));
+                            builder.nonProxyHosts(String.join("|", nonProxyHosts));
                         }
                     });
                     proxyConfig.proxyConnectTimeout().ifPresent(builder::proxyConnectTimeout);

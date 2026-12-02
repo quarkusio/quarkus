@@ -699,7 +699,7 @@ public class RestClientBuilderImpl implements RestClientBuilder, VertxRequestCus
                                 proxyConfig.port(),
                                 proxyConfig.username().orElse(null),
                                 proxyConfig.password().orElse(null),
-                                proxyConfig.nonProxyHosts().map(nph -> String.join(",", nph)).orElse(null),
+                                proxyConfig.nonProxyHosts().map(nph -> String.join("|", nph)).orElse(null),
                                 proxyConfig.proxyConnectTimeout().orElse(null),
                                 toVertxProxyType(proxyConfig.type()));
                     });

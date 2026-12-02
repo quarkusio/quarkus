@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -208,6 +209,45 @@ public class JarRunnerIT extends MojoTestBase {
     @Test
     public void testThatMutableFastJarWorks() throws Exception {
         assertThatMutableFastJarWorks("providers", "providers");
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    public void testReaugmentationWithReadOnlyBootDirectory() throws Exception {
+        File testDir = initProject("projects/classic", "projects/read-only-boot-reaugmentation");
+        RunningInvoker running = new RunningInvoker(testDir, false);
+        try {
+            var result = running.execute(List.of("package", "-Dmaven.test.skip=true", "-Dquarkus.package.jar.type=mutable-jar"),
+                    Map.of());
+            await().atMost(TestUtils.getDefaultTimeout(), TimeUnit.MINUTES)
+                    .until(() -> result.getProcess() != null && !result.getProcess().isAlive());
+            assertThat(running.log()).containsIgnoringCase("BUILD SUCCESS");
+        } finally {
+            running.stop();
+        }
+
+        Path output = testDir.toPath().resolve("target/quarkus-app");
+        Path boot = output.resolve("lib/boot");
+        var originalPermissions = Files.getPosixFilePermissions(boot);
+        try {
+            Files.setPosixFilePermissions(boot, PosixFilePermissions.fromString("r-xr-xr-x"));
+            assumeThat(Files.isWritable(boot)).as("The rebuild user cannot write to lib/boot").isFalse();
+
+            Path log = output.getParent().resolve("rebuild.log");
+            Process rebuild = new ProcessBuilder("sh", "-c", "umask 027 && exec \"$@\"", "sh",
+                    ProcessUtil.pathOfJava().toString(), "-Dquarkus.launch.rebuild=true", "-jar", "quarkus-run.jar")
+                    .directory(output.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+            try {
+                assertThat(rebuild.waitFor(TestUtils.getDefaultTimeout(), TimeUnit.MINUTES)).isTrue();
+                assertThat(rebuild.exitValue()).as(Files.readString(log)).isZero();
+            } finally {
+                rebuild.destroyForcibly();
+            }
+            assertThat(Files.getPosixFilePermissions(output.resolve("quarkus/generated-bytecode.jar")))
+                    .isEqualTo(PosixFilePermissions.fromString("rw-r-----"));
+        } finally {
+            Files.setPosixFilePermissions(boot, originalPermissions);
+        }
     }
 
     @Test

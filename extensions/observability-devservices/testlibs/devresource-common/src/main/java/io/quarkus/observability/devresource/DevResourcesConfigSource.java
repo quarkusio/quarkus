@@ -1,5 +1,6 @@
 package io.quarkus.observability.devresource;
 
+import java.util.Map;
 import java.util.Set;
 
 import org.eclipse.microprofile.config.spi.ConfigSource;
@@ -7,12 +8,14 @@ import org.eclipse.microprofile.config.spi.ConfigSource;
 public class DevResourcesConfigSource implements ConfigSource {
     @Override
     public Set<String> getPropertyNames() {
-        return DevResources.ensureStarted().keySet();
+        Map<String, String> map = DevResources.ensureStarted();
+        return map != null ? map.keySet() : Set.of();
     }
 
     @Override
     public String getValue(String propertyName) {
-        return DevResources.ensureStarted().get(propertyName);
+        Map<String, String> map = DevResources.ensureStarted();
+        return map != null ? map.get(propertyName) : null;
     }
 
     @Override

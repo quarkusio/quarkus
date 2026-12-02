@@ -47,6 +47,8 @@ public class MultipartResponseTest {
 
     public static final String WOO_HOO_WOO_HOO_HOO = "Woo hoo, woo hoo hoo";
     private static final long ONE_GIGA = 1024l * 1024l * 1024l * 1l;
+    // does not fit in a single byte array, so it can only work if the response is not buffered in memory
+    private static final long LARGER_THAN_TWO_GIGA = 2 * ONE_GIGA + 1024l * 1024l;
 
     private static final File TXT_FILE = new File("./src/test/resources/lorem.txt");
     private static final File HTML_FILE = new File("./src/test/resources/test.html");
@@ -121,6 +123,15 @@ public class MultipartResponseTest {
         MultipartData data = client.getLargeFile();
         assertThat(data.file).exists();
         assertThat(data.file.length()).isEqualTo(ONE_GIGA);
+    }
+
+    @EnabledIfSystemProperty(named = "test-resteasy-reactive-large-files", matches = "true")
+    @Test
+    void shouldParseMultipartResponseWithFileLargerThanTwoGiga() {
+        Client client = createClient();
+        MultipartData data = client.getFileLargerThanTwoGiga();
+        assertThat(data.file).exists();
+        assertThat(data.file.length()).isEqualTo(LARGER_THAN_TWO_GIGA);
     }
 
     @Test
@@ -220,6 +231,11 @@ public class MultipartResponseTest {
 
         @GET
         @Produces(MediaType.MULTIPART_FORM_DATA)
+        @Path("/larger-than-two-giga")
+        MultipartData getFileLargerThanTwoGiga();
+
+        @GET
+        @Produces(MediaType.MULTIPART_FORM_DATA)
         @Path("/file-list")
         FileList getFileList();
 
@@ -287,6 +303,16 @@ public class MultipartResponseTest {
             File file = createTempFileToDownload();
             RandomAccessFile f = new RandomAccessFile(file, "rw");
             f.setLength(ONE_GIGA);
+            return new MultipartData("foo", file, null, 1984, null);
+        }
+
+        @GET
+        @Produces(MediaType.MULTIPART_FORM_DATA)
+        @Path("/larger-than-two-giga")
+        public MultipartData getFileLargerThanTwoGiga() throws IOException {
+            File file = createTempFileToDownload();
+            RandomAccessFile f = new RandomAccessFile(file, "rw");
+            f.setLength(LARGER_THAN_TWO_GIGA);
             return new MultipartData("foo", file, null, 1984, null);
         }
 

@@ -389,11 +389,20 @@ public class ClientSendRequestHandler implements ClientRestHandler {
                                 clientResponse);
 
                         // Collect raw buffers so we can reconstruct an entity stream for MessageBodyReader usage
-                        // (e.g. Response.readEntity with a custom reader), since the Netty decoder consumes the data
+                        // (e.g. Response.readEntity with a custom reader), since the Netty decoder consumes the data.
+                        // When the entity is built from the decoded parts, the raw body must not be kept in memory
+                        // as the decoder stores large parts on disk and the body can be larger than what fits in the heap
+                        boolean entityBuiltFromParts = requestContext.isResponseTypeSpecified()
+                                && (Response.Status.Family.familyOf(status) == Response.Status.Family.SUCCESSFUL);
                         List<Buffer> rawBuffers = new ArrayList<>();
-                        clientResponse.handler(buffer -> {
-                            rawBuffers.add(buffer.copy());
-                            multipartDecoder.offer(buffer);
+                        clientResponse.handler(new Handler<>() {
+                            @Override
+                            public void handle(Buffer buffer) {
+                                if (!entityBuiltFromParts) {
+                                    rawBuffers.add(buffer.copy());
+                                }
+                                multipartDecoder.offer(buffer);
+                            }
                         });
 
                         clientResponse.endHandler(new Handler<>() {

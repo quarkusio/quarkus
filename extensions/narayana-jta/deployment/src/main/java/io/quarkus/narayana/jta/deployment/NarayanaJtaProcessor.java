@@ -80,7 +80,7 @@ import io.smallrye.context.jta.context.propagation.JtaContextProvider;
 
 class NarayanaJtaProcessor {
 
-    private static final String SETUP_SERVICE = "io.quarkus.narayana-jta.setup";
+    private static final String SETUP_SERVICE = NarayanaInitBuildItem.SETUP_SERVICE;
 
     private static final String TEST_TRANSACTION = "io.quarkus.test.TestTransaction";
 
@@ -160,7 +160,7 @@ class NarayanaJtaProcessor {
 
         serviceRegistrar
                 .forService(SETUP_SERVICE)
-                .atPhase(Phase.INIT)
+                .atPhase(Phase.INFRASTRUCTURE)
                 .require(TransactionManagerConfiguration.class)
                 .onStart((ctx, transactions) -> {
                     NarayanaJtaRecorder.setDefaultProperties(capturedDefaults);

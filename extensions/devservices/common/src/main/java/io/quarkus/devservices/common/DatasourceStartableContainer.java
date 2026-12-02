@@ -1,8 +1,9 @@
-package io.quarkus.devservices.datasource.common;
+package io.quarkus.devservices.common;
 
 import org.testcontainers.containers.GenericContainer;
 
-import io.quarkus.devservices.common.StartableContainer;
+import io.quarkus.devservices.datasource.common.DatasourceStartable;
+import io.quarkus.devservices.datasource.common.DevServicesDatasourceProvider;
 
 /**
  * A {@link StartableContainer} that also implements {@link DatasourceStartable},

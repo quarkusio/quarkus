@@ -13,10 +13,15 @@
     <name>Quarkus - DevServices - Datasource Common</name>
 
     <dependencies>
-        <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-devservices-common</artifactId>
-        </dependency>
+        <!--
+            This module holds the datasource dev services SPI: the build items and provider
+            interfaces that datasource extensions reference from their build step signatures.
+            Because a build step signature must resolve in every launch mode, these types end up
+            on the production augmentation classpath, so this module must NOT depend on
+            quarkus-devservices-common, which brings in Testcontainers and docker-java.
+            The container implementations live in quarkus-devservices-common and depend on this
+            module, not the other way around.
+        -->
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-datasource-deployment-spi</artifactId>

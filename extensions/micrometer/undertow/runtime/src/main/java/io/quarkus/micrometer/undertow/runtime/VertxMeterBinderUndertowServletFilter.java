@@ -1,4 +1,4 @@
-package io.quarkus.micrometer.runtime.binder.vertx;
+package io.quarkus.micrometer.undertow.runtime;
 
 import java.io.IOException;
 
@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import io.quarkus.micrometer.runtime.binder.vertx.HttpRequestMetric;
 import io.vertx.ext.web.RoutingContext;
 
 /**

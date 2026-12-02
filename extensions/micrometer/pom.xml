@@ -34,5 +34,6 @@
         <module>runtime</module>
         <module>runtime-dev</module>
         <module>deployment</module>
+        <module>undertow</module>
     </modules>
 </project>

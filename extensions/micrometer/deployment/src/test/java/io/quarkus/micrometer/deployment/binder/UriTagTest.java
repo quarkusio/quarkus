@@ -12,7 +12,6 @@ import io.micrometer.core.instrument.Metrics;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkus.micrometer.test.HelloResource;
 import io.quarkus.micrometer.test.PingPongResource;
-import io.quarkus.micrometer.test.ServletEndpoint;
 import io.quarkus.micrometer.test.Util;
 import io.quarkus.micrometer.test.VertxWebEndpoint;
 import io.quarkus.test.QuarkusExtensionTest;
@@ -35,7 +34,6 @@ public class UriTagTest {
                     .addClasses(Util.class,
                             PingPongResource.class,
                             PingPongResource.PingPongRestClient.class,
-                            ServletEndpoint.class,
                             VertxWebEndpoint.class,
                             HelloResource.class));
 
@@ -61,7 +59,6 @@ public class UriTagTest {
         when().get("/two").then().statusCode(200);
         when().get("/vertx/item/123").then().statusCode(200);
         when().get("/vertx/item/1/123").then().statusCode(200);
-        when().get("/servlet/12345").then().statusCode(200);
 
         // Server GET vs. HEAD methods -- templated
         when().get("/hello/one").then().statusCode(200);
@@ -84,10 +81,10 @@ public class UriTagTest {
         when().get("/async-ping/three").then().statusCode(200);
 
         // Try to let metrics gathering finish.
-        // Looking for server request timers: /vertx/item/{id}, /vertx/item/{id}/{sub}, /servlet/,
+        // Looking for server request timers: /vertx/item/{id}, /vertx/item/{id}/{sub},
         //   /ping/{message}, /async-ping/{message}, /pong/{message}, and 2 of both /hello/{message} and /vertx/echo/{msg}
         // Looking for client request: /pong/{message}
-        Util.waitForMeters(registry.find("http.server.requests").timers(), 10);
+        Util.waitForMeters(registry.find("http.server.requests").timers(), 9);
         Util.waitForMeters(registry.find("http.client.requests").timers(), 1);
 
         System.out.println("Server paths\n" + Util.listMeters(registry, "http.server.requests"));
@@ -99,15 +96,13 @@ public class UriTagTest {
         Assertions.assertEquals(0, registry.find("http.server.requests").tag("uri", "/two").timers().size(),
                 Util.foundServerRequests(registry, "/two should be ignored."));
 
-        // URIs for server: /vertx/item/{id}, /vertx/item/{id}/{sub}, /servlet/
+        // URIs for server: /vertx/item/{id}, /vertx/item/{id}/{sub}
         Assertions.assertEquals(1, registry.find("http.server.requests").tag("uri", "/vertx/item/{id}").timers().size(),
                 Util.foundServerRequests(registry,
                         "Vert.x Web template path (/vertx/item/:id) should be detected/translated to /vertx/item/{id}."));
         Assertions.assertEquals(1, registry.find("http.server.requests").tag("uri", "/vertx/item/{id}/{sub}").timers().size(),
                 Util.foundServerRequests(registry,
                         "Vert.x Web template path (/vertx/item/:id/:sub) should be detected/translated to /vertx/item/{id}/{sub}."));
-        Assertions.assertEquals(1, registry.find("http.server.requests").tag("uri", "/servlet").timers().size(),
-                Util.foundServerRequests(registry, "Servlet path (/servlet) should be used for servlet"));
 
         // GET and HEAD are two different methods, there should be two timers for each of these URI tag values
         Assertions.assertEquals(2, registry.find("http.server.requests").tag("uri", "/hello/{message}").timers().size(),

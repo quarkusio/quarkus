@@ -32,7 +32,6 @@ public class HttpPathParamLimitWithReactiveRoutesTest {
     MeterRegistry registry;
 
     public static final int COUNT = 101;
-    public static final int ARITY_LIMIT = 100;
 
     @Test
     void testWithReactiveRouteOK() throws InterruptedException {
@@ -51,18 +50,18 @@ public class HttpPathParamLimitWithReactiveRoutesTest {
         Assertions.assertEquals(COUNT, registry.find("http.server.requests")
                 .tag("uri", "/rr/{message}").timers().iterator().next().count());
 
-        // Verify 405 responses
+        // Verify 404 responses for unsupported methods on GET-only routes
         for (int i = 0; i < COUNT; i++) {
-            RestAssured.delete("/rr").then().statusCode(405);
-            RestAssured.patch("/rr/foo-" + i).then().statusCode(501); // Not totally sure why reactive routes return a 501, it's not necessarily wrong, just different.
+            RestAssured.delete("/rr").then().statusCode(404);
+            RestAssured.patch("/rr/foo-" + i).then().statusCode(404);
         }
 
-        Util.waitForMeters(registry.find("http.server.requests").timers(), COUNT * 2);
+        Util.waitForMeters(registry.find("http.server.requests").timers(), 4);
 
         Assertions.assertEquals(COUNT, registry.find("http.server.requests")
-                .tag("uri", "/rr").tag("method", "DELETE").timers().iterator().next().count());
-        Assertions.assertEquals(ARITY_LIMIT - 2, registry.find("http.server.requests")
-                .tag("method", "PATCH").timers().size()); // -2 because of the two other uri: /rr and /rr/{message}.
+                .tag("uri", "NOT_FOUND").tag("method", "DELETE").timers().iterator().next().count());
+        Assertions.assertEquals(COUNT, registry.find("http.server.requests")
+                .tag("uri", "NOT_FOUND").tag("method", "PATCH").timers().iterator().next().count());
     }
 
     @Singleton

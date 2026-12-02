@@ -24,7 +24,6 @@ import io.quarkus.micrometer.opentelemetry.deployment.common.HelloResource;
 import io.quarkus.micrometer.opentelemetry.deployment.common.InMemoryMetricExporter;
 import io.quarkus.micrometer.opentelemetry.deployment.common.InMemoryMetricExporterProvider;
 import io.quarkus.micrometer.opentelemetry.deployment.common.PingPongResource;
-import io.quarkus.micrometer.opentelemetry.deployment.common.ServletEndpoint;
 import io.quarkus.micrometer.opentelemetry.deployment.common.Util;
 import io.quarkus.micrometer.opentelemetry.deployment.common.VertxWebEndpoint;
 import io.quarkus.test.QuarkusExtensionTest;
@@ -41,7 +40,6 @@ public class HttpCompatibilityTest {
                             .addClasses(Util.class,
                                     PingPongResource.class,
                                     PingPongResource.PingPongRestClient.class,
-                                    ServletEndpoint.class,
                                     VertxWebEndpoint.class,
                                     HelloResource.class)
                             .addClasses(InMemoryMetricExporter.class, InMemoryMetricExporterProvider.class)
@@ -106,7 +104,6 @@ public class HttpCompatibilityTest {
         when().get("/two").then().statusCode(200);
         when().get("/vertx/item/123").then().statusCode(200);
         when().get("/vertx/item/1/123").then().statusCode(200);
-        //        when().get("/servlet/12345").then().statusCode(200);
 
         Awaitility.await().atMost(10, SECONDS)
                 .untilAsserted(() -> {

@@ -1,4 +1,4 @@
-package io.quarkus.micrometer.opentelemetry.deployment.common;
+package io.quarkus.micrometer.undertow.deployment;
 
 import java.io.IOException;
 

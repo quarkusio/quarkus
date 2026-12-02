@@ -41,8 +41,10 @@ class AeshNativeImageProcessor {
     /**
      * Registers aesh service providers and resources for native images.
      * <p>
-     * Aesh discovers {@code MetadataRegistry} implementations via a resource file
-     * ({@code META-INF/aesh/registry}) before falling back to ServiceLoader.
+     * Normal startup pins build-time discovered {@code MetadataRegistry} instances
+     * via {@code MetadataProviderRegistry.useOnly(...)} at static init, bypassing
+     * runtime classpath scanning. {@code META-INF/aesh/registry} is still kept as
+     * a fallback in case user code calls {@code MetadataProviderRegistry.reset()}.
      * <p>
      * Terminal providers ({@code TerminalProvider}) are discovered via ServiceLoader
      * to create the correct terminal connection (FFM-based PTY, exec-based PTY, etc.).
@@ -202,8 +204,8 @@ class AeshNativeImageProcessor {
                 .methods().build());
 
         // FFM terminal classes use java.lang.foreign.Linker in static initializers
-        // to create downcall handles for POSIX functions (tcgetattr, ioctl, etc.)
-        // and Windows console functions (GetStdHandle, etc.). These must be
+        // to create downcall handles for POSIX functions (tcgetattr, ioctl, isatty,
+        // etc.) and Windows console functions (GetStdHandle, etc.). These must be
         // initialized at runtime, not captured at build time inside the container
         // which has no TTY and may produce stale FFM state.
         runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
@@ -213,7 +215,21 @@ class AeshNativeImageProcessor {
         runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
                 "org.aesh.terminal.tty.impl.FfmPty"));
         runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
+                "org.aesh.terminal.tty.impl.FfmPty$Log"));
+        runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
+                "org.aesh.terminal.tty.impl.FfmPty$FfmInputStream"));
+        runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
+                "org.aesh.terminal.tty.impl.FfmPty$FfmOutputStream"));
+        runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
+                "org.aesh.terminal.tty.PosixTtyProbe$Handles"));
+        runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
+                "org.aesh.terminal.detect.FfmPosix$Handles"));
+        runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
+                "org.aesh.terminal.detect.Win32Probe$Handles"));
+        runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
                 "org.aesh.terminal.tty.impl.WinConsoleNative"));
+        runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
+                "org.aesh.terminal.tty.impl.WinConsoleNativeJni"));
         runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
                 "org.aesh.terminal.tty.impl.WinSysTerminal"));
         runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(

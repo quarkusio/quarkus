@@ -123,4 +123,11 @@ public class AeshTest {
         assertThat(result.exitCode()).isZero();
         assertThat(result.getOutput()).contains("metadata-provider: found");
     }
+
+    @Test
+    @Launch({ "cdi-ctor", "--name=Ctor" })
+    public void testCdiConstructorInjectionWithGeneratedMetadata(LaunchResult result) {
+        assertThat(result.exitCode()).isZero();
+        assertThat(result.getOutput()).contains("Hello Ctor from service! [metadata=found]");
+    }
 }

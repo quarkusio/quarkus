@@ -357,6 +357,39 @@ updates:
       - dependency-name: org.hibernate.reactive:*
       - dependency-name: org.hibernate.validator:*
       - dependency-name: org.hibernate.search:*
+      # RESTEasy — micros only (see ignore)
+      - dependency-name: org.jboss.resteasy:*
+      - dependency-name: org.jboss.resteasy.microprofile:*
+      - dependency-name: org.jboss.resteasy.spring:*
+      # Security-sensitive libraries — micros only (see ignore)
+      - dependency-name: org.apache.httpcomponents:*
+      - dependency-name: org.apache.httpcomponents.client5:*
+      - dependency-name: org.apache.httpcomponents.core5:*
+      - dependency-name: com.google.guava:guava
+      - dependency-name: org.yaml:snakeyaml
+      - dependency-name: org.apache.logging.log4j:*
+      - dependency-name: org.ow2.asm:*
+      - dependency-name: org.apache.commons:*
+      - dependency-name: commons-codec:commons-codec
+      - dependency-name: commons-io:commons-io
+      - dependency-name: com.nimbusds:nimbus-jose-jwt
+      - dependency-name: org.bitbucket.b_c:jose4j
+      - dependency-name: com.fasterxml.woodstox:woodstox-core
+      - dependency-name: org.codehaus.woodstox:stax2-api
+      - dependency-name: org.json:json
+      - dependency-name: org.jsoup:*
+      - dependency-name: com.google.code.gson:gson
+      - dependency-name: org.eclipse.yasson:yasson
+      # JDBC drivers — micros only (see ignore)
+      - dependency-name: org.postgresql:postgresql
+      - dependency-name: com.h2database:h2
+      - dependency-name: org.mariadb.jdbc:mariadb-java-client
+      - dependency-name: com.mysql:mysql-connector-j
+      - dependency-name: com.microsoft.sqlserver:mssql-jdbc
+      - dependency-name: com.ibm.db2:jcc
+      - dependency-name: com.oracle.database.jdbc:ojdbc-bom
+      # BouncyCastle — minors + micros: security fixes ship as minor bumps (e.g. 1.86 -> 1.87)
+      - dependency-name: org.bouncycastle:*
     groups:
       # Only group Hibernate ORM/Search/Reactive as Hibernate Validator is much more independent.
       Hibernate:
@@ -367,10 +400,69 @@ updates:
           - "org.hibernate.search*"
           - "org.hibernate.validator*"
     ignore:
-      # Major/minor upgrades require more work and synchronization, we do them manually.
-      # Only use dependabot for micros (patch versions).
+      # Maintenance branch: major/minor upgrades require manual synchronization, so Dependabot
+      # only proposes micros (patch versions) here — except BouncyCastle (minors, see below).
       - dependency-name: org.hibernate.*:*
         update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.jboss.resteasy:*
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.jboss.resteasy.microprofile:*
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.jboss.resteasy.spring:*
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.apache.httpcomponents:*
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.apache.httpcomponents.client5:*
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.apache.httpcomponents.core5:*
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: com.google.guava:guava
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.yaml:snakeyaml
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.apache.logging.log4j:*
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.ow2.asm:*
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.apache.commons:*
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: commons-codec:commons-codec
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: commons-io:commons-io
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: com.nimbusds:nimbus-jose-jwt
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.bitbucket.b_c:jose4j
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: com.fasterxml.woodstox:woodstox-core
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.codehaus.woodstox:stax2-api
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.json:json
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.jsoup:*
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: com.google.code.gson:gson
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.eclipse.yasson:yasson
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.postgresql:postgresql
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: com.h2database:h2
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: org.mariadb.jdbc:mariadb-java-client
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: com.mysql:mysql-connector-j
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: com.microsoft.sqlserver:mssql-jdbc
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: com.ibm.db2:jcc
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: com.oracle.database.jdbc:ojdbc-bom
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      # BouncyCastle: allow minors (security fixes) and micros, block only majors.
+      - dependency-name: org.bouncycastle:*
+        update-types: [ "version-update:semver-major" ]
     rebase-strategy: disabled
   - package-ecosystem: gradle
     directory: "/devtools/gradle"

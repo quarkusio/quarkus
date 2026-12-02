@@ -17,6 +17,7 @@ import io.quarkus.devtools.project.update.rewrite.operations.UpdateDependencyVer
 import io.quarkus.devtools.project.update.rewrite.operations.UpdateJavaVersionOperation;
 import io.quarkus.devtools.project.update.rewrite.operations.UpdatePropertyOperation;
 import io.quarkus.devtools.project.update.rewrite.operations.UpgradeGradlePluginOperation;
+import io.quarkus.devtools.project.update.rewrite.operations.UpgradeMavenPluginOperation;
 import io.quarkus.maven.dependency.ArtifactCoords;
 
 public final class QuarkusUpdates {
@@ -72,13 +73,14 @@ public final class QuarkusUpdates {
                 if (request.kotlinVersion != null) {
                     recipe.addOperation(new UpdatePropertyOperation("kotlin.version", request.kotlinVersion));
                 }
+                // upgrade only: a project that is already using a newer version of these plugins must not be downgraded
                 if (request.compilerPluginVersion != null) {
-                    recipe.addOperation(
-                            new UpdatePropertyOperation("compiler-plugin.version", request.compilerPluginVersion));
+                    recipe.addOperation(new UpgradeMavenPluginOperation("org.apache.maven.plugins", "maven-compiler-plugin",
+                            request.compilerPluginVersion));
                 }
                 if (request.surefirePluginVersion != null) {
-                    recipe.addOperation(
-                            new UpdatePropertyOperation("surefire-plugin.version", request.surefirePluginVersion));
+                    recipe.addOperation(new UpgradeMavenPluginOperation("org.apache.maven.plugins", "maven-surefire-plugin",
+                            request.surefirePluginVersion));
                 }
                 break;
             case GRADLE:

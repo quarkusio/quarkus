@@ -318,6 +318,9 @@ interface PanacheRepositoryBase<Entity : Any, Id : Any> {
      * for `find(query, params).stream()`. It requires a transaction to work. Without a transaction,
      * the underlying cursor can be closed before the end of the stream.
      *
+     * The returned stream holds open database resources, so it must be closed after use, preferably
+     * with `use { }`, to release them promptly.
+     *
      * @param query a query string
      * @param params optional sequence of indexed parameters
      * @return a Stream containing all results, without paging
@@ -333,6 +336,9 @@ interface PanacheRepositoryBase<Entity : Any, Id : Any> {
      * This method is a shortcut for `find(query, sort, params).stream()`. It requires a transaction
      * to work. Without a transaction, the underlying cursor can be closed before the end of the
      * stream.
+     *
+     * The returned stream holds open database resources, so it must be closed after use, preferably
+     * with `use { }`, to release them promptly.
      *
      * @param query a query string
      * @param sort the sort strategy to use
@@ -350,6 +356,9 @@ interface PanacheRepositoryBase<Entity : Any, Id : Any> {
      * `find(query, params).stream()`. It requires a transaction to work. Without a transaction, the
      * underlying cursor can be closed before the end of the stream.
      *
+     * The returned stream holds open database resources, so it must be closed after use, preferably
+     * with `use { }`, to release them promptly.
+     *
      * @param query a query string
      * @param params [Map] of named parameters
      * @return a Stream containing all results, without paging
@@ -364,6 +373,9 @@ interface PanacheRepositoryBase<Entity : Any, Id : Any> {
      * Find entities matching a query and the given sort options, with named parameters. This method
      * is a shortcut for `find(query, sort, params).stream()`. It requires a transaction to work.
      * Without a transaction, the underlying cursor can be closed before the end of the stream.
+     *
+     * The returned stream holds open database resources, so it must be closed after use, preferably
+     * with `use { }`, to release them promptly.
      *
      * @param query a query string
      * @param sort the sort strategy to use
@@ -381,6 +393,9 @@ interface PanacheRepositoryBase<Entity : Any, Id : Any> {
      * `find(query, params).stream()`. It requires a transaction to work. Without a transaction, the
      * underlying cursor can be closed before the end of the stream.
      *
+     * The returned stream holds open database resources, so it must be closed after use, preferably
+     * with `use { }`, to release them promptly.
+     *
      * @param query a query string
      * @param params Parameters of named parameters
      * @return a Stream containing all results, without paging
@@ -395,6 +410,9 @@ interface PanacheRepositoryBase<Entity : Any, Id : Any> {
      * Find entities matching a query and the given sort options, with named parameters. This method
      * is a shortcut for `find(query, sort, params).stream()`. It requires a transaction to work.
      * Without a transaction, the underlying cursor can be closed before the end of the stream.
+     *
+     * The returned stream holds open database resources, so it must be closed after use, preferably
+     * with `use { }`, to release them promptly.
      *
      * @param query a query string
      * @param sort the sort strategy to use
@@ -412,6 +430,9 @@ interface PanacheRepositoryBase<Entity : Any, Id : Any> {
      * requires a transaction to work. Without a transaction, the underlying cursor can be closed
      * before the end of the stream.
      *
+     * The returned stream holds open database resources, so it must be closed after use, preferably
+     * with `use { }`, to release them promptly.
+     *
      * @return a Stream containing all results, without paging
      * @see [PanacheRepositoryBase.findAll]
      * @see [PanacheRepositoryBase.listAll]
@@ -422,6 +443,9 @@ interface PanacheRepositoryBase<Entity : Any, Id : Any> {
      * Find all entities of this type, in the given order. This method is a shortcut for
      * `findAll(sort).stream()`. It requires a transaction to work. Without a transaction, the
      * underlying cursor can be closed before the end of the stream.
+     *
+     * The returned stream holds open database resources, so it must be closed after use, preferably
+     * with `use { }`, to release them promptly.
      *
      * @param sort the sort order to use
      * @return a Stream containing all results, without paging

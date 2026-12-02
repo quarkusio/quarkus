@@ -34,6 +34,13 @@ public class SseResource {
                 .thenAccept(v -> sseBroadcaster.close());
     }
 
+    @Path("bom")
+    @GET
+    @Produces(MediaType.SERVER_SENT_EVENTS)
+    public String bom() {
+        return "\uFEFFevent:greet\ndata:ok\n\n";
+    }
+
     @Path("multi")
     @GET
     @Produces(MediaType.SERVER_SENT_EVENTS)

@@ -48,7 +48,7 @@ public class DevServicesKafkaContinuousTestingTest extends BaseDevServiceTest {
                     .deleteClass(KafkaEndpoint.class)
                     .addAsResource(
                             new StringAsset(ContinuousTestingTestUtils
-                                    .appProperties("quarkus.kafka.devservices.provider=kafka-native",
+                                    .appProperties("quarkus.kafka.devservices.provider=upstream-kafka-native",
                                             "quarkus.kafka.devservices.topic-partitions.test=2",
                                             "quarkus.kafka.devservices.topic-partitions.test-consumer=3",
                                             "quarkus.kafka.health.enabled=true")),
@@ -177,7 +177,7 @@ public class DevServicesKafkaContinuousTestingTest extends BaseDevServiceTest {
         assertEquals(0, result.getTotalTestsFailed());
         List<Container> existingContainers = new ArrayList<>(getKafkaContainers());
 
-        test.modifyResourceFile("application.properties", s -> s.replaceAll("kafka-native", "Redpanda"));
+        test.modifyResourceFile("application.properties", s -> s.replace("upstream-kafka-native", "upstream-kafka"));
 
         result = utils.waitForNextCompletion();
         assertEquals(2, result.getTestsPassed());

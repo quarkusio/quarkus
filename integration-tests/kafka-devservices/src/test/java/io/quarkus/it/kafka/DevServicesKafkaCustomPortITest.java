@@ -24,7 +24,8 @@ public class DevServicesKafkaCustomPortITest {
 
     @Test
     public void shouldBeCorrectImage() {
-        RestAssured.when().get("/kafka/image").then().body(Matchers.is("kafka-native"));
+        String image = KafkaContainerImages.imageOnPort(5050);
+        Assertions.assertTrue(image.contains("apache/kafka-native"), image);
     }
 
 }

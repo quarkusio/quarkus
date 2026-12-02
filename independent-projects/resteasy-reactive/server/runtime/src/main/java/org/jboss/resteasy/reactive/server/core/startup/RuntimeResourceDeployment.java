@@ -181,7 +181,8 @@ public class RuntimeResourceDeployment {
 
         ResteasyReactiveResourceInfo lazyMethod = new ResteasyReactiveResourceInfo(method.getName(), resourceClass,
                 parameterDeclaredUnresolvedTypes,
-                !defaultBlocking && !method.isBlocking(), method.getActualDeclaringClassName());
+                !defaultBlocking && !method.isBlocking(), method.getActualDeclaringClassName(),
+                producesMultipartFormData(method));
 
         RuntimeInterceptorDeployment.MethodInterceptorContext interceptorDeployment = runtimeInterceptorDeployment
                 .forMethod(method, lazyMethod);
@@ -563,6 +564,19 @@ public class RuntimeResourceDeployment {
         // but there is no obvious way to handle it...
         quarkusConverter.init(paramConverterProviders, parameterTypes[i], genericParameterTypes[i],
                 parameterAnnotations[i]);
+    }
+
+    private static boolean producesMultipartFormData(ServerResourceMethod method) {
+        String[] produces = method.getProduces();
+        if (produces == null) {
+            return false;
+        }
+        for (String value : produces) {
+            if (MediaType.MULTIPART_FORM_DATA.equals(value)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isNotVoid(Class<?> rawEffectiveReturnType) {

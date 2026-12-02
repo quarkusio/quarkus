@@ -60,11 +60,4 @@ public class KafkaAdminManager {
         return admin.describeCluster().controller().get().port();
     }
 
-    String image() throws InterruptedException, ExecutionException {
-        // By observation, the red panda does not return anything for the supported features call
-        // It would be nice to have a more robust check, but hopefully this fragile check is good enough
-        boolean isRedPanda = admin.describeFeatures().featureMetadata().get().supportedFeatures().size() == 0;
-        return isRedPanda ? "redpanda" : "kafka-native";
-    }
-
 }

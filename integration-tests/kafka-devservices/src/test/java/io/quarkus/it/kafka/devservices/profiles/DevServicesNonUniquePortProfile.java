@@ -13,7 +13,7 @@ public class DevServicesNonUniquePortProfile implements QuarkusTestProfile {
         Map<String, String> overrides = new HashMap<>();
         overrides.put("quarkus.kafka.devservices.port", "5050");
         // Choose an image which is different what other tests use, so we can identify we're running on it
-        overrides.put("quarkus.kafka.devservices.provider", "Redpanda");
+        overrides.put("quarkus.kafka.devservices.provider", "upstream-kafka");
         return overrides;
     }
 }

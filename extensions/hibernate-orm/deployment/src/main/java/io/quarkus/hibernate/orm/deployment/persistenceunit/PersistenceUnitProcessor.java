@@ -219,11 +219,9 @@ final class PersistenceUnitProcessor {
     public void build(RecorderContext recorderContext, HibernateOrmRecorder recorder,
             Capabilities capabilities,
             JpaModelBuildItem jpaModel,
-            HibernateOrmConfig hibernateOrmConfig,
             List<PersistenceUnitDescriptorBuildItem> persistenceUnitDescriptorBuildItems,
             List<HibernateOrmIntegrationStaticConfiguredBuildItem> integrationBuildItems,
             BuildProducer<BeanContainerListenerBuildItem> beanContainerListener,
-            BuildProducer<BeanValidationTraversableResolverBuildItem> beanValidationTraversableResolver,
             LaunchModeBuildItem launchMode) throws Exception {
         validateHibernatePropertiesNotUsed();
 
@@ -281,7 +279,14 @@ final class PersistenceUnitProcessor {
         beanContainerListener
                 .produce(new BeanContainerListenerBuildItem(
                         recorder.initMetadata(finalStagePUDescriptors, integratorClasses)));
-        if (capabilities.isPresent(Capability.HIBERNATE_VALIDATOR) && hibernateOrmConfig.enabled()) {
+    }
+
+    @BuildStep
+    @Record(STATIC_INIT)
+    void contributeBeanValidationTraversableResolver(HibernateOrmRecorder recorder, Capabilities capabilities,
+            List<PersistenceUnitDescriptorBuildItem> persistenceUnitDescriptors,
+            BuildProducer<BeanValidationTraversableResolverBuildItem> beanValidationTraversableResolver) {
+        if (!persistenceUnitDescriptors.isEmpty() && capabilities.isPresent(Capability.HIBERNATE_VALIDATOR)) {
             beanValidationTraversableResolver
                     .produce(new BeanValidationTraversableResolverBuildItem(recorder.attributeLoadedPredicate()));
         }

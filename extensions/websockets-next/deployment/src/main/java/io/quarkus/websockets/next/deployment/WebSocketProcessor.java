@@ -1092,7 +1092,7 @@ public class WebSocketProcessor {
             if (enclosingClass.nestingType() == NestingType.INNER) {
                 return mergePath(getPathPrefix(index, enclosingClass.enclosingClass()), path);
             } else {
-                return path.endsWith("/") ? path.substring(path.length() - 1) : path;
+                return path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
             }
         }
         return "";

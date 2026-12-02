@@ -14,7 +14,9 @@ import io.quarkus.qute.TemplateData;
  * <p>
  * If the specified class is also annotated with {@link TemplateData} the build item is ignored.
  * <p>
- * If multiple build items are produced for one class and the synthetic template data is not equal the build fails.
+ * If multiple build items are produced for one class then the synthetic template data are merged. A member is only ignored if
+ * it's ignored by all build items, i.e. if the {@link TemplateData#ignore()} values are not equal then all ignore patterns are
+ * discarded. If any other attribute of the synthetic template data is not equal the build fails.
  *
  * @see TemplateData
  * @see TemplateDataBuilder

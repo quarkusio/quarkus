@@ -29,7 +29,7 @@ public interface KafkaDevServicesBuildTimeConfig {
      * <p>
      * Redpanda, Strimzi, kafka-native and upstream kafka container providers are supported. Default is upstream-kafka-native.
      * <p>
-     * For Redpanda:
+     * For Redpanda (deprecated for removal):
      * See https://docs.redpanda.com/current/get-started/quick-start/ and https://hub.docker.com/r/redpandadata/redpanda
      * <p>
      * For Strimzi:
@@ -46,6 +46,11 @@ public interface KafkaDevServicesBuildTimeConfig {
     Provider provider();
 
     enum Provider {
+        /**
+         * @deprecated Redpanda is no longer distributed under an open source license.
+         *             Use {@link #UPSTREAM_KAFKA_NATIVE} or {@link #UPSTREAM_KAFKA} instead.
+         */
+        @Deprecated(since = "4.1", forRemoval = true)
         REDPANDA("kafka.redpanda"),
         STRIMZI("kafka.strimzi"),
         @Deprecated(forRemoval = true)
@@ -125,7 +130,10 @@ public interface KafkaDevServicesBuildTimeConfig {
 
     /**
      * Allows configuring the Redpanda broker.
+     *
+     * @deprecated the Redpanda provider is deprecated for removal, as Redpanda is no longer open source.
      */
+    @Deprecated(since = "4.1", forRemoval = true)
     RedpandaBuildTimeConfig redpanda();
 
     /**

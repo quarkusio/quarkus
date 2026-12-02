@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -76,6 +77,29 @@ public class SseTestCase {
             });
             eventSource.open();
             assertThat(res.get(5, TimeUnit.SECONDS)).containsExactly("hello", "stef");
+        }
+    }
+
+    @Test
+    public void testBomIsSkippedAfterReconnect() throws Exception {
+        Client client = ClientBuilder.newBuilder().build();
+        WebTarget target = client.target(uri.toString() + "sse/bom");
+        try (SseEventSource eventSource = SseEventSource.target(target).reconnectingEvery(100, TimeUnit.MILLISECONDS)
+                .build()) {
+            List<String> names = Collections.synchronizedList(new ArrayList<>());
+            CountDownLatch twoEvents = new CountDownLatch(2);
+            eventSource.register(event -> {
+                names.add(event.getName());
+                twoEvents.countDown();
+            });
+            eventSource.open();
+            assertThat(twoEvents.await(5, TimeUnit.SECONDS)).isTrue();
+            // copy, the source keeps reconnecting and adding names
+            List<String> received;
+            synchronized (names) {
+                received = new ArrayList<>(names);
+            }
+            assertThat(received).startsWith("greet", "greet");
         }
     }
 

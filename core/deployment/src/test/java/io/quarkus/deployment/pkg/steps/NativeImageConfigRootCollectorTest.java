@@ -17,12 +17,14 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.quarkus.maven.dependency.ArtifactKey;
 import io.quarkus.paths.PathTree;
 import io.smallrye.classfile.ClassFile;
 
 class NativeImageConfigRootCollectorTest {
 
     private static final String CONFIG_DIR = "META-INF/native-image/org.acme/lib/";
+    private static final ArtifactKey LIB = ArtifactKey.fromString("org.acme:lib");
 
     @TempDir
     Path dir;
@@ -35,6 +37,22 @@ class NativeImageConfigRootCollectorTest {
 
         assertThat(collect(false, root)).containsExactlyInAnyOrder("org.acme.R", "org.acme.J");
         assertThat(collect(true, root)).containsExactlyInAnyOrder("org.acme.R", "org.acme.J");
+    }
+
+    @Test
+    void rootsRecordTheDependencyBundlingTheConfigAsTheirDeclaringDependency() {
+        Path root = dir.resolve("lib");
+        write(root, CONFIG_DIR + "reflect-config.json", "[{\"name\":\"org.acme.R\"}]");
+        write(root, CONFIG_DIR + "jni-config.json", "[{\"name\":\"org.acme.J\"}]");
+        write(root, CONFIG_DIR + "native-image.properties", "Args = --initialize-at-run-time=org.acme.I");
+
+        // native-image.properties roots have no declaring dependency, native-image runs a feature even if nothing references it
+        Collected collected = collectAll(true, root);
+        assertThat(collected.roots).containsExactlyInAnyOrder("org.acme.R", "org.acme.J", "org.acme.I");
+        assertThat(collected.declaringDependencies).containsOnlyKeys("org.acme.R", "org.acme.J", "org.acme.I")
+                .containsEntry("org.acme.R", LIB)
+                .containsEntry("org.acme.J", LIB)
+                .containsEntry("org.acme.I", null);
     }
 
     @Test
@@ -217,8 +235,11 @@ class NativeImageConfigRootCollectorTest {
     private static Collected collectAll(boolean nativeTarget, Path... roots) {
         final Collected collected = new Collected();
         for (Path root : roots) {
-            NativeImageConfigRootCollector.collect(PathTree.ofDirectoryOrArchive(root), nativeTarget,
-                    item -> collected.roots.add(item.getClassName()),
+            NativeImageConfigRootCollector.collect(PathTree.ofDirectoryOrArchive(root), LIB, nativeTarget,
+                    item -> {
+                        collected.roots.add(item.getClassName());
+                        collected.declaringDependencies.put(item.getClassName(), item.getDeclaringDependency());
+                    },
                     item -> collected.rootBytecode.put(item.getClassName(), item.getBytecode()));
         }
         return collected;
@@ -226,6 +247,7 @@ class NativeImageConfigRootCollectorTest {
 
     private static final class Collected {
         final Set<String> roots = new HashSet<>();
+        final Map<String, ArtifactKey> declaringDependencies = new HashMap<>();
         final Map<String, byte[]> rootBytecode = new HashMap<>();
     }
 

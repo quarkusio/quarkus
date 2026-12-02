@@ -196,7 +196,7 @@ public class JarTreeShakeProcessor {
             BuildProducer<JarTreeShakeRootBytecodeBuildItem> rootBytecode) {
         final boolean nativeTarget = nativeConfig.enabled();
         for (ResolvedDependency dep : curateOutcome.getApplicationModel().getDependencies(DependencyFlags.RUNTIME_CP)) {
-            NativeImageConfigRootCollector.collect(dep.getContentTree(), nativeTarget, roots, rootBytecode);
+            NativeImageConfigRootCollector.collect(dep.getContentTree(), dep.getKey(), nativeTarget, roots, rootBytecode);
         }
     }
 

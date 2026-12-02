@@ -161,6 +161,11 @@ class JarTreeShaker {
             collectJdkPackagesOfUnscanned(reachable, bfsScanned);
         }
 
+        if (debug && !input.declaredRoots.isEmpty()) {
+            log.debugf("Roots declared by metadata bundled in %d unreachable dependencies were not applied: %s",
+                    input.declaredRoots.size(), input.declaredRoots.keySet());
+        }
+
         // Compute removal stats before releasing analysis data
         int totalDepClasses = input.depBytecode.size();
         int removedClassCount = 0;
@@ -329,6 +334,7 @@ class JarTreeShaker {
             String name = queue.poll();
 
             enqueueConditionalRoots(name, visited, queue);
+            enqueueDeclaredRoots(name, visited, queue);
             keepConditionalDeclaredClassesLoadable(name, visited);
             enqueueJBossLoggingCompanions(name, visited, queue);
             enqueueServiceProviders(name, visited, queue);
@@ -433,6 +439,39 @@ class JarTreeShaker {
     }
 
     /**
+     * Enqueues the roots declared by metadata bundled in the dependency the given class belongs to,
+     * such as the classes listed in its {@code META-INF/native-image} reflection and JNI configuration.
+     * Reaching any class of a dependency means its code may run, so the dynamic access its metadata describes
+     * may happen too. The roots of a dependency are enqueued once, by the first of its classes reached.
+     *
+     * @param name dot-separated name of the class just reached
+     * @param visited classes already visited, which aren't enqueued again
+     * @param queue the BFS queue receiving the roots that haven't been visited yet
+     */
+    private void enqueueDeclaredRoots(String name, Set<String> visited, Queue<String> queue) {
+        final Set<String> declaredRoots = releaseDeclaredRoots(name);
+        if (declaredRoots != null) {
+            enqueueNotVisited(declaredRoots, visited, queue);
+        }
+    }
+
+    /**
+     * Removes the roots declared by metadata bundled in the dependency the given class belongs to
+     * from {@link JarTreeShakeInput#declaredRoots}, so they are released only once.
+     *
+     * @param name dot-separated name of a reachable class
+     * @return the roots declared by the dependency of the class, or {@code null} if the class doesn't belong to a
+     *         dependency or the roots of its dependency were already released or never existed
+     */
+    private Set<String> releaseDeclaredRoots(String name) {
+        if (input.declaredRoots.isEmpty()) {
+            return null;
+        }
+        final ArtifactKey dep = input.classToDep.get(name);
+        return dep == null ? null : input.declaredRoots.remove(dep);
+    }
+
+    /**
      * Collects JDK package references from the bytecode of reachable classes that were not
      * scanned by the BFS (classes of excluded artifacts and classes discovered only from
      * multi-release bytecode), so module tree shaking keeps the JDK modules they need.
@@ -480,6 +519,10 @@ class JarTreeShaker {
                             final Set<String> conditional = input.conditionalRoots.remove(ref);
                             if (conditional != null) {
                                 traceReachableClasses(conditional, reachable);
+                            }
+                            final Set<String> declaredRoots = releaseDeclaredRoots(ref);
+                            if (declaredRoots != null) {
+                                traceReachableClasses(declaredRoots, reachable);
                             }
                             keepConditionalDeclaredClassesLoadable(ref, reachable);
                         }

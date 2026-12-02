@@ -73,6 +73,11 @@ class JarTreeShakeInput implements AutoCloseable {
      * that were never met, until {@link #releaseAnalysisData()} clears it.
      */
     final Map<String, Set<String>> conditionalRoots = new HashMap<>();
+    /**
+     * Map from dependency to the classes declared as roots by metadata it bundles, which become roots once a class of
+     * the dependency is reachable. Consumed by the analysis like {@link #conditionalRoots}.
+     */
+    final Map<ArtifactKey, Set<String>> declaredRoots = new HashMap<>();
     /** Classes listed in {@code META-INF/sisu/javax.inject.Named} files. */
     final Set<String> sisuNamedClasses = new HashSet<>();
     /** Bytecode suppliers for runtime dependency classes, keyed by dot-separated class name. */
@@ -216,9 +221,6 @@ class JarTreeShakeInput implements AutoCloseable {
             input.collectAllKnownClasses();
             input.addStringClassReferenceRoots();
 
-            for (JarTreeShakeRootClassBuildItem item : rootClasses) {
-                input.roots.add(item.getClassName());
-            }
             for (JarTreeShakeRootBytecodeBuildItem item : rootBytecode) {
                 final byte[] bytecode = item.getBytecode();
                 input.appBytecode.put(item.getClassName(), () -> bytecode);
@@ -227,6 +229,7 @@ class JarTreeShakeInput implements AutoCloseable {
 
             input.collectConditionalRoots(reflectiveClassConditions);
             input.collectExcludedArtifacts(excludedArtifactItems);
+            input.addRootClasses(rootClasses);
             final Predicate<String> reachabilityAnalyzed = reachabilityAnalyzed(input.depBytecode, input.classToDep,
                     input.excludedArtifacts);
             final Predicate<String> alwaysPresent = alwaysPresent(input.depBytecode, input.appBytecode,
@@ -392,6 +395,41 @@ class JarTreeShakeInput implements AutoCloseable {
             }
         });
         moduleDescriptors.complete();
+    }
+
+    /**
+     * Adds the given root classes to {@link #roots} or, depending on their declaring dependency, to {@link #declaredRoots}.
+     * <p>
+     * A root without a declaring dependency is unconditional. A root with a declaring dependency is declared by
+     * metadata bundled in that dependency, which describes what the code of the dependency does, so it is added to
+     * {@link #declaredRoots}
+     * and becomes a root only once a class of the dependency is reached.
+     * It is an unconditional root instead if the declaring dependency is excluded from tree shaking, since its classes
+     * aren't analyzed and so can't release the root, or if the declaring dependency has no classes, e.g. an artifact bundling
+     * metadata
+     * for other libraries.
+     * <p>
+     * Must be called once the dependency classes and the excluded artifacts are collected.
+     *
+     * @param rootClasses root classes, possibly declared more than once and by different dependencies
+     */
+    void addRootClasses(List<JarTreeShakeRootClassBuildItem> rootClasses) {
+        Set<ArtifactKey> depsWithClasses = null;
+        for (JarTreeShakeRootClassBuildItem item : rootClasses) {
+            final ArtifactKey declaringDependency = item.getDeclaringDependency();
+            if (declaringDependency == null || excludedArtifacts.contains(declaringDependency)) {
+                roots.add(item.getClassName());
+                continue;
+            }
+            if (depsWithClasses == null) {
+                depsWithClasses = new HashSet<>(classToDep.values());
+            }
+            if (depsWithClasses.contains(declaringDependency)) {
+                declaredRoots.computeIfAbsent(declaringDependency, k -> new HashSet<>()).add(item.getClassName());
+            } else {
+                roots.add(item.getClassName());
+            }
+        }
     }
 
     /**
@@ -745,6 +783,7 @@ class JarTreeShakeInput implements AutoCloseable {
         higherVersionBytecode.clear();
         roots.clear();
         conditionalRoots.clear();
+        declaredRoots.clear();
         excludedArtifacts.clear();
         conditionalDeclaredClasses.clear();
         declaredClassesHolders.clear();

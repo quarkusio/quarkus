@@ -84,6 +84,7 @@ import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.maven.dependency.Dependency;
 import io.quarkus.paths.PathFilter;
 import io.quarkus.runtime.util.ProgrammingParadigm;
+import liquibase.Scope;
 import liquibase.change.DatabaseChangeProperty;
 import liquibase.changelog.ChangeLogParameters;
 import liquibase.changelog.DatabaseChangeLog;
@@ -483,8 +484,9 @@ class LiquibaseProcessor {
                 try (resolved) {
                     ChangeLogParser parser = changeLogParserFactory.getParser(resolved.path(),
                             resolved.resourceAccessor());
-                    DatabaseChangeLog changelog = parser.parse(resolved.path(), changeLogParameters,
-                            resolved.resourceAccessor());
+                    // Liquibase keys MDC cleanup lists by scope id, so concurrent build steps need their own child scope.
+                    DatabaseChangeLog changelog = Scope.child(Map.of(),
+                            () -> parser.parse(resolved.path(), changeLogParameters, resolved.resourceAccessor()));
                     if (changelog != null) {
                         consumer.accept(changelog);
                     }

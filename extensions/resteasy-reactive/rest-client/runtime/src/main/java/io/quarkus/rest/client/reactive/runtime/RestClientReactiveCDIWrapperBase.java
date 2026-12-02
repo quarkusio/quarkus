@@ -84,9 +84,38 @@ public abstract class RestClientReactiveCDIWrapperBase<T extends Closeable> impl
     @NoClassInterceptors
     private T constructDelegate() {
         if (delegate == null) {
-            delegate = RestClientCDIDelegateBuilder.createDelegate(jaxrsInterface, baseUriFromAnnotation, configKey);
+            try {
+                delegate = createDelegate();
+            } catch (RuntimeException e) {
+                delegate = createDelegateUsingOwnClassLoader(e);
+            }
         }
 
         return delegate;
+    }
+
+    @NoClassInterceptors
+    private T createDelegate() {
+        return RestClientCDIDelegateBuilder.createDelegate(jaxrsInterface, baseUriFromAnnotation, configKey);
+    }
+
+    /**
+     * HACK: creating the client depends on the TCCL being the Quarkus ClassLoader, which is not the case in dev mode when
+     * the first call comes from a thread that is not managed by Quarkus. As a last resort, try again with the ClassLoader
+     * of the generated subclass, which is the Quarkus one.
+     */
+    @NoClassInterceptors
+    private T createDelegateUsingOwnClassLoader(RuntimeException originalFailure) {
+        ClassLoader oldCL = Thread.currentThread().getContextClassLoader();
+        ClassLoader ownCL = getClass().getClassLoader();
+        if (oldCL == ownCL) {
+            throw originalFailure;
+        }
+        Thread.currentThread().setContextClassLoader(ownCL);
+        try {
+            return createDelegate();
+        } finally {
+            Thread.currentThread().setContextClassLoader(oldCL);
+        }
     }
 }

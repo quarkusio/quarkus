@@ -1,0 +1,7 @@
+# Block Secrets ignore rules
+# Paths are relative to the repository root.
+
+- paths:
+    # Public X.509 certificates (PEM) of Android key attestation chains, used as
+    # fixtures by the WebAuthn attestation trust anchor tests. Not secrets.
+    - "extensions/security-webauthn/deployment/src/test/resources/attestation/android/*.pem"

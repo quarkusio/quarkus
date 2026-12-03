@@ -73,11 +73,11 @@ import io.quarkus.arc.runtime.LoggerProducer;
 import io.quarkus.arc.runtime.appcds.JvmStartupOptimizerArchiveRecorder;
 import io.quarkus.arc.runtime.context.ArcContextProvider;
 import io.quarkus.arc.shutdown.ArcShutdownListener;
-import io.quarkus.bootstrap.BootstrapDebug;
 import io.quarkus.core.Phase;
 import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
+import io.quarkus.deployment.DebugConfig;
 import io.quarkus.deployment.Feature;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
@@ -160,6 +160,7 @@ public class ArcProcessor {
     @BuildStep
     public ContextRegistrationPhaseBuildItem initialize(
             ArcConfig arcConfig,
+            DebugConfig debugConfig,
             BeanArchiveIndexBuildItem beanArchiveIndex,
             CombinedIndexBuildItem combinedIndex,
             ApplicationIndexBuildItem applicationIndex,
@@ -339,7 +340,7 @@ public class ArcProcessor {
         builder.setTransformPrivateInjectedFields(arcConfig.transformPrivateInjectedFields());
         builder.setFailOnInterceptedPrivateMethod(arcConfig.failOnInterceptedPrivateMethod());
         builder.setJtaCapabilities(capabilities.isPresent(Capability.TRANSACTIONS));
-        builder.setGenerateSources(BootstrapDebug.debugSourcesDir() != null);
+        builder.setGenerateSources(debugConfig.generatedSourcesDir().isPresent());
         builder.setAllowMocking(launchModeBuildItem.getLaunchMode() == LaunchMode.TEST);
         builder.setStrictCompatibility(arcConfig.strictCompatibility());
 

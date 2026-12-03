@@ -7,11 +7,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-import io.quarkus.bootstrap.BootstrapDebug;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.builditem.GeneratedClassBuildItem;
 import io.quarkus.gizmo.ClassOutput;
+import io.smallrye.config.Config;
 
 public class GeneratedClassGizmoAdaptor implements ClassOutput {
 
@@ -29,22 +29,20 @@ public class GeneratedClassGizmoAdaptor implements ClassOutput {
     }
 
     public GeneratedClassGizmoAdaptor(BuildProducer<GeneratedClassBuildItem> generatedClasses,
-            Predicate<String> applicationClassPredicate) {
-        this.generatedClasses = generatedClasses;
-        this.applicationClassPredicate = applicationClassPredicate;
-        this.sources = BootstrapDebug.debugSourcesDir() != null ? new ConcurrentHashMap<>() : null;
-    }
-
-    public GeneratedClassGizmoAdaptor(BuildProducer<GeneratedClassBuildItem> generatedClasses,
             Function<String, String> generatedToBaseNameFunction) {
-        this.generatedClasses = generatedClasses;
-        this.applicationClassPredicate = new Predicate<String>() {
+        this(generatedClasses, new Predicate<String>() {
             @Override
             public boolean test(String s) {
                 return isApplicationClass(generatedToBaseNameFunction.apply(s));
             }
-        };
-        this.sources = BootstrapDebug.debugSourcesDir() != null ? new ConcurrentHashMap<>() : null;
+        });
+    }
+
+    public GeneratedClassGizmoAdaptor(BuildProducer<GeneratedClassBuildItem> generatedClasses,
+            Predicate<String> applicationClassPredicate) {
+        this.generatedClasses = generatedClasses;
+        this.applicationClassPredicate = applicationClassPredicate;
+        this.sources = generateSources() ? new ConcurrentHashMap<>() : null;
     }
 
     @Override
@@ -68,6 +66,10 @@ public class GeneratedClassGizmoAdaptor implements ClassOutput {
             return writer;
         }
         return ClassOutput.super.getSourceWriter(className);
+    }
+
+    public static boolean generateSources() {
+        return Config.get().getConfigMapping(DebugConfig.class).generatedSourcesDir().isPresent();
     }
 
     public static boolean isApplicationClass(String className) {

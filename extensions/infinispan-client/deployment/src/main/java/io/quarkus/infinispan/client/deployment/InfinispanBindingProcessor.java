@@ -15,7 +15,7 @@ public class InfinispanBindingProcessor {
     private static final String INFINISPAN = "infinispan";
 
     @BuildStep
-    public void process(List<InfinispanClientBuildItem> clients,
+    public void process(List<InfinispanClientNameBuildItem> clients,
             BuildProducer<ServiceBindingQualifierBuildItem> bindings) {
         clients.forEach(client -> {
             if (InfinispanClientUtil.isDefault(client.getName())) {

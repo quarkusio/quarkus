@@ -6,9 +6,6 @@ import java.util.Map;
 
 import org.jboss.logging.Logger;
 
-import io.quarkus.runtime.RuntimeValue;
-import io.quarkus.runtime.ShutdownContext;
-import io.quarkus.runtime.annotations.Recorder;
 import io.smallrye.config.Config;
 import io.smallrye.mutiny.TimeoutException;
 import io.smallrye.mutiny.Uni;
@@ -16,25 +13,26 @@ import io.smallrye.mutiny.infrastructure.Infrastructure;
 import io.smallrye.stork.Stork;
 import io.smallrye.stork.api.config.ServiceConfig;
 
-@Recorder
+/**
+ * Registers the service instances with the Stork service registrars at startup, and deregisters them at shutdown.
+ */
 public class SmallRyeStorkRegistrationRecorder {
 
     private static final Logger LOGGER = Logger.getLogger(SmallRyeStorkRegistrationRecorder.class.getName());
 
-    private final RuntimeValue<StorkConfiguration> runtimeConfig;
-
-    public SmallRyeStorkRegistrationRecorder(final RuntimeValue<StorkConfiguration> runtimeConfig) {
-        this.runtimeConfig = runtimeConfig;
-    }
-
-    public void registerServiceInstance() {
-        List<ServiceConfig> serviceConfigs = StorkConfigUtil.toStorkServiceConfig(runtimeConfig.getValue());
-        Duration timeout = runtimeConfig.getValue().registrationTimeout();
+    /**
+     * Registers the service instances that have an enabled service registrar.
+     *
+     * @param runtimeConfig the Stork configuration
+     */
+    public static void registerServiceInstance(StorkConfiguration runtimeConfig) {
+        List<ServiceConfig> serviceConfigs = StorkConfigUtil.toStorkServiceConfig(runtimeConfig);
+        Duration timeout = runtimeConfig.registrationTimeout();
         Config quarkusConfig = Config.get();
         for (ServiceConfig serviceConfig : serviceConfigs) {
             String serviceName = serviceConfig.serviceName();
-            if (runtimeConfig.getValue().serviceConfiguration().get(serviceName).serviceRegistrar().isPresent()) {
-                StorkServiceRegistrarConfiguration storkServiceRegistrarConfiguration = runtimeConfig.getValue()
+            if (runtimeConfig.serviceConfiguration().get(serviceName).serviceRegistrar().isPresent()) {
+                StorkServiceRegistrarConfiguration storkServiceRegistrarConfiguration = runtimeConfig
                         .serviceConfiguration()
                         .get(serviceName).serviceRegistrar().get();
                 if (!storkServiceRegistrarConfiguration.enabled()) {
@@ -53,15 +51,6 @@ public class SmallRyeStorkRegistrationRecorder {
         }
     }
 
-    public void deregisterServiceInstance(ShutdownContext shutdown) {
-        shutdown.addLastShutdownTask(new Runnable() {
-            @Override
-            public void run() {
-                deregisterServiceInstance(runtimeConfig.getValue());
-            }
-        });
-    }
-
     /**
      * Waits for the given {@link Uni} to complete if the caller thread can be blocked,
      * otherwise subscribes and logs on failure. In both cases, the given timeout is applied to
@@ -72,7 +61,7 @@ public class SmallRyeStorkRegistrationRecorder {
      * @param action a description of the action (e.g. "registration", "deregistration"), used for logging
      * @param timeout the maximum time to wait for the operation to complete
      */
-    private void awaitOrSubscribe(Uni<Void> uni, String serviceName, String action, Duration timeout) {
+    private static void awaitOrSubscribe(Uni<Void> uni, String serviceName, String action, Duration timeout) {
         if (Infrastructure.canCallerThreadBeBlocked()) {
             try {
                 uni.await().atMost(timeout);
@@ -97,7 +86,12 @@ public class SmallRyeStorkRegistrationRecorder {
         }
     }
 
-    private void deregisterServiceInstance(StorkConfiguration configuration) {
+    /**
+     * Deregisters the service instances that have an enabled service registrar.
+     *
+     * @param configuration the Stork configuration
+     */
+    public static void deregisterServiceInstance(StorkConfiguration configuration) {
         List<ServiceConfig> serviceConfigs = StorkConfigUtil.toStorkServiceConfig(configuration);
         for (ServiceConfig serviceConfig : serviceConfigs) {
             String serviceName = serviceConfig.serviceName();

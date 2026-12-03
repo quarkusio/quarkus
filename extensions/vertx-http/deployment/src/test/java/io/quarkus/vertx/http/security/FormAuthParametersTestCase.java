@@ -1,10 +1,13 @@
 package io.quarkus.vertx.http.security;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 
 import java.util.function.Supplier;
+
+import jakarta.inject.Inject;
 
 import org.jboss.shrinkwrap.api.ShrinkWrap;
 import org.jboss.shrinkwrap.api.asset.StringAsset;
@@ -16,6 +19,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import io.quarkus.security.test.utils.TestIdentityController;
 import io.quarkus.security.test.utils.TestIdentityProvider;
 import io.quarkus.test.QuarkusExtensionTest;
+import io.quarkus.vertx.http.runtime.security.FormAuthenticationMechanism;
 import io.restassured.RestAssured;
 import io.restassured.filter.cookie.CookieFilter;
 import io.restassured.matcher.RestAssuredMatchers;
@@ -46,10 +50,22 @@ public class FormAuthParametersTestCase {
         }
     });
 
+    @Inject
+    FormAuthenticationMechanism formAuthMechanism;
+
     @BeforeAll
     public static void setup() {
         TestIdentityController.resetRoles()
                 .add("admin", "admin", "admin");
+    }
+
+    @Test
+    public void testMechanismSettings() {
+        assertThat(formAuthMechanism.getLoginPage()).contains("/login");
+        assertThat(formAuthMechanism.getErrorPage()).contains("/error");
+        assertThat(formAuthMechanism.getLandingPage()).contains("/landing");
+        assertThat(formAuthMechanism.getPostLocation()).isEqualTo("/auth");
+        assertThat(formAuthMechanism.getLoginManager()).isNotNull();
     }
 
     @Test

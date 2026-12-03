@@ -4,6 +4,9 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.function.Consumer;
 
 import io.quarkus.builder.item.BuildItem;
@@ -314,6 +317,7 @@ final class ServiceBuilderImpl<T> {
      */
     public void after(Class<?> type) {
         Assert.checkNotNullParam("type", type);
+        checkServiceType(type);
         dependencies.add(new Dependency(type, List.of(), Dependency.FL_OPTIONAL));
     }
 
@@ -326,6 +330,7 @@ final class ServiceBuilderImpl<T> {
     public void after(Class<?> type, String name) {
         Assert.checkNotNullParam("type", type);
         Assert.checkNotNullParam("name", name);
+        checkServiceType(type);
         dependencies.add(new Dependency(type, List.of(name), Dependency.FL_OPTIONAL));
     }
 
@@ -338,6 +343,7 @@ final class ServiceBuilderImpl<T> {
     public void after(Class<?> type, List<String> nameParts) {
         Assert.checkNotNullParam("type", type);
         Assert.checkNotNullParam("nameParts", nameParts);
+        checkServiceType(type);
         dependencies.add(new Dependency(type, nameParts, Dependency.FL_OPTIONAL));
     }
 
@@ -357,6 +363,7 @@ final class ServiceBuilderImpl<T> {
         if (type == Phase.class) {
             throw phaseDependencyException();
         }
+        checkServiceType(type);
         beforeKeys.add(LambdaTransliterator.serviceKey(type, List.of()));
     }
 
@@ -370,9 +377,11 @@ final class ServiceBuilderImpl<T> {
      */
     public void before(Class<?> type, String name) {
         Assert.checkNotNullParam("type", type);
+        Assert.checkNotNullParam("name", name);
         if (type == Phase.class) {
             throw phaseDependencyException();
         }
+        checkServiceType(type);
         beforeKeys.add(LambdaTransliterator.serviceKey(type, List.of(name)));
     }
 
@@ -385,9 +394,12 @@ final class ServiceBuilderImpl<T> {
      * @param nameParts the service name parts (must not be {@code null})
      */
     public void before(Class<?> type, List<String> nameParts) {
+        Assert.checkNotNullParam("type", type);
+        Assert.checkNotNullParam("nameParts", nameParts);
         if (type == Phase.class) {
             throw phaseDependencyException();
         }
+        checkServiceType(type);
         beforeKeys.add(LambdaTransliterator.serviceKey(type, nameParts));
     }
 
@@ -515,9 +527,30 @@ final class ServiceBuilderImpl<T> {
         }
     }
 
-    private static void checkServiceType(Class<?> type) {
+    /**
+     * Validate that the given class is a valid service type.
+     * Service types cannot be primitives, primitive wrapper types, primitive-specialized Optionals,
+     * {@link CharSequence} or {@link String}, arrays, or generic types.
+     *
+     * @param type the service type to validate (must not be {@code null})
+     * @throws IllegalArgumentException if the type is not allowed as a service type
+     */
+    static void checkServiceType(Class<?> type) {
+        Assert.checkNotNullParam("type", type);
         if (type.isPrimitive()) {
             throw new IllegalArgumentException("Primitive types cannot be used as service types: " + type.getName());
+        }
+        if (isPrimitiveWrapper(type)) {
+            throw new IllegalArgumentException(
+                    "Primitive wrapper types cannot be used as service types: " + type.getName());
+        }
+        if (type == OptionalInt.class || type == OptionalLong.class || type == OptionalDouble.class) {
+            throw new IllegalArgumentException(
+                    "Primitive Optional types cannot be used as service types: " + type.getName());
+        }
+        if (CharSequence.class.isAssignableFrom(type)) {
+            throw new IllegalArgumentException(
+                    "String and CharSequence types cannot be used as service types: " + type.getName());
         }
         if (type.isArray()) {
             throw new IllegalArgumentException("Array types cannot be used as service types: " + type.getName());
@@ -525,6 +558,23 @@ final class ServiceBuilderImpl<T> {
         if (type.getTypeParameters().length > 0) {
             throw new IllegalArgumentException("Generic types cannot be used as service types: " + type.getName());
         }
+    }
+
+    /**
+     * Determine whether the given class is a primitive wrapper type.
+     *
+     * @param type the type to check
+     * @return {@code true} if the type is a primitive wrapper, {@code false} otherwise
+     */
+    private static boolean isPrimitiveWrapper(Class<?> type) {
+        return type == Boolean.class
+                || type == Byte.class
+                || type == Character.class
+                || type == Short.class
+                || type == Integer.class
+                || type == Long.class
+                || type == Float.class
+                || type == Double.class;
     }
 
     private IllegalStateException phaseDependencyException() {

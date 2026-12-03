@@ -20,6 +20,7 @@ import io.quarkus.deployment.proxy.ProxyConfiguration;
 import io.quarkus.deployment.proxy.ProxyFactory;
 import io.quarkus.deployment.recording.BytecodeRecorderImpl;
 import io.quarkus.runtime.RuntimeValue;
+import io.smallrye.common.constraint.Assert;
 
 /**
  * The entry point for defining services from build steps.
@@ -136,6 +137,8 @@ public final class ServiceRegistrarImpl implements ServiceRegistrar {
     }
 
     public <T> void aliasRecorderValue(Class<T> serviceType, String serviceName, T recorderValue, Phase phase) {
+        Assert.checkNotNullParam("serviceType", serviceType);
+        ServiceBuilderImpl.checkServiceType(serviceType);
         if (!(recorderValue instanceof BytecodeRecorderImpl.ReturnedProxy rp)) {
             throw new IllegalArgumentException(
                     "aliasRecorderValue requires a recorder proxy (an object returned from a @Recorder method), "
@@ -200,6 +203,8 @@ public final class ServiceRegistrarImpl implements ServiceRegistrar {
      */
     private <T> RuntimeValue<T> createRuntimeValueProxy(Class<T> serviceType, List<String> serviceNameParts,
             boolean staticInit) {
+        Assert.checkNotNullParam("serviceType", serviceType);
+        ServiceBuilderImpl.checkServiceType(serviceType);
         // the RuntimeValueWrapper copies the raw service value into a RuntimeValue and stores it
         // in the serviceValues map; this is needed because recorder methods that receive
         // RuntimeValue<T> expect to call getValue() on a RuntimeValue, not receive the raw value
@@ -226,6 +231,8 @@ public final class ServiceRegistrarImpl implements ServiceRegistrar {
     }
 
     public <T> T getRecorderProxy(Class<T> serviceType, String serviceName) {
+        Assert.checkNotNullParam("serviceType", serviceType);
+        ServiceBuilderImpl.checkServiceType(serviceType);
         List<String> serviceNameParts = serviceName == null ? List.of() : List.of(serviceName);
         String serviceKey = LambdaTransliterator.serviceKey(serviceType, serviceNameParts);
 
@@ -289,6 +296,8 @@ public final class ServiceRegistrarImpl implements ServiceRegistrar {
      * @return a proxy implementing both {@code Supplier} and {@code ReturnedProxy}
      */
     private Object createSupplierProxy(Class<?> serviceType, String serviceName, boolean staticInit) {
+        Assert.checkNotNullParam("serviceType", serviceType);
+        ServiceBuilderImpl.checkServiceType(serviceType);
         List<String> serviceNameParts = serviceName == null ? List.of() : List.of(serviceName);
         String serviceKey = LambdaTransliterator.serviceKey(serviceType, serviceNameParts);
 

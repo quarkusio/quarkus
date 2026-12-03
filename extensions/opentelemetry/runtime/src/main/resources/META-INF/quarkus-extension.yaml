@@ -6,6 +6,8 @@ metadata:
     - "opentelemetry"
     - "tracing"
     - "distributed-tracing"
+    - "metrics"
+    - "logging"
     - "opentelemetry-otlp-exporter"
     - "monitoring"
   guide: "https://quarkus.io/guides/opentelemetry"

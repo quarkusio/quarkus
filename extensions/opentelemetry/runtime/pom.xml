@@ -11,7 +11,7 @@
 
     <artifactId>quarkus-opentelemetry</artifactId>
     <name>Quarkus - OpenTelemetry - Runtime</name>
-    <description>Use OpenTelemetry to trace services</description>
+    <description>Instrument your application with OpenTelemetry traces, metrics and logs</description>
 
     <dependencies>
         <dependency>

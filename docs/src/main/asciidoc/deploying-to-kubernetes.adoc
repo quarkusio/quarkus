@@ -1326,34 +1326,6 @@ is set by those extensions. For example if `quarkus-minikube` has been added to 
 resources will be applied to the Kubernetes cluster when deployment via `quarkus.kubernetes.deploy` has been set.
 Users can still override the deployment-targets manually using `quarkus.kubernetes.deployment-target`.
 
-=== Deprecated configuration
-
-The following categories of configuration properties have been deprecated.
-
-==== Properties without the quarkus prefix
-
-In earlier versions of the extension, the `quarkus.` was missing from those properties. These properties are now deprecated.
-
-==== Docker and S2i properties
-
-The properties for configuring `docker` and `s2i` are also deprecated in favor of the new container-image extensions.
-
-==== Config group arrays
-
-Properties referring to config group arrays (e.g. `kubernetes.labels[0]`, etc.) have been converted to Maps to align with the rest of the Quarkus ecosystem.
-
-The code below demonstrates the change in `labels` config:
-
-[source,properties]
-----
-# Old labels config:
-kubernetes.labels[0].name=foo
-kubernetes.labels[0].value=bar
-
-# New labels
-quarkus.kubernetes.labels.foo=bar
-----
-
 [[deployment]]
 == Deployment
 

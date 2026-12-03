@@ -20,8 +20,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
 
-import jakarta.annotation.PreDestroy;
-
 import io.quarkus.runtime.configuration.ConfigurationException;
 import io.quarkus.spiffe.client.SpiffeAuthorizationException;
 import io.quarkus.spiffe.client.SpiffeClient;
@@ -47,10 +45,11 @@ import io.vertx.core.json.JsonObject;
 import io.vertx.core.net.SocketAddress;
 import io.vertx.core.tracing.TracingPolicy;
 import io.vertx.grpc.client.GrpcClient;
+import io.vertx.grpc.client.InvalidStatusException;
 import io.vertx.grpc.common.GrpcStatus;
 import io.vertx.grpc.common.ServiceName;
 
-final class SpiffeClientImpl implements SpiffeClient {
+public final class SpiffeClientImpl implements SpiffeClient {
 
     private static final Base64.Encoder PEM_ENCODER = Base64.getMimeEncoder(64, new byte[] { '\n' });
     private static final ServiceName SERVICE_NAME = ServiceName.create("SpiffeWorkloadAPI");
@@ -64,10 +63,13 @@ final class SpiffeClientImpl implements SpiffeClient {
     private final Set<String> defaultAudiences;
     private final long requestTimeoutMs;
 
-    SpiffeClientImpl(SpiffeClientConfig config, Vertx vertx) {
+    public SpiffeClientImpl(SpiffeClientConfig config, Vertx vertx) {
+        // the client is created at startup, so an application that has the extension but no endpoint does not start
         URI endpointSocket = config.endpointSocket().orElseThrow(() -> new ConfigurationException(
                 "The 'quarkus.spiffe-client.endpoint-socket' configuration property is not set"
-                        + " and the 'SPIFFE_ENDPOINT_SOCKET' environment variable is not defined"));
+                        + " and the 'SPIFFE_ENDPOINT_SOCKET' environment variable is not defined."
+                        + " An application that does not use the SPIFFE client can disable it with the build-time"
+                        + " property 'quarkus.spiffe-client.enabled=false'"));
         this.server = toSocketAddress(endpointSocket);
         this.client = GrpcClient.client(vertx, new HttpClientOptions()
                 .setHttp2ClearTextUpgrade(false)
@@ -97,6 +99,8 @@ final class SpiffeClientImpl implements SpiffeClient {
                     grpcRequest.serviceName(SERVICE_NAME);
                     grpcRequest.methodName(FETCH_X509_SVID_METHOD);
                     grpcRequest.headers().set(SECURITY_HEADER_KEY, SECURITY_HEADER_VALUE);
+                    // the agent may keep the stream open without an answer, for example while it cannot mint the SVID
+                    grpcRequest.idleTimeout(requestTimeoutMs);
 
                     grpcRequest.send(payload)
                             .onFailure(t -> emitter.fail(
@@ -162,8 +166,7 @@ final class SpiffeClientImpl implements SpiffeClient {
         return fetchWorkloadJsonWebTokens(audiences).toUni();
     }
 
-    @PreDestroy
-    void close() {
+    public void close() {
         client.close();
     }
 
@@ -410,7 +413,7 @@ final class SpiffeClientImpl implements SpiffeClient {
         if (status == GrpcStatus.PERMISSION_DENIED) {
             return new SpiffeAuthorizationException(detail);
         }
-        return new SpiffeConnectionException(detail);
+        return new SpiffeConnectionException(detail, new InvalidStatusException(GrpcStatus.OK, status));
     }
 
     private static SocketAddress toSocketAddress(URI uri) {

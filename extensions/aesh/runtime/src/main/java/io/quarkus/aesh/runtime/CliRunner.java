@@ -14,6 +14,7 @@ import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.inject.Instance;
 
 import org.aesh.AeshConsoleRunner;
+import org.aesh.AeshRuntimeRunner;
 import org.aesh.command.AeshCommandRuntimeBuilder;
 import org.aesh.command.CommandExecutionListener;
 import org.aesh.command.CommandNotFoundHandler;
@@ -94,7 +95,9 @@ public class CliRunner implements QuarkusApplication {
                     .converterInvocationProvider(settings.converterInvocationProvider())
                     .validatorInvocationProvider(settings.validatorInvocationProvider())
                     .optionActivatorProvider(settings.optionActivatorProvider())
-                    .commandActivatorProvider(settings.commandActivatorProvider());
+                    .commandActivatorProvider(settings.commandActivatorProvider())
+                    .stdoutColors(AeshRuntimeRunner.AnsiMode.AUTO::resolve)
+                    .ansiWhenRedirected(AeshRuntimeRunner.AnsiMode.AUTO.resolveWhenRedirected());
 
             if (commandNotFoundHandler.isResolvable()) {
                 runtimeBuilder.commandNotFoundHandler(commandNotFoundHandler.get());

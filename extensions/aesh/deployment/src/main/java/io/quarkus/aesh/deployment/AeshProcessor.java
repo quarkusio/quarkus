@@ -2,6 +2,7 @@ package io.quarkus.aesh.deployment;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,6 +20,7 @@ import org.jboss.jandex.Type;
 
 import io.quarkus.aesh.runtime.AeshCommandMetadata;
 import io.quarkus.aesh.runtime.AeshContext;
+import io.quarkus.aesh.runtime.AeshMetadataSupport;
 import io.quarkus.aesh.runtime.AeshMode;
 import io.quarkus.aesh.runtime.AeshRemoteConnectionHandler;
 import io.quarkus.aesh.runtime.AeshRunner;
@@ -42,6 +44,7 @@ import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.ModuleEnableNativeAccessBuildItem;
 import io.quarkus.deployment.builditem.QuarkusApplicationClassBuildItem;
+import io.quarkus.deployment.util.ServiceUtil;
 import io.quarkus.gizmo.MethodDescriptor;
 import io.quarkus.runtime.annotations.QuarkusMain;
 
@@ -60,9 +63,32 @@ class AeshProcessor {
     }
 
     @BuildStep
-    ModuleEnableNativeAccessBuildItem enableNativeAccess() {
-        // terminal-tty uses java.lang.foreign.Linker (FFM API) for native terminal access
-        return new ModuleEnableNativeAccessBuildItem("org.aesh.terminal.tty");
+    void enableNativeAccess(BuildProducer<ModuleEnableNativeAccessBuildItem> nativeAccess) {
+        // terminal-tty and terminal-detect use java.lang.foreign.Linker (FFM API)
+        // for native terminal access and POSIX/Win32 probing
+        nativeAccess.produce(new ModuleEnableNativeAccessBuildItem("org.aesh.terminal.tty"));
+        nativeAccess.produce(new ModuleEnableNativeAccessBuildItem("org.aesh.terminal.detect"));
+    }
+
+    /**
+     * Discovers all {@code MetadataRegistry} implementations at build time and pins
+     * them via {@code MetadataProviderRegistry.useOnly(...)} at static init, skipping
+     * the runtime classpath JAR scan for {@code META-INF/aesh/registry} (aesh #779).
+     */
+    @BuildStep
+    void registerMetadataRegistries(ServiceRegistrar serviceRegistrar) {
+        Set<String> registryClassNames = new LinkedHashSet<>();
+        registryClassNames.addAll(ServiceUtil.classNamesNamedIn("META-INF/aesh/registry"));
+        registryClassNames.addAll(ServiceUtil.classNamesNamedIn(
+                "META-INF/services/org.aesh.command.metadata.MetadataRegistry"));
+        List<String> capturedNames = List.copyOf(registryClassNames);
+
+        serviceRegistrar.forService("io.quarkus.aesh.metadata-registries")
+                .atPhase(Phase.STATIC_INIT)
+                .onStart(ctx -> {
+                    AeshMetadataSupport.useOnly(capturedNames);
+                    ctx.onStop(AeshMetadataSupport::reset);
+                });
     }
 
     /**

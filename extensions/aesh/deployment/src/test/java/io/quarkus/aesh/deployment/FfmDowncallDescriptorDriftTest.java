@@ -53,6 +53,7 @@ public class FfmDowncallDescriptorDriftTest {
 
         Map<String, MethodType> actual = new HashMap<>();
         collectHandles("org.aesh.terminal.tty.impl.LibC", actual);
+        collectHandles("org.aesh.terminal.tty.PosixTtyProbe$Handles", actual);
         collectHandles("org.aesh.terminal.detect.FfmPosix$Handles", actual);
         assertThat(actual).as("expected to find native handles via reflection").isNotEmpty();
 

@@ -147,8 +147,11 @@ public class GrpcDuplicatedContextGrpcInterceptor implements ServerInterceptor, 
                     log.warn("Closing gRPC call due to an error ...", t);
                     call.close(sre.getStatus(), metadata.orElse(new Metadata()));
                 }
-                // If a worker is active, runCleanup returns early and the worker's
-                // finally block handles cleanup. Otherwise runCleanup proceeds normally.
+                if (delegate == null) {
+                    // Setup failed before the delegate was created, so no worker can be
+                    // running. Clear the marker so runCleanup proceeds.
+                    GrpcContextLocalsProvider.GRPC_WORKER_ACTIVE_LOCAL.remove(context);
+                }
                 runCleanup(context);
             }
         }

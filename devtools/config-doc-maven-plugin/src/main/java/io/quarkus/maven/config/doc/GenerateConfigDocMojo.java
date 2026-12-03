@@ -245,8 +245,8 @@ public class GenerateConfigDocMojo extends AbstractMojo {
                 .data("context", context)
                 .data("summaryTableId", context.summaryTableId()) // for backward compatibility, use context instead
                 .data("additionalAnchorPrefix", additionalAnchorPrefix)
-                .data("includeDurationNote", configItemCollection.hasDurationType())
-                .data("includeMemorySizeNote", configItemCollection.hasMemorySizeType())
+                .data("includeDurationNote", configItemCollection.needsDurationNote())
+                .data("includeMemorySizeNote", configItemCollection.needsMemorySizeNote())
                 .render();
     }
 

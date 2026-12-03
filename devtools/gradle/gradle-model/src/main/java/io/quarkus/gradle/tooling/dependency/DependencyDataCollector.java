@@ -28,7 +28,6 @@ import org.gradle.api.artifacts.result.ResolvedArtifactResult;
 import org.gradle.api.artifacts.type.ArtifactTypeDefinition;
 import org.gradle.api.logging.Logger;
 import org.gradle.api.plugins.JavaPlugin;
-import org.gradle.internal.composite.IncludedBuildInternal;
 
 import io.quarkus.bootstrap.model.ApplicationModelBuilder;
 import io.quarkus.gradle.tooling.GradleAssistedMavenModelResolverImpl;
@@ -230,7 +229,7 @@ public class DependencyDataCollector {
             ResolvedArtifactResult artifact,
             ProjectComponentIdentifier projectId,
             Map<ArtifactKey, DeclaredDepsResult> resultMap) {
-        final Project depProject = getProject(project, projectId);
+        final Project depProject = ToolingUtils.findProject(project, projectId);
         if (depProject == null) {
             throw new GradleException("Project dependency not found for path: " + projectId.getProjectPath());
         }
@@ -243,21 +242,6 @@ public class DependencyDataCollector {
         DeclaredDepsResult result = declaredDependenciesCache.computeIfAbsent(new DeclaredDepsCacheKey(projectKey, false),
                 key -> DeclaredDepsResult.resolved(collectDeclaredFromProject(depProject, false)));
         resultMap.put(projectKey, result);
-    }
-
-    private static Project getProject(Project project, ProjectComponentIdentifier projectId) {
-        var includedBuild = ToolingUtils.includedBuild(project, projectId.getBuild().getBuildPath());
-        final Project depProject;
-        if (includedBuild != null) {
-            if (includedBuild instanceof IncludedBuildInternal ib) {
-                depProject = ToolingUtils.includedBuildProject(ib, projectId.getProjectPath());
-            } else {
-                depProject = null;
-            }
-        } else {
-            depProject = project.getRootProject().findProject(projectId.getProjectPath());
-        }
-        return depProject;
     }
 
     private void collectDeclaredFromRootProject(Project project, boolean isTestConfig,

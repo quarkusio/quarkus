@@ -46,6 +46,12 @@
                 </exclusion>
             </exclusions>
         </dependency>
+        <!-- For the Jakarta Data metamodel of PanacheEntity, also required by application subclasses. -->
+        <dependency>
+            <groupId>jakarta.data</groupId>
+            <artifactId>jakarta.data-api</artifactId>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>jakarta.json.bind</groupId>
             <artifactId>jakarta.json.bind-api</artifactId>

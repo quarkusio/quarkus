@@ -41,7 +41,6 @@ import org.gradle.api.tasks.SourceSetContainer;
 import org.gradle.api.tasks.TaskCollection;
 import org.gradle.api.tasks.compile.AbstractCompile;
 import org.gradle.api.tasks.testing.Test;
-import org.gradle.internal.composite.IncludedBuildInternal;
 import org.gradle.language.jvm.tasks.ProcessResources;
 import org.gradle.tooling.provider.model.ParameterizedToolingModelBuilder;
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompileTool;
@@ -281,15 +280,7 @@ public class GradleApplicationModelBuilder implements ParameterizedToolingModelB
                     dep = modelBuilder.getApplicationArtifact();
                 } else if (a.getId()
                         .getComponentIdentifier() instanceof ProjectComponentIdentifier projectComponentIdentifier) {
-                    var includedBuild = ToolingUtils.includedBuild(project,
-                            projectComponentIdentifier.getBuild().getBuildPath());
-                    final Project projectDep;
-                    if (includedBuild != null) {
-                        projectDep = ToolingUtils.includedBuildProject((IncludedBuildInternal) includedBuild,
-                                projectComponentIdentifier.getProjectPath());
-                    } else {
-                        projectDep = project.getRootProject().findProject(projectComponentIdentifier.getProjectPath());
-                    }
+                    final Project projectDep = ToolingUtils.findProject(project, projectComponentIdentifier);
                     Objects.requireNonNull(projectDep,
                             () -> "project " + projectComponentIdentifier.getProjectPath() + " should exist");
                     SourceSetContainer sourceSets = projectDep.getExtensions().getByType(SourceSetContainer.class);
@@ -350,14 +341,7 @@ public class GradleApplicationModelBuilder implements ParameterizedToolingModelB
         ResolvedDependencyBuilder dep = modelBuilder.getDependency(getKey(a));
         if (dep == null) {
             if (a.getId().getComponentIdentifier() instanceof ProjectComponentIdentifier projectComponentIdentifier) {
-                var includedBuild = ToolingUtils.includedBuild(project, projectComponentIdentifier.getBuild().getBuildPath());
-                final Project projectDep;
-                if (includedBuild != null) {
-                    projectDep = ToolingUtils.includedBuildProject((IncludedBuildInternal) includedBuild,
-                            projectComponentIdentifier.getProjectPath());
-                } else {
-                    projectDep = project.getRootProject().findProject(projectComponentIdentifier.getProjectPath());
-                }
+                final Project projectDep = ToolingUtils.findProject(project, projectComponentIdentifier);
                 Objects.requireNonNull(projectDep,
                         () -> "project " + projectComponentIdentifier.getProjectPath() + " should exist");
                 SourceSetContainer sourceSets = projectDep.getExtensions().getByType(SourceSetContainer.class);
@@ -460,26 +444,16 @@ public class GradleApplicationModelBuilder implements ParameterizedToolingModelB
 
                 PathCollection paths = null;
                 if (workspaceDiscovery && a.getId().getComponentIdentifier() instanceof ProjectComponentIdentifier compId) {
-                    Project projectDep = project.getRootProject().findProject(compId.getProjectPath());
+                    final Project projectDep = ToolingUtils.findProject(project, compId);
 
                     final String classifier = a.getClassifier();
-                    if (classifier == null || classifier.isEmpty()) {
-                        final IncludedBuild includedBuild = ToolingUtils.includedBuild(project.getRootProject(),
-                                compId.getBuild().getBuildPath());
-                        if (includedBuild != null) {
-                            if (includedBuild instanceof IncludedBuildInternal ib) {
-                                projectDep = ToolingUtils.includedBuildProject(ib, compId.getProjectPath());
-                            }
-                            if (projectDep != null) {
-                                initProjectModuleAndBuildPaths(projectDep, a, modelBuilder, depBuilder);
-                            } else {
-                                final PathList.Builder pathBuilder = PathList.builder();
-                                addSubstitutedProject(pathBuilder, includedBuild.getProjectDir());
-                                paths = pathBuilder.build();
-                            }
-                        } else {
-                            initProjectModuleAndBuildPaths(projectDep, a, modelBuilder, depBuilder);
-                        }
+                    final IncludedBuild includedBuild = projectDep == null && (classifier == null || classifier.isEmpty())
+                            ? ToolingUtils.includedBuild(project, compId.getBuild().getBuildPath())
+                            : null;
+                    if (includedBuild != null) {
+                        final PathList.Builder pathBuilder = PathList.builder();
+                        addSubstitutedProject(pathBuilder, includedBuild.getProjectDir());
+                        paths = pathBuilder.build();
                     } else {
                         initProjectModuleAndBuildPaths(projectDep, a, modelBuilder, depBuilder);
                     }

@@ -13,6 +13,12 @@ import io.quarkus.core.deployment.service.ServiceRegistrar;
 
 class PhaseServicesTest {
 
+    /**
+     * Dummy service for test registration.
+     */
+    static class DummyService {
+    }
+
     enum TestEnum {
         FOO,
         BAR
@@ -23,9 +29,9 @@ class PhaseServicesTest {
         List<ServiceMetadataBuildItem> metadataItems = new ArrayList<>();
         ServiceRegistrar builder = createBuilder(metadataItems);
 
-        builder.forService(String.class)
+        builder.forService(DummyService.class)
                 .after(TestEnum.FOO)
-                .onStart(ctx -> "test");
+                .onStart(ctx -> new DummyService());
 
         assertThat(metadataItems).hasSize(1);
         ServiceMetadataBuildItem meta = metadataItems.get(0);
@@ -39,9 +45,9 @@ class PhaseServicesTest {
         List<ServiceMetadataBuildItem> metadataItems = new ArrayList<>();
         ServiceRegistrar builder = createBuilder(metadataItems);
 
-        builder.forService(String.class)
+        builder.forService(DummyService.class)
                 .after(Phase.DATA)
-                .onStart(ctx -> "test");
+                .onStart(ctx -> new DummyService());
 
         assertThat(metadataItems).hasSize(1);
         ServiceMetadataBuildItem meta = metadataItems.get(0);
@@ -55,9 +61,9 @@ class PhaseServicesTest {
         List<ServiceMetadataBuildItem> metadataItems = new ArrayList<>();
         ServiceRegistrar builder = createBuilder(metadataItems);
 
-        builder.forService(String.class)
+        builder.forService(DummyService.class)
                 .before(TestEnum.BAR)
-                .onStart(ctx -> "test");
+                .onStart(ctx -> new DummyService());
 
         // The metadata item won't have beforeKeys, but we can verify it doesn't throw.
         assertThat(metadataItems).hasSize(1);
@@ -69,9 +75,9 @@ class PhaseServicesTest {
         ServiceRegistrar builder = createBuilder(metadataItems);
 
         assertThatThrownBy(() -> {
-            builder.forService(String.class)
+            builder.forService(DummyService.class)
                     .before(Phase.DATA)
-                    .onStart(ctx -> "test");
+                    .onStart(ctx -> new DummyService());
         })
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("cannot declare a 'before' dependency on Phase");
@@ -83,9 +89,9 @@ class PhaseServicesTest {
         ServiceRegistrar builder = createBuilder(metadataItems);
 
         assertThatThrownBy(() -> {
-            builder.forService(String.class)
+            builder.forService(DummyService.class)
                     .before(Phase.class)
-                    .onStart(ctx -> "test");
+                    .onStart(ctx -> new DummyService());
         })
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("cannot declare a 'before' dependency on Phase");

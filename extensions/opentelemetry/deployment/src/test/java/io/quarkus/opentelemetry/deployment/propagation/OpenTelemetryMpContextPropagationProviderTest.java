@@ -2,10 +2,16 @@ package io.quarkus.opentelemetry.deployment.propagation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import org.eclipse.microprofile.context.spi.ThreadContextController;
 import org.eclipse.microprofile.context.spi.ThreadContextSnapshot;
@@ -92,5 +98,47 @@ public class OpenTelemetryMpContextPropagationProviderTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void currentContextOnThreadWithoutContextDoesNotReportApiUsageIssue() throws Exception {
+        // Arrange
+        OpenTelemetryMpContextPropagationProvider provider = new OpenTelemetryMpContextPropagationProvider();
+        ThreadContextSnapshot snapshot;
+        try (Scope ignored = QuarkusContextStorage.INSTANCE.attach(leakedContext())) {
+            snapshot = provider.currentContext(Map.of());
+        }
+        List<String> usageIssues = new CopyOnWriteArrayList<>();
+        Handler handler = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                usageIssues.add(record.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Logger usageLogger = Logger.getLogger("io.opentelemetry.usage");
+        Level previousLevel = usageLogger.getLevel();
+        usageLogger.setLevel(Level.FINEST);
+        usageLogger.addHandler(handler);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+
+        try {
+            // Act
+            executor.submit(() -> snapshot.begin().endContext()).get(5, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+            usageLogger.removeHandler(handler);
+            usageLogger.setLevel(previousLevel);
+        }
+
+        // Assert
+        assertThat(usageIssues).isEmpty();
     }
 }

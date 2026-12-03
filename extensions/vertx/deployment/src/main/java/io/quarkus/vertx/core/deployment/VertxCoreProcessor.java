@@ -30,6 +30,7 @@ import io.quarkus.arc.ArcContainer;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
+import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
 import io.quarkus.core.Phase;
 import io.quarkus.core.deployment.service.ServiceRegistrar;
@@ -49,7 +50,6 @@ import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.deployment.builditem.ModuleExportBuildItem;
 import io.quarkus.deployment.builditem.PreInitRunnableBuildItem;
 import io.quarkus.deployment.builditem.ServiceStartBuildItem;
-import io.quarkus.deployment.builditem.ShutdownContextBuildItem;
 import io.quarkus.deployment.builditem.ThreadFactoryBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageConfigBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
@@ -62,6 +62,7 @@ import io.quarkus.runtime.IOThreadDetector;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.QuarkusContextHandler;
 import io.quarkus.runtime.configuration.ConfigurationException;
+import io.quarkus.runtime.shutdown.ShutdownConfig;
 import io.quarkus.vertx.VertxOptionsCustomizer;
 import io.quarkus.vertx.VertxSupplier;
 import io.quarkus.vertx.core.runtime.VertxCoreRecorder;
@@ -224,7 +225,6 @@ class VertxCoreProcessor {
             VertxCoreRecorder recorder,
             ServiceRegistrar reg,
             LaunchModeBuildItem launchMode,
-            ShutdownContextBuildItem shutdown,
             List<VertxBootstrapConsumerBuildItem> vertxBootstrapConsumers,
             List<VertxOptionsConsumerBuildItem> vertxOptionsConsumers,
             BuildProducer<SyntheticBeanBuildItem> syntheticBeans,
@@ -248,7 +248,8 @@ class VertxCoreProcessor {
         List<String> vertxServiceProviderClassNames = loadServiceClassNames(VertxServiceProvider.class);
         List<String> verticleFactoryClassNames = loadServiceClassNames(VerticleFactory.class);
 
-        VertxSupplier vertx = recorder.configureVertx(launchMode.getLaunchMode(), shutdown, bootstrapCustomizer,
+        LaunchMode mode = launchMode.getLaunchMode();
+        VertxSupplier vertx = recorder.configureVertx(mode, bootstrapCustomizer,
                 optionsCustomizer,
                 vertxServiceProviderClassNames, verticleFactoryClassNames, executorBuildItem.getExecutorProxy());
         reg.aliasRecorderValue(VertxSupplier.class, vertx, Phase.INFRASTRUCTURE);
@@ -256,7 +257,15 @@ class VertxCoreProcessor {
                 .forService(Vertx.class)
                 .atPhase(Phase.INFRASTRUCTURE)
                 .require(VertxSupplier.class)
-                .onStart((ctx, supplier) -> supplier.get());
+                .require(ShutdownConfig.class)
+                // Vert.x must outlive CDI bean destruction: bean destroyers and @PreDestroy callbacks
+                // (such as SmallRye Reactive Messaging connectors, HTTP clients, and WebClients)
+                // require Vert.x event loops and contexts while closing.
+                .before(BeanContainer.BEANS_SERVICE)
+                .onStart((ctx, supplier, shutdownConfig) -> {
+                    ctx.onStop(() -> VertxCoreRecorder.stopVertx(mode, shutdownConfig));
+                    return supplier.get();
+                });
         syntheticBeans.produce(SyntheticBeanBuildItem.configure(Vertx.class)
                 .types(Vertx.class)
                 .scope(Singleton.class)

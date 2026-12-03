@@ -506,7 +506,7 @@ class ServiceGraphTest {
     @Test
     void gracefulShutdownDelayAppliedWhenConfigured() {
         ServiceGraph graph = new ServiceGraph();
-        graph.setGracefulShutdownConfig(true, Duration.ofMillis(80), false, null);
+        graph.setGracefulShutdownConfig(shutdownConfig(Duration.ofMillis(80), null), true);
         AtomicLong preShutdownEnd = new AtomicLong();
         AtomicLong shutdownStart = new AtomicLong();
         createStandardGraph(graph, makeAction(node -> {
@@ -529,7 +529,7 @@ class ServiceGraphTest {
     @Test
     void gracefulShutdownDelaySkippedWhenDisabled() {
         ServiceGraph graph = new ServiceGraph();
-        graph.setGracefulShutdownConfig(false, Duration.ofMillis(500), false, null);
+        graph.setGracefulShutdownConfig(shutdownConfig(Duration.ofMillis(500), null), false);
         AtomicLong preShutdownEnd = new AtomicLong();
         AtomicLong shutdownStart = new AtomicLong();
         createStandardGraph(graph, makeAction(node -> {
@@ -552,7 +552,7 @@ class ServiceGraphTest {
     @Test
     void gracefulShutdownDelayNullOrZeroSkipsDelay() {
         ServiceGraph graph = new ServiceGraph();
-        graph.setGracefulShutdownConfig(true, Duration.ZERO, false, null);
+        graph.setGracefulShutdownConfig(shutdownConfig(Duration.ZERO, null), true);
         AtomicLong preShutdownEnd = new AtomicLong();
         AtomicLong shutdownStart = new AtomicLong();
         createStandardGraph(graph, makeAction(node -> {
@@ -575,7 +575,7 @@ class ServiceGraphTest {
     @Test
     void gracefulShutdownTimeoutAwaitsCompletion() {
         ServiceGraph graph = new ServiceGraph();
-        graph.setGracefulShutdownConfig(false, null, true, Duration.ofSeconds(2));
+        graph.setGracefulShutdownConfig(shutdownConfig(null, Duration.ofSeconds(2)), false);
         AtomicBoolean completed = new AtomicBoolean();
         createStandardGraph(graph, makeAction(node -> {
             node.onGracefulShutdownAsync(ctxt -> {
@@ -599,7 +599,7 @@ class ServiceGraphTest {
     @Test
     void gracefulShutdownTimeoutExpiresAndProceedsWithTeardown() {
         ServiceGraph graph = new ServiceGraph();
-        graph.setGracefulShutdownConfig(false, null, true, Duration.ofMillis(60));
+        graph.setGracefulShutdownConfig(shutdownConfig(null, Duration.ofMillis(60)), false);
         List<String> events = Collections.synchronizedList(new ArrayList<>());
         ServiceNode svc = createStandardGraph(graph, makeAction(node -> {
             node.onGracefulShutdownAsync(ctxt -> {
@@ -721,7 +721,7 @@ class ServiceGraphTest {
     @Test
     void gracefulShutdownInterruptedDuringDelayRestoresInterruptFlag() {
         ServiceGraph graph = new ServiceGraph();
-        graph.setGracefulShutdownConfig(true, Duration.ofSeconds(10), false, null);
+        graph.setGracefulShutdownConfig(shutdownConfig(Duration.ofSeconds(10), null), true);
         AtomicBoolean stopped = new AtomicBoolean();
         createStandardGraph(graph, makeAction(node -> {
             node.onGracefulPreShutdown(() -> {
@@ -848,29 +848,6 @@ class ServiceGraphTest {
     }
 
     /**
-     * Verify that {@code addLastShutdownTask} registers tasks with the global collector.
-     */
-    @Test
-    void lastShutdownTasksDelegatedToGlobalCollector() {
-        NodeShutdownContext scStatic = new NodeShutdownContext(true);
-        NodeShutdownContext scRuntime = new NodeShutdownContext(false);
-        List<String> order = new ArrayList<>();
-        scStatic.addShutdownTask(() -> order.add("normalStatic"));
-        scStatic.addLastShutdownTask(() -> order.add("lastStatic"));
-        scRuntime.addShutdownTask(() -> order.add("normalRuntime"));
-        scRuntime.addLastShutdownTask(() -> order.add("lastRuntime"));
-
-        // normal tasks run on the node
-        scStatic.run();
-        scRuntime.run();
-        // "last" tasks are collected globally and run separately
-        LastShutdownTasks.runRuntime();
-        LastShutdownTasks.runStatic();
-
-        assertThat(order).containsExactly("normalStatic", "normalRuntime", "lastRuntime", "lastStatic");
-    }
-
-    /**
      * Verify that {@link NodeShutdownContext} clears registered tasks after running.
      */
     @Test
@@ -987,5 +964,27 @@ class ServiceGraphTest {
     static void stopTrackingAction(ServiceNode node, List<String> stopOrder) {
         node.onStop(() -> stopOrder.add(node.name()));
         node.startComplete();
+    }
+
+    /**
+     * Build a {@link ShutdownConfig} for the graceful shutdown tests. The {@code isDelayEnabled()} and
+     * {@code isTimeoutEnabled()} defaults apply, so a {@code null} or zero duration disables that phase.
+     *
+     * @param delay the pre-shutdown delay, or {@code null} for none
+     * @param timeout the shutdown timeout, or {@code null} for none
+     * @return the configuration (not {@code null})
+     */
+    static ShutdownConfig shutdownConfig(Duration delay, Duration timeout) {
+        return new ShutdownConfig() {
+            @Override
+            public Optional<Duration> timeout() {
+                return Optional.ofNullable(timeout);
+            }
+
+            @Override
+            public Optional<Duration> delay() {
+                return Optional.ofNullable(delay);
+            }
+        };
     }
 }

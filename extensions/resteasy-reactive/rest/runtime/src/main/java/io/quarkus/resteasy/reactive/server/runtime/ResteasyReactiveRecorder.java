@@ -144,7 +144,7 @@ public class ResteasyReactiveRecorder extends ResteasyReactiveCommonRecorder imp
                     launchMode == LaunchMode.DEVELOPMENT ? Thread.currentThread().getContextClassLoader() : null,
                     currentIdentityAssociation, dispatcher);
             contextFactory = quarkusContextFactory;
-            shutdownContext.addLastShutdownTask(quarkusContextFactory::resetTccl);
+            shutdownContext.addShutdownTask(quarkusContextFactory::resetTccl);
         }
 
         RuntimeDeploymentManager runtimeDeploymentManager = new RuntimeDeploymentManager(info, EXECUTOR_SUPPLIER,

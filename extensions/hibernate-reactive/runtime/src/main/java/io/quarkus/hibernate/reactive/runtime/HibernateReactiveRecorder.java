@@ -22,7 +22,6 @@ import io.quarkus.hibernate.reactive.runtime.session.ReactiveTransactionScopedSe
 import io.quarkus.hibernate.reactive.runtime.session.ReactiveTransactionScopedStatelessSession;
 import io.quarkus.reactive.datasource.runtime.ReactiveDataSourceUtil;
 import io.quarkus.runtime.RuntimeValue;
-import io.quarkus.runtime.ShutdownContext;
 import io.quarkus.runtime.annotations.Recorder;
 
 @Recorder
@@ -35,12 +34,15 @@ public class HibernateReactiveRecorder {
         this.runtimeConfig = runtimeConfig;
     }
 
-    public void clearOpenedSessionsStateOnShutdown(ShutdownContext shutdownContext) {
-        // Static state can outlive an application restart, so release proxies bound to the old Arc container.
-        shutdownContext.addLastShutdownTask(() -> {
-            ReactiveTransactionScopedSession.clearCaches();
-            ReactiveTransactionScopedStatelessSession.clearCaches();
-        });
+    /**
+     * Release the session proxies cached in static state. Static state can outlive an application restart, so
+     * the proxies — which are bound to the Arc container of the application being shut down — have to be
+     * released, or they would pin that container. This runs after the beans have been destroyed; see the
+     * service registered by {@code HibernateReactiveProcessor#clearOpenedSessionsStateOnShutdown}.
+     */
+    public static void clearOpenedSessionsState() {
+        ReactiveTransactionScopedSession.clearCaches();
+        ReactiveTransactionScopedStatelessSession.clearCaches();
     }
 
     /**

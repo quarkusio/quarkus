@@ -19,24 +19,21 @@ public interface ShutdownContext {
     void addShutdownTask(Runnable runnable);
 
     /**
-     * Register a shutdown task that is deferred for some unspecified amount of time
-     * after the tasks registered via {@link #addShutdownTask(Runnable)}.
+     * Register a shutdown task. Equivalent to {@link #addShutdownTask(Runnable)}.
      * <p>
-     * Despite the name, this method does <em>not</em> guarantee that the task
-     * will run "last". The complexity of the service dependency graph means that
-     * no such ordering guarantee is feasible: other services may stop after this
-     * task runs, and the task may run before all other shutdown activity has
-     * completed.
-     * <p>
-     * New code should use the {@code ServiceRegistrar} service model to express
-     * shutdown ordering via explicit dependency edges, rather than relying on
-     * this method's weak ordering semantics.
+     * Despite the name, this method never guaranteed that the task would run "last", and no such guarantee is
+     * feasible: only one task can truly be last, and which one that is falls out of the service dependency
+     * graph. A task registered here is really expressing an ordering constraint against some <em>particular</em>
+     * service — "run once it is safe to do so" — which the caller should declare instead, by registering a
+     * service whose stop handler performs the task and which is ordered against whatever the task must outlive.
      *
      * @param runnable the shutdown task (must not be {@code null})
      * @deprecated Use service dependency edges to control shutdown ordering instead.
      */
     @Deprecated(forRemoval = true)
-    void addLastShutdownTask(Runnable runnable);
+    default void addLastShutdownTask(Runnable runnable) {
+        addShutdownTask(runnable);
+    }
 
     class CloseRunnable implements Runnable {
 

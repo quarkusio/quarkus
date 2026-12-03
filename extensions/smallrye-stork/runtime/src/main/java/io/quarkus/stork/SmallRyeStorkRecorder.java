@@ -32,7 +32,7 @@ public class SmallRyeStorkRecorder {
             Stork.initialize(infrastructure);
         }
 
-        shutdown.addLastShutdownTask(new Runnable() {
+        shutdown.addShutdownTask(new Runnable() {
             @Override
             public void run() {
                 Stork.shutdown();

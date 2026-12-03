@@ -29,19 +29,19 @@ public class VertxCoreRecorderConfigurationTest {
 
     @BeforeEach
     public void setUp() {
-        recorder = new VertxCoreRecorder(null, new RuntimeValue<>(), new RuntimeValue<>(), new RuntimeValue<>());
+        recorder = new VertxCoreRecorder(null, new RuntimeValue<>(), new RuntimeValue<>());
     }
 
     @AfterEach
     public void tearDown() {
-        recorder.destroy();
+        VertxCoreRecorder.destroy(null);
     }
 
     private VertxOptions initializeAndCapture(VertxConfiguration config,
             ThreadPoolConfig threadPoolConfig) {
         AtomicReference<VertxOptions> captured = new AtomicReference<>();
         VertxCustomizer customizer = new VertxCustomizer(List.of(), List.of(captured::set));
-        VertxCoreRecorder.initialize(config, customizer, threadPoolConfig, null, LaunchMode.TEST,
+        VertxCoreRecorder.initialize(config, customizer, threadPoolConfig, LaunchMode.TEST,
                 List.of(), List.of());
         return captured.get();
     }
@@ -134,7 +134,7 @@ public class VertxCoreRecorderConfigurationTest {
         VertxCustomizer customizer = new VertxCustomizer(
                 List.of(bootstrapConsumer), List.of(captured::set));
         VertxCoreRecorder.initialize(VertxCoreProducerTest.vertxConfiguration().build(),
-                customizer, VertxCoreProducerTest.threadPoolConfig().build(), null,
+                customizer, VertxCoreProducerTest.threadPoolConfig().build(),
                 LaunchMode.TEST, List.of(), List.of());
 
         Assertions.assertTrue(bootstrapCustomized.get());

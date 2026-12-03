@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -16,8 +15,6 @@ import org.jboss.logging.Logger;
 import io.quarkus.arc.ActiveResult;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ArcContainer;
-import io.quarkus.arc.ArcInitConfig;
-import io.quarkus.arc.CurrentContextFactory;
 import io.quarkus.arc.InjectableBean;
 import io.quarkus.arc.InjectableBean.Kind;
 import io.quarkus.arc.SyntheticCreationalContext;
@@ -44,21 +41,6 @@ public class ArcRecorder {
     public static volatile Map<String, Function<SyntheticCreationalContext<?>, ?>> syntheticBeanProviders;
 
     public static volatile Map<String, Supplier<ActiveResult>> syntheticBeanCheckActive;
-
-    public ArcContainer initContainer(ShutdownContext shutdown, RuntimeValue<CurrentContextFactory> currentContextFactory,
-            boolean strictCompatibility, boolean testMode) throws Exception {
-        ArcInitConfig.Builder builder = ArcInitConfig.builder()
-                .setCurrentContextFactory(currentContextFactory != null ? currentContextFactory.getValue() : null)
-                .setStrictCompatibility(strictCompatibility)
-                .setTestMode(testMode);
-        ArcContainer container = Arc.initialize(builder.build());
-        // Arc.shutdown() is handled by the Arc lifecycle runtime service (LifecycleEventsBuildStep)
-        return container;
-    }
-
-    public void initExecutor(ExecutorService executor) {
-        Arc.setExecutor(executor);
-    }
 
     public void initStaticSupplierBeans(Map<String, Function<SyntheticCreationalContext<?>, ?>> creationFunctions,
             Map<String, Supplier<ActiveResult>> checkActiveSuppliers) {
@@ -225,9 +207,10 @@ public class ArcRecorder {
     }
 
     /**
-     * Perform application-level shutdown by firing the {@link ShutdownEvent}. Arc container destruction
-     * (and the subsequent synthetic bean provider cleanup, see {@link #clearSyntheticBeans()}) is handled
-     * separately via the static-init service's {@code onStop} handler.
+     * Perform application-level shutdown by firing the {@link ShutdownEvent}. Destroying the beans is handled
+     * by the {@link BeanContainer#BEANS_SERVICE} runtime-init service's {@code onStop} handler, which this is
+     * ordered before, and the synthetic bean provider cleanup is handled by the {@code ArcContainer}
+     * static-init service's {@code onStop} handler, which runs after the whole runtime-init graph has stopped.
      *
      * @param mockBeanClasses bean classes whose observers should be mocked (from {@link #computeMockBeanClasses})
      */
@@ -236,14 +219,27 @@ public class ArcRecorder {
     }
 
     /**
-     * Tear down the synthetic bean provider maps. This must run only after the Arc container has been fully
-     * destroyed: bean destruction (including {@code @PreDestroy} callbacks and {@link BeanDestroyer}s) may
-     * resolve synthetic beans, so the providers have to remain available until destruction completes. It is
-     * invoked from the {@code ArcContainer} static-init service's {@code onStop} handler, after
-     * {@code Arc.shutdown()}.
+     * Destroy the ArC container, then release the synthetic bean provider maps.
+     * <p>
+     * The order matters: destroying the container runs {@code @PreDestroy} callbacks and
+     * {@link BeanDestroyer}s, which may resolve synthetic beans, so the providers must outlive them.
+     * <p>
+     * This method is idempotent, because {@link Arc#shutdown()} is. It is registered as a stop handler in two
+     * places:
+     * <ul>
+     * <li>{@link BeanContainer#BEANS_SERVICE}, a runtime-init service. This is where the container is
+     * normally destroyed, because that service stops early enough to be ordered against the resources that
+     * dying beans use.</li>
+     * <li>The {@code ArcContainer} static-init service, which initialized the container. It acts as a
+     * backstop for the case where the runtime-init graph never ran, such as a static-init failure.</li>
+     * </ul>
      */
-    public static void clearSyntheticBeans() {
-        syntheticBeanProviders = null;
+    public static void destroyContainer() {
+        try {
+            Arc.shutdown();
+        } finally {
+            syntheticBeanProviders = null;
+        }
     }
 
 }

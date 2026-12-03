@@ -25,28 +25,13 @@ public final class NodeShutdownContext implements ShutdownContext, Runnable {
 
     private static final Logger LOG = Logger.getLogger("io.quarkus.service");
 
-    /**
-     * Whether this context was registered during the static-init phase.
-     */
-    private final boolean staticInit;
-
     /** Normal shutdown tasks, stored in LIFO order (addFirst). */
     private final ArrayDeque<Runnable> tasks = new ArrayDeque<>();
 
     /**
-     * Construct a new instance, defaulting to static-init phase.
+     * Construct a new instance.
      */
     public NodeShutdownContext() {
-        this(true);
-    }
-
-    /**
-     * Construct a new instance.
-     *
-     * @param staticInit whether this context operates during the static-init phase
-     */
-    public NodeShutdownContext(boolean staticInit) {
-        this.staticInit = staticInit;
     }
 
     /**
@@ -59,22 +44,6 @@ public final class NodeShutdownContext implements ShutdownContext, Runnable {
         }
         synchronized (tasks) {
             tasks.addFirst(runnable);
-        }
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public void addLastShutdownTask(Runnable runnable) {
-        if (runnable == null) {
-            throw new IllegalArgumentException("Last shutdown task must not be null");
-        }
-        // delegate to the global collector using the phase of this context
-        if (staticInit) {
-            LastShutdownTasks.addStatic(runnable);
-        } else {
-            LastShutdownTasks.addRuntime(runnable);
         }
     }
 

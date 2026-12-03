@@ -24,7 +24,10 @@ import org.jboss.logging.Logger;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.RecorderBeanInitializedBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
+import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.bootstrap.workspace.WorkspaceModule;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.datasource.common.runtime.DatabaseKind;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.annotations.BuildProducer;
@@ -36,7 +39,6 @@ import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
 import io.quarkus.deployment.builditem.HotDeploymentWatchedFileBuildItem;
 import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.deployment.builditem.LogCategoryBuildItem;
-import io.quarkus.deployment.builditem.ShutdownContextBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ServiceProviderBuildItem;
@@ -242,9 +244,14 @@ public final class HibernateReactiveProcessor {
     }
 
     @BuildStep
-    @Record(RUNTIME_INIT)
-    void clearOpenedSessionsStateOnShutdown(HibernateReactiveRecorder recorder, ShutdownContextBuildItem shutdownContext) {
-        recorder.clearOpenedSessionsStateOnShutdown(shutdownContext);
+    void clearOpenedSessionsStateOnShutdown(ServiceRegistrar reg) {
+        reg
+                .forService("io.quarkus.hibernate-reactive.opened-sessions-state")
+                .atPhase(Phase.INFRASTRUCTURE)
+                // the cached proxies are bound to the Arc container, so they can only be released once the
+                // beans holding them have been destroyed — starting before that service means stopping after it
+                .before(BeanContainer.BEANS_SERVICE)
+                .onStart(ctx -> ctx.onStop(HibernateReactiveRecorder::clearOpenedSessionsState));
     }
 
     @BuildStep

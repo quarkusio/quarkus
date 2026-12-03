@@ -207,7 +207,9 @@ public class UndertowBuildStep {
                 .require(ScheduledExecutorService.class)
                 .require(ServletRuntimeConfig.class)
                 .require(VertxHttpConfig.class)
-                .after("io.quarkus.arc.shutdown-gateway")
+                // undeploying the servlet deployment runs the servlets' and filters' destroy callbacks, which
+                // are CDI beans, so this has to stop while the beans are all still alive
+                .after(BeanContainer.BEANS_SERVICE)
                 .onStart((ctx, manager, beanContainer, executor, servletRuntimeConfig,
                         httpRuntimeConfig) -> {
                     if (hasSecurity) {

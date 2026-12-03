@@ -13,11 +13,9 @@ import java.util.Optional;
 import org.eclipse.microprofile.config.spi.ConfigSource;
 import org.jboss.logging.Logger;
 
-import io.quarkus.runtime.ShutdownContext;
 import io.quarkus.runtime.annotations.Recorder;
 import io.smallrye.config.Config;
 import io.smallrye.config.ConfigValue;
-import io.smallrye.config.SmallRyeConfigProviderResolver;
 
 @Recorder
 public class ConfigRecorder {
@@ -107,17 +105,4 @@ public class ConfigRecorder {
         ConfigDiagnostic.unknownConfigFiles(ConfigDiagnostic.configFilesFromLocations());
     }
 
-    public void releaseConfig(ShutdownContext shutdownContext) {
-        // Releases the runtime configuration, registered for the runtime classloader, which is the context
-        // classloader when the shutdown task runs. It does not clear QuarkusConfigFactory#config, so the build
-        // time configuration, held by the QuarkusConfigFactory from the augmentation classloader, is untouched.
-        // This is mostly useful to handle restarts in Dev/Test mode.
-        shutdownContext.addLastShutdownTask(new Runnable() {
-            @Override
-            public void run() {
-                ((SmallRyeConfigProviderResolver) SmallRyeConfigProviderResolver.instance())
-                        .releaseConfig(Thread.currentThread().getContextClassLoader());
-            }
-        });
-    }
 }

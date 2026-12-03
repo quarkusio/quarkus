@@ -182,22 +182,4 @@ public class ShutdownRecorder {
         return (List<ShutdownListener>) shutdownListenersHandle.getAndSet(null);
     }
 
-    /**
-     * Get the legacy shutdown config.
-     *
-     * @return the shutdown config runtime value, or {@code null}
-     */
-    public static ShutdownConfig getLegacyShutdownConfig() {
-        RuntimeValue<ShutdownConfig> rv = shutdownConfig;
-        return rv != null ? rv.getValue() : null;
-    }
-
-    /**
-     * Get the legacy delay-enabled flag.
-     *
-     * @return whether the delay was enabled at build time
-     */
-    public static boolean isLegacyDelayEnabled() {
-        return delayEnabled;
-    }
 }

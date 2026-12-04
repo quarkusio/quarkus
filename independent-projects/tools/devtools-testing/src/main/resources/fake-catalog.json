@@ -423,8 +423,8 @@
         "gradle-plugin-id": "io.quarkus",
         "gradle-plugin-version": "999-FAKE",
         "supported-maven-versions": "[3.6.2,)",
-        "minimum-java-version": "11",
-        "recommended-java-version": "17",
+        "minimum-java-version": "21",
+        "recommended-java-version": "25",
         "proposed-maven-version": "3.9.16",
         "maven-wrapper-version": "3.3.4",
         "gradle-wrapper-version": "9.9.0"

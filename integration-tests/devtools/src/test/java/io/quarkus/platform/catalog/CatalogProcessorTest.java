@@ -32,8 +32,8 @@ public class CatalogProcessorTest extends PlatformAwareTestBase {
     @Test
     void testJavaVersions() {
         final ExtensionCatalog catalog = newFakeExtensionCatalog();
-        assertThat(getMinimumJavaVersion(catalog)).isEqualTo("11");
-        assertThat(getRecommendedJavaVersion(catalog)).isEqualTo("17");
+        assertThat(getMinimumJavaVersion(catalog)).isEqualTo("21");
+        assertThat(getRecommendedJavaVersion(catalog)).isEqualTo("25");
     }
 
     @Test

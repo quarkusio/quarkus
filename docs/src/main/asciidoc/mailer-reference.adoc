@@ -54,12 +54,6 @@ There are 2 APIs:
 
 NOTE: The two APIs are equivalent feature-wise. Actually the `Mailer` implementation is built on top of the `ReactiveMailer` implementation.
 
-[NOTE]
-.Deprecation
-====
-`io.quarkus.mailer.ReactiveMailer` is deprecated in favor of `io.quarkus.mailer.reactive.ReactiveMailer`.
-====
-
 To send a simple email, proceed as follows:
 
 [source, java]

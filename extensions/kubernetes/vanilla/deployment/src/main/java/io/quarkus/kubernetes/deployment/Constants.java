@@ -48,7 +48,6 @@ public final class Constants {
     static final String KNATIVE_SERVICE_GROUP = "serving.knative.dev";
     static final String KNATIVE_SERVICE_VERSION = "v1";
 
-    static final String OLD_DEPLOYMENT_TARGET = "kubernetes.deployment.target";
     static final String DEPLOYMENT_TARGET = "quarkus.kubernetes.deployment-target";
     static final String DEPLOY = "quarkus.kubernetes.deploy";
 

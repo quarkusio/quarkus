@@ -2,11 +2,12 @@ package io.quarkus.test.junit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.lang.reflect.Field;
 import java.util.List;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
+
+import io.quarkus.test.junit.AbstractQuarkusTestWithContextExtension.BootFailure;
 
 public class QuarkusIntegrationTestExtensionTest {
 
@@ -41,17 +42,13 @@ public class QuarkusIntegrationTestExtensionTest {
     }
 
     @Test
-    public void clearBootFailureClearsStaticBootFailureState() throws Exception {
-        Field failedBoot = QuarkusIntegrationTestExtension.class.getDeclaredField("failedBoot");
-        failedBoot.setAccessible(true);
-        failedBoot.setBoolean(null, true);
-        Field firstException = QuarkusIntegrationTestExtension.class.getDeclaredField("firstException");
-        firstException.setAccessible(true);
-        firstException.set(null, new RuntimeException("boom"));
+    public void clearBootFailureClearsStaticBootFailureState() {
+        BootFailure bootFailure = QuarkusIntegrationTestExtension.bootFailure();
+        bootFailure.record(new RuntimeException("boom"));
 
         QuarkusIntegrationTestExtension.clearBootFailure();
 
-        assertThat(failedBoot.getBoolean(null)).isFalse();
-        assertThat(firstException.get(null)).isNull();
+        assertThat(bootFailure.isFailed()).isFalse();
+        assertThat(bootFailure.firstException()).isNull();
     }
 }

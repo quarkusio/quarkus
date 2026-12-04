@@ -3,13 +3,19 @@ package io.quarkus.test.junit;
 import static org.junit.jupiter.api.extension.ExtensionContext.Namespace.GLOBAL;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.function.Function;
 
 import org.jboss.logging.Logger;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.LifecycleMethodExecutionExceptionHandler;
+import org.junit.jupiter.api.extension.ParameterContext;
 import org.junit.jupiter.api.extension.TestExecutionExceptionHandler;
 import org.junit.jupiter.api.extension.TestWatcher;
+import org.opentest4j.TestAbortedException;
 
+import io.quarkus.test.common.TestResourceManager;
+import io.quarkus.test.common.http.TestHTTPResourceManager;
 import io.quarkus.test.config.ConfigInjector;
 import io.quarkus.test.config.ValueRegistryInjector;
 import io.quarkus.value.registry.ValueRegistry;
@@ -122,10 +128,91 @@ public abstract class AbstractQuarkusTestWithContextExtension extends AbstractTe
         return root.getStore(GLOBAL);
     }
 
+    /**
+     * Whether the parameter is a {@link ValueRegistry} (or a value registered in it) or a {@link Config}, which every
+     * Quarkus testing type resolves.
+     */
+    protected static boolean supportsInjectedParameter(ParameterContext parameterContext,
+            ExtensionContext extensionContext) {
+        return ValueRegistryInjector.PARAMETER_RESOLVER.supportsParameter(parameterContext, extensionContext)
+                || ConfigInjector.PARAMETER_RESOLVER.supportsParameter(parameterContext, extensionContext);
+    }
+
+    /**
+     * Resolves a parameter for which {@link #supportsInjectedParameter} returned {@code true}.
+     */
+    protected static Object resolveInjectedParameter(ParameterContext parameterContext, ExtensionContext extensionContext) {
+        if (ValueRegistryInjector.PARAMETER_RESOLVER.supportsParameter(parameterContext, extensionContext)) {
+            return ValueRegistryInjector.PARAMETER_RESOLVER.resolveParameter(parameterContext, extensionContext);
+        }
+        return ConfigInjector.PARAMETER_RESOLVER.resolveParameter(parameterContext, extensionContext);
+    }
+
     protected void markTestAsFailed(ExtensionContext context, Throwable throwable) {
         QuarkusTestExtensionState state = getState(context);
         if (state != null) {
             state.setTestFailed(throwable);
+        }
+    }
+
+    /**
+     * Injects the {@link ValueRegistry}, the {@link Config}, the {@code @TestHTTPResource} fields and the test resources
+     * into a test instance.
+     */
+    protected void injectTestInstance(Object testInstance, ValueRegistry valueRegistry, Config config,
+            List<Function<Class<?>, String>> testHttpEndpointProviders, Object testResourceManager) {
+        ValueRegistryInjector.inject(testInstance, valueRegistry);
+        ConfigInjector.inject(testInstance, config);
+        TestHTTPResourceManager.inject(testInstance, valueRegistry, config, testHttpEndpointProviders);
+        if (!(testResourceManager instanceof TestResourceManager)) {
+            throw new RuntimeException(
+                    "An unexpected situation occurred while trying to instantiate the testing infrastructure. Have you perhaps mixed @QuarkusTest and @QuarkusIntegrationTest in the same test run?");
+        }
+        ((TestResourceManager) testResourceManager).inject(valueRegistry, testInstance);
+    }
+
+    /**
+     * Records that the application failed to start. The first test to run afterwards fails with the cause, and the
+     * following tests are aborted. Each extension keeps its own instance, so the boot failure of one testing type does
+     * not leak into another.
+     */
+    static final class BootFailure {
+
+        private boolean failed;
+        // if this is set then it will be thrown from the very first test that is run, the rest are aborted
+        private Throwable firstException;
+
+        boolean isFailed() {
+            return failed;
+        }
+
+        void record(Throwable cause) {
+            failed = true;
+            firstException = cause;
+        }
+
+        /**
+         * The exception to throw from a test: the cause of the boot failure the first time it is called, and a
+         * {@link TestAbortedException} afterwards.
+         */
+        RuntimeException exception() {
+            if (firstException != null) {
+                Throwable throwable = firstException;
+                firstException = null;
+                return new RuntimeException(throwable);
+            } else {
+                return new TestAbortedException("Boot failed");
+            }
+        }
+
+        void clear() {
+            firstException = null;
+            failed = false;
+        }
+
+        // visible for testing
+        Throwable firstException() {
+            return firstException;
         }
     }
 }

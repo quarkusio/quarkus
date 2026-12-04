@@ -53,12 +53,6 @@ import io.quarkus.test.common.ArtifactLauncher;
 import io.quarkus.test.common.ListeningResults;
 import io.quarkus.test.common.PathTestHelper;
 import io.quarkus.test.common.TestClassIndexer;
-import io.quarkus.test.common.TestResourceManager;
-import io.quarkus.test.common.http.TestHTTPResourceManager;
-import io.quarkus.test.config.ConfigInjector;
-import io.quarkus.test.config.ThreadLocalConfigSourceProvider;
-import io.quarkus.test.config.ValueRegistryInjector;
-import io.quarkus.value.registry.ValueRegistry;
 import io.smallrye.common.process.ProcessBuilder;
 import io.smallrye.config.Config;
 
@@ -102,26 +96,6 @@ public final class IntegrationTestUtil {
             testClass = testClass.getSuperclass();
         }
         return null;
-    }
-
-    static void doProcessTestInstance(Object testInstance, ExtensionContext context) {
-        ValueRegistry valueRegistry = ValueRegistryInjector.get(context);
-        Config config = ConfigInjector.get(context);
-
-        ValueRegistryInjector.inject(testInstance, valueRegistry);
-        ConfigInjector.inject(testInstance, config);
-        ThreadLocalConfigSourceProvider.set(ConfigInjector.get(context));
-        TestHTTPResourceManager.inject(testInstance, valueRegistry, config);
-
-        ExtensionContext.Store store = context.getRoot().getStore(ExtensionContext.Namespace.GLOBAL);
-        QuarkusTestExtensionState state = store.get(QuarkusTestExtensionState.class.getName(), QuarkusTestExtensionState.class);
-        assert state != null;
-        Object testResourceManager = state.getTestResourceManager();
-        if (!(testResourceManager instanceof TestResourceManager)) {
-            throw new RuntimeException(
-                    "An unexpected situation occurred while trying to instantiate the testing infrastructure. Have you perhaps mixed @QuarkusTest and @QuarkusIntegrationTest in the same test run?");
-        }
-        ((TestResourceManager) state.getTestResourceManager()).inject(valueRegistry, testInstance);
     }
 
     static ListeningResults startLauncher(ArtifactLauncher<?> launcher, Map<String, String> additionalProperties)

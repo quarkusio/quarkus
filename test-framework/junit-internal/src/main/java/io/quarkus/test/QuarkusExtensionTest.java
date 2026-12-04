@@ -155,7 +155,6 @@ public class QuarkusExtensionTest
     private boolean debugBytecode = false;
     private boolean reproducibilityCheckActive = false;
     private final List<String> traceCategories = new ArrayList<>();
-    private final Map<String, String> systemPropertiesToRestore = new HashMap<>();
     private final Map<String, java.util.logging.Level> loggerLevelsToRestore = new HashMap<>();
 
     public QuarkusExtensionTest setExpectedException(Class<? extends Throwable> expectedException) {
@@ -648,12 +647,10 @@ public class QuarkusExtensionTest
             // Use a unique ID to avoid overriding dumps between test classes (and re-execution of flaky tests).
             var testRunId = extensionContext.getRequiredTestClass().getName() + "/" + UUID.randomUUID();
             System.out.println("[QuarkusExtensionTest] Debug dumps enabled. Test run ID: " + testRunId);
-            // This needs to be set as system properties; see BootstrapDebug.java.
             // Note these paths are considered standard and may be taken advantage of in Quarkus CI (to collect dumps).
-            overrideSystemProperty("quarkus.debug.transformed-classes-dir",
-                    "target/debug/" + testRunId + "/transformed-classes");
-            overrideSystemProperty("quarkus.debug.generated-classes-dir", "target/debug/" + testRunId + "/generated-classes");
-            overrideSystemProperty("quarkus.debug.generated-sources-dir", "target/debug/" + testRunId + "/generated-sources");
+            overrideConfigKey("quarkus.debug.transformed-classes-dir", "target/debug/" + testRunId + "/transformed-classes");
+            overrideConfigKey("quarkus.debug.generated-classes-dir", "target/debug/" + testRunId + "/generated-classes");
+            overrideConfigKey("quarkus.debug.generated-sources-dir", "target/debug/" + testRunId + "/generated-sources");
         }
         if (!traceCategories.isEmpty()) {
             // This needs to be set very early (e.g. as system properties) in order to affect the build;
@@ -862,13 +859,6 @@ public class QuarkusExtensionTest
         return cause;
     }
 
-    private void overrideSystemProperty(String key, String value) {
-        // IMPORTANT: Not logging the value in case it's a secret.
-        System.out.printf("[QuarkusExtensionTest] Overriding system property '%s'%n", key);
-        systemPropertiesToRestore.putIfAbsent(key, System.getProperty(key));
-        System.setProperty(key, value);
-    }
-
     private void overrideLoggerLevel(String category, Level level) {
         System.out.printf("[QuarkusExtensionTest] Overriding logger category '%s'; setting level '%s'%n", category,
                 level);
@@ -940,14 +930,6 @@ public class QuarkusExtensionTest
             if (afterAllCustomizer != null) {
                 afterAllCustomizer.run();
             }
-            systemPropertiesToRestore.forEach((key, previousValue) -> {
-                if (previousValue == null) {
-                    System.clearProperty(key);
-                } else {
-                    System.setProperty(key, previousValue);
-                }
-            });
-            systemPropertiesToRestore.clear();
             loggerLevelsToRestore.forEach((category, previousLevel) -> Logger.getLogger(category).setLevel(previousLevel));
             loggerLevelsToRestore.clear();
             ClearCache.clearCaches();

@@ -31,7 +31,6 @@ import java.util.function.Consumer;
 
 import org.jboss.logging.Logger;
 
-import io.quarkus.bootstrap.BootstrapDebug;
 import io.quarkus.bootstrap.app.CuratedApplication;
 import io.quarkus.bootstrap.app.QuarkusBootstrap;
 import io.quarkus.bootstrap.app.RunningQuarkusApplication;
@@ -39,6 +38,7 @@ import io.quarkus.bootstrap.app.StartupAction;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
 import io.quarkus.bootstrap.logging.InitialConfigurator;
 import io.quarkus.builder.BuildResult;
+import io.quarkus.deployment.DebugConfig;
 import io.quarkus.deployment.builditem.ApplicationClassNameBuildItem;
 import io.quarkus.deployment.builditem.DevServicesAdditionalConfigBuildItem;
 import io.quarkus.deployment.builditem.DevServicesCustomizerBuildItem;
@@ -58,6 +58,7 @@ import io.quarkus.deployment.jvm.ResolvedJVMRequirements;
 import io.quarkus.dev.appstate.ApplicationStateNotification;
 import io.quarkus.runtime.ApplicationLifecycleManager;
 import io.quarkus.runtime.Quarkus;
+import io.smallrye.config.Config;
 
 public class StartupActionImpl implements StartupAction {
 
@@ -104,13 +105,16 @@ public class StartupActionImpl implements StartupAction {
         //test mode only has a single class loader, while dev uses a disposable runtime class loader
         //that is discarded between restarts
         Map<String, byte[]> transformedClasses = extractTransformedClasses(buildResult);
-        Map<String, byte[]> resources = new HashMap<>(extractGeneratedResources(buildResult, true));
+        // the build time configuration is still registered for the augmentation classloader
+        DebugConfig debugConfig = Config.get(curatedApplication.getOrCreateAugmentClassLoader())
+                .getConfigMapping(DebugConfig.class);
+        Map<String, byte[]> resources = new HashMap<>(extractGeneratedResources(buildResult, debugConfig, true));
         if (curatedApplication.isFlatClassPath()) {
-            resources.putAll(extractGeneratedResources(buildResult, false));
+            resources.putAll(extractGeneratedResources(buildResult, debugConfig, false));
             baseClassLoader.reset(resources, transformedClasses);
             runtimeClassLoader = baseClassLoader;
         } else {
-            baseClassLoader.reset(extractGeneratedResources(buildResult, false), transformedClasses);
+            baseClassLoader.reset(extractGeneratedResources(buildResult, debugConfig, false), transformedClasses);
             // TODO Need to do recreations in JUnitTestRunner for dev mode case
             Path tempApplicationProperties = ApplicationPropertiesUtils
                     .createTempApplicationProperties(STARTUP_OVERRIDE.getName());
@@ -487,10 +491,11 @@ public class StartupActionImpl implements StartupAction {
         return ret;
     }
 
-    private static Map<String, byte[]> extractGeneratedResources(BuildResult buildResult, boolean applicationClasses) {
+    private static Map<String, byte[]> extractGeneratedResources(BuildResult buildResult, DebugConfig debugConfig,
+            boolean applicationClasses) {
         Map<String, byte[]> data = new HashMap<>();
-        String debugClassesDir = BootstrapDebug.debugClassesDir();
-        String debugSourcesDir = BootstrapDebug.debugSourcesDir();
+        String debugClassesDir = debugConfig.generatedClassesDir().orElse(null);
+        String debugSourcesDir = debugConfig.generatedSourcesDir().orElse(null);
         for (GeneratedClassBuildItem i : buildResult.consumeMulti(GeneratedClassBuildItem.class)) {
             if (i.isApplicationClass() == applicationClasses) {
                 data.put(fromClassNameToResourceName(i.internalName()), i.getClassData());

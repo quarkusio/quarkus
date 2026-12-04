@@ -32,11 +32,11 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
 
-import io.quarkus.bootstrap.BootstrapDebug;
 import io.quarkus.bootstrap.app.ClassTransformer;
 import io.quarkus.bootstrap.classloading.ClassPathElement;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
 import io.quarkus.bootstrap.model.ApplicationModel;
+import io.quarkus.deployment.DebugConfig;
 import io.quarkus.deployment.QuarkusClassVisitor;
 import io.quarkus.deployment.QuarkusClassWriter;
 import io.quarkus.deployment.annotations.BuildProducer;
@@ -74,10 +74,12 @@ public class ClassTransformingBuildStep {
             ApplicationArchivesBuildItem appArchives, LiveReloadBuildItem liveReloadBuildItem,
             LaunchModeBuildItem launchModeBuildItem, ClassLoadingConfig classLoadingConfig,
             CurateOutcomeBuildItem curateOutcomeBuildItem, List<RemovedResourceBuildItem> removedResourceBuildItems,
-            ArchiveRootBuildItem archiveRoot, LaunchModeBuildItem launchMode, PackageConfig packageConfig,
+            ArchiveRootBuildItem archiveRoot, LaunchModeBuildItem launchMode,
+            DebugConfig debugConfig, PackageConfig packageConfig,
             ExecutorService buildExecutor,
             BuildProducer<RuntimeClassTransformerBuildItem> runtimeClassTransformerProducer)
             throws ExecutionException, InterruptedException {
+        String debugTransformedClassesDir = debugConfig.transformedClassesDir().orElse(null);
         if (bytecodeTransformerBuildItems.isEmpty() && classLoadingConfig.removedResources().isEmpty()
                 && removedResourceBuildItems.isEmpty()) {
             runtimeClassTransformerProducer.produce(new RuntimeClassTransformerBuildItem(ClassTransformer.IDENTITY));
@@ -155,7 +157,7 @@ public class ClassTransformingBuildStep {
                                 .toList();
 
                         byte[] data = transformClass(className, visitors, classData, preVisitFunctions,
-                                classReaderOptions.getOrDefault(className, 0));
+                                classReaderOptions.getOrDefault(className, 0), debugTransformedClassesDir);
                         TransformedClassesBuildItem.TransformedClass transformedClass = new TransformedClassesBuildItem.TransformedClass(
                                 className, data,
                                 classFileName);
@@ -238,7 +240,7 @@ public class ClassTransformingBuildStep {
                                     .toList();
 
                             byte[] data = transformClass(className, visitors, classData, preVisitFunctions,
-                                    classReaderOptions.getOrDefault(className, 0));
+                                    classReaderOptions.getOrDefault(className, 0), debugTransformedClassesDir);
                             TransformedClassesBuildItem.TransformedClass transformedClass = new TransformedClassesBuildItem.TransformedClass(
                                     className, data,
                                     classFileName);
@@ -347,7 +349,8 @@ public class ClassTransformingBuildStep {
     }
 
     private byte[] transformClass(String className, List<BiFunction<String, ClassVisitor, ClassVisitor>> visitors,
-            byte[] classData, List<BiFunction<String, byte[], byte[]>> preVisitFunctions, int classReaderOptions) {
+            byte[] classData, List<BiFunction<String, byte[], byte[]>> preVisitFunctions, int classReaderOptions,
+            String debugTransformedClassesDir) {
         for (BiFunction<String, byte[], byte[]> i : preVisitFunctions) {
             classData = i.apply(className, classData);
             if (classData == null) {
@@ -371,7 +374,6 @@ public class ClassTransformingBuildStep {
         } else {
             data = classData;
         }
-        var debugTransformedClassesDir = BootstrapDebug.transformedClassesDir();
         if (debugTransformedClassesDir != null) {
             File debugPath = new File(debugTransformedClassesDir);
             if (!debugPath.exists()) {

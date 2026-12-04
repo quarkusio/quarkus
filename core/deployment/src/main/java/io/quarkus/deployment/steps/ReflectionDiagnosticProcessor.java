@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 
+import io.quarkus.deployment.DebugConfig;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.GeneratedResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
@@ -15,10 +16,7 @@ import io.quarkus.deployment.builditem.nativeimage.ReflectiveMethodBuildItem;
 import io.quarkus.deployment.pkg.steps.NativeOrNativeSourcesBuild;
 
 /**
- * writes a list of all reflective classes to META-INF, if the quarkus.debug.reflection system property is set
- * <p>
- * This is not really user facing config for now, which is why it is just a system property instead of using the standard
- * config mechanism
+ * writes a list of all reflective classes to META-INF, if {@code quarkus.debug.reflection} is set
  */
 public class ReflectionDiagnosticProcessor {
 
@@ -53,9 +51,15 @@ public class ReflectionDiagnosticProcessor {
     }
 
     public static class DebugReflectionEnabled implements BooleanSupplier {
+        private final DebugConfig debugConfig;
+
+        DebugReflectionEnabled(DebugConfig debugConfig) {
+            this.debugConfig = debugConfig;
+        }
+
         @Override
         public boolean getAsBoolean() {
-            return Boolean.getBoolean("quarkus.debug.reflection");
+            return debugConfig.reflection();
         }
     }
 }

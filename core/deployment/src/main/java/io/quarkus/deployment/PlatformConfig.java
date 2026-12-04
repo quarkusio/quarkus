@@ -8,10 +8,12 @@ import io.smallrye.config.WithDefault;
 /**
  * Platform
  * <p>
- * This is used currently only to suppress warnings about unknown properties
+ * This is only used to suppress warnings about unknown properties
  * when the user supplies something like: -Dquarkus.platform.group-id=someGroup
- *
- * TODO refactor code to actually use these values
+ * <p>
+ * These are properties of the build files (Maven, Gradle) and are not meant to be read by the build. The platforms
+ * the application was actually resolved with are available in
+ * {@link io.quarkus.bootstrap.model.ApplicationModel#getPlatforms()}.
  */
 @ConfigMapping(prefix = "quarkus.platform")
 @ConfigRoot(phase = ConfigPhase.BUILD_TIME)

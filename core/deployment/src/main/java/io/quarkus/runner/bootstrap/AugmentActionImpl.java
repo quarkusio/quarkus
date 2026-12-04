@@ -24,7 +24,6 @@ import java.util.stream.Stream;
 
 import org.jboss.logging.Logger;
 
-import io.quarkus.bootstrap.BootstrapDebug;
 import io.quarkus.bootstrap.app.AdditionalDependency;
 import io.quarkus.bootstrap.app.ArtifactResult;
 import io.quarkus.bootstrap.app.AugmentAction;
@@ -41,6 +40,7 @@ import io.quarkus.builder.BuildChainBuilder;
 import io.quarkus.builder.BuildExecutionBuilder;
 import io.quarkus.builder.BuildResult;
 import io.quarkus.builder.item.BuildItem;
+import io.quarkus.deployment.DebugConfig;
 import io.quarkus.deployment.QuarkusAugmentor;
 import io.quarkus.deployment.builditem.ApplicationClassNameBuildItem;
 import io.quarkus.deployment.builditem.GeneratedClassBuildItem;
@@ -61,6 +61,7 @@ import io.quarkus.deployment.pkg.steps.NativeImageBuildStep;
 import io.quarkus.deployment.sbom.SbomBuildItem;
 import io.quarkus.dev.spi.DevModeType;
 import io.quarkus.runtime.LaunchMode;
+import io.smallrye.config.Config;
 
 /**
  * The augmentation task that produces the application.
@@ -234,7 +235,9 @@ public class AugmentActionImpl implements AugmentAction {
     }
 
     private void writeDebugSourceFile(BuildResult result) {
-        String debugSourcesDir = BootstrapDebug.debugSourcesDir();
+        // the build time configuration is still registered for the augmentation classloader
+        String debugSourcesDir = Config.get(curatedApplication.getOrCreateAugmentClassLoader())
+                .getConfigMapping(DebugConfig.class).generatedSourcesDir().orElse(null);
         if (debugSourcesDir != null) {
             for (GeneratedClassBuildItem i : result.consumeMulti(GeneratedClassBuildItem.class)) {
                 try {

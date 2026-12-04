@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
-import io.quarkus.bootstrap.BootstrapDebug;
+import io.quarkus.deployment.GeneratedClassGizmoAdaptor;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.gizmo.ClassOutput;
 
@@ -29,7 +29,7 @@ public class GeneratedBeanGizmoAdaptor implements ClassOutput {
     public GeneratedBeanGizmoAdaptor(BuildProducer<GeneratedBeanBuildItem> classOutput,
             Predicate<String> applicationClassPredicate) {
         this.classOutput = classOutput;
-        this.sources = BootstrapDebug.debugSourcesDir() != null ? new ConcurrentHashMap<>() : null;
+        this.sources = GeneratedClassGizmoAdaptor.generateSources() ? new ConcurrentHashMap<>() : null;
         this.applicationClassPredicate = applicationClassPredicate;
     }
 

@@ -21,6 +21,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
+import io.quarkus.deployment.DebugConfig;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.ConfigMappingsRegistrarBuildItem;
 import io.quarkus.deployment.builditem.ConfigurationBuildItem;
@@ -219,7 +220,8 @@ class ConfigGenerationBuildStepReproducibilityTest {
         try (QuarkusClassLoader classLoader = QuarkusClassLoader.builder("config-generation-test", original, true).build()) {
             Thread.currentThread().setContextClassLoader(classLoader);
             // No ambient sources or profiles are needed to exercise mapping registration order.
-            SmallRyeConfig config = new SmallRyeConfigBuilder().build();
+            // DebugConfig is looked up by GeneratedClassGizmoAdaptor, which the build step uses to generate classes.
+            SmallRyeConfig config = new SmallRyeConfigBuilder().withMapping(DebugConfig.class).build();
             ConfigProviderResolver resolver = ConfigProviderResolver.instance();
             resolver.registerConfig(config, classLoader);
             try {

@@ -79,10 +79,8 @@ public final class HibernateMultiTenantConnectionProvider extends AbstractMultiT
     private static ConnectionProvider resolveConnectionProvider(String persistenceUnitName, String tenantIdentifier) {
         LOG.debugv("resolveConnectionProvider(persistenceUnitName={0}, tenantIdentifier={1})", persistenceUnitName,
                 tenantIdentifier);
-        // TODO when we switch to the non-legacy method, don't forget to update the definition of the default bean
-        //   of type DataSourceTenantConnectionResolver (add the @PersistenceUnitExtension qualifier to that bean)
         InjectableInstance<TenantConnectionResolver> instance = PersistenceUnitUtil
-                .legacySingleExtensionInstanceForPersistenceUnit(
+                .singleExtensionInstanceForPersistenceUnit(
                         TenantConnectionResolver.class, persistenceUnitName);
         if (instance.isUnsatisfied()) {
             throw new IllegalStateException(
@@ -107,7 +105,7 @@ public final class HibernateMultiTenantConnectionProvider extends AbstractMultiT
      */
     private static InstanceHandle<TenantResolver> tenantResolver(String persistenceUnitName) {
         InjectableInstance<TenantResolver> instance = PersistenceUnitUtil
-                .legacySingleExtensionInstanceForPersistenceUnit(
+                .singleExtensionInstanceForPersistenceUnit(
                         TenantResolver.class, persistenceUnitName);
 
         if (instance.isUnsatisfied()) {

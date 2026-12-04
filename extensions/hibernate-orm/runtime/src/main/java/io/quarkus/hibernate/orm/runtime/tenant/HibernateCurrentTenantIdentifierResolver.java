@@ -65,7 +65,7 @@ public final class HibernateCurrentTenantIdentifierResolver implements CurrentTe
     }
 
     private static TenantResolver tenantResolver(String persistenceUnitName) {
-        InjectableInstance<TenantResolver> instance = PersistenceUnitUtil.legacySingleExtensionInstanceForPersistenceUnit(
+        InjectableInstance<TenantResolver> instance = PersistenceUnitUtil.singleExtensionInstanceForPersistenceUnit(
                 TenantResolver.class, persistenceUnitName);
         if (instance.isUnsatisfied()) {
             throw new IllegalStateException(String.format(Locale.ROOT,

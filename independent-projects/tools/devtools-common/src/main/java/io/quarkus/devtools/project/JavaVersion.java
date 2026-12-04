@@ -8,6 +8,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import io.quarkus.devtools.messagewriter.MessageWriter;
+
 public final class JavaVersion {
 
     public static final JavaVersion NA = new JavaVersion();
@@ -66,7 +68,11 @@ public final class JavaVersion {
     }
 
     // ordering is important here, so let's keep them ordered
-    public static final SortedSet<Integer> JAVA_VERSIONS_LTS = new TreeSet<>(List.of(21, 25));
+    // this is the list of the LTS versions the tooling is able to target, it is not the Java baseline of this
+    // Quarkus version: the minimum Java version a project may use is defined by the targeted platform through the
+    // minimum-java-version property of its catalog
+    public static final SortedSet<Integer> JAVA_VERSIONS_LTS = new TreeSet<>(List.of(17, 21, 25));
+    // minimum Java version used when the targeted platform doesn't declare one
     public static final int DEFAULT_JAVA_VERSION = 21;
     public static final String DEFAULT_JAVA_VERSION_FOR_EXTENSION = "21";
     public static final int MAX_LTS_SUPPORTED_BY_KOTLIN = 25;
@@ -87,17 +93,46 @@ public final class JavaVersion {
     }
 
     public static int determineBestJavaLtsVersion(int runtimeVersion) {
-        int bestLtsVersion = DEFAULT_JAVA_VERSION;
+        return determineBestJavaLtsVersion(runtimeVersion, DEFAULT_JAVA_VERSION);
+    }
+
+    /**
+     * Determines the most appropriate LTS version for the given Java version, never going below the minimum Java
+     * version supported by the targeted platform.
+     */
+    public static int determineBestJavaLtsVersion(int runtimeVersion, int minimumJavaVersion) {
+        int bestLtsVersion = -1;
         for (int ltsVersion : JAVA_VERSIONS_LTS) {
             if (ltsVersion > runtimeVersion) {
                 break;
             }
             bestLtsVersion = ltsVersion;
         }
+        if (bestLtsVersion < minimumJavaVersion) {
+            // the targeted platform requires a more recent Java version, let's use the oldest one it supports
+            bestLtsVersion = JAVA_VERSIONS_LTS.tailSet(minimumJavaVersion).stream().findFirst()
+                    .orElse(minimumJavaVersion);
+        }
         return bestLtsVersion;
     }
 
     public static String computeJavaVersion(SourceType sourceType, String inputJavaVersion) {
+        return computeJavaVersion(sourceType, inputJavaVersion, JavaVersion.NA, MessageWriter.info());
+    }
+
+    /**
+     * Computes the Java version a new project should target.
+     *
+     * @param sourceType the source type of the project
+     * @param inputJavaVersion the Java version requested by the user, {@link #DETECT_JAVA_RUNTIME_VERSION} or
+     *        {@code null} to detect it from the current runtime
+     * @param minimumJavaVersion the minimum Java version supported by the targeted platform, as declared by its
+     *        catalog, or an empty {@link JavaVersion} if it is unknown, in which case
+     *        {@link #DEFAULT_JAVA_VERSION} is used
+     * @param log the writer used to warn about a requested version the targeted platform doesn't support
+     */
+    public static String computeJavaVersion(SourceType sourceType, String inputJavaVersion,
+            JavaVersion minimumJavaVersion, MessageWriter log) {
         Integer javaFeatureVersionTarget = null;
 
         if (inputJavaVersion != null && !DETECT_JAVA_RUNTIME_VERSION.equals(inputJavaVersion)) {
@@ -108,15 +143,22 @@ public final class JavaVersion {
             }
         }
 
+        final boolean explicitlyRequested = javaFeatureVersionTarget != null;
         if (javaFeatureVersionTarget == null) {
             javaFeatureVersionTarget = Runtime.version().feature();
         }
 
-        int bestJavaLtsVersion = determineBestJavaLtsVersion(javaFeatureVersionTarget);
+        final int minimum = minimumJavaVersion.isEmpty() ? DEFAULT_JAVA_VERSION : minimumJavaVersion.getAsInt();
+        int bestJavaLtsVersion = determineBestJavaLtsVersion(javaFeatureVersionTarget, minimum);
 
         if (SourceType.KOTLIN.equals(sourceType)
                 && bestJavaLtsVersion > MAX_LTS_SUPPORTED_BY_KOTLIN) {
             bestJavaLtsVersion = MAX_LTS_SUPPORTED_BY_KOTLIN;
+        }
+
+        if (explicitlyRequested && javaFeatureVersionTarget < minimum) {
+            log.warn("Java %s is not supported, the minimum supported version is Java %s: using Java %s instead",
+                    javaFeatureVersionTarget, minimum, bestJavaLtsVersion);
         }
         return String.valueOf(bestJavaLtsVersion);
     }

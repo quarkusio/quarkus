@@ -73,7 +73,10 @@ public class CreateExtension extends BaseCreateCommand {
 
     static class VersionCandidates extends ArrayList<String> {
         VersionCandidates() {
-            super(JavaVersion.JAVA_VERSIONS_LTS.stream().map(String::valueOf).collect(Collectors.toList()));
+            // extensions are always created for the current platform, so the LTS versions older than the one it
+            // requires are not an option, unlike when creating an application for an older stream
+            super(JavaVersion.getCompatibleLTSVersions(new JavaVersion(JavaVersion.DEFAULT_JAVA_VERSION_FOR_EXTENSION))
+                    .stream().map(String::valueOf).collect(Collectors.toList()));
         }
     }
 

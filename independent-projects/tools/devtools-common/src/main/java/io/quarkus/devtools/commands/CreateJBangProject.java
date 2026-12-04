@@ -1,6 +1,7 @@
 package io.quarkus.devtools.commands;
 
 import static io.quarkus.devtools.project.JavaVersion.computeJavaVersion;
+import static io.quarkus.platform.catalog.processor.CatalogProcessor.getMinimumJavaVersion;
 import static java.util.Objects.requireNonNull;
 
 import java.util.HashMap;
@@ -13,6 +14,7 @@ import io.quarkus.devtools.commands.data.QuarkusCommandException;
 import io.quarkus.devtools.commands.data.QuarkusCommandInvocation;
 import io.quarkus.devtools.commands.data.QuarkusCommandOutcome;
 import io.quarkus.devtools.commands.handlers.CreateJBangProjectCommandHandler;
+import io.quarkus.devtools.project.JavaVersion;
 import io.quarkus.devtools.project.QuarkusProject;
 import io.quarkus.devtools.project.SourceType;
 
@@ -56,7 +58,8 @@ public class CreateJBangProject {
     public QuarkusCommandOutcome execute() throws QuarkusCommandException {
         setValue(CreateProjectKey.EXTENSIONS, extensions);
         final SourceType sourceType = SourceType.resolve(extensions);
-        setValue(CreateProjectKey.JAVA_VERSION, computeJavaVersion(sourceType, javaVersion)); // default
+        setValue(CreateProjectKey.JAVA_VERSION, computeJavaVersion(sourceType, javaVersion,
+                new JavaVersion(getMinimumJavaVersion(quarkusProject.getExtensionsCatalog())), quarkusProject.log())); // default
 
         final QuarkusCommandInvocation invocation = new QuarkusCommandInvocation(quarkusProject, values);
         return new CreateJBangProjectCommandHandler().execute(invocation);

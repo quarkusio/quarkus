@@ -91,6 +91,9 @@ public final class JpaJandexScavenger {
         enlistJPAModelIdClasses(collector, ClassNames.ID_CLASS);
         enlistEmbeddedsAndElementCollections(collector);
 
+        // Types returned by type-safe query methods, e.g. projection records. Not restricted to @Repository.
+        collector.queryResultTypes.addAll(QueryMethodResultTypeScanner.collectResultTypes(index));
+
         enlistPotentialCdiBeanClasses(collector, ClassNames.CONVERTER);
         for (DotName annotation : ClassNames.JPA_LISTENER_ANNOTATIONS) {
             enlistPotentialCdiBeanClasses(collector, annotation);
@@ -144,6 +147,14 @@ public final class JpaJandexScavenger {
                                 + "Consider adding them to the index either by creating a Jandex index " +
                                 "for your dependency via the Maven plugin, an empty META-INF/beans.xml or quarkus.index-dependency properties.");
             }
+        }
+
+        // Hibernate ORM instantiates the result types of query methods (e.g. projection records) reflectively,
+        // by looking up a matching constructor. Classes that are part of the JPA model are registered above.
+        Set<String> queryResultTypes = new HashSet<>(collector.queryResultTypes);
+        queryResultTypes.removeAll(managedClassNames);
+        if (!queryResultTypes.isEmpty()) {
+            reflectiveClass.produce(ReflectiveClassBuildItem.builder(queryResultTypes).constructors().build());
         }
 
         // Hibernate ORM will fall back to instantiating these types using reflection if they are not CDI beans,
@@ -635,6 +646,7 @@ public final class JpaJandexScavenger {
         public final Set<String> modelTypes = new HashSet<>();
         public final Set<String> enumTypes = new HashSet<>();
         public final Set<String> javaTypes = new HashSet<>();
+        public final Set<String> queryResultTypes = new HashSet<>();
         public final Set<DotName> unindexedClasses = new HashSet<>();
         public final Map<String, List<RecordableXmlMapping>> xmlMappingsByPU = new HashMap<>();
     }

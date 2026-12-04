@@ -98,7 +98,6 @@ import io.quarkus.deployment.builditem.GeneratedServiceProviderBuildItem;
 import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.deployment.builditem.ModuleExportBuildItem;
 import io.quarkus.deployment.builditem.NativeImageFeatureBuildItem;
-import io.quarkus.deployment.builditem.RunTimeConfigBuilderBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageSecurityProviderBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildItem;
@@ -128,7 +127,6 @@ import io.quarkus.security.runtime.IdentityProviderManagerCreator;
 import io.quarkus.security.runtime.PrincipalProducer;
 import io.quarkus.security.runtime.QuarkusPermissionSecurityIdentityAugmentor;
 import io.quarkus.security.runtime.QuarkusPermissionSecurityIdentityAugmentorCreator;
-import io.quarkus.security.runtime.QuarkusSecurityRolesAllowedConfigBuilder;
 import io.quarkus.security.runtime.SecurityCheckFactory;
 import io.quarkus.security.runtime.SecurityIdentityAssociation;
 import io.quarkus.security.runtime.SecurityIdentityProxy;
@@ -978,8 +976,7 @@ public class SecurityProcessor {
             BuildProducer<GeneratedServiceProviderBuildItem> generatedServiceProvidersProducer,
             BuildProducer<ReflectiveClassBuildItem> reflectiveClassesProducer,
             SecurityTransformerBuildItem securityTransformerBuildItem,
-            List<RolesAllowedConfigExpResolverBuildItem> rolesAllowedConfigExpResolverBuildItems,
-            BuildProducer<RunTimeConfigBuilderBuildItem> configBuilderProducer) {
+            List<RolesAllowedConfigExpResolverBuildItem> rolesAllowedConfigExpResolverBuildItems) {
 
         final Map<MethodDescription, AdditionalSecured> additionalSecured = new HashMap<>();
         for (AdditionalSecuredMethodsBuildItem securedMethods : additionalSecuredMethods) {
@@ -994,10 +991,8 @@ public class SecurityProcessor {
                 securityTransformerBuildItem);
         Predicate<MethodInfo> hasAdditionalSecAnn = mi -> securityTransformer.hasSecurityAnnotation(mi,
                 AUTHORIZATION_POLICY);
-        // artificial configuration keys of the @RolesAllowed configuration expressions
-        final RolesAllowedConfigExpressionKeys configExpressionKeys = new RolesAllowedConfigExpressionKeys();
         Map<MethodInfo, SecurityCheckSpec> securityChecks = gatherSecurityAnnotations(index, configExpSecurityCheckProducer,
-                additionalSecured.values(), security.denyUnannotatedMembers(), serviceRegistrar, configExpressionKeys,
+                additionalSecured.values(), security.denyUnannotatedMembers(), serviceRegistrar,
                 reflectiveClassBuildItemBuildProducer,
                 registerClassSecurityCheckBuildItems, classSecurityCheckStorageProducer, hasAdditionalSecAnn,
                 permissionSecurityChecksBuilderBuildItem.instance,
@@ -1017,43 +1012,20 @@ public class SecurityProcessor {
                 })
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
 
-        registerRolesAllowedConfigExpressions(rolesAllowedConfigExpResolverBuildItems, configExpressionKeys,
-                serviceRegistrar, configBuilderProducer);
+        registerRolesAllowedConfigExpressions(rolesAllowedConfigExpResolverBuildItems, serviceRegistrar);
 
         return new MethodSecurityChecks(securityChecks);
     }
 
     private static void registerRolesAllowedConfigExpressions(
             List<RolesAllowedConfigExpResolverBuildItem> rolesAllowedConfigExpResolverBuildItems,
-            RolesAllowedConfigExpressionKeys configExpressionKeys, ServiceRegistrar serviceRegistrar,
-            BuildProducer<RunTimeConfigBuilderBuildItem> configBuilderProducer) {
-        // the same allocator that assigned the keys to the expressions of the security annotations assigns the keys
-        // to the expressions other extensions resolve through the service registered below
-        final Map<String, Integer> resolvedExpressionKeys = new HashMap<>();
-        for (String configExpression : rolesAllowedConfigExpResolverBuildItems.stream()
-                .map(RolesAllowedConfigExpResolverBuildItem::getRoleConfigExpr).sorted().distinct().toList()) {
-            resolvedExpressionKeys.put(configExpression, configExpressionKeys.keyFor(configExpression));
-        }
-        final List<String> configExpressions = configExpressionKeys.expressions();
-        if (configExpressions.isEmpty()) {
-            return;
-        }
-
-        // register config source with the Config system
-        configBuilderProducer
-                .produce(new RunTimeConfigBuilderBuildItem(QuarkusSecurityRolesAllowedConfigBuilder.class.getName()));
-        // this single service replaces the properties of the config source on every application start,
-        // which also discards the properties of an application previously started in the same JVM
-        serviceRegistrar.forService("io.quarkus.security.roles-allowed-config-expression-properties")
-                .atPhase(Phase.STATIC_INIT)
-                .onStart(ctx -> QuarkusSecurityRolesAllowedConfigBuilder.setProperties(configExpressions));
-
-        if (!resolvedExpressionKeys.isEmpty()) {
-            final Map<String, Integer> capturedResolvedExpressionKeys = Map.copyOf(resolvedExpressionKeys);
+            ServiceRegistrar serviceRegistrar) {
+        final List<String> configExpressions = rolesAllowedConfigExpResolverBuildItems.stream()
+                .map(RolesAllowedConfigExpResolverBuildItem::getRoleConfigExpr).sorted().distinct().toList();
+        if (!configExpressions.isEmpty()) {
             serviceRegistrar.forService(RolesAllowedConfigExpressions.class)
                     .atPhase(Phase.STATIC_INIT)
-                    .onStart(ctx -> SecurityCheckFactory
-                            .createRolesAllowedConfigExpressions(capturedResolvedExpressionKeys));
+                    .onStart(ctx -> SecurityCheckFactory.createRolesAllowedConfigExpressions(configExpressions));
         }
     }
 
@@ -1142,7 +1114,7 @@ public class SecurityProcessor {
     private static Map<MethodInfo, SecurityCheckSpec> gatherSecurityAnnotations(IndexView index,
             BuildProducer<ConfigExpRolesAllowedSecurityCheckBuildItem> configExpSecurityCheckProducer,
             Collection<AdditionalSecured> additionalSecuredMethods, boolean denyUnannotated,
-            ServiceRegistrar serviceRegistrar, RolesAllowedConfigExpressionKeys configExpressionKeys,
+            ServiceRegistrar serviceRegistrar,
             BuildProducer<ReflectiveClassBuildItem> reflectiveClassBuildItemBuildProducer,
             List<RegisterClassSecurityCheckBuildItem> registerClassSecurityCheckBuildItems,
             BuildProducer<ClassSecurityCheckStorageBuildItem> classSecurityCheckStorageProducer,
@@ -1278,8 +1250,7 @@ public class SecurityProcessor {
                 .sorted(Map.Entry.comparingByKey(Comparator.comparing(MethodInfo::toString))).toList()) {
             final MethodInfo methodInfo = entry.getKey();
             result.put(methodInfo,
-                    computeRolesAllowedCheck(cache, hasRolesAllowedCheckWithConfigExp, configExpressionKeys,
-                            entry.getValue()));
+                    computeRolesAllowedCheck(cache, hasRolesAllowedCheckWithConfigExp, entry.getValue()));
         }
 
         if (!registerClassSecurityCheckBuildItems.isEmpty()) {
@@ -1298,7 +1269,7 @@ public class SecurityProcessor {
                         } else if (ROLES_ALLOWED.equals(securityAnnotationName)) {
                             var allowedRoles = item.getSecurityAnnotationInstance().value().asStringArray();
                             securityCheck = computeRolesAllowedCheck(cache, hasRolesAllowedCheckWithConfigExp,
-                                    configExpressionKeys, allowedRoles);
+                                    allowedRoles);
                         } else if (PERMISSIONS_ALLOWED.equals(securityAnnotationName)) {
                             securityCheck = Objects.requireNonNull(classNameToPermCheck.get(item.getClassName()));
                         } else {
@@ -1351,8 +1322,7 @@ public class SecurityProcessor {
     }
 
     private static SecurityCheckSpec computeRolesAllowedCheck(Map<Set<String>, SecurityCheckSpec> cache,
-            AtomicBoolean hasRolesAllowedCheckWithConfigExp, RolesAllowedConfigExpressionKeys configExpressionKeys,
-            String[] allowedRoles) {
+            AtomicBoolean hasRolesAllowedCheckWithConfigExp, String[] allowedRoles) {
         return cache.computeIfAbsent(getSetForKey(allowedRoles), new Function<Set<String>, SecurityCheckSpec>() {
             @Override
             public SecurityCheckSpec apply(Set<String> allowedRolesSet) {
@@ -1362,18 +1332,11 @@ public class SecurityProcessor {
                     // while config expressions are resolved during runtime
                     hasRolesAllowedCheckWithConfigExp.set(true);
 
-                    // we don't create security check for each method, therefore we need artificial keys
-                    // we can safely use numbers as RolesAllowed config source prefix all keys
                     final List<Integer> expressionPositions = new ArrayList<>(configExpressionPositions.length);
-                    final List<Integer> configKeys = new ArrayList<>(configExpressionPositions.length);
                     for (int configExpressionPosition : configExpressionPositions) {
                         expressionPositions.add(configExpressionPosition);
-                        // now we just collect artificial keys, but
-                        // before we add the property to the Config system, we prefix it, e.g.
-                        // @RolesAllowed("${admin}") -> QuarkusSecurityRolesAllowedConfigSource.property-0=${admin}
-                        configKeys.add(configExpressionKeys.keyFor(allowedRoles[configExpressionPosition]));
                     }
-                    return new SecurityCheckSpec.RolesAllowed(List.of(allowedRoles), expressionPositions, configKeys);
+                    return new SecurityCheckSpec.RolesAllowed(List.of(allowedRoles), expressionPositions);
                 }
                 return SecurityCheckSpec.RolesAllowed.of(List.of(allowedRoles));
             }

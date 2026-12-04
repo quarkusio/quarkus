@@ -795,7 +795,8 @@ class MicroProfileRestClientEnricher implements JaxrsClientReactiveEnricher {
             // if there is only one value, we support mixing verbatim values, config params method invocations and method parameter lookups
             // A method call is in the form of {some.package.ClassName.methodName} or {defaultMethodWithinThisInterfaceName}
             // A method parameter lookup is also in the form of {methodParamName} and if there are clashes with a method call, the latter takes precedence
-            // An config name is in the form of ${config.name}
+            // An config name is in the form of ${config.name}, and supports default values and nested expressions,
+            // like ${config.name:${other.config.name:default}}
             List<Node> nodes = new RestClientAnnotationExpressionParser(values[0],
                     declaringMethod.declaringClass().name().toString() + "#" + declaringMethod.name()).parse();
 
@@ -827,11 +828,8 @@ class MicroProfileRestClientEnricher implements JaxrsClientReactiveEnricher {
                     return new HeaderFillerInfo(STRING_TYPE, n, new Supplier<ResultHandle>() {
                         @Override
                         public ResultHandle get() {
-                            return fillHeader.invokeStaticMethod(
-                                    ofMethod(ConfigUtils.class, "doGetConfigValue", String.class, String.class,
-                                            boolean.class, String.class),
-                                    fillHeader.load("${" + n.getValue() + "}"), fillHeader.load(required),
-                                    fillHeader.load(n.getValue()));
+                            return fillHeader.invokeStaticMethod(CONFIG_UTILS_INTERPOLATE,
+                                    fillHeader.load("${" + n.getValue() + "}"), fillHeader.load(required));
                         }
                     });
 
@@ -1166,12 +1164,23 @@ class MicroProfileRestClientEnricher implements JaxrsClientReactiveEnricher {
         List<Node> parse() {
             int i = 0;
             int configStart = -1;
+            // the depth of the braces nested in a config expression, e.g. ${config.name:${other.config.name}}
+            int configDepth = 0;
             int accessibleStart = -1;
             int verbatimStart = -1;
             List<Node> nodes = new ArrayList<>();
             while (i < input.length()) {
                 char c = input.charAt(i);
-                if (c == '$') {
+                if (configStart != -1 && c != '}') {
+                    // the config expression is passed as is to the Config system, which expands the nested expressions
+                    if (c == '{') {
+                        configDepth++;
+                    }
+                    i++;
+                } else if (configStart != -1 && configDepth > 0) {
+                    configDepth--;
+                    i++;
+                } else if (c == '$') {
                     if ((configStart != -1) || (accessibleStart != -1)) {
                         throw new IllegalArgumentException(createEffectiveErrorMessage("Cannot mix expressions"));
                     }

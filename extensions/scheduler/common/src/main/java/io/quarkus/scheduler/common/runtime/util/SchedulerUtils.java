@@ -1,14 +1,8 @@
 package io.quarkus.scheduler.common.runtime.util;
 
-import static io.smallrye.common.expression.Expression.Flag.LENIENT_SYNTAX;
-import static io.smallrye.common.expression.Expression.Flag.NO_TRIM;
-
 import java.time.Duration;
 import java.time.ZoneId;
-import java.util.NoSuchElementException;
-import java.util.Optional;
 import java.util.OptionalLong;
-import java.util.function.BiConsumer;
 
 import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.Instance;
@@ -16,9 +10,8 @@ import jakarta.enterprise.inject.Instance;
 import io.quarkus.arc.Arc;
 import io.quarkus.runtime.configuration.DurationConverter;
 import io.quarkus.scheduler.Scheduled;
-import io.smallrye.common.expression.Expression;
-import io.smallrye.common.expression.ResolveContext;
 import io.smallrye.config.Config;
+import io.smallrye.config.ConfigValue;
 
 /**
  * Utilities class for scheduler extensions.
@@ -142,26 +135,16 @@ public final class SchedulerUtils {
     }
 
     /**
-     * Adapted from {@link io.smallrye.config.ExpressionConfigSourceInterceptor}
+     * Expands the configuration expressions in the specified value.
      */
     private static String resolvePropertyExpression(String expr) {
-        final Config config = Config.get();
-        final Expression expression = Expression.compile(expr, LENIENT_SYNTAX, NO_TRIM);
-        final String expanded = expression.evaluate(new BiConsumer<ResolveContext<RuntimeException>, StringBuilder>() {
-            @Override
-            public void accept(ResolveContext<RuntimeException> resolveContext, StringBuilder stringBuilder) {
-                final Optional<String> resolve = config.getOptionalValue(resolveContext.getKey(), String.class);
-                if (resolve.isPresent()) {
-                    stringBuilder.append(resolve.get());
-                } else if (resolveContext.hasDefault()) {
-                    resolveContext.expandDefault();
-                } else {
-                    throw new NoSuchElementException(String.format("Could not expand value %s in property %s",
-                            resolveContext.getKey(), expr));
-                }
-            }
-        });
-        return expanded;
+        Config config = Config.get();
+        ConfigValue expanded = config.expandExpression(expr);
+        if (expanded.hasProblems()) {
+            // throws the exception that describes the expression that could not be expanded
+            return config.convertValue(expanded, config.requireConverter(String.class));
+        }
+        return expanded.getValue();
     }
 
     private static boolean isConfigExpression(String val) {

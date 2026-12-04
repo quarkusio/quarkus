@@ -65,6 +65,22 @@ public class ClientQueryParamFromPropertyTest {
         assertThat(client.missingNonRequiredPropertyAndOverriddenValue()).isEqualTo("other");
     }
 
+    @Test
+    void shouldUseDefaultValueOfMissingProperty() {
+        Client client = RestClientBuilder.newBuilder().baseUri(baseUri)
+                .build(Client.class);
+
+        assertThat(client.missingPropertyWithDefault()).isEqualTo("default");
+    }
+
+    @Test
+    void shouldExpandCompositeValue() {
+        Client client = RestClientBuilder.newBuilder().baseUri(baseUri)
+                .build(Client.class);
+
+        assertThat(client.compositeValue()).isEqualTo("prefix-" + QUERY_VALUE + "-suffix");
+    }
+
     @Path("/")
     @ApplicationScoped
     public static class Resource {
@@ -91,6 +107,14 @@ public class ClientQueryParamFromPropertyTest {
         @ClientQueryParam(name = "some-other-param", value = "${non-existent-property}", required = false)
         @ClientQueryParam(name = "my-param", value = "other")
         String missingNonRequiredPropertyAndOverriddenValue();
+
+        @GET
+        @ClientQueryParam(name = "my-param", value = "${non-existent-property:default}")
+        String missingPropertyWithDefault();
+
+        @GET
+        @ClientQueryParam(name = "my-param", value = "prefix-${my.property-value}-suffix")
+        String compositeValue();
     }
 
 }

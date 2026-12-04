@@ -20,12 +20,15 @@ import org.gradle.api.Project;
 import org.gradle.api.Task;
 import org.gradle.api.artifacts.ExternalModuleDependency;
 import org.gradle.api.artifacts.ModuleDependency;
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier;
 import org.gradle.api.attributes.Category;
 import org.gradle.api.initialization.IncludedBuild;
+import org.gradle.api.internal.GradleInternal;
 import org.gradle.api.invocation.Gradle;
 import org.gradle.composite.internal.DefaultIncludedBuild;
 import org.gradle.internal.composite.IncludedBuildInternal;
 import org.gradle.internal.composite.IncludedRootBuild;
+import org.jetbrains.annotations.Nullable;
 
 import io.quarkus.bootstrap.app.ApplicationModelSerializer;
 import io.quarkus.bootstrap.model.ApplicationModel;
@@ -75,6 +78,34 @@ public class ToolingUtils {
 
     public static Project includedBuildProject(IncludedBuildInternal includedBuild, final String projectPath) {
         return includedBuild.getTarget().getMutableModel().getRootProject().findProject(projectPath);
+    }
+
+    /**
+     * The project a project dependency of the given project is on, in the build of the given project or in a build it
+     * includes.
+     */
+    @Nullable
+    public static Project findProject(Project project, ProjectComponentIdentifier projectId) {
+        return findProject(project, projectId.getBuild().getBuildPath(), projectId.getProjectPath());
+    }
+
+    /**
+     * The project with the given path in the build with the given path, or in the build of the given project when no
+     * build path is given.
+     */
+    @Nullable
+    public static Project findProject(Project project, @Nullable String buildPath, String projectPath) {
+        // a project path alone does not tell the builds apart: ":" is the path of the root project of each build
+        if (buildPath == null || buildPath.equals(buildPath(project))) {
+            return project.getRootProject().findProject(projectPath);
+        }
+        return includedBuild(project, buildPath) instanceof IncludedBuildInternal includedBuild
+                ? includedBuildProject(includedBuild, projectPath)
+                : null;
+    }
+
+    private static String buildPath(Project project) {
+        return ((GradleInternal) project.getGradle()).getOwner().getBuildIdentifier().getBuildPath();
     }
 
     public static Project findLocalProject(final Project project, final String projectPath) {

@@ -143,6 +143,35 @@ public class RelocatedBuildCacheTest extends BaseGradleTest {
                 .containsEntry(":app:quarkusBuild", TaskOutcome.FROM_CACHE);
     }
 
+    @ParameterizedTest(name = "configuration cache: {0}")
+    @ValueSource(booleans = { true, false })
+    void outputsAreReusedFromACheckoutThatWasBuiltBefore(boolean configurationCache) throws Exception {
+        Path cache = testProjectDir.resolve("cache");
+        Path first = prepareCheckout("first");
+        Path second = prepareCheckout("second");
+        // A new dependency, so the models of the first checkout are rebuilt with the classes of its earlier build on disk
+        build(first, cache, configurationCache);
+        addDependency(first, "io.quarkus:quarkus-jackson");
+        BuildResult firstBuild = build(first, cache, configurationCache);
+        soft.assertThat(taskOutcomes(firstBuild))
+                .describedAs("first checkout, with a new dependency: %s", firstBuild.getOutput())
+                .containsEntry(":app:quarkusGenerateAppModel", TaskOutcome.SUCCESS);
+        addDependency(second, "io.quarkus:quarkus-jackson");
+
+        BuildResult secondBuild = build(second, cache, configurationCache);
+
+        soft.assertThat(taskOutcomes(secondBuild))
+                .describedAs("second checkout, never built before: %s", secondBuild.getOutput())
+                .containsEntry(":app:quarkusGenerateCode", TaskOutcome.FROM_CACHE)
+                .containsEntry(":app:quarkusGenerateCodeTests", TaskOutcome.FROM_CACHE)
+                .containsEntry(":app:quarkusAppPartsBuild", TaskOutcome.FROM_CACHE);
+        for (String model : MODELS) {
+            soft.assertThat(modelFile(second, model + KEY))
+                    .describedAs("%s" + KEY, model)
+                    .hasSameTextualContentAs(modelFile(first, model + KEY));
+        }
+    }
+
     @Test
     void siblingModuleIsRecordedOnceWithoutTheConfigurationCache() throws Exception {
         Path checkout = prepareCheckout("checkout");

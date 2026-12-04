@@ -40,4 +40,7 @@ tasks.test {
 tasks.withType<Jar>().configureEach {
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
+    manifest {
+        attributes("Automatic-Module-Name" to "io.quarkus.gradle.init.plugin")
+    }
 }

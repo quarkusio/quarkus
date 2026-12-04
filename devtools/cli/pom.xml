@@ -145,6 +145,16 @@
                     </environmentVariables>
                 </configuration>
             </plugin>
+            <plugin>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <Automatic-Module-Name>io.quarkus.cli</Automatic-Module-Name>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
             <!-- copy the Maven wrapper to make sure we don't inherit the configuration from the root .mvn in the nested projects -->
             <plugin>
                 <artifactId>maven-resources-plugin</artifactId>

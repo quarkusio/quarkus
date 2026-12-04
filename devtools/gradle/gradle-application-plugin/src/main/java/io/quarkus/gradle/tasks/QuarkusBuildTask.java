@@ -296,9 +296,14 @@ public abstract class QuarkusBuildTask extends QuarkusTaskWithExtensionView {
         });
 
         ApplicationModel appModel = resolveAppModelForBuild();
-        Map<String, String> quarkusProperties = effectiveProvider()
+        Map<String, String> quarkusProperties = new HashMap<>(effectiveProvider()
                 .buildEffectiveConfiguration(appModel, getAdditionalForcedProperties().get().getProperties())
-                .getQuarkusValues();
+                .getQuarkusValues());
+        if (nativeEnabled() && !jarEnabled()) {
+            // The JAR package may only be disabled by default (see NativeJarEnabledDefaultValueConfigInterceptor),
+            // so the Quarkus build must be told explicitly to not build it
+            quarkusProperties.put("quarkus.package.jar.enabled", "false");
+        }
 
         if (nativeEnabled()) {
             if (nativeSourcesOnly()) {

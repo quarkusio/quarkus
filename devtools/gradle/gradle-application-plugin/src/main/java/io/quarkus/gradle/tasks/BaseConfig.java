@@ -45,6 +45,7 @@ final class BaseConfig {
                 .addDiscoveredConverters()
                 .addDefaultInterceptors()
                 .addDiscoveredInterceptors()
+                .withInterceptors(new NativeJarEnabledDefaultValueConfigInterceptor())
                 .addDiscoveredSecretKeysHandlers()
                 .withSources(new PropertiesConfigSource(configValues, "valueSourceConfig", 400))
                 .withMapping(PackageConfig.class)

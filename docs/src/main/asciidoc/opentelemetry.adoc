@@ -378,6 +378,7 @@ The active exporter is automatically wired by CDI, that's why the `quarkus.otel.
 CDI (Context Dependency Injection) will manage the exporters to use, according to the selected protocol or when applications implement their own CDI exporter, like in tests.
 
 The `quarkus.otel.exporter.otlp.protocol` property instructs Quarkus to switch the senders and defaults to `http/protobuf` but `grpc` can also be used.
+The OTLP exporter does not need the `quarkus-grpc` extension. Add that extension separately if your application also provides or consumes gRPC services.
 
 NOTE: If you change the protocol, you also need to change the port in the endpoint. The default port for `grpc` is `4317` and for `http/protobuf` is `4318`.
 

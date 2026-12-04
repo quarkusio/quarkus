@@ -13,6 +13,10 @@ public class ShutdownReadinessCheck implements HealthCheck {
     protected static final String GRACEFUL_SHUTDOWN = "Graceful Shutdown";
     private volatile boolean shuttingDown;
 
+    /**
+     * Mark the application as shutting down, so that this check reports {@code DOWN} from now on.
+     * Called from the graceful pre-shutdown handler registered by the health extension.
+     */
     public void shutdown() {
         shuttingDown = true;
     }

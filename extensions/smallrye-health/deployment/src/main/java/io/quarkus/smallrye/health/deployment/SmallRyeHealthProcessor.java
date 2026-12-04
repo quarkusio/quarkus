@@ -42,7 +42,6 @@ import io.quarkus.deployment.builditem.HotDeploymentWatchedFileBuildItem;
 import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.deployment.builditem.RunTimeConfigurationDefaultBuildItem;
 import io.quarkus.deployment.builditem.ShutdownContextBuildItem;
-import io.quarkus.deployment.builditem.ShutdownListenerBuildItem;
 import io.quarkus.deployment.shutdown.ShutdownBuildTimeConfig;
 import io.quarkus.deployment.util.ServiceUtil;
 import io.quarkus.kubernetes.spi.KubernetesHealthLivenessPathBuildItem;
@@ -54,7 +53,6 @@ import io.quarkus.runtime.configuration.ConfigurationException;
 import io.quarkus.smallrye.health.deployment.spi.HealthBuildItem;
 import io.quarkus.smallrye.health.runtime.QuarkusAsyncHealthCheckFactory;
 import io.quarkus.smallrye.health.runtime.ShutdownReadinessCheck;
-import io.quarkus.smallrye.health.runtime.ShutdownReadinessListener;
 import io.quarkus.smallrye.health.runtime.SmallRyeHealthBuildFixedConfig;
 import io.quarkus.smallrye.health.runtime.SmallRyeHealthGroupHandler;
 import io.quarkus.smallrye.health.runtime.SmallRyeHealthHandler;
@@ -377,18 +375,27 @@ class SmallRyeHealthProcessor {
 
     @BuildStep
     void shutdownHealthCheck(ShutdownBuildTimeConfig buildTimeConfig,
+            ServiceRegistrar serviceRegistrar,
             BuildProducer<AdditionalBeanBuildItem> additionalBeanProducer) {
         if (buildTimeConfig.delayEnabled()) {
             additionalBeanProducer.produce(AdditionalBeanBuildItem.builder()
                     .addBeanClass(ShutdownReadinessCheck.class)
                     .setUnremovable()
                     .build());
+            // Report "down" from the readiness probe as soon as graceful shutdown begins, so that load
+            // balancers stop routing new requests here while in-flight ones are still being served.
+            // Graceful handlers run before the service graph begins tearing down, so the bean is still
+            // live when the handler runs; it is resolved eagerly here so that the handler itself only
+            // has to flip a flag.
+            serviceRegistrar
+                    .forService("io.quarkus.smallrye-health.shutdown-readiness")
+                    .require(BeanContainer.class)
+                    .onStart((ctx, beanContainer) -> {
+                        ShutdownReadinessCheck check = beanContainer.beanInstance(ShutdownReadinessCheck.class,
+                                Readiness.Literal.INSTANCE);
+                        ctx.onGracefulPreShutdown(check::shutdown);
+                    });
         }
-    }
-
-    @BuildStep
-    ShutdownListenerBuildItem shutdownListener() {
-        return new ShutdownListenerBuildItem(new ShutdownReadinessListener());
     }
 
     // UI

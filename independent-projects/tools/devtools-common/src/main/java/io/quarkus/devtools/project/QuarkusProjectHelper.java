@@ -11,7 +11,6 @@ import io.quarkus.bootstrap.resolver.maven.MavenArtifactResolver;
 import io.quarkus.devtools.messagewriter.MessageWriter;
 import io.quarkus.devtools.project.buildfile.MavenProjectBuildFile;
 import io.quarkus.devtools.project.extensions.ExtensionManager;
-import io.quarkus.platform.tools.ToolsUtils;
 import io.quarkus.registry.ExtensionCatalogResolver;
 import io.quarkus.registry.RegistryResolutionException;
 import io.quarkus.registry.catalog.ExtensionCatalog;
@@ -79,41 +78,6 @@ public class QuarkusProjectHelper {
             buildTool = BuildTool.MAVEN;
         }
         return getProject(projectDir, buildTool);
-    }
-
-    @Deprecated
-    public static QuarkusProject getProject(Path projectDir, String quarkusVersion) {
-        // TODO remove this method once the default registry becomes available
-        BuildTool buildTool = detectExistingBuildTool(projectDir);
-        if (buildTool == null) {
-            buildTool = BuildTool.MAVEN;
-        }
-        return getProject(projectDir, buildTool, quarkusVersion);
-    }
-
-    @Deprecated
-    public static QuarkusProject getProject(Path projectDir, BuildTool buildTool, String quarkusVersion) {
-        // TODO remove this method once the default registry becomes available
-        return QuarkusProjectHelper.getProject(projectDir,
-                getExtensionCatalog(quarkusVersion),
-                buildTool,
-                JavaVersion.NA);
-    }
-
-    @Deprecated
-    public static ExtensionCatalog getExtensionCatalog(String quarkusVersion) {
-        // TODO remove this method once the default registry becomes available
-        try {
-            if (registryClientEnabled && getCatalogResolver().hasRegistries()) {
-                return quarkusVersion == null ? catalogResolver.resolveExtensionCatalog()
-                        : catalogResolver.resolveExtensionCatalog(quarkusVersion);
-            } else {
-                return ToolsUtils.resolvePlatformDescriptorDirectly(null, null, quarkusVersion, artifactResolver(),
-                        messageWriter());
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to resolve the Quarkus extension catalog", e);
-        }
     }
 
     public static QuarkusProject getProject(Path projectDir, BuildTool buildTool) {

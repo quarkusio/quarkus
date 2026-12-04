@@ -109,8 +109,4 @@ public class MultiJsonArraySupport {
         }
     }
 
-    public static boolean isJsonArray(Multi<?> multi) {
-        return multi instanceof JsonArrayMulti;
-    }
-
 }

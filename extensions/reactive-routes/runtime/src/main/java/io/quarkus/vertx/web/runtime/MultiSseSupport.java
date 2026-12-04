@@ -146,7 +146,4 @@ public class MultiSseSupport {
         response.end();
     }
 
-    public static boolean isSSE(Multi<?> multi) {
-        return multi instanceof SSEMulti;
-    }
 }

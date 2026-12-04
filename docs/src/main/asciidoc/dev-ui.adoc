@@ -163,6 +163,34 @@ The settings page is a dialog that contains settings for Dev UI:
 - Dev MCP (Enable your Dev Mode to expose a MCP Server)
 - ... and more... (Other extensions might add to this)
 
+[[dev-ui-updates]]
+==== Quarkus updates
+
+In local dev mode, Dev UI checks whether a newer recommended version of the {project-name} platform is available for your project.
+It uses the same backend as the xref:update-quarkus.adoc[update command], without the {project-name} CLI being installed.
+
+When an update is available, an *Update available* callout appears next to the {project-name} version at the bottom of the menu.
+Clicking it opens a dialog that shows:
+
+- The current and the recommended {project-name} versions.
+- The suggested platform BOM and extension updates.
+- A warning when the updated extensions require a newer Java version than the project uses.
+
+From the dialog, you can:
+
+. *Preview update*: generates the update recipe and runs it with OpenRewrite in dry-run mode. The resulting patch is displayed, and nothing in the project is changed.
+. *Apply update*: applies the previewed patch to the project. Dev mode restarts on the new version and Dev UI reloads.
++
+The patch is applied as a whole only when every file still matches the previewed content. If a file changed in the meantime, nothing is applied, and you are asked to preview the update again.
+
+The check is cached for an hour; use *Check again* to refresh it.
+Development builds of {project-name} (`999-SNAPSHOT`) are never reported as outdated.
+
+The check is also available to coding agents through the `checkForUpdates` and `previewUpdate` xref:dev-mcp.adoc[Dev MCP] tools.
+Previewing and applying updates can be disabled together with the extension management by setting `quarkus.dev-ui.allow-extension-management=false`.
+
+IMPORTANT: As with the update command, review the changes, and check the {quarkus-migration-guide} for your target version for additional steps.
+
 [[dev-ui-hosts]]
 === Accessing Dev UI through another host name
 

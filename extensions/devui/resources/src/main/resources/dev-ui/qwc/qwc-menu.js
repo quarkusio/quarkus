@@ -6,6 +6,7 @@ import { RouterController } from 'router-controller';
 import { StorageController } from 'storage-controller';
 import '@vaadin/icon';
 import '@vaadin/context-menu';
+import 'qwc/qwc-project-update-callout.js';
 import { msg, updateWhenLocaleChanges, dynamicMsg } from 'localization';
 
 /**
@@ -123,6 +124,9 @@ export class QwcMenu extends observeState(LitElement) {
             .quarkusVersion {
                 padding-left: 5px;
                 width: 100%;
+                display: flex;
+                align-items: center;
+                gap: 6px;
             }
 
             .quarkusVersion span {
@@ -252,7 +256,8 @@ export class QwcMenu extends observeState(LitElement) {
         if(this._show){
             return html`<div class="quarkusVersion">
                             <span @click="${this._quarkus}">Quarkus ${devuiState.applicationInfo.quarkusVersion}</span>
-                        <div>`;
+                            <qwc-project-update-callout></qwc-project-update-callout>
+                        </div>`;
         }
     }
 

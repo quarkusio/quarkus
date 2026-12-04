@@ -17,6 +17,7 @@ import java.util.jar.JarOutputStream;
 
 import org.gradle.api.Project;
 import org.gradle.api.Task;
+import org.gradle.api.artifacts.ConfigurationContainer;
 import org.gradle.api.plugins.BasePlugin;
 import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.provider.Provider;
@@ -26,6 +27,10 @@ import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import io.quarkus.gradle.dependency.ApplicationDeploymentClasspathBuilder;
+import io.quarkus.gradle.dependency.QuarkusComponentVariants;
+import io.quarkus.runtime.LaunchMode;
 
 public class QuarkusPluginTest {
 
@@ -96,6 +101,23 @@ public class QuarkusPluginTest {
         assertNotNull(tasks.getByName(QuarkusPlugin.IMAGE_BUILD_TASK_NAME));
         assertNotNull(tasks.getByName(QuarkusPlugin.IMAGE_PUSH_TASK_NAME));
         assertNotNull(tasks.getByName(QuarkusPlugin.DEPLOY_TASK_NAME));
+    }
+
+    @Test
+    public void shouldApplyWithEclipsePlugin() {
+        Project project = ProjectBuilder.builder().build();
+        project.getPluginManager().apply("java");
+        // eclipse has to come first: it calls configurations.all(...), which realizes the configurations registered later
+        // by the Quarkus plugin as soon as they are registered
+        project.getPluginManager().apply("eclipse");
+        project.getPluginManager().apply(QuarkusPlugin.ID);
+
+        ConfigurationContainer configurations = project.getConfigurations();
+        for (LaunchMode mode : List.of(LaunchMode.NORMAL, LaunchMode.TEST, LaunchMode.DEVELOPMENT)) {
+            assertThat(configurations.getByName(ApplicationDeploymentClasspathBuilder.getFinalRuntimeConfigName(mode))
+                    .getExtendsFrom())
+                    .contains(configurations.getByName(QuarkusComponentVariants.getConditionalConfigurationName(mode)));
+        }
     }
 
     @Test

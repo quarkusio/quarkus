@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
+import io.quarkus.devtools.messagewriter.MessageWriter;
+
 class JavaVersionTest {
 
     @Test
@@ -46,8 +48,32 @@ class JavaVersionTest {
     }
 
     @Test
+    public void givenJavaVersion17AndAPlatformSupportingItShouldReturn17() {
+        assertEquals("17", computeJavaVersion(JAVA, "17", new JavaVersion("17"), MessageWriter.info()));
+    }
+
+    @Test
+    public void givenJavaVersion17AndAPlatformRequiring21ShouldReturn21() {
+        assertEquals("21", computeJavaVersion(JAVA, "17", new JavaVersion("21"), MessageWriter.info()));
+    }
+
+    @Test
+    public void givenNoMinimumJavaVersionShouldUseTheDefaultOne() {
+        assertEquals("21", computeJavaVersion(JAVA, "17", JavaVersion.NA, MessageWriter.info()));
+    }
+
+    @Test
+    public void testDetermineBestLtsVersionWithMinimum() {
+        assertEquals(17, determineBestJavaLtsVersion(17, 17));
+        assertEquals(21, determineBestJavaLtsVersion(17, 21));
+        assertEquals(25, determineBestJavaLtsVersion(25, 17));
+        // the minimum is not an LTS version we know about
+        assertEquals(29, determineBestJavaLtsVersion(17, 29));
+    }
+
+    @Test
     void shouldProperlyUseMinJavaVersion() {
-        assertThat(getCompatibleLTSVersions(new JavaVersion("17"))).containsExactly(21, 25);
+        assertThat(getCompatibleLTSVersions(new JavaVersion("17"))).containsExactly(17, 21, 25);
         assertThat(getCompatibleLTSVersions(new JavaVersion("21"))).containsExactly(21, 25);
         assertThat(getCompatibleLTSVersions(new JavaVersion("25"))).containsExactly(25);
         assertThat(getCompatibleLTSVersions(new JavaVersion("100"))).isEmpty();
@@ -62,6 +88,9 @@ class JavaVersionTest {
 
     @Test
     public void testDetermineBestLtsVersion() {
+        // without a minimum Java version, we never go below the default one
+        assertEquals(21, determineBestJavaLtsVersion(17));
+        assertEquals(21, determineBestJavaLtsVersion(18));
         assertEquals(21, determineBestJavaLtsVersion(21));
         assertEquals(21, determineBestJavaLtsVersion(22));
         assertEquals(25, determineBestJavaLtsVersion(25));

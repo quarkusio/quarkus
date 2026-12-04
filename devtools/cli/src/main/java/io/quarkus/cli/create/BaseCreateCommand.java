@@ -1,6 +1,7 @@
 package io.quarkus.cli.create;
 
 import static io.quarkus.devtools.project.JavaVersion.computeJavaVersion;
+import static io.quarkus.platform.catalog.processor.CatalogProcessor.getMinimumJavaVersion;
 
 import java.nio.file.Path;
 import java.util.Collection;
@@ -19,6 +20,7 @@ import io.quarkus.devtools.commands.CreateProject.CreateProjectKey;
 import io.quarkus.devtools.commands.CreateProjectHelper;
 import io.quarkus.devtools.commands.data.QuarkusCommandInvocation;
 import io.quarkus.devtools.project.BuildTool;
+import io.quarkus.devtools.project.JavaVersion;
 import io.quarkus.devtools.project.QuarkusProject;
 import io.quarkus.devtools.project.SourceType;
 import io.quarkus.registry.RegistryResolutionException;
@@ -73,6 +75,18 @@ public class BaseCreateCommand implements Callable<Integer> {
      * @see #setSingleProjectGAV(TargetGAVGroup)
      */
     private String projectDirName;
+
+    /**
+     * Source type and Java version requested by the user.
+     * <p>
+     * The Java version of the project can only be computed once the extension catalog of the targeted platform has
+     * been resolved, as it depends on the minimum Java version this platform supports.
+     *
+     * @see #setJavaVersion(SourceType, String)
+     * @see #build(BuildTool, TargetQuarkusPlatformGroup, Map, Collection)
+     */
+    private SourceType sourceType;
+    private String requestedJavaVersion;
 
     /**
      * If a targetDirectory parameter was not specified, and this was,
@@ -167,9 +181,13 @@ public class BaseCreateCommand implements Callable<Integer> {
         setValue(CreateProjectKey.EXTENSIONS, extensions);
     }
 
-    /** Set Java source level */
+    /**
+     * Remember the requested Java source level, it is resolved in
+     * {@link #build(BuildTool, TargetQuarkusPlatformGroup, Map, Collection)} once the targeted platform is known.
+     */
     public void setJavaVersion(SourceType sourceType, String javaVersion) {
-        values.put(CreateProjectKey.JAVA_VERSION, computeJavaVersion(sourceType, javaVersion));
+        this.sourceType = sourceType;
+        this.requestedJavaVersion = javaVersion;
     }
 
     /**
@@ -221,6 +239,11 @@ public class BaseCreateCommand implements Callable<Integer> {
         });
 
         QuarkusProject qp = registryClient.createQuarkusProject(projectRoot(), targetVersion, buildTool, output, extensions);
+
+        // the Java version depends on the minimum Java version supported by the targeted platform,
+        // so it can only be computed now that its catalog has been resolved
+        values.put(CreateProjectKey.JAVA_VERSION, computeJavaVersion(sourceType, requestedJavaVersion,
+                new JavaVersion(getMinimumJavaVersion(qp.getExtensionsCatalog())), qp.log()));
 
         return new QuarkusCommandInvocation(qp, values);
     }

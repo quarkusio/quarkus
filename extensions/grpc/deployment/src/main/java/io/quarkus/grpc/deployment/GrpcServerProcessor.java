@@ -27,6 +27,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import jakarta.enterprise.inject.spi.DeploymentException;
+import jakarta.inject.Singleton;
 import jakarta.transaction.Transaction;
 
 import org.jboss.jandex.AnnotationInstance;
@@ -54,6 +55,8 @@ import io.quarkus.arc.processor.AnnotationsTransformer;
 import io.quarkus.arc.processor.BeanInfo;
 import io.quarkus.arc.processor.BeanStream;
 import io.quarkus.arc.processor.BuiltinScope;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.ApplicationArchive;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
@@ -71,7 +74,6 @@ import io.quarkus.deployment.builditem.ServiceStartBuildItem;
 import io.quarkus.deployment.builditem.ShutdownContextBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildItem;
-import io.quarkus.deployment.recording.RecorderContext;
 import io.quarkus.grpc.GrpcService;
 import io.quarkus.grpc.auth.DefaultAuthExceptionHandlerProvider;
 import io.quarkus.grpc.auth.GrpcSecurityInterceptor;
@@ -785,16 +787,13 @@ public class GrpcServerProcessor {
                 .produce(new AdditionalGlobalInterceptorBuildItem(ExceptionInterceptor.class.getName()));
     }
 
-    @SuppressWarnings("deprecation")
-    @Record(ExecutionTime.RUNTIME_INIT)
     @BuildStep
     void gatherGrpcInterceptors(BeanArchiveIndexBuildItem indexBuildItem,
             List<AdditionalGlobalInterceptorBuildItem> additionalGlobalInterceptors,
             List<DelegatingGrpcBeanBuildItem> delegatingGrpcBeans,
             BuildProducer<SyntheticBeanBuildItem> syntheticBeans,
             BuildProducer<ReflectiveClassBuildItem> reflectiveClassBuildItemBuildProducer,
-            RecorderContext recorderContext,
-            GrpcServerRecorder recorder) {
+            ServiceRegistrar serviceRegistrar) {
 
         Map<String, String> delegateMap = new HashMap<>();
         for (DelegatingGrpcBeanBuildItem delegatingGrpcBean : delegatingGrpcBeans) {
@@ -846,26 +845,33 @@ public class GrpcServerProcessor {
         for (String interceptor : interceptors.globalInterceptors.stream().sorted().toList()) {
             reflectiveClassBuildItemBuildProducer
                     .produce(ReflectiveClassBuildItem.builder(interceptor).constructors(false).build());
-            globalInterceptors.add(recorderContext.classProxy(interceptor));
+            globalInterceptors.add(GrpcInterceptors.loadInterceptorClass(interceptor));
         }
         for (AdditionalGlobalInterceptorBuildItem globalInterceptorBuildItem : additionalGlobalInterceptors
                 .stream().sorted(Comparator.comparing(AdditionalGlobalInterceptorBuildItem::interceptorClass)).toList()) {
-            globalInterceptors.add(recorderContext.classProxy(globalInterceptorBuildItem.interceptorClass()));
+            globalInterceptors.add(GrpcInterceptors.loadInterceptorClass(globalInterceptorBuildItem.interceptorClass()));
         }
 
         Map<String, Set<Class<?>>> perClientInterceptors = new LinkedHashMap<>();
         for (Entry<String, Set<String>> entry : registeredInterceptors.entrySet()) {
             Set<Class<?>> interceptorClasses = new LinkedHashSet<>();
             for (String interceptorClass : entry.getValue()) {
-                interceptorClasses.add(recorderContext.classProxy(interceptorClass));
+                interceptorClasses.add(GrpcInterceptors.loadInterceptorClass(interceptorClass));
             }
-            perClientInterceptors.put(entry.getKey(), interceptorClasses);
+            perClientInterceptors.put(entry.getKey(), Set.copyOf(interceptorClasses));
         }
+
+        Map<String, Set<Class<?>>> capturedPerServiceInterceptors = Map.copyOf(perClientInterceptors);
+        Set<Class<?>> capturedGlobalInterceptors = Set.copyOf(globalInterceptors);
+        serviceRegistrar.forService(ServerInterceptorStorage.class)
+                .atPhase(Phase.STATIC_INIT)
+                .onStart(ctx -> new ServerInterceptorStorage(capturedPerServiceInterceptors, capturedGlobalInterceptors));
 
         syntheticBeans.produce(
                 SyntheticBeanBuildItem.configure(ServerInterceptorStorage.class)
+                        .scope(Singleton.class)
                         .unremovable()
-                        .runtimeValue(recorder.initServerInterceptorStorage(perClientInterceptors, globalInterceptors))
+                        .serviceValue(ServerInterceptorStorage.class)
                         .setRuntimeInit()
                         .done());
 

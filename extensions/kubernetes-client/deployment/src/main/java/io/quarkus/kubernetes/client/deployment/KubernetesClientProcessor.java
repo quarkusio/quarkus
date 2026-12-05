@@ -31,6 +31,8 @@ import io.fabric8.kubernetes.client.utils.OpenIDConnectionUtils;
 import io.fabric8.kubernetes.internal.KubernetesDeserializer;
 import io.fabric8.kubernetes.model.jackson.UnwrappedTypeResolverBuilder;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
+import io.quarkus.bootstrap.classloading.ClassPathElement;
+import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.Feature;
@@ -68,6 +70,9 @@ public class KubernetesClientProcessor {
     private static final DotName CUSTOM_RESOURCE = DotName.createSimple(CustomResource.class.getName());
 
     private static final String[] EMPTY_STRINGS_ARRAY = new String[0];
+    private static final ArtifactKey K8S_CLIENT_VERTX5_ARTIFACT_KEY = ArtifactKey.of("io.fabric8",
+            "kubernetes-httpclient-vertx-5");
+    private static final String HTTP_CLIENT_FACTORY_SERVICE_NAME = "META-INF/services/io.fabric8.kubernetes.client.http.HttpClient$Factory";
 
     @BuildStep
     public void registerBeanProducers(BuildProducer<AdditionalBeanBuildItem> additionalBeanBuildItemBuildItem,
@@ -91,10 +96,25 @@ public class KubernetesClientProcessor {
     }
 
     @BuildStep
-    RemovedResourceBuildItem unregisterVertHttpClient() {
+    void unregisterVertHttpClient(BuildProducer<RemovedResourceBuildItem> producer) {
         // Exclude VertxHttpClientFactory in favour of QuarkusHttpClientFactory
-        return new RemovedResourceBuildItem(ArtifactKey.fromString("io.fabric8:kubernetes-httpclient-vertx"),
-                Collections.singleton("META-INF/services/io.fabric8.kubernetes.client.http.HttpClient$Factory"));
+        if (isVertxHttpClientFactoryPresentAtRuntime()) {
+            producer.produce(new RemovedResourceBuildItem(K8S_CLIENT_VERTX5_ARTIFACT_KEY,
+                    Collections.singleton(HTTP_CLIENT_FACTORY_SERVICE_NAME)));
+        }
+    }
+
+    private boolean isVertxHttpClientFactoryPresentAtRuntime() {
+        List<ClassPathElement> classPathElements = QuarkusClassLoader
+                .getElements(HTTP_CLIENT_FACTORY_SERVICE_NAME, false);
+        for (ClassPathElement classPathElement : classPathElements) {
+            if (classPathElement.isRuntime() && classPathElement.getDependencyKey()
+                    .equals(K8S_CLIENT_VERTX5_ARTIFACT_KEY)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     @BuildStep

@@ -1,6 +1,10 @@
 package io.quarkus.hibernate.reactive.panache.common.runtime;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+
 import org.hibernate.Filter;
+import org.hibernate.query.restriction.Restriction;
 import org.hibernate.reactive.mutiny.Mutiny;
 
 import io.quarkus.panache.common.Sort;
@@ -14,6 +18,14 @@ public class CommonStatelessPanacheQueryImpl<Entity> extends CommonAbstractPanac
             String originalQuery, Sort sort,
             Object paramsArrayOrMap) {
         super(em, entityClass, query, originalQuery, sort, paramsArrayOrMap);
+    }
+
+    /**
+     * Constructor for restriction-based queries
+     */
+    public CommonStatelessPanacheQueryImpl(Uni<Mutiny.StatelessSession> em, Class<?> entityClass, String query,
+            Restriction<?> restriction) {
+        super(em, entityClass, query, restriction);
     }
 
     protected CommonStatelessPanacheQueryImpl(CommonStatelessPanacheQueryImpl<?> previousQuery, String newQueryString,
@@ -44,5 +56,15 @@ public class CommonStatelessPanacheQueryImpl<Entity> extends CommonAbstractPanac
         // FIXME
         throw new UnsupportedOperationException("Not supported yet upstream");
         //        session.disableFilter(filter);
+    }
+
+    @Override
+    protected CriteriaBuilder getCriteriaBuilder(Mutiny.StatelessSession session) {
+        return session.getCriteriaBuilder();
+    }
+
+    @Override
+    protected <R> Mutiny.SelectionQuery<R> createCriteriaQuery(Mutiny.StatelessSession session, CriteriaQuery<R> criteria) {
+        return session.createQuery(criteria);
     }
 }

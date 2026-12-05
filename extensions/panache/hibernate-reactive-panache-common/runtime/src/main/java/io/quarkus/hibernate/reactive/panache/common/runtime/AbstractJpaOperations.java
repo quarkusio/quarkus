@@ -8,9 +8,15 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaDelete;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 
 import org.hibernate.LockMode;
 import org.hibernate.internal.util.LockModeConverter;
+import org.hibernate.query.restriction.Restriction;
 import org.hibernate.reactive.mutiny.Mutiny;
 
 import io.quarkus.panache.common.Parameters;
@@ -39,6 +45,12 @@ public abstract class AbstractJpaOperations<PanacheQueryType, SessionType> {
             String originalQuery,
             Sort sort,
             Object paramsArrayOrMap);
+
+    /**
+     * Create a PanacheQuery with a Restriction to be applied
+     */
+    protected abstract PanacheQueryType createPanacheQuery(Uni<SessionType> session, Class<?> entityClass, String query,
+            Restriction<?> restriction);
 
     protected abstract Uni<List<?>> list(PanacheQueryType query);
 
@@ -74,6 +86,21 @@ public abstract class AbstractJpaOperations<PanacheQueryType, SessionType> {
     protected abstract <R> Mutiny.Query<R> createNamedQuery(SessionType session, String var1);
 
     protected abstract Mutiny.MutationQuery createMutationQuery(SessionType session, String var1);
+
+    /**
+     * Get CriteriaBuilder from the session
+     */
+    protected abstract CriteriaBuilder getCriteriaBuilder(SessionType session);
+
+    /**
+     * Create a query from a CriteriaQuery
+     */
+    protected abstract <R> Mutiny.SelectionQuery<R> createCriteriaQuery(SessionType session, CriteriaQuery<R> criteria);
+
+    /**
+     * Create a mutation query from a CriteriaDelete
+     */
+    protected abstract <R> Mutiny.MutationQuery createCriteriaMutationQuery(SessionType session, CriteriaDelete<R> criteria);
 
     //
     // Queries
@@ -414,5 +441,52 @@ public abstract class AbstractJpaOperations<PanacheQueryType, SessionType> {
         return getSession(DEFAULT_PERSISTENCE_UNIT_NAME)
                 .chain(session -> bindParameters(createMutationQuery(session, query), params)
                         .executeUpdate());
+    }
+
+    public <T> PanacheQueryType find(Class<?> entityClass, Restriction<T> restriction) {
+        if (restriction == null) {
+            throw new IllegalArgumentException("restriction cannot be null");
+        }
+        String query = "FROM " + PanacheJpaUtil.getEntityName(entityClass);
+        Uni<SessionType> session = getSession(entityClass);
+        return createPanacheQuery(session, entityClass, query, restriction);
+    }
+
+    public <T> Uni<List<?>> list(Class<?> entityClass, Restriction<T> restriction) {
+        if (restriction == null) {
+            throw new IllegalArgumentException("restriction cannot be null");
+        }
+        return list(find(entityClass, restriction));
+    }
+
+    @SuppressWarnings("unchecked")
+    public <T> Uni<Long> count(Class<?> entityClass, Restriction<T> restriction) {
+        if (restriction == null) {
+            throw new IllegalArgumentException("restriction cannot be null");
+        }
+        return getSession(entityClass).chain(session -> {
+            CriteriaBuilder builder = getCriteriaBuilder(session);
+            CriteriaQuery<Long> criteria = builder.createQuery(Long.class);
+            Root<T> root = (Root<T>) criteria.from(entityClass);
+            criteria.select(builder.count(root));
+            Predicate predicate = restriction.toPredicate(root, builder);
+            criteria.where(predicate);
+            return createCriteriaQuery(session, criteria).getSingleResult();
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    public <T> Uni<Long> delete(Class<?> entityClass, Restriction<T> restriction) {
+        if (restriction == null) {
+            throw new IllegalArgumentException("restriction cannot be null");
+        }
+        return getSession(entityClass).chain(session -> {
+            CriteriaBuilder builder = getCriteriaBuilder(session);
+            CriteriaDelete<T> criteria = (CriteriaDelete<T>) builder.createCriteriaDelete(entityClass);
+            Root<T> root = criteria.from((Class<T>) entityClass);
+            Predicate predicate = restriction.toPredicate(root, builder);
+            criteria.where(predicate);
+            return createCriteriaMutationQuery(session, criteria).executeUpdate().map(Long::valueOf);
+        });
     }
 }

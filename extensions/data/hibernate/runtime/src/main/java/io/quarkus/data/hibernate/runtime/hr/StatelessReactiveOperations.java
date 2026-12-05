@@ -191,4 +191,24 @@ public class StatelessReactiveOperations implements PanacheReactiveOperations {
     public Uni<Long> update(Class<?> entityClass, String query, Map<String, Object> params) {
         return DELEGATE.update(entityClass, query, params).map(i -> i.longValue());
     }
+
+    @Override
+    public <T> ReactiveDataQuery<?> find(Class<?> entityClass, jakarta.data.restrict.Restriction<T> restriction) {
+        return DELEGATE.find(entityClass, restriction);
+    }
+
+    @Override
+    public <T> Uni<List<?>> list(Class<?> entityClass, jakarta.data.restrict.Restriction<T> restriction) {
+        return DELEGATE.list(entityClass, restriction);
+    }
+
+    @Override
+    public <T> Uni<Long> count(Class<?> entityClass, jakarta.data.restrict.Restriction<T> restriction) {
+        return DELEGATE.count(entityClass, restriction);
+    }
+
+    @Override
+    public <T> Uni<Long> delete(Class<?> entityClass, jakarta.data.restrict.Restriction<T> restriction) {
+        return DELEGATE.delete(entityClass, restriction);
+    }
 }

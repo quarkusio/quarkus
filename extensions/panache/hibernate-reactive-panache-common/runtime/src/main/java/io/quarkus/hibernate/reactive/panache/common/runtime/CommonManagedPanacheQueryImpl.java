@@ -1,6 +1,10 @@
 package io.quarkus.hibernate.reactive.panache.common.runtime;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+
 import org.hibernate.Filter;
+import org.hibernate.query.restriction.Restriction;
 import org.hibernate.reactive.mutiny.Mutiny;
 
 import io.quarkus.panache.common.Sort;
@@ -12,6 +16,14 @@ public class CommonManagedPanacheQueryImpl<Entity> extends CommonAbstractPanache
             Sort sort,
             Object paramsArrayOrMap) {
         super(em, entityClass, query, originalQuery, sort, paramsArrayOrMap);
+    }
+
+    /**
+     * Constructor for restriction-based queries
+     */
+    public CommonManagedPanacheQueryImpl(Uni<Mutiny.Session> em, Class<?> entityClass, String query,
+            Restriction<?> restriction) {
+        super(em, entityClass, query, restriction);
     }
 
     protected CommonManagedPanacheQueryImpl(CommonManagedPanacheQueryImpl<?> previousQuery, String newQueryString,
@@ -38,5 +50,15 @@ public class CommonManagedPanacheQueryImpl<Entity> extends CommonAbstractPanache
     @Override
     protected void disableFilter(Mutiny.Session session, String filter) {
         session.disableFilter(filter);
+    }
+
+    @Override
+    protected CriteriaBuilder getCriteriaBuilder(Mutiny.Session session) {
+        return session.getCriteriaBuilder();
+    }
+
+    @Override
+    protected <R> Mutiny.SelectionQuery<R> createCriteriaQuery(Mutiny.Session session, CriteriaQuery<R> criteria) {
+        return session.createQuery(criteria);
     }
 }

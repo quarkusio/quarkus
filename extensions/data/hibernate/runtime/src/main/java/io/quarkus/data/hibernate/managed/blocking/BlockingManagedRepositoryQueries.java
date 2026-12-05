@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import jakarta.data.restrict.Restriction;
 import jakarta.persistence.LockModeType;
 
 import io.quarkus.data.hibernate.blocking.BlockingDataQuery;
@@ -53,6 +54,11 @@ public interface BlockingManagedRepositoryQueries<Entity, Id> extends BlockingRe
     }
 
     @Override
+    default <T> BlockingDataQuery<Entity> find(Restriction<T> restriction) {
+        return (BlockingDataQuery<Entity>) operations().find(getEntityClass(), restriction);
+    }
+
+    @Override
     default BlockingDataQuery<Entity> findAll() {
         return (BlockingDataQuery<Entity>) operations().findAll(getEntityClass());
     }
@@ -65,6 +71,11 @@ public interface BlockingManagedRepositoryQueries<Entity, Id> extends BlockingRe
     @Override
     default List<Entity> list(String query, Map<String, Object> params) {
         return (List<Entity>) operations().list(getEntityClass(), query, params);
+    }
+
+    @Override
+    default <T> List<Entity> list(Restriction<T> restriction) {
+        return (List<Entity>) operations().list(getEntityClass(), restriction);
     }
 
     @Override
@@ -103,6 +114,11 @@ public interface BlockingManagedRepositoryQueries<Entity, Id> extends BlockingRe
     }
 
     @Override
+    default <T> Long count(Restriction<T> restriction) {
+        return operations().count(getEntityClass(), restriction);
+    }
+
+    @Override
     default Long deleteAll() {
         return operations().deleteAll(getEntityClass());
     }
@@ -120,6 +136,11 @@ public interface BlockingManagedRepositoryQueries<Entity, Id> extends BlockingRe
     @Override
     default Long delete(String query, Map<String, Object> params) {
         return operations().delete(getEntityClass(), query, params);
+    }
+
+    @Override
+    default <T> Long delete(Restriction<T> restriction) {
+        return operations().delete(getEntityClass(), restriction);
     }
 
     @Override

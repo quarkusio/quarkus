@@ -36,4 +36,23 @@ public class QuarkusDataHibernateFunctionalityTest {
                 .statusCode(200)
                 .body(is("OK"));
     }
+
+    @Test
+    public void testRestrictionAPIEndpoint() {
+        given()
+                .when().get("/cats/test-restriction")
+                .then()
+                .statusCode(200)
+                .body(is("OK"));
+    }
+
+    @Test
+    public void testRestrictionFunctionalityEndpoint() {
+        given()
+                .when().get("/cats/test-restriction-functionality")
+                .then()
+                .statusCode(200)
+                .body(is("OK"));
+    }
+
 }

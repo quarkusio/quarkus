@@ -40,7 +40,7 @@ public class ReflectiveBeanFactory<T> implements BeanFactory<T> {
         } catch (Throwable t) {
             throw new IllegalArgumentException(
                     "Unable to create class '" + target.getName()
-                            + "'. To fix the problem, make sure this class is a CDI bean.",
+                            + "'. To fix the problem, make sure this class has a public no-arg constructor, or make it a CDI bean.",
                     t instanceof RuntimeException ? t : new UndeclaredThrowableException(t));
         }
         return new BeanInstance<T>() {

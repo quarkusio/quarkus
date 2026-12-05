@@ -1,5 +1,6 @@
 package io.quarkus.hibernate.reactive.panache.common.runtime;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,10 +10,16 @@ import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 
 import org.hibernate.Filter;
 import org.hibernate.query.KeyedPage;
 import org.hibernate.query.KeyedResultList;
+import org.hibernate.query.restriction.Restriction;
 import org.hibernate.reactive.mutiny.Mutiny;
 
 import io.quarkus.panache.common.Page;
@@ -41,6 +48,10 @@ public abstract class CommonAbstractPanacheQueryImpl<Entity, SessionType extends
      * Otherwise we do not use this, and rely on ORM to generate count queries
      */
     protected String customCountQueryForSpring;
+    /**
+     * Hibernate Restriction to apply to the query. When set, this is added to the SelectionQuery using addRestriction().
+     */
+    private Restriction<?> restriction;
     private Sort sort;
 
     // We can only have one of page|range|keyedPage set at the same time, they're mutually exclusive
@@ -72,6 +83,17 @@ public abstract class CommonAbstractPanacheQueryImpl<Entity, SessionType extends
         this.paramsArrayOrMap = paramsArrayOrMap;
     }
 
+    /**
+     * Constructor for restriction-based queries
+     */
+    public CommonAbstractPanacheQueryImpl(Uni<SessionType> em, Class<?> entityClass, String query,
+            Restriction<?> restriction) {
+        this.em = em;
+        this.entityClass = entityClass;
+        this.query = query;
+        this.restriction = restriction;
+    }
+
     protected CommonAbstractPanacheQueryImpl(CommonAbstractPanacheQueryImpl<?, SessionType> previousQuery,
             String newQueryString,
             String customCountQueryForSpring,
@@ -90,6 +112,7 @@ public abstract class CommonAbstractPanacheQueryImpl<Entity, SessionType extends
         this.lockModeType = previousQuery.lockModeType;
         this.hints = previousQuery.hints;
         this.filters = previousQuery.filters;
+        this.restriction = previousQuery.restriction;
         this.projectionType = projectionType;
     }
 
@@ -100,6 +123,10 @@ public abstract class CommonAbstractPanacheQueryImpl<Entity, SessionType extends
 
     protected abstract void disableFilter(SessionType session, String filter);
 
+    protected abstract CriteriaBuilder getCriteriaBuilder(SessionType session);
+
+    protected abstract <R> Mutiny.SelectionQuery<R> createCriteriaQuery(SessionType session, CriteriaQuery<R> criteria);
+
     // Builder
 
     public CommonAbstractPanacheQueryImpl<Entity, SessionType> sort(Sort sort) {
@@ -108,6 +135,12 @@ public abstract class CommonAbstractPanacheQueryImpl<Entity, SessionType extends
     }
 
     public <T> CommonAbstractPanacheQueryImpl<T, SessionType> project(Class<T> type) {
+        if (restriction != null) {
+            throw new UnsupportedOperationException(
+                    "Projections are not yet supported with restriction-based queries. " +
+                            "Use either find(restriction) or project(type), but not both.");
+        }
+
         String selectQuery = query;
         if (PanacheJpaUtil.isNamedQuery(query)) {
             selectQuery = NamedQueryUtil.getNamedQuery(query.substring(1));
@@ -421,7 +454,43 @@ public abstract class CommonAbstractPanacheQueryImpl<Entity, SessionType extends
     @SuppressWarnings("unchecked")
     private Mutiny.SelectionQuery<?> createBaseQuery(SessionType em) {
         Mutiny.SelectionQuery<?> hibernateQuery;
-        if (PanacheJpaUtil.isNamedQuery(query)) {
+
+        if (restriction != null) {
+            if (projectionType != null) {
+                throw new UnsupportedOperationException(
+                        "Projections are not yet supported with restriction-based queries. " +
+                                "Use either find(restriction) or project(type), but not both.");
+            }
+            // Build Criteria query - addRestriction() not available in Mutiny.SelectionQuery
+            CriteriaBuilder builder = getCriteriaBuilder(em);
+            @SuppressWarnings("rawtypes")
+            CriteriaQuery criteria = builder.createQuery(entityClass);
+            @SuppressWarnings("rawtypes")
+            Root root = criteria.from(entityClass);
+            Predicate predicate = restriction.toPredicate(root, builder);
+            criteria.where(predicate);
+
+            // Apply sorting if present
+            if (sort != null && !sort.getColumns().isEmpty()) {
+                List<Order> orders = new ArrayList<>();
+                for (io.quarkus.panache.common.Sort.Column column : sort.getColumns()) {
+                    try {
+                        Order order = column.getDirection() == io.quarkus.panache.common.Sort.Direction.Ascending
+                                ? builder.asc(root.get(column.getName()))
+                                : builder.desc(root.get(column.getName()));
+                        orders.add(order);
+                    } catch (RuntimeException e) {
+                        throw new IllegalArgumentException(
+                                "Invalid sort field '" + column.getName() + "' for entity " + entityClass.getName()
+                                        + " in restriction query. Field does not exist or is not accessible.",
+                                e);
+                    }
+                }
+                criteria.orderBy(orders);
+            }
+
+            hibernateQuery = createCriteriaQuery(em, criteria);
+        } else if (PanacheJpaUtil.isNamedQuery(query)) {
             String namedQuery = query.substring(1);
             hibernateQuery = projectionType == null ? em.createNamedQuery(namedQuery)
                     : em.createNamedQuery(namedQuery, projectionType);
@@ -434,10 +503,12 @@ public abstract class CommonAbstractPanacheQueryImpl<Entity, SessionType extends
             }
         }
 
-        if (paramsArrayOrMap instanceof Map) {
-            AbstractJpaOperations.bindParameters(hibernateQuery, (Map<String, Object>) paramsArrayOrMap);
-        } else {
-            AbstractJpaOperations.bindParameters(hibernateQuery, (Object[]) paramsArrayOrMap);
+        if (restriction == null) {
+            if (paramsArrayOrMap instanceof Map) {
+                AbstractJpaOperations.bindParameters(hibernateQuery, (Map<String, Object>) paramsArrayOrMap);
+            } else if (paramsArrayOrMap != null) {
+                AbstractJpaOperations.bindParameters(hibernateQuery, (Object[]) paramsArrayOrMap);
+            }
         }
 
         if (this.lockModeType != null) {

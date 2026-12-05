@@ -1,5 +1,6 @@
 package io.quarkus.hibernate.orm.panache.common.runtime;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -11,12 +12,18 @@ import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 
 import org.hibernate.Filter;
 import org.hibernate.SharedSessionContract;
 import org.hibernate.query.KeyedPage;
 import org.hibernate.query.KeyedResultList;
 import org.hibernate.query.SelectionQuery;
+import org.hibernate.query.restriction.Restriction;
 
 import io.quarkus.panache.common.Page;
 import io.quarkus.panache.common.Range;
@@ -68,6 +75,10 @@ public class CommonPanacheQueryImpl<Entity> {
      * Otherwise we do not use this, and rely on ORM to generate count queries
      */
     protected String customCountQueryForSpring;
+    /**
+     * Hibernate Restriction to apply to the query. When set, this is added to the SelectionQuery using addRestriction().
+     */
+    private Restriction<?> restriction;
     private Sort sort;
     private SharedSessionContract session;
     private Class<?> entityClass;
@@ -97,6 +108,17 @@ public class CommonPanacheQueryImpl<Entity> {
         this.paramsArrayOrMap = paramsArrayOrMap;
     }
 
+    /**
+     * Constructor for restriction-based queries
+     */
+    public CommonPanacheQueryImpl(SharedSessionContract session, Class<?> entityClass, String query,
+            Restriction<?> restriction) {
+        this.session = session;
+        this.entityClass = entityClass;
+        this.query = query;
+        this.restriction = restriction;
+    }
+
     private CommonPanacheQueryImpl(CommonPanacheQueryImpl<?> previousQuery, String newQueryString,
             String customCountQueryForSpring,
             Class<?> projectionType) {
@@ -114,6 +136,7 @@ public class CommonPanacheQueryImpl<Entity> {
         this.lockModeType = previousQuery.lockModeType;
         this.hints = previousQuery.hints;
         this.filters = previousQuery.filters;
+        this.restriction = previousQuery.restriction;
         this.projectionType = projectionType;
     }
 
@@ -125,6 +148,12 @@ public class CommonPanacheQueryImpl<Entity> {
     }
 
     public <T> CommonPanacheQueryImpl<T> project(Class<T> type) {
+        if (restriction != null) {
+            throw new UnsupportedOperationException(
+                    "Projections are not yet supported with restriction-based queries. " +
+                            "Use either find(restriction) or project(type), but not both.");
+        }
+
         String selectQuery = query;
         if (PanacheJpaUtil.isNamedQuery(query)) {
             SelectionQuery<?> q = session.createNamedSelectionQuery(query.substring(1), Object.class);
@@ -441,7 +470,47 @@ public class CommonPanacheQueryImpl<Entity> {
     @SuppressWarnings("unchecked")
     private SelectionQuery createBaseQuery() {
         SelectionQuery hibernateQuery;
-        if (PanacheJpaUtil.isNamedQuery(query)) {
+
+        if (restriction != null) {
+            if (projectionType != null) {
+                throw new UnsupportedOperationException(
+                        "Projections are not yet supported with restriction-based queries. " +
+                                "Use either find(restriction) or project(type), but not both.");
+            }
+            // Build Criteria query using raw types. This is intentional until Hibernate ORM provides
+            // a typed addRestriction() API on SelectionQuery. The raw types are required because
+            // the Restriction<T> type parameter T may not match entityClass due to type erasure,
+            // but the repository pattern ensures type safety at a higher level. The @SuppressWarnings
+            // is acceptable here as the alternative would be more complex unchecked casts.
+            CriteriaBuilder builder = session.getCriteriaBuilder();
+            @SuppressWarnings("rawtypes")
+            CriteriaQuery criteria = builder.createQuery(entityClass);
+            @SuppressWarnings("rawtypes")
+            Root root = criteria.from(entityClass);
+            Predicate predicate = restriction.toPredicate(root, builder);
+            criteria.where(predicate);
+
+            // Apply sorting if present
+            if (sort != null && !sort.getColumns().isEmpty()) {
+                List<Order> orders = new ArrayList<>();
+                for (io.quarkus.panache.common.Sort.Column column : sort.getColumns()) {
+                    try {
+                        Order order = column.getDirection() == io.quarkus.panache.common.Sort.Direction.Ascending
+                                ? builder.asc(root.get(column.getName()))
+                                : builder.desc(root.get(column.getName()));
+                        orders.add(order);
+                    } catch (RuntimeException e) {
+                        throw new IllegalArgumentException(
+                                "Invalid sort field '" + column.getName() + "' for entity " + entityClass.getName()
+                                        + " in restriction query. Field does not exist or is not accessible.",
+                                e);
+                    }
+                }
+                criteria.orderBy(orders);
+            }
+
+            hibernateQuery = session.createQuery(criteria);
+        } else if (PanacheJpaUtil.isNamedQuery(query)) {
             String namedQuery = query.substring(1);
             hibernateQuery = session.createNamedSelectionQuery(namedQuery, projectionType);
         } else {
@@ -453,10 +522,12 @@ public class CommonPanacheQueryImpl<Entity> {
             }
         }
 
-        if (paramsArrayOrMap instanceof Map) {
-            AbstractJpaOperations.bindParameters(hibernateQuery, (Map<String, Object>) paramsArrayOrMap);
-        } else {
-            AbstractJpaOperations.bindParameters(hibernateQuery, (Object[]) paramsArrayOrMap);
+        if (restriction == null) {
+            if (paramsArrayOrMap instanceof Map) {
+                AbstractJpaOperations.bindParameters(hibernateQuery, (Map<String, Object>) paramsArrayOrMap);
+            } else if (paramsArrayOrMap != null) {
+                AbstractJpaOperations.bindParameters(hibernateQuery, (Object[]) paramsArrayOrMap);
+            }
         }
 
         if (this.lockModeType != null) {

@@ -9,6 +9,11 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.stream.Stream;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaDelete;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import jakarta.transaction.SystemException;
 import jakarta.transaction.TransactionManager;
 
@@ -17,6 +22,7 @@ import org.hibernate.SharedSessionContract;
 import org.hibernate.query.CommonQueryContract;
 import org.hibernate.query.MutationQuery;
 import org.hibernate.query.SelectionQuery;
+import org.hibernate.query.restriction.Restriction;
 
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ArcContainer;
@@ -101,6 +107,12 @@ public abstract class AbstractJpaOperations<PanacheQueryType, SessionType extend
             String originalQuery,
             Sort sort,
             Object paramsArrayOrMap);
+
+    /**
+     * Create a PanacheQuery with a Restriction to be applied
+     */
+    protected abstract PanacheQueryType createPanacheQuery(SessionType session, Class<?> entityClass, String query,
+            Restriction<?> restriction);
 
     public abstract List<?> list(PanacheQueryType query);
 
@@ -487,6 +499,77 @@ public abstract class AbstractJpaOperations<PanacheQueryType, SessionType extend
 
     public int update(Class<?> entityClass, String query, Object... params) {
         return executeUpdate(entityClass, query, params);
+    }
+
+    public <T> PanacheQueryType find(Class<?> entityClass, Restriction<T> restriction) {
+        if (restriction == null) {
+            throw new IllegalArgumentException("restriction cannot be null");
+        }
+        String query = "FROM " + PanacheJpaUtil.getEntityName(entityClass);
+        SessionType session = getSession(entityClass);
+        return createPanacheQuery(session, entityClass, query, restriction);
+    }
+
+    public <T> List<?> list(Class<?> entityClass, Restriction<T> restriction) {
+        if (restriction == null) {
+            throw new IllegalArgumentException("restriction cannot be null");
+        }
+        return list(find(entityClass, restriction));
+    }
+
+    /**
+     * Count entities matching a restriction.
+     * <p>
+     * <strong>Type Safety Contract:</strong> The caller (repository) must ensure that the
+     * {@code Restriction<T>} type parameter matches the {@code entityClass}. This method
+     * cannot enforce this constraint at compile time due to type erasure, but violations
+     * will cause runtime errors when the restriction's predicate is applied to the wrong entity type.
+     *
+     * @param entityClass the entity class to query
+     * @param restriction the restriction to apply (must match entityClass type)
+     * @param <T> the entity type (must match entityClass)
+     * @return the count of entities matching the restriction
+     */
+    @SuppressWarnings("unchecked")
+    public <T> long count(Class<?> entityClass, Restriction<T> restriction) {
+        if (restriction == null) {
+            throw new IllegalArgumentException("restriction cannot be null");
+        }
+        SessionType session = getSession(entityClass);
+        CriteriaBuilder builder = session.getCriteriaBuilder();
+        CriteriaQuery<Long> criteria = builder.createQuery(Long.class);
+        Root<T> root = (Root<T>) criteria.from(entityClass);
+        criteria.select(builder.count(root));
+        Predicate predicate = restriction.toPredicate(root, builder);
+        criteria.where(predicate);
+        return session.createQuery(criteria).getSingleResult();
+    }
+
+    /**
+     * Delete entities matching a restriction.
+     * <p>
+     * <strong>Type Safety Contract:</strong> The caller (repository) must ensure that the
+     * {@code Restriction<T>} type parameter matches the {@code entityClass}. This method
+     * cannot enforce this constraint at compile time due to type erasure, but violations
+     * will cause runtime errors when the restriction's predicate is applied to the wrong entity type.
+     *
+     * @param entityClass the entity class to query
+     * @param restriction the restriction to apply (must match entityClass type)
+     * @param <T> the entity type (must match entityClass)
+     * @return the number of entities deleted
+     */
+    @SuppressWarnings("unchecked")
+    public <T> long delete(Class<?> entityClass, Restriction<T> restriction) {
+        if (restriction == null) {
+            throw new IllegalArgumentException("restriction cannot be null");
+        }
+        SessionType session = getSession(entityClass);
+        CriteriaBuilder builder = session.getCriteriaBuilder();
+        CriteriaDelete<T> criteria = (CriteriaDelete<T>) builder.createCriteriaDelete(entityClass);
+        Root<T> root = criteria.from((Class<T>) entityClass);
+        Predicate predicate = restriction.toPredicate(root, builder);
+        criteria.where(predicate);
+        return session.createMutationQuery(criteria).executeUpdate();
     }
 
     public static void setRollbackOnly() {

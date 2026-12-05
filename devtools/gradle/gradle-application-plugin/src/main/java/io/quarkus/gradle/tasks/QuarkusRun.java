@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -119,7 +120,7 @@ public abstract class QuarkusRun extends QuarkusBuildTask {
                 .build().bootstrap()) {
 
             AugmentAction action = curatedApplication.createAugmentor();
-            AtomicReference<Boolean> exists = new AtomicReference<>();
+            AtomicBoolean notFound = new AtomicBoolean();
             AtomicReference<String> tooMany = new AtomicReference<>();
             String target = System.getProperty("quarkus.run.target");
             action.performCustomBuild(StartDevServicesAndRunCommandHandler.class.getName(), new Consumer<Map<String, List>>() {
@@ -129,7 +130,7 @@ public abstract class QuarkusRun extends QuarkusBuildTask {
                     if (target != null) {
                         cmd = cmds.get(target);
                         if (cmd == null) {
-                            exists.set(false);
+                            notFound.set(true);
                             return;
                         }
                     } else if (cmds.size() == 1) { // defaults to pure java run
@@ -193,7 +194,7 @@ public abstract class QuarkusRun extends QuarkusBuildTask {
                 }
             },
                     RunCommandActionResultBuildItem.class.getName(), DevServicesLauncherConfigResultBuildItem.class.getName());
-            if (target != null && !exists.get()) {
+            if (notFound.get()) {
                 getLogger().error("quarkus.run.target " + target + " is not found");
                 return;
             }

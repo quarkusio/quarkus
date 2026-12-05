@@ -175,7 +175,7 @@ public class UriInfoImpl implements UriInfo {
     @Override
     public MultivaluedMap<String, String> getQueryParameters(boolean decode) {
         if (!decode) {
-            throw encodedNotSupported();
+            return currentRequest.getRawQueryParameters();
         }
         if (queryParams == null) {
             queryParams = new QuarkusMultivaluedHashMap<>();

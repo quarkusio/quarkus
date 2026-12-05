@@ -46,6 +46,9 @@ public interface ServerHttpRequest {
 
     List<String> getAllQueryParams(String name);
 
+    /**
+     * The query string as it was sent, without percent-decoding.
+     */
     String query();
 
     Collection<String> queryParamNames();

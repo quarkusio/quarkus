@@ -37,6 +37,20 @@ public interface ValueResolver extends Resolver, WithPriority {
     }
 
     /**
+     * Checks whether this resolver can apply to a base object of the given class.
+     * <p>
+     * Implementations must only return {@code false} if {@link #appliesTo(EvalContext)} is guaranteed to return
+     * {@code false} for every instance of {@code baseClass} (or for a {@code null} base when {@code baseClass} is
+     * {@code null}).
+     *
+     * @param baseClass the runtime class of the base object, or {@code null} if the base object is {@code null}
+     * @return {@code true} if this resolver may apply to instances of {@code baseClass}, {@code false} otherwise
+     */
+    default boolean appliesToBaseClass(Class<?> baseClass) {
+        return true;
+    }
+
+    /**
      * When {@link #appliesTo(EvalContext)} returns {@code true} for a specific {@link EvalContext} and the subsequent
      * invocation of {@link #resolve(EvalContext)} does not return {@link Results#NotFound} the value resolver returned from
      * this method is cached for the specific part of an expression.

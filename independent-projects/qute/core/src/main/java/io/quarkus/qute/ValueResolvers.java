@@ -77,6 +77,11 @@ public final class ValueResolvers {
         }
 
         @Override
+        public boolean appliesToBaseClass(Class<?> baseClass) {
+            return baseClass != null && baseClass != Results.NotFound.class;
+        }
+
+        @Override
         public CompletionStage<Object> resolve(EvalContext context) {
             return CompletedStage.of(new RawString(context.getBase().toString()));
         }
@@ -110,6 +115,11 @@ public final class ValueResolvers {
         }
 
         @Override
+        public boolean appliesToBaseClass(Class<?> baseClass) {
+            return baseClass != null && List.class.isAssignableFrom(baseClass);
+        }
+
+        @Override
         public CompletionStage<Object> resolve(EvalContext context) {
             return listResolveAsync(context);
         }
@@ -135,6 +145,11 @@ public final class ValueResolvers {
         }
 
         @Override
+        public boolean appliesToBaseClass(Class<?> baseClass) {
+            return baseClass != null && Collection.class.isAssignableFrom(baseClass);
+        }
+
+        @Override
         public CompletionStage<Object> resolve(EvalContext context) {
             return collectionResolveAsync(context);
         }
@@ -152,6 +167,11 @@ public final class ValueResolvers {
 
         public boolean appliesTo(EvalContext context) {
             return context.getBase() != null && THIS.equals(context.getName());
+        }
+
+        @Override
+        public boolean appliesToBaseClass(Class<?> baseClass) {
+            return baseClass != null;
         }
 
         @Override
@@ -268,6 +288,11 @@ public final class ValueResolvers {
         }
 
         @Override
+        public boolean appliesToBaseClass(Class<?> baseClass) {
+            return baseClass != null && Entry.class.isAssignableFrom(baseClass);
+        }
+
+        @Override
         public CompletionStage<Object> resolve(EvalContext context) {
             Entry<?, ?> entry = (Entry<?, ?>) context.getBase();
             return CompletedStage.of(entryResolve(entry, context.getName()));
@@ -282,6 +307,11 @@ public final class ValueResolvers {
 
         public boolean appliesTo(EvalContext context) {
             return ValueResolvers.matchClass(context, Map.class);
+        }
+
+        @Override
+        public boolean appliesToBaseClass(Class<?> baseClass) {
+            return baseClass != null && Map.class.isAssignableFrom(baseClass);
         }
 
         @Override
@@ -302,6 +332,11 @@ public final class ValueResolvers {
                 return mapper.appliesTo(context.getName());
             }
             return false;
+        }
+
+        @Override
+        public boolean appliesToBaseClass(Class<?> baseClass) {
+            return baseClass != null && Mapper.class.isAssignableFrom(baseClass);
         }
 
         @Override
@@ -333,6 +368,11 @@ public final class ValueResolvers {
         }
 
         @Override
+        public boolean appliesToBaseClass(Class<?> baseClass) {
+            return baseClass != null;
+        }
+
+        @Override
         public CompletionStage<Object> resolve(EvalContext context) {
             boolean baseIsFalsy = Booleans.isFalsy(context.getBase());
             return baseIsFalsy ? CompletedStage.of(false)
@@ -359,6 +399,11 @@ public final class ValueResolvers {
 
         public boolean appliesTo(EvalContext context) {
             return context.getBase() != null && context.getParams().size() == 1 && ("||".equals(context.getName()));
+        }
+
+        @Override
+        public boolean appliesToBaseClass(Class<?> baseClass) {
+            return baseClass != null;
         }
 
         @Override
@@ -394,6 +439,11 @@ public final class ValueResolvers {
 
         public boolean appliesTo(EvalContext context) {
             return context.getBase() != null && context.getBase().getClass().isArray();
+        }
+
+        @Override
+        public boolean appliesToBaseClass(Class<?> baseClass) {
+            return baseClass != null && baseClass.isArray();
         }
 
         @Override
@@ -487,6 +537,11 @@ public final class ValueResolvers {
         }
 
         @Override
+        public boolean appliesToBaseClass(Class<?> baseClass) {
+            return baseClass != null && Number.class.isAssignableFrom(baseClass);
+        }
+
+        @Override
         public CompletionStage<Object> resolve(EvalContext context) {
             switch (context.getName()) {
                 case "intValue":
@@ -527,6 +582,12 @@ public final class ValueResolvers {
             Object base = context.getBase();
             return base instanceof CharSequence && context.getParams().size() == 1
                     && appliesToName(context.getName());
+        }
+
+        @Override
+        public boolean appliesToBaseClass(Class<?> baseClass) {
+            return baseClass == Integer.class || baseClass == Long.class
+                    || (baseClass != null && CharSequence.class.isAssignableFrom(baseClass));
         }
 
         @Override
@@ -664,6 +725,11 @@ public final class ValueResolvers {
             Object base = context.getBase();
             return base != null && (base instanceof Integer || base instanceof Long) && context.getParams().size() == 1
                     && appliesToName(context.getName());
+        }
+
+        @Override
+        public boolean appliesToBaseClass(Class<?> baseClass) {
+            return baseClass == Integer.class || baseClass == Long.class;
         }
 
         @Override

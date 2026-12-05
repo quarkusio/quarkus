@@ -83,6 +83,9 @@ public class MultiPartParserDefinition implements FormParserFactory.ParserDefini
                         mimeType);
                 return null;
             }
+            if (boundary.isEmpty()) {
+                throw new WebApplicationException(Response.Status.BAD_REQUEST);
+            }
             final MultiPartUploadHandler parser = new MultiPartUploadHandler(exchange, boundary, maxIndividualFileSize,
                     fileSizeThreshold, defaultCharset, mimeType, maxAttributeSize, maxEntitySize, maxParameters,
                     maxPartHeaderSize, maxHeaderCount, fileFormNames);
@@ -293,8 +296,13 @@ public class MultiPartParserDefinition implements FormParserFactory.ParserDefini
             if (disposition != null) {
                 if (disposition.startsWith("form-data")) {
                     currentName = HeaderUtil.extractQuotedValueFromHeader(disposition, "name");
-                    fileName = HeaderUtil.sanitizeFileName(
-                            HeaderUtil.extractQuotedValueFromHeaderWithEncoding(disposition, "filename"));
+                    String rawFileName;
+                    try {
+                        rawFileName = HeaderUtil.extractQuotedValueFromHeaderWithEncoding(disposition, "filename");
+                    } catch (RuntimeException e) {
+                        throw new WebApplicationException(e, Response.Status.BAD_REQUEST);
+                    }
+                    fileName = HeaderUtil.sanitizeFileName(rawFileName);
                     String contentType = headers.getFirst(HttpHeaders.CONTENT_TYPE);
                     filePart = (fileName != null) || isFileContentType(contentType) || fileFormNames.contains(currentName);
                     if (filePart && fileSizeThreshold == 0) {
@@ -385,7 +393,7 @@ public class MultiPartParserDefinition implements FormParserFactory.ParserDefini
 
                         data.add(currentName, contentBytes.toString(charset), charset, headers);
                     } catch (UnsupportedEncodingException e) {
-                        throw new RuntimeException(e);
+                        throw new WebApplicationException(e, Response.Status.BAD_REQUEST);
                     }
                 } else {
                     data.add(currentName, Arrays.copyOf(contentBytes.toByteArray(), contentBytes.size()), null, headers);

@@ -41,6 +41,8 @@ import org.jboss.jandex.Type;
 import org.jboss.logging.Logger;
 
 import io.grpc.Channel;
+import io.grpc.LoadBalancerRegistry;
+import io.grpc.NameResolverRegistry;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.BeanArchiveIndexBuildItem;
 import io.quarkus.arc.deployment.BeanDiscoveryFinishedBuildItem;
@@ -52,16 +54,15 @@ import io.quarkus.arc.processor.Annotations;
 import io.quarkus.arc.processor.DotNames;
 import io.quarkus.arc.processor.InjectionPointInfo;
 import io.quarkus.arc.processor.InjectionPointsTransformer;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
-import io.quarkus.deployment.annotations.ExecutionTime;
-import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildItem;
-import io.quarkus.deployment.recording.RecorderContext;
 import io.quarkus.gizmo2.Const;
 import io.quarkus.gizmo2.Expr;
 import io.quarkus.gizmo2.Reflection2Gizmo;
@@ -76,9 +77,9 @@ import io.quarkus.grpc.deployment.GrpcClientBuildItem.ClientInfo;
 import io.quarkus.grpc.deployment.GrpcClientBuildItem.ClientType;
 import io.quarkus.grpc.runtime.ClientInterceptorStorage;
 import io.quarkus.grpc.runtime.GrpcClientInterceptorContainer;
-import io.quarkus.grpc.runtime.GrpcClientRecorder;
 import io.quarkus.grpc.runtime.config.GrpcClientBuildTimeConfig;
-import io.quarkus.grpc.runtime.stork.GrpcStorkRecorder;
+import io.quarkus.grpc.runtime.stork.GrpcLoadBalancerProvider;
+import io.quarkus.grpc.runtime.stork.GrpcStorkServiceDiscovery;
 import io.quarkus.grpc.runtime.stork.VertxStorkMeasuringGrpcInterceptor;
 import io.quarkus.grpc.runtime.supports.Channels;
 import io.quarkus.grpc.runtime.supports.GrpcClientConfigProvider;
@@ -108,9 +109,14 @@ public class GrpcClientProcessor {
     }
 
     @BuildStep
-    @Record(ExecutionTime.STATIC_INIT)
-    void setUpStork(GrpcStorkRecorder storkRecorder, GrpcClientBuildTimeConfig config) {
-        storkRecorder.init(config.storkProactiveConnections());
+    void setUpStork(ServiceRegistrar serviceRegistrar, GrpcClientBuildTimeConfig config) {
+        boolean proactiveConnections = config.storkProactiveConnections();
+        serviceRegistrar.forService("io.quarkus.grpc.stork-providers")
+                .atPhase(Phase.STATIC_INIT)
+                .onStart(ctx -> {
+                    NameResolverRegistry.getDefaultRegistry().register(new GrpcStorkServiceDiscovery());
+                    LoadBalancerRegistry.getDefaultRegistry().register(new GrpcLoadBalancerProvider(proactiveConnections));
+                });
     }
 
     @BuildStep
@@ -377,10 +383,8 @@ public class GrpcClientProcessor {
         });
     }
 
-    @SuppressWarnings("deprecation")
-    @Record(ExecutionTime.RUNTIME_INIT)
     @BuildStep
-    SyntheticBeanBuildItem clientInterceptorStorage(GrpcClientRecorder recorder, RecorderContext recorderContext,
+    SyntheticBeanBuildItem clientInterceptorStorage(ServiceRegistrar serviceRegistrar,
             BuildProducer<ReflectiveClassBuildItem> reflectiveClassBuildItemBuildProducer,
             BeanArchiveIndexBuildItem beanArchiveIndex) {
 
@@ -413,14 +417,14 @@ public class GrpcClientProcessor {
         for (String perClientInterceptor : sortedNonGlobalInterceptors) {
             reflectiveClassBuildItemBuildProducer
                     .produce(ReflectiveClassBuildItem.builder(perClientInterceptor).constructors(false).build());
-            perClientInterceptors.add(recorderContext.classProxy(perClientInterceptor));
+            perClientInterceptors.add(GrpcInterceptors.loadInterceptorClass(perClientInterceptor));
         }
         Set<Class<?>> globalInterceptors = new LinkedHashSet<>();
         var sortedGlobalInterceptors = interceptors.globalInterceptors.stream().sorted().toList();
         for (String globalInterceptor : sortedGlobalInterceptors) {
             reflectiveClassBuildItemBuildProducer
                     .produce(ReflectiveClassBuildItem.builder(globalInterceptor).constructors(false).build());
-            globalInterceptors.add(recorderContext.classProxy(globalInterceptor));
+            globalInterceptors.add(GrpcInterceptors.loadInterceptorClass(globalInterceptor));
         }
 
         // it's okay if this one is not used:
@@ -430,9 +434,16 @@ public class GrpcClientProcessor {
                     "annotate them with @GlobalInterceptor.", String.join(", ", superfluousInterceptors));
         }
 
+        Set<Class<?>> capturedPerClientInterceptors = Set.copyOf(perClientInterceptors);
+        Set<Class<?>> capturedGlobalInterceptors = Set.copyOf(globalInterceptors);
+        serviceRegistrar.forService(ClientInterceptorStorage.class)
+                .atPhase(Phase.STATIC_INIT)
+                .onStart(ctx -> new ClientInterceptorStorage(capturedPerClientInterceptors, capturedGlobalInterceptors));
+
         return SyntheticBeanBuildItem.configure(ClientInterceptorStorage.class)
+                .scope(Singleton.class)
                 .unremovable()
-                .runtimeValue(recorder.initClientInterceptorStorage(perClientInterceptors, globalInterceptors))
+                .serviceValue(ClientInterceptorStorage.class)
                 .setRuntimeInit()
                 .done();
     }

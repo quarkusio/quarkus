@@ -86,7 +86,6 @@ import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveHierarchyBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ServiceProviderBuildItem;
-import io.quarkus.deployment.logging.LogCleanupFilterBuildItem;
 import io.quarkus.deployment.pkg.builditem.CurateOutcomeBuildItem;
 import io.quarkus.deployment.pkg.builditem.OutputTargetBuildItem;
 import io.quarkus.deployment.util.IoUtil;
@@ -1124,12 +1123,6 @@ public class SmallRyeOpenApiProcessor {
             // Try again without the user-defined runtime filters
             return filterOnlyBuilder.get().build();
         }
-    }
-
-    @BuildStep
-    LogCleanupFilterBuildItem logCleanup() {
-        return new LogCleanupFilterBuildItem("io.smallrye.openapi.api.OpenApiDocument",
-                "OpenAPI document initialized:");
     }
 
     private void produceReflectiveHierarchy(BuildProducer<ReflectiveHierarchyBuildItem> reflectiveHierarchy,

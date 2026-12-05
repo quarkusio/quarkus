@@ -90,9 +90,9 @@ public class TasksConfigurationCacheCompatibilityTest {
         FileUtils.copyDirectory(new File(url.toURI()), testProjectDir.toFile());
         FileUtils.copyFile(new File("../gradle.properties"), testProjectDir.resolve("gradle.properties").toFile());
 
-        BuildResult build = buildResult(taskName);
-        assertTrue(build.getOutput().contains("BUILD SUCCESSFUL"));
-
+        BuildResult build = buildAndFailResult(taskName, "--no-configuration-cache");
+        assertTrue(build.getOutput().contains("Task: " + taskName + " requires extensions: quarkus-kubernetes"));
+        assertFalse(build.getOutput().contains("Configuration cache problems found in this build"));
     }
 
     @ParameterizedTest
@@ -103,9 +103,9 @@ public class TasksConfigurationCacheCompatibilityTest {
         FileUtils.copyDirectory(new File(url.toURI()), testProjectDir.toFile());
         FileUtils.copyFile(new File("../gradle.properties"), testProjectDir.resolve("gradle.properties").toFile());
 
-        BuildResult build = buildResult(taskName, "--no-configuration-cache");
-        assertTrue(build.getOutput().contains("BUILD SUCCESSFUL"));
-
+        BuildResult build = buildAndFailResult(taskName, "--configuration-cache");
+        assertTrue(build.getOutput().contains("Task: " + taskName + " requires extensions: quarkus-kubernetes"));
+        assertFalse(build.getOutput().contains("Configuration cache problems found in this build"));
     }
 
     /**
@@ -120,8 +120,8 @@ public class TasksConfigurationCacheCompatibilityTest {
         FileUtils.copyDirectory(new File(url.toURI()), testProjectDir.toFile());
         FileUtils.copyFile(new File("../gradle.properties"), testProjectDir.resolve("gradle.properties").toFile());
 
-        BuildResult build = buildResult(taskName, Arrays.asList("--no-configuration-cache", "--warning-mode", "all"));
-        assertTrue(build.getOutput().contains("BUILD SUCCESSFUL"));
+        BuildResult build = buildAndFailResult(taskName, Arrays.asList("--no-configuration-cache", "--warning-mode", "all"));
+        assertTrue(build.getOutput().contains("Task: " + taskName + " requires extensions: quarkus-kubernetes"));
         assertFalse(build.getOutput().contains("Invocation of Task.project at execution time has been deprecated"),
                 "Tasks must not invoke Task.project at execution time (removed in Gradle 10)");
     }
@@ -158,6 +158,18 @@ public class TasksConfigurationCacheCompatibilityTest {
     }
 
     private BuildResult buildResult(String task, List<String> extraArgs) {
+        return gradleRunner(task, extraArgs).build();
+    }
+
+    private BuildResult buildAndFailResult(String task, String extraArg) {
+        return buildAndFailResult(task, List.of(extraArg));
+    }
+
+    private BuildResult buildAndFailResult(String task, List<String> extraArgs) {
+        return gradleRunner(task, extraArgs).buildAndFail();
+    }
+
+    private GradleRunner gradleRunner(String task, List<String> extraArgs) {
         List<String> args = new java.util.ArrayList<>();
         args.add(task);
         args.add("--info");
@@ -167,11 +179,6 @@ public class TasksConfigurationCacheCompatibilityTest {
         return GradleRunner.create()
                 .withPluginClasspath()
                 .withProjectDir(testProjectDir.toFile())
-                .withArguments(args)
-                .build();
-    }
-
-    private BuildResult buildResult(String task) {
-        return buildResult(task, List.of());
+                .withArguments(args);
     }
 }

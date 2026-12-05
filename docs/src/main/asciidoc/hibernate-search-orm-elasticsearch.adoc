@@ -197,6 +197,7 @@ import java.util.Optional;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -991,7 +992,7 @@ When a persistence unit is configured for Hibernate Search indexing at build tim
 Hibernate Search is active in that persistence unit by default.
 Quarkus starts Hibernate Search when the application starts.
 
-To deactivate Hibernate Search in a given persistence unit at runtime, set `quarkus.hibernate-search-orm-elasticsearch[.optional name].active` to `false`. This works similarly to xref:hibernate-orm.adoc#persistence-unit-active[the corresponding feature of the Hibernate ORM extension], but for <<injecting-entry-points,Hibernate Search beans>>.
+To deactivate Hibernate Search in a given persistence unit at runtime, set `quarkus.hibernate-search-orm.active` to `false`, or `quarkus.hibernate-search-orm."name".active` to `false` for a named persistence unit. This works similarly to xref:hibernate-orm.adoc#persistence-unit-active[the corresponding feature of the Hibernate ORM extension], but for <<injecting-entry-points,Hibernate Search beans>>.
 
 [[offline-startup]]
 == Offline startup
@@ -1008,6 +1009,13 @@ To address this, you can configure Hibernate Search to not send any request on s
 * Disable schema management on startup by setting the configuration property
   <<quarkus-hibernate-search-orm-elasticsearch_quarkus-hibernate-search-orm-schema-management-strategy,`quarkus.hibernate-search-orm.schema-management.strategy`>>
   to `none`.
+
+[NOTE]
+====
+When version checking is disabled, Hibernate Search can no longer determine the exact version of the Elasticsearch cluster on startup,
+so `quarkus.hibernate-search-orm.elasticsearch.version` must be set to a precise version that includes both the major and the minor version numbers, e.g. `9.4`.
+The major-only version used earlier in this guide (`9`) is not sufficient in this configuration.
+====
 
 Of course, even with this configuration, Hibernate Search still won't be able to index anything or run search queries
 until the Elasticsearch cluster becomes accessible.
@@ -1169,10 +1177,10 @@ then this information can be passed through the request body as shown below.
 ----
 {
   "filter": {
-    "types": ["EntityName1", "EntityName2", "EntityName3", ...], <1>
+    "types": ["EntityName1", "EntityName2", "EntityName3"] <1>
   },
   "massIndexer":{
-    "typesToIndexInParallel": 1, <2>
+    "typesToIndexInParallel": 1 <2>
   }
 }
 ----
@@ -1185,8 +1193,8 @@ The full list of possible filters and available mass indexer configurations is p
 ----
 {
   "filter": { <1>
-    "types": ["EntityName1", "EntityName2", "EntityName3", ...], <2>
-    "tenants": ["tenant1", "tenant2", ...] <3>
+    "types": ["EntityName1", "EntityName2", "EntityName3"], <2>
+    "tenants": ["tenant1", "tenant2"] <3>
   },
   "massIndexer":{ <4>
     "typesToIndexInParallel": 1, <5>
@@ -1198,7 +1206,7 @@ The full list of possible filters and available mass indexer configurations is p
     "dropAndCreateSchemaOnStart": false, <11>
     "purgeAllOnStart": true, <12>
     "idFetchSize": 100, <13>
-    "transactionTimeout": 100000, <14>
+    "transactionTimeout": 100000 <14>
   }
 }
 ----

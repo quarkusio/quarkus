@@ -54,9 +54,10 @@ public class MultiModuleConfigIsolationTest extends QuarkusGradleWrapperTestBase
 
     private static void assertUserAppJarName(File projectDir, String module, String expectedBaseName) throws Exception {
         // `quarkus.package.output-name` sets the `OutputTargetBuildItem` base name, which names
-        // the user-app jar in the fast-jar layout at `build/quarkus-app/app/<base-name>.jar`.
+        // the user-app jar in the fast-jar layout at `quarkus-app/app/<base-name>.jar`, here in the
+        // output of quarkusAppPartsBuild.
         // Asserting on that path puts any leaked value directly into the failure message.
-        Path appDir = projectDir.toPath().resolve(module).resolve("build/quarkus-app/app");
+        Path appDir = projectDir.toPath().resolve(module).resolve("build/quarkus-build/app/quarkus-app/app");
         assertThat(appDir).isDirectory();
         try (Stream<Path> entries = Files.list(appDir)) {
             assertThat(entries.map(p -> p.getFileName().toString()))

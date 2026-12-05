@@ -381,18 +381,19 @@ public class KafkaProcessor {
                     "Confluent Avro classes detected, please use the quarkus-confluent-registry-avro extension");
         }
 
-        // --- Apicurio Registry 2.x Avro ---
+        // --- Apicurio Registry 3.x Avro ---
         if (QuarkusClassLoader.isClassPresentAtRuntime("io.apicurio.registry.serde.avro.AvroKafkaDeserializer")
                 && !capabilities.isPresent(Capability.APICURIO_REGISTRY_AVRO)) {
             throw new RuntimeException(
                     "Apicurio Registry 3.x Avro classes detected, please use the quarkus-apicurio-registry-avro extension");
         }
 
-        // --- Apicurio Registry 2.x Json Schema ---
-        if (QuarkusClassLoader.isClassPresentAtRuntime("io.apicurio.registry.serde.avro.JsonKafkaDeserializer")
+        // --- Apicurio Registry 3.x Json Schema ---
+        if (QuarkusClassLoader.isClassPresentAtRuntime("io.apicurio.registry.serde.jsonschema.JsonSchemaKafkaDeserializer")
                 && !capabilities.isPresent(Capability.APICURIO_REGISTRY_JSON_SCHEMA)) {
             throw new RuntimeException(
-                    "Apicurio Registry 3.x Json classes detected, please use the quarkus-apicurio-registry-json extension");
+                    "Apicurio Registry 3.x Json Schema classes detected, "
+                            + "please use the quarkus-apicurio-registry-json-schema extension");
         }
     }
 

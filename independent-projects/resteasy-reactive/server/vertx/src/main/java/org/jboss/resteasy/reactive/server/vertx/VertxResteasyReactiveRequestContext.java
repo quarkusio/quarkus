@@ -602,8 +602,10 @@ public class VertxResteasyReactiveRequestContext extends ResteasyReactiveRequest
 
         @Override
         public Optional<String> getContentLength() {
-            if (getRoutingContext().request().response().headers().contains(HttpHeaderNames.CONTENT_LENGTH)) {
-                return Optional.empty();
+            String existingContentLength = getRoutingContext().request().response().headers()
+                    .get(HttpHeaderNames.CONTENT_LENGTH);
+            if (existingContentLength != null) {
+                return Optional.of(existingContentLength);
             }
             final LazyResponse lazyResponse = VertxResteasyReactiveRequestContext.this.getResponse();
             if (!lazyResponse.isCreated()) {

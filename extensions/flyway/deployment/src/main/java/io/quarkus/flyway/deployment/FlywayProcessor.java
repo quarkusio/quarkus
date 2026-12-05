@@ -1,6 +1,7 @@
 package io.quarkus.flyway.deployment;
 
 import java.io.IOException;
+import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,7 +10,6 @@ import java.util.AbstractCollection;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -25,7 +25,6 @@ import jakarta.inject.Singleton;
 
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.Location;
-import org.flywaydb.core.api.callback.Callback;
 import org.flywaydb.core.api.migration.JavaMigration;
 import org.flywaydb.core.extensibility.ConfigurationExtension;
 import org.flywaydb.core.internal.exception.FlywaySqlException;
@@ -177,22 +176,17 @@ class FlywayProcessor {
         addJavaMigrations(allKnownImplementors, reflectiveClassProducer, javaMigrationClasses);
         List<Class<? extends JavaMigration>> migrationClasses = List.copyOf(javaMigrationClasses);
 
-        final Map<String, Collection<Callback>> callbacks = FlywayCallbacksLocator.with(
+        Map<String, List<MethodHandle>> callbackConstructors = FlywayCallbacksLocator.with(
                 dataSourceNames,
                 flywayBuildTimeConfig,
-                combinedIndexBuildItem,
-                reflectiveClassProducer).getCallbacks();
-        Map<String, List<Class<? extends Callback>>> callbackClasses = new HashMap<>();
-        callbacks.forEach((dataSourceName, instances) -> callbackClasses.put(dataSourceName,
-                instances.stream().<Class<? extends Callback>> map(callback -> callback.getClass()).toList()));
-        Map<String, List<Class<? extends Callback>>> capturedCallbackClasses = Map.copyOf(callbackClasses);
+                combinedIndexBuildItem).getCallbackConstructors();
 
         serviceRegistrar.forService(APPLICATION_MIGRATIONS_SERVICE)
                 .atPhase(Phase.STATIC_INIT)
                 .onStart(ctx -> {
                     FlywayRecorder.setApplicationMigrationFiles(migrationFiles);
                     FlywayRecorder.setApplicationMigrationClasses(migrationClasses);
-                    FlywayRecorder.setApplicationCallbackClasses(capturedCallbackClasses);
+                    FlywayRecorder.setApplicationCallbackClasses(callbackConstructors);
                 });
 
         resourceProducer.produce(new NativeImageResourceBuildItem(applicationMigrations.toArray(new String[0])));

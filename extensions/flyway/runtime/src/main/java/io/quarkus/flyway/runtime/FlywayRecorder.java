@@ -1,5 +1,6 @@
 package io.quarkus.flyway.runtime;
 
+import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -60,17 +61,18 @@ public class FlywayRecorder {
     /**
      * Creates the configured callbacks of each datasource and sets them.
      *
-     * @param callbackClasses the callback classes, by datasource name
+     * @param callbackConstructors the handles of the public no-args callback constructors, by datasource name
      */
-    public static void setApplicationCallbackClasses(Map<String, List<Class<? extends Callback>>> callbackClasses) {
+    public static void setApplicationCallbackClasses(Map<String, List<MethodHandle>> callbackConstructors) {
         Map<String, Collection<Callback>> callbacks = new HashMap<>();
-        for (Map.Entry<String, List<Class<? extends Callback>>> entry : callbackClasses.entrySet()) {
+        for (Map.Entry<String, List<MethodHandle>> entry : callbackConstructors.entrySet()) {
             List<Callback> instances = new ArrayList<>(entry.getValue().size());
-            for (Class<? extends Callback> callbackClass : entry.getValue()) {
+            for (MethodHandle constructor : entry.getValue()) {
                 try {
-                    instances.add(callbackClass.getConstructor().newInstance());
-                } catch (ReflectiveOperationException e) {
-                    throw new IllegalStateException("Unable to create the Flyway callback " + callbackClass.getName(), e);
+                    instances.add((Callback) constructor.invoke());
+                } catch (Throwable t) {
+                    throw new IllegalStateException(
+                            "Unable to create the Flyway callback " + constructor.type().returnType().getName(), t);
                 }
             }
             callbacks.put(entry.getKey(), instances);

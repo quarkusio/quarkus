@@ -50,6 +50,7 @@ import io.smallrye.classfile.CodeElement;
 import io.smallrye.classfile.MethodModel;
 import io.smallrye.classfile.constantpool.ClassEntry;
 import io.smallrye.classfile.constantpool.ConstantDynamicEntry;
+import io.smallrye.classfile.constantpool.IntegerEntry;
 import io.smallrye.classfile.constantpool.LoadableConstantEntry;
 import io.smallrye.classfile.constantpool.StringEntry;
 import io.smallrye.classfile.instruction.ConstantInstruction;
@@ -618,6 +619,35 @@ class LambdaTransliteratorTest {
         List<Object> result = (List<Object>) node.value();
         assertThat(result.get(0)).isEqualTo(shared);
         assertThat(result.get(1)).isEqualTo(captured);
+    }
+
+    @Test
+    void capturedListWithMoreElementsThanConstantPoolEntriesTransliterates() throws Exception {
+        List<String> captured = List.copyOf(Collections.nCopies(100_000, "x"));
+        Action1<Object, StartContext> action = (StartContext ctx) -> captured;
+
+        TransliteratedAction.ActionService extracted = LambdaTransliterator.extract(
+                action, Object.class, List.of(), List.of(), List.of(), List.of(), false, false, false, "test");
+        Map<String, byte[]> classes = LambdaTransliterator.generateConsolidatedClass(
+                CONSOLIDATED_CLASS_NAME, List.of(extracted), ClassHierarchyResolver.defaultResolver());
+
+        assertThat(ldcConstants(classes.get(CONSOLIDATED_CLASS_NAME)))
+                .filteredOn(IntegerEntry.class::isInstance)
+                .extracting(constant -> ((IntegerEntry) constant).intValue())
+                .containsExactly(100_000);
+        ServiceNode node = deployAndReturn(extracted);
+        assertThat(node.value()).isEqualTo(captured);
+    }
+
+    @Test
+    void capturedListAboveElementLimitFails() {
+        List<String> captured = List.copyOf(Collections.nCopies((1 << 20) + 1, "x"));
+        Action1<Object, StartContext> action = (StartContext ctx) -> captured;
+
+        assertThatThrownBy(() -> LambdaTransliterator.extract(
+                action, Object.class, List.of(), List.of(), List.of(), List.of(), false, false, false, "test"))
+                .isInstanceOf(TransliterationException.class)
+                .hasMessageContaining("1048577 elements");
     }
 
     @Test

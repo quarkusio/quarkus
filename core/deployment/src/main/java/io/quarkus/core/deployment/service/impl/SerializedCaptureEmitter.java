@@ -74,6 +74,15 @@ final class SerializedCaptureEmitter {
     /** The maximum number of array elements that one generated method stores. */
     private static final int ELEMENTS_PER_METHOD = 256;
 
+    /**
+     * The maximum number of elements of a captured collection.
+     * <p>
+     * Each helper method uses entries of the constant pool of the generated class, and the
+     * constant pool has at most 65,535 entries. With this limit, the helper methods of one
+     * collection use about 12,400 entries.
+     */
+    private static final int MAX_ELEMENTS = 1 << 20;
+
     /** Tracks dedup: Serialized identity → emitter (to avoid re-emitting shared nodes). */
     private final IdentityHashMap<Serialized, CaptureEmitter> dedupMap = new IdentityHashMap<>();
 
@@ -821,6 +830,7 @@ final class SerializedCaptureEmitter {
                 code.invokestatic(owner, method, mtd, true);
             };
         } else {
+            checkElementCount(count);
             return (code, helpers) -> {
                 emitArray(code, helpers, CD_Object, elements);
                 code.invokestatic(owner, method,
@@ -847,6 +857,7 @@ final class SerializedCaptureEmitter {
                         MethodTypeDesc.of(CD_Map, params), true);
             };
         } else {
+            checkElementCount(count);
             CaptureEmitter[] entries = new CaptureEmitter[count];
             for (int i = 0; i < count; i++) {
                 CaptureEmitter key = keys[i];
@@ -867,6 +878,19 @@ final class SerializedCaptureEmitter {
     }
 
     /**
+     * Check that a captured collection does not have more than {@link #MAX_ELEMENTS} elements.
+     *
+     * @param count the number of elements
+     * @throws LambdaTransliterator.TransliterationException if there are too many elements
+     */
+    private static void checkElementCount(int count) {
+        if (count > MAX_ELEMENTS) {
+            throw new LambdaTransliterator.TransliterationException("A captured collection has " + count
+                    + " elements, but the limit is " + MAX_ELEMENTS + " elements. Create large collections at run time.");
+        }
+    }
+
+    /**
      * Emit a new array that holds the given elements.
      * <p>
      * If there are more than {@link #ELEMENTS_PER_METHOD} elements, helper methods store them
@@ -883,41 +907,74 @@ final class SerializedCaptureEmitter {
         code.loadConstant(elements.length);
         code.anewarray(componentType);
         if (elements.length <= ELEMENTS_PER_METHOD) {
-            storeElements(code, helpers, elements, 0, elements.length);
+            for (int i = 0; i < elements.length; i++) {
+                code.dup();
+                code.loadConstant(i);
+                elements[i].emit(code, helpers);
+                code.aastore();
+            }
             return;
         }
-        MethodTypeDesc helperType = MethodTypeDesc.of(CD_void, componentType.arrayType());
-        for (int start = 0; start < elements.length; start += ELEMENTS_PER_METHOD) {
-            int from = start;
-            int to = Math.min(start + ELEMENTS_PER_METHOD, elements.length);
-            code.dup();
-            helpers.invoke(code, helperType, helper -> {
-                helper.aload(0);
-                storeElements(helper, helpers, elements, from, to);
-                helper.pop();
-                helper.return_();
-            });
-        }
+        code.dup();
+        code.iconst_0();
+        invokeStoreHelper(code, helpers, componentType, elements, 0, elements.length);
+        code.pop();
     }
 
     /**
-     * Emit the stores of a range of array elements into the array on top of the operand stack.
-     * The array stays on the operand stack.
+     * Emit a call to a new helper method that stores a range of array elements.
+     * <p>
+     * The helper method takes the array and the index of the first element of the range, and returns
+     * the index after the range. It computes each index from its index parameter and an offset that is
+     * smaller than {@link #ELEMENTS_PER_METHOD}. Thus no index goes into the constant pool.
+     * <p>
+     * A helper method stores at most {@link #ELEMENTS_PER_METHOD} elements. For a larger range, it calls
+     * at most {@link #ELEMENTS_PER_METHOD} helper methods for sub-ranges of equal size.
+     * <p>
+     * Before the call, the array and the index must be on the operand stack. The call replaces them
+     * with the returned index.
      *
      * @param code the code builder to emit into
      * @param helpers the helper methods of the generated class
+     * @param componentType the component type of the array
      * @param elements the emitters of the array elements
      * @param from the index of the first element to store (inclusive)
      * @param to the index of the last element to store (exclusive)
      */
-    private static void storeElements(CodeBuilder code, CaptureEmitter.HelperMethods helpers, CaptureEmitter[] elements,
-            int from, int to) {
-        for (int i = from; i < to; i++) {
-            code.dup();
-            code.loadConstant(i);
-            elements[i].emit(code, helpers);
-            code.aastore();
-        }
+    private static void invokeStoreHelper(CodeBuilder code, CaptureEmitter.HelperMethods helpers,
+            ClassDesc componentType, CaptureEmitter[] elements, int from, int to) {
+        MethodTypeDesc helperType = MethodTypeDesc.of(CD_int, componentType.arrayType(), CD_int);
+        helpers.invoke(code, helperType, helper -> {
+            int count = to - from;
+            if (count <= ELEMENTS_PER_METHOD) {
+                for (int i = 0; i < count; i++) {
+                    helper.aload(0);
+                    helper.iload(1);
+                    if (i != 0) {
+                        helper.loadConstant(i);
+                        helper.iadd();
+                    }
+                    elements[from + i].emit(helper, helpers);
+                    helper.aastore();
+                }
+                helper.iload(1);
+                helper.loadConstant(count);
+                helper.iadd();
+            } else {
+                int rangeSize = ELEMENTS_PER_METHOD;
+                while (count > rangeSize * ELEMENTS_PER_METHOD) {
+                    rangeSize *= ELEMENTS_PER_METHOD;
+                }
+                for (int start = from; start < to; start += rangeSize) {
+                    helper.aload(0);
+                    helper.iload(1);
+                    invokeStoreHelper(helper, helpers, componentType, elements, start, Math.min(start + rangeSize, to));
+                    helper.istore(1);
+                }
+                helper.iload(1);
+            }
+            helper.ireturn();
+        });
     }
 
     // ── Build-reproducibility sorting ──

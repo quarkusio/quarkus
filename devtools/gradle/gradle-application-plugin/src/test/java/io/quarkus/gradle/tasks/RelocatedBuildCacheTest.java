@@ -299,16 +299,21 @@ public class RelocatedBuildCacheTest extends BaseGradleTest {
                 .contains("bonjour");
     }
 
-    @Test
-    void modelIsRebuiltWhenTheResourcesDirectoryAppears() throws Exception {
+    @ParameterizedTest(name = "configuration cache: {0}")
+    @ValueSource(booleans = { true, false })
+    void modelIsRebuiltWhenTheResourcesDirectoryAppears(boolean configurationCache) throws Exception {
         Path cache = testProjectDir.resolve("cache");
         Path checkout = prepareCheckout("checkout");
         FileUtils.deleteDirectory(checkout.resolve("app/src/main/resources").toFile());
-        runner(checkout, cache, true, ":app:quarkusBuild").build();
+        runner(checkout, cache, configurationCache, ":app:quarkusBuild").build();
+        soft.assertThat(ToolingUtils.deserializeAppModel(modelFile(checkout, "quarkus-app-model-build.dat"))
+                .getAppArtifact().getResolvedPaths())
+                .describedAs("resolved paths of the application without resources")
+                .doesNotContain(checkout.toRealPath().resolve("app/build/resources/main"));
         Files.createDirectories(checkout.resolve("app/src/main/resources"));
         Files.writeString(checkout.resolve("app/src/main/resources/application.properties"), "greeting=hi\n");
 
-        BuildResult result = runner(checkout, cache, true, ":app:quarkusBuild").build();
+        BuildResult result = runner(checkout, cache, configurationCache, ":app:quarkusBuild").build();
 
         ApplicationModel appModel = ToolingUtils.deserializeAppModel(modelFile(checkout, "quarkus-app-model-build.dat"));
         soft.assertThat(appModel.getAppArtifact().getResolvedPaths())

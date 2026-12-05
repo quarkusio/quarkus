@@ -673,10 +673,12 @@ public class QuarkusPlugin implements Plugin<Project> {
         task.getDeploymentClasspath().configureFrom(classpath.getDeploymentConfiguration());
         task.getCompileOnlyClasspath().configureFrom(classpath.getCompileOnlyWithoutResolvingDeployment());
         task.dependsOn(classpath.getDeploymentConfiguration().getIncoming().getFiles().getBuildDependencies());
-        Path projectDir = project.getLayout().getProjectDirectory().getAsFile().toPath();
-        task.getDeploymentClasspathSnapshot().set(project.provider(() -> QuarkusApplicationModelTask
-                .deploymentClasspathSnapshot(classpath.getDeploymentConfiguration().getIncoming().getArtifacts(),
-                        projectDir)));
+        task.getDeploymentClasspathFiles().from(classpath.getDeploymentConfiguration());
+        File projectDir = project.getLayout().getProjectDirectory().getAsFile();
+        // evaluated when the task runs, after the artifacts were built, so the files are not configuration cache inputs
+        task.getDeploymentClasspathSnapshot().set(classpath.getDeploymentConfiguration().getIncoming().getArtifacts()
+                .getResolvedArtifacts()
+                .map(artifacts -> QuarkusApplicationModelTask.deploymentClasspathSnapshot(artifacts, projectDir.toPath())));
         task.getApplicationModel().set(project.getLayout().getBuildDirectory().file(quarkusModelFile));
         task.getApplicationModelDigest().set(project.getLayout().getBuildDirectory()
                 .file(quarkusModelFile.substring(0, quarkusModelFile.lastIndexOf('.')) + ".digest"));

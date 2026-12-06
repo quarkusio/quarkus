@@ -431,7 +431,8 @@ public final class OidcUtils {
         TokenVerificationResult codeFlowAccessTokenResult = (TokenVerificationResult) requestData.get(CODE_ACCESS_TOKEN_RESULT);
         if (codeFlowAccessTokenResult != null) {
             builder.addAttribute(CODE_ACCESS_TOKEN_RESULT, codeFlowAccessTokenResult);
-            if (Roles.Source.accesstoken == config.roles().source().orElse(null)) {
+            if (Roles.Source.accesstoken == config.roles().source().orElse(null)
+                    || Roles.Source.introspection == config.roles().source().orElse(null)) {
                 setIntrospectionScopes(builder, codeFlowAccessTokenResult.introspectionResult());
                 if (codeTokens != null && codeTokens.getAccessTokenScope() != null) {
                     addTokenScopesAsPermissions(builder, Arrays.asList(codeTokens.getAccessTokenScope().split(" ")));

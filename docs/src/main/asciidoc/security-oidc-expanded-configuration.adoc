@@ -983,6 +983,8 @@ If the application uses the authorization code flow, and you need to check the a
 
 Sometimes the roles are contained in the UserInfo response - do `quarkus.oidc.roles.source=userinfo` in this case.
 
+The roles can also be contained in the bearer or authorization code flow access token introspection response - do `quarkus.oidc.roles.source=introspection` in this case. Opaque tokens are always introspected, but if the access tokens are in JWT format, then `quarkus.oidc.token.require-jwt-introspection-only=true` must also be set to have them always introspected, otherwise the introspection response is only available if the local JWT verification has to fall back to the remote introspection.
+
 [[token-binding]]
 === Token binding
 

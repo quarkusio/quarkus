@@ -295,6 +295,9 @@ public class QuarkusPlugin implements Plugin<Project> {
                                     return !q.isCachedByDefault() && !cacheLargeArtifacts.get();
                                 }
                             });
+                    rerunWhenAContainerImageIsRequested(task);
+                    // imageBuild and imagePush request the image when they run, so they have to run first
+                    task.mustRunAfter(IMAGE_BUILD_TASK_NAME, IMAGE_PUSH_TASK_NAME);
                 });
 
         TaskProvider<QuarkusBuild> quarkusBuild = tasks.register(QUARKUS_BUILD_TASK_NAME, QuarkusBuild.class, build -> {
@@ -312,6 +315,7 @@ public class QuarkusPlugin implements Plugin<Project> {
                             return !cacheLargeArtifacts.get();
                         }
                     });
+            rerunWhenAContainerImageIsRequested(build);
         });
 
         TaskProvider<ImageCheckRequirementsTask> quarkusRequiredExtension = tasks.register(IMAGE_CHECK_REQUIREMENTS_NAME,
@@ -680,6 +684,27 @@ public class QuarkusPlugin implements Plugin<Project> {
         task.getApplicationModel().set(project.getLayout().getBuildDirectory().file(quarkusModelFile));
         task.getApplicationModelDigest().set(project.getLayout().getBuildDirectory()
                 .file(quarkusModelFile.substring(0, quarkusModelFile.lastIndexOf('.')) + ".digest"));
+    }
+
+    /**
+     * The image is a side effect of running the Quarkus build, so an output that is up to date or in the build cache
+     * does not stand for it.
+     */
+    private static void rerunWhenAContainerImageIsRequested(QuarkusBuildTask task) {
+        Spec<Task> imageRequested = new Spec<Task>() {
+            @Override
+            public boolean isSatisfiedBy(Task t) {
+                return ((QuarkusBuildTask) t).isContainerImageRequested();
+            }
+        };
+        task.getOutputs().upToDateWhen(new Spec<Task>() {
+            @Override
+            public boolean isSatisfiedBy(Task t) {
+                return !imageRequested.isSatisfiedBy(t);
+            }
+        });
+        task.getOutputs().doNotCacheIf("A container image was requested by " + IMAGE_BUILD_TASK_NAME + " or "
+                + IMAGE_PUSH_TASK_NAME, imageRequested);
     }
 
     private static void configureQuarkusBuildTask(Project project, QuarkusBuildTask task,

@@ -55,4 +55,25 @@ public class ImageTasksWithConfigurationCacheTest extends QuarkusGradleWrapperTe
                 .contains("Task: quarkusImageExtensionChecks requires extensions: quarkus-container-image-docker"));
 
     }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "cannot access the file because another process has locked a portion of the file")
+    public void shouldBuildTheImageWhenTheApplicationIsUpToDateOrInTheBuildCache() throws Exception {
+        // a copy of its own, so that its configuration cache entries are not reused by the other tests
+        File projectDir = getProjectDir("it-test-basic-project", "image-reuse");
+        runGradleWrapper(projectDir, "addExtension", "--extensions=quarkus-container-image-docker");
+        runGradleWrapper(projectDir, "quarkusBuild", "--build-cache");
+
+        BuildResult upToDate = runGradleWrapper(projectDir, "imageBuild", "--build-cache");
+        assertThat(upToDate.getTasks().get(":quarkusAppPartsBuild")).isEqualTo(BuildResult.SUCCESS_OUTCOME);
+        assertThat(upToDate.getOutput()).contains("Built container image");
+
+        runGradleWrapper(projectDir, "clean");
+        BuildResult fromCache = runGradleWrapper(projectDir, "imageBuild", "--build-cache");
+        assertThat(fromCache.getTasks().get(":quarkusAppPartsBuild")).isEqualTo(BuildResult.SUCCESS_OUTCOME);
+        assertThat(fromCache.getOutput()).contains("Built container image");
+
+        BuildResult together = runGradleWrapper(projectDir, "quarkusBuild", "imageBuild", "--build-cache");
+        assertThat(together.getOutput()).contains("Built container image");
+    }
 }

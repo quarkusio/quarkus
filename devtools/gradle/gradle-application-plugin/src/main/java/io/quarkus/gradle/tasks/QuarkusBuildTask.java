@@ -60,6 +60,17 @@ public abstract class QuarkusBuildTask extends QuarkusTaskWithExtensionView {
     @Internal
     public abstract Property<ForcedPropertieBuildService> getAdditionalForcedProperties();
 
+    /**
+     * Whether {@code imageBuild} or {@code imagePush} asked this build for a container image, which only running the
+     * Quarkus build produces.
+     */
+    @Internal
+    public boolean isContainerImageRequested() {
+        Map<String, String> forced = getAdditionalForcedProperties().get().getProperties();
+        return Boolean.parseBoolean(forced.get(ImageCheckRequirementsTask.QUARKUS_CONTAINER_IMAGE_BUILD))
+                || Boolean.parseBoolean(forced.get(ImageCheckRequirementsTask.QUARKUS_CONTAINER_IMAGE_PUSH));
+    }
+
     private final Provider<Boolean> preservesJarTimestamps;
 
     // Captured at configuration time so that abort() does not have to call Task.getProject() at execution time,

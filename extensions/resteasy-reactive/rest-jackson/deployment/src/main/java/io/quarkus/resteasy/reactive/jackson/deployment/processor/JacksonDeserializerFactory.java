@@ -764,10 +764,12 @@ public class JacksonDeserializerFactory extends JacksonCodeGenerator {
         } else if (anySetterField != null) {
             ClassInfo classInfo = deserData.classInfo;
             strSwitch.defaultCase(bytecode -> {
+                AnySetterValueType valueType = anySetterValueType(deserData.classCreator, bytecode,
+                        deserializationContext, anySetterField, deserData.typeParametersIndex);
                 ResultHandle deserializedValue = bytecode.invokeVirtualMethod(
-                        ofMethod(DeserializationContext.class, "readTreeAsValue", Object.class, JsonNode.class, Class.class),
-                        deserializationContext, fieldValue,
-                        bytecode.loadClass(Object.class));
+                        ofMethod(DeserializationContext.class, "readTreeAsValue", Object.class, JsonNode.class,
+                                valueType.descriptorType()),
+                        deserializationContext, fieldValue, valueType.handle());
                 ResultHandle castedFieldName = bytecode.checkCast(fieldName, String.class);
                 MethodInfo getter = findMethod(classInfo, "get" + ucFirst(anySetterField.name()));
                 ResultHandle map;
@@ -1055,6 +1057,53 @@ public class JacksonDeserializerFactory extends JacksonCodeGenerator {
             if (field.hasAnnotation(JsonAnySetter.class)
                     && !Modifier.isStatic(field.flags())) {
                 return field;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The type the generated code deserializes the values of an any-setter field into, and the parameter type of the
+     * Jackson read call it is passed to.
+     */
+    private record AnySetterValueType(ResultHandle handle, boolean generic) {
+
+        Class<?> descriptorType() {
+            return generic ? JavaType.class : Class.class;
+        }
+    }
+
+    /**
+     * Emits the type the values of an any-setter field have to be deserialized into, which is the value type of its
+     * {@link Map}, as a {@code Class} for a plain class and as a {@code JavaType} for a type that carries generics of
+     * its own. Falls back to {@link Object}, which is what every any-setter field used to get, for anything the
+     * generator cannot name at build time, a raw map for instance.
+     */
+    private static AnySetterValueType anySetterValueType(ClassCreator classCreator, BytecodeCreator bytecode,
+            ResultHandle deserializationContext, FieldInfo anySetterField, Map<String, Integer> typeParametersIndex) {
+        Type valueType = mapValueType(anySetterField.type());
+        if (valueType != null) {
+            if (valueType.kind() == Type.Kind.CLASS) {
+                return new AnySetterValueType(bytecode.loadClass(valueType.name().toString()), false);
+            }
+            ResultHandle typeFactory = bytecode.invokeVirtualMethod(
+                    ofMethod(DeserializationContext.class, "getTypeFactory", TypeFactory.class), deserializationContext);
+            ResultHandle javaType = buildJavaType(classCreator, bytecode, typeFactory, valueType, typeParametersIndex);
+            if (javaType != null) {
+                return new AnySetterValueType(javaType, true);
+            }
+        }
+        return new AnySetterValueType(bytecode.loadClass(Object.class), false);
+    }
+
+    /**
+     * Returns the value type of the given {@link Map} type, or {@code null} when it is not a parameterized map.
+     */
+    private static Type mapValueType(Type mapType) {
+        if (mapType.kind() == Type.Kind.PARAMETERIZED_TYPE) {
+            List<Type> typeArguments = mapType.asParameterizedType().arguments();
+            if (typeArguments.size() == 2) {
+                return typeArguments.get(1);
             }
         }
         return null;
@@ -1513,7 +1562,8 @@ public class JacksonDeserializerFactory extends JacksonCodeGenerator {
             matchBranch.breakScope(dispatch);
         }
 
-        generateStreamingUnknownFieldHandler(classInfo, dispatch, parser, ctxt, objHandle);
+        generateStreamingUnknownFieldHandler(classInfo, classCreator, dispatch, parser, ctxt, objHandle,
+                typeParametersIndex);
     }
 
     private boolean deserializeFieldStreaming(ClassInfo classInfo, ClassCreator classCreator,
@@ -1648,8 +1698,9 @@ public class JacksonDeserializerFactory extends JacksonCodeGenerator {
         return result;
     }
 
-    private void generateStreamingUnknownFieldHandler(ClassInfo classInfo, BytecodeCreator bytecode,
-            ResultHandle parser, ResultHandle ctxt, ResultHandle objHandle) {
+    private void generateStreamingUnknownFieldHandler(ClassInfo classInfo, ClassCreator classCreator,
+            BytecodeCreator bytecode, ResultHandle parser, ResultHandle ctxt, ResultHandle objHandle,
+            Map<String, Integer> typeParametersIndex) {
         MethodInfo anySetterMethod = findAnySetterMethod(classInfo);
         FieldInfo anySetterField = anySetterMethod == null ? findAnySetterField(classInfo) : null;
 
@@ -1667,9 +1718,12 @@ public class JacksonDeserializerFactory extends JacksonCodeGenerator {
         } else if (anySetterField != null) {
             ResultHandle name = bytecode.invokeVirtualMethod(
                     ofMethod(JsonParser.class, "currentName", String.class), parser);
+            AnySetterValueType valueType = anySetterValueType(classCreator, bytecode, ctxt, anySetterField,
+                    typeParametersIndex);
             ResultHandle value = bytecode.invokeVirtualMethod(
-                    ofMethod(DeserializationContext.class, "readValue", Object.class, JsonParser.class, Class.class),
-                    ctxt, parser, bytecode.loadClass(Object.class));
+                    ofMethod(DeserializationContext.class, "readValue", Object.class, JsonParser.class,
+                            valueType.descriptorType()),
+                    ctxt, parser, valueType.handle());
             MethodInfo getter = findMethod(classInfo, "get" + ucFirst(anySetterField.name()));
             ResultHandle map;
             if (getter != null) {

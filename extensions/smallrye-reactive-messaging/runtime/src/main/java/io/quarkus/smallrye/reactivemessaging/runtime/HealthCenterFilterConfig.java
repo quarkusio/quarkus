@@ -17,6 +17,10 @@ public interface HealthCenterFilterConfig {
 
     /**
      * Configuration for the health center filter.
+     * <p>
+     * The key is the channel name. A failure of an {@code @Incoming} method is reported as
+     * {@code application-<bean class>#<method>}; it is filtered by that key or, when that key is not configured, by the
+     * configuration of the channels the method consumes.
      */
     @ConfigDocMapKey("channel")
     @ConfigDocSection

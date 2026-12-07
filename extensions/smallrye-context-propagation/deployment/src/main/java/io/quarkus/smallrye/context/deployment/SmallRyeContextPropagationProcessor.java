@@ -113,8 +113,8 @@ class SmallRyeContextPropagationProcessor {
 
         // the manager is released after the executor has stopped, as running tasks can re-create an implicit one
         serviceRegistrar.forService(MANAGER_RELEASE_SERVICE)
-                .atPhase(Phase.INFRASTRUCTURE)
-                .before(ScheduledExecutorService.class)
+                .atPhase(Phase.STATIC_INIT)
+                .before("io.quarkus.core.thread-pool-shutdown")
                 .onStart(ctx -> ctx.onStop(SmallRyeContextPropagationRecorder::releaseContextManager));
 
         // the default ManagedExecutor stays a bean creator: it injects the ThreadContext bean and must stay lazy

@@ -29,7 +29,10 @@ public class LastShutdownTasksProcessor {
                 .forService("io.quarkus.core.last-shutdown-tasks")
                 .atPhase(Phase.STATIC_INIT)
                 .onStart(ctx -> {
-                    ctx.onStop(LastShutdownTasks::runStatic);
+                    ctx.onStop(() -> {
+                        LastShutdownTasks.runRuntime();
+                        LastShutdownTasks.runStatic();
+                    });
                 });
     }
 
@@ -37,8 +40,9 @@ public class LastShutdownTasksProcessor {
      * Runs global runtime-init "last" shutdown tasks collected via
      * {@link ShutdownContext#addLastShutdownTask(Runnable)}.
      * <p>
-     * This service is configured to run at the very end of the runtime-init
-     * graph's stop cascade, immediately before the core thread pool shuts down.
+     * When a static-init graph is present, {@link #registerLastShutdownTasks}
+     * executes these tasks after Arc bean destruction. This service acts as a
+     * fallback to ensure runtime tasks still run if there is no static graph.
      *
      * @param reg the service registrar
      */
@@ -49,7 +53,12 @@ public class LastShutdownTasksProcessor {
                 .atPhase(Phase.INFRASTRUCTURE)
                 .before(ScheduledExecutorService.class)
                 .onStart(ctx -> {
-                    ctx.onStop(LastShutdownTasks::runRuntime);
+                    ctx.onStop(() -> {
+                        io.quarkus.runtime.Application app = io.quarkus.runtime.Application.currentApplication();
+                        if (app == null || !app.hasStaticGraph()) {
+                            LastShutdownTasks.runRuntime();
+                        }
+                    });
                 });
     }
 }

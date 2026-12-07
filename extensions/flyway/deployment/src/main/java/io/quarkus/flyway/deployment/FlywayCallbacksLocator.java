@@ -80,7 +80,7 @@ class FlywayCallbacksLocator {
             final Class<? extends Callback> clazzType = Class
                     .forName(callback, false, Thread.currentThread().getContextClassLoader()).asSubclass(Callback.class);
             try {
-constructors.add(MethodHandles.publicLookup().findConstructor(clazzType, ConstantDescs.MTD_void));
+                constructors.add(MethodHandles.publicLookup().findConstructor(clazzType, MethodType.methodType(void.class)));
             } catch (NoSuchMethodException | IllegalAccessException e) {
                 throw new IllegalArgumentException("Invalid Flyway callback " + callback
                         + ". It must be a public class with a public default constructor", e);

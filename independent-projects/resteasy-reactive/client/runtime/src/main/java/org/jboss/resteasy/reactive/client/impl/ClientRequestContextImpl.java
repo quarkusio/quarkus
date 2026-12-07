@@ -47,7 +47,6 @@ import io.smallrye.stork.api.ServiceInstance;
 import io.vertx.core.Context;
 import io.vertx.core.http.HttpClientOptions;
 import io.vertx.core.http.HttpClientRequest;
-import io.vertx.core.internal.ContextInternal;
 
 public class ClientRequestContextImpl implements ResteasyReactiveClientRequestContext {
 
@@ -68,18 +67,10 @@ public class ClientRequestContextImpl implements ResteasyReactiveClientRequestCo
 
         // Always create a duplicated context because each REST Client invocation must have its own context.
         // A separate context allows integrations like OTel to create a separate Span for each invocation (expected).
-        // We use createNewDuplicatedContext (which always duplicates from the root) instead of newNestedContext
-        // to avoid creating a chain of parent references that prevents GC of previous calls' contexts.
+        // newNestedContext copies all typed ContextLocal<T> values via duplicate(true), so integrations
+        // that store state in typed locals (e.g. Hibernate Reactive sessions) remain visible in continuations.
         Context current = client.vertx.getOrCreateContext();
-        this.context = VertxContext.createNewDuplicatedContext(current);
-        if (VertxContext.isDuplicatedContext(current)) {
-            // Copy old-style locals from the caller context so they remain visible.
-            // Go through the VertxContext accessor: context locals start unset, so a duplicated
-            // context that nobody wrote a local to carries no data map at all.
-            VertxContext.localContextData(this.context).putAll(VertxContext.localContextData(current));
-        }
-        ContextInternal ctx = (ContextInternal) this.context;
-        ctx.putLocal(VertxContext.PARENT_CONTEXT_LOCAL, current);
+        this.context = VertxContext.newNestedContext(current);
         restClientRequestContext.properties.put(VERTX_CONTEXT_PROPERTY, context);
     }
 

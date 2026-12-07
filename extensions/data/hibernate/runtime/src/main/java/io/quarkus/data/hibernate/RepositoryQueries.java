@@ -2,9 +2,26 @@ package io.quarkus.data.hibernate;
 
 import java.util.Map;
 
+import jakarta.data.metamodel.Attribute;
 import jakarta.persistence.LockModeType;
 
-public interface RepositoryQueries<EntityResult, EntityList, Query extends DataQuery<?, ?, ?, ?, ?, ?, ?>, Count, Confirmation, Id> {
+public interface RepositoryQueries<Entity, EntityResult, EntityList, Query extends DataQuery<?, ?, ?, ?, ?, ?, ?>, Count, Confirmation, Id> {
+
+    private static <Entity> String attributeName(Attribute<Entity> attribute, Object value, String methodName) {
+        if (attribute == null) {
+            throw new IllegalArgumentException("attribute must not be null");
+        }
+        String name = attribute.name();
+        if (name == null || name.isEmpty()) {
+            throw new IllegalArgumentException("attribute.name() must return a non-empty string");
+        }
+        if (value == null) {
+            throw new IllegalArgumentException(
+                    "Cannot query for null values using attribute-based methods. Use " + methodName + "(\"" + name
+                            + " is null\") instead.");
+        }
+        return name;
+    }
 
     // Queries
 
@@ -48,6 +65,21 @@ public interface RepositoryQueries<EntityResult, EntityList, Query extends DataQ
      * @see #stream(String, Map)
      */
     Query find(String query, Map<String, Object> params);
+
+    /**
+     * Find entities using a query based on an entity attribute and a value.
+     * This method accepts Jakarta Data metamodel attributes.
+     *
+     * @param attribute the entity attribute from the Jakarta Data metamodel
+     * @param value the value to match
+     * @return a new {@link DataQuery} instance for the given query
+     * @throws IllegalArgumentException if the attribute is null, attribute.name() returns null/empty, or value is null
+     * @see #find(String, Object...)
+     * @see #list(Attribute, Object)
+     */
+    default Query find(Attribute<Entity> attribute, Object value) {
+        return find(attributeName(attribute, value, "find"), value);
+    }
 
     /**
      * Find all entities of this type.
@@ -95,6 +127,22 @@ public interface RepositoryQueries<EntityResult, EntityList, Query extends DataQ
     EntityList listAll();
 
     /**
+     * Find entities matching a query based on an entity attribute and a value.
+     * This method accepts Jakarta Data metamodel attributes.
+     * This method is a shortcut for <code>find(attribute, value).list()</code>.
+     *
+     * @param attribute the entity attribute from the Jakarta Data metamodel
+     * @param value the value to match
+     * @return a {@link List} containing all results, without paging
+     * @throws IllegalArgumentException if the attribute is null, attribute.name() returns null/empty, or value is null
+     * @see #find(Attribute, Object)
+     * @see #list(String, Object...)
+     */
+    default EntityList list(Attribute<Entity> attribute, Object value) {
+        return list(attributeName(attribute, value, "list"), value);
+    }
+
+    /**
      * Counts the number of this type of entity in the database.
      *
      * @return the number of this type of entity in the database.
@@ -124,6 +172,21 @@ public interface RepositoryQueries<EntityResult, EntityList, Query extends DataQ
      * @see #count(String, Object...)
      */
     Count count(String query, Map<String, Object> params);
+
+    /**
+     * Counts the number of this type of entity matching a query based on an entity attribute and a value.
+     * This method accepts Jakarta Data metamodel attributes.
+     *
+     * @param attribute the entity attribute from the Jakarta Data metamodel
+     * @param value the value to match
+     * @return the number of entities counted.
+     * @throws IllegalArgumentException if the attribute is null, attribute.name() returns null/empty, or value is null
+     * @see #count()
+     * @see #count(String, Object...)
+     */
+    default Count count(Attribute<Entity> attribute, Object value) {
+        return count(attributeName(attribute, value, "count"), value);
+    }
 
     /**
      * Delete all entities of this type from the database.
@@ -172,6 +235,24 @@ public interface RepositoryQueries<EntityResult, EntityList, Query extends DataQ
      * @see #delete(String, Object...)
      */
     Count delete(String query, Map<String, Object> params);
+
+    /**
+     * Delete all entities of this type matching a query based on an entity attribute and a value.
+     * This method accepts Jakarta Data metamodel attributes.
+     *
+     * WARNING: the default implementation of this method uses a bulk delete query and ignores
+     * cascading rules from the JPA model.
+     *
+     * @param attribute the entity attribute from the Jakarta Data metamodel
+     * @param value the value to match
+     * @return the number of entities deleted.
+     * @throws IllegalArgumentException if the attribute is null, attribute.name() returns null/empty, or value is null
+     * @see #deleteAll()
+     * @see #delete(String, Object...)
+     */
+    default Count delete(Attribute<Entity> attribute, Object value) {
+        return delete(attributeName(attribute, value, "delete"), value);
+    }
 
     /**
      * Update all entities of this type matching the given query, with optional indexed parameters.

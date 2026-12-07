@@ -479,13 +479,15 @@ combined conditionally to build a query from user-supplied search criteria. See 
 link:https://docs.hibernate.org/orm/{hibernate-orm-version-major-minor}/introduction/html_single/#restrictions-and-ordering[restrictions and ordering]
 and the link:{jakarta-data-spec-url}[Jakarta Data specification] for the full APIs.
 
-==== Queries using metamodel attribute constants
+==== Queries using metamodel attributes
 
-The query methods provided by `ManagedRepository` and `RecordRepository` can use attribute constants from the
-generated Jakarta Persistence metamodel `Cat_`. These constants contain attribute names as strings; unlike the
-typed attributes of `_Cat`, they do not make query parameters or expressions type-safe.
+The query methods provided by `ManagedRepository` and `RecordRepository` accept attributes from both
+<<generated-metamodels,generated metamodels>>:
 
-The following example uses metamodel attribute constants in repository query methods:
+- **Jakarta Data metamodel** (`_Cat`): Typed attribute constants
+- **Jakarta Persistence metamodel** (`Cat_`): String constants for attribute names
+
+The following example uses both metamodels in repository query methods:
 
 [source,java]
 ----
@@ -499,16 +501,28 @@ Cat.Repo repo;
 
 @Transactional
 public void metamodelAttributeQueries() {
-    // Find a cat by name
-    Cat cat = repo.find(Cat_.NAME, "Lucky").singleResult();
-    // All cute cats
-    List<Cat> cuteCats = repo.list(Cat_.BREED, Cat.Breed.CUTE);
-    // Cats with no known birth date
-    repo.stream(Cat_.BIRTH + " is null").forEach(kitty -> System.err.println(kitty));
-    // Get rid of non-cute cats
-    long deleted = repo.delete(Cat_.BREED, Cat.Breed.HAIRLESS);
+    // Using Jakarta Data metamodel
+    Cat cat = repo.find(_Cat.name, "Lucky").singleResult();
+    List<Cat> cuteCats = repo.list(_Cat.breed, Cat.Breed.CUTE);
+    long count = repo.count(_Cat.breed, Cat.Breed.CUTE);
+    long deleted = repo.delete(_Cat.breed, Cat.Breed.HAIRLESS);
+
+    // Using Jakarta Persistence metamodel
+    Cat cat2 = repo.find(Cat_.NAME, "Lucky").singleResult();
+    List<Cat> cuteCats2 = repo.list(Cat_.BREED, Cat.Breed.CUTE);
+
+    // Stream also works with both metamodels (must be closed)
+    try (var stream = repo.stream(_Cat.name, "Lucky")) {
+        stream.forEach(kitty -> System.out.println(kitty.name));
+    }
 }
 ----
+
+Both metamodels provide attribute name constants that help avoid typos, but neither enforces type matching between
+the attribute and value at compile time for these query methods.
+
+NOTE: Attribute-based query methods check for equality only. To query for null values, use string-based methods
+like `repo.find("name is null")`, `repo.list("breed is null")`, or `repo.stream("breed is null")`.
 
 ==== String-based queries
 

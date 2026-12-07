@@ -192,9 +192,7 @@ public class KafkaProcessor {
                     .add("These configurations '[" + ignoredConfigProperty + "]' were supplied but are not used yet.");
         }
 
-        logCleanupFilters.produce(new LogCleanupFilterBuildItem("org.apache.kafka.clients.consumer.ConsumerConfig",
-                ignoredMessages));
-        logCleanupFilters.produce(new LogCleanupFilterBuildItem("org.apache.kafka.clients.producer.ProducerConfig",
+        logCleanupFilters.produce(new LogCleanupFilterBuildItem("org.apache.kafka.common.config.AbstractConfig",
                 ignoredMessages));
     }
 

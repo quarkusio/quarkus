@@ -115,6 +115,15 @@ public class OidcClientTest {
                 .body(equalTo("access_token_spiffe_grant"));
     }
 
+    @Order(20)
+    @Test
+    public void testEchoTokensJwtBearerGrantFromFileClientAuth() {
+        RestAssured.when().get("/frontend/echoTokenJwtBearerGrantFromFileClientAuth")
+                .then()
+                .statusCode(200)
+                .body(equalTo("access_token_jwt_bearer_grant_file_client_auth"));
+    }
+
     @Order(7)
     @Test
     public void testGetAccessTokenWithConfiguredExpiresIn() {

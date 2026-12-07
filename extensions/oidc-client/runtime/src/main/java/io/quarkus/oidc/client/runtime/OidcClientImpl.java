@@ -70,11 +70,13 @@ public class OidcClientImpl implements OidcClient {
     private final MultiMap commonRefreshGrantParams;
     private final String grantType;
     private final Key clientJwtKey;
-    private final boolean jwtAssertionProvided;
+    private final boolean jwtClientAssertionProvided;
     private final OidcClientConfig oidcConfig;
     private final Map<OidcEndpoint.Type, List<OidcRequestFilter>> requestFilters;
     private final Map<OidcEndpoint.Type, List<OidcResponseFilter>> responseFilters;
     private final ClientAssertionProvider clientAssertionProvider;
+    // The JWT bearer or SPIFFE JWT-SVID token sent as a grant parameter, such as the JWT bearer grant assertion
+    private final GrantParameterToken grantParameterToken;
     private volatile boolean closed;
     private volatile String clientSecret;
     private volatile String clientSecretBasicAuthScheme;
@@ -83,7 +85,7 @@ public class OidcClientImpl implements OidcClient {
             MultiMap tokenGrantParams, MultiMap commonRefreshGrantParams, OidcClientConfig oidcClientConfig,
             Map<OidcEndpoint.Type, List<OidcRequestFilter>> requestFilters,
             Map<OidcEndpoint.Type, List<OidcResponseFilter>> responseFilters, Vertx vertx,
-            ClientCredentials clientCredentials) {
+            ClientCredentials clientCredentials, GrantParameterToken grantParameterToken) {
         this.client = client;
         this.metadata = metadata;
         this.tokenGrantParams = tokenGrantParams;
@@ -93,10 +95,11 @@ public class OidcClientImpl implements OidcClient {
         this.requestFilters = requestFilters;
         this.responseFilters = responseFilters;
         this.clientSecretBasicAuthScheme = clientCredentials.clientSecretBasicAuthScheme;
-        this.jwtAssertionProvided = clientCredentials.jwtAssertionProvided;
-        this.clientJwtKey = jwtAssertionProvided ? null : clientCredentials.clientJwtKey;
+        this.jwtClientAssertionProvided = clientCredentials.jwtClientAssertionProvided;
+        this.clientJwtKey = jwtClientAssertionProvided ? null : clientCredentials.clientJwtKey;
         this.clientSecret = clientCredentials.clientSecret;
         this.clientAssertionProvider = clientCredentials.clientAssertionProvider;
+        this.grantParameterToken = grantParameterToken;
     }
 
     @Override
@@ -131,7 +134,7 @@ public class OidcClientImpl implements OidcClient {
         if (metadata.tokenRevokeUri() != null) {
             MultiMap tokenRevokeParams = MultiMap.caseInsensitiveMultiMap();
             tokenRevokeParams.set(OidcConstants.REVOCATION_TOKEN, accessToken);
-            return withAsyncCredentials().flatMap(asyncCredentials -> postRequest(requestProps,
+            return withAsyncCredentials(Operation.REVOKE).flatMap(asyncCredentials -> postRequest(requestProps,
                     OidcEndpoint.Type.TOKEN_REVOCATION,
                     client.postAbs(metadata.tokenRevokeUri()), tokenRevokeParams, additionalParameters, Operation.REVOKE,
                     asyncCredentials)
@@ -176,7 +179,7 @@ public class OidcClientImpl implements OidcClient {
         return Uni.createFrom().deferred(new Supplier<Uni<? extends Tokens>>() {
             @Override
             public Uni<Tokens> get() {
-                return withAsyncCredentials()
+                return withAsyncCredentials(op)
                         .flatMap(asyncCredentials -> postRequest(requestProps, endpointType,
                                 client.postAbs(metadata.tokenRequestUri()), formBody, additionalGrantParameters, op,
                                 asyncCredentials))
@@ -212,26 +215,15 @@ public class OidcClientImpl implements OidcClient {
             if (hasClientSecretProvider()) {
                 credentialsToRetry = PreparedPostRequest.CredentialsToRetry.CLIENT_SECRET_BASIC_AUTH_SCHEME;
             }
-        } else if (jwtAssertionProvided) {
-            if (OidcCommonUtils.isJwtAssertion(oidcConfig.credentials())) {
-                // The provided JWT bearer or SPIFFE token is a JWT bearer grant assertion which is exchanged for a new token.
+        } else if (jwtClientAssertionProvided) {
+            // The provided JWT bearer or SPIFFE token is a client assertion which is used to authenticate the client.
+            body = !isRefresh(op) ? copyMultiMap(body) : body;
 
-                // TODO: Currently, refreshing the tokens is not supported when the JWT bearer grant assertion is used
-                verifyJwtBearerGrantType(body);
-
-                body = copyMultiMap(body);
-                setProvidedJwtAssertion(body, OidcConstants.JWT_BEARER_GRANT_ASSERTION, additionalGrantParameters,
-                        asyncCredentials, op);
-            } else {
-                // The provided JWT bearer or SPIFFE token is a client assertion which is used to authenticate the client.
-                body = !isRefresh(op) ? copyMultiMap(body) : body;
-
-                setProvidedJwtAssertion(body, OidcConstants.CLIENT_ASSERTION, additionalGrantParameters,
-                        asyncCredentials, op);
-                body.set(OidcConstants.CLIENT_ASSERTION_TYPE,
-                        clientAssertionProvider != null ? clientAssertionProvider.getClientAssertionType()
-                                : OidcConstants.JWT_BEARER_CLIENT_ASSERTION_TYPE);
-            }
+            setProvidedToken(body, OidcConstants.CLIENT_ASSERTION, additionalGrantParameters,
+                    asyncCredentials.clientAssertion, op);
+            body.set(OidcConstants.CLIENT_ASSERTION_TYPE,
+                    clientAssertionProvider != null ? clientAssertionProvider.getClientAssertionType()
+                            : OidcConstants.JWT_BEARER_CLIENT_ASSERTION_TYPE);
         } else if (clientJwtKey != null) {
             // if it is a refresh then a map has already been copied
             body = !isRefresh(op) ? copyMultiMap(body) : body;
@@ -258,9 +250,18 @@ public class OidcClientImpl implements OidcClient {
             if (hasClientSecretProvider()) {
                 credentialsToRetry = PreparedPostRequest.CredentialsToRetry.CLIENT_SECRET;
             }
-        } else {
+        } else if (grantParameterToken == null) {
+            // Currently, the client_id is not sent when a JWT token is sent as a grant parameter token
             body = !isRefresh(op) ? copyMultiMap(body) : body;
             body = copyMultiMap(body).set(OidcConstants.CLIENT_ID, oidcConfig.clientId().get());
+        }
+        if (grantParameterToken != null && op == Operation.GET) {
+            // The provided JWT bearer or SPIFFE token is sent as a grant parameter, such as the JWT bearer grant assertion.
+            // Currently, the only request which accepts the grant parameter token is the Operation.GET token grant request,
+            // no evidence that either refresh or revoke token requests need it.
+            body = copyMultiMap(body);
+            setProvidedToken(body, grantParameterToken.param(), additionalGrantParameters,
+                    asyncCredentials.grantParameterToken, op);
         }
         if (!additionalGrantParameters.isEmpty()) {
             body = copyMultiMap(body);
@@ -292,20 +293,19 @@ public class OidcClientImpl implements OidcClient {
         return new PreparedPostRequest(response, credentialsToRetry);
     }
 
-    private void setProvidedJwtAssertion(MultiMap body, String assertionParam,
-            Map<String, String> additionalGrantParameters, AsyncCredentials asyncCredentials, Operation op) {
-        // the assertion provided as an additional grant parameter takes precedence
-        if (additionalGrantParameters.get(assertionParam) == null) {
-            if (asyncCredentials.clientAssertion == null) {
+    private void setProvidedToken(MultiMap body, String tokenParam,
+            Map<String, String> additionalGrantParameters, String token, Operation op) {
+        // the token provided as an additional grant parameter takes precedence
+        if (additionalGrantParameters.get(tokenParam) == null) {
+            if (token == null) {
                 String errorMessage = String.format(
-                        "%s OidcClient can not complete the %s grant request because a %s %s is missing",
+                        "%s OidcClient can not complete the %s grant request because the %s is missing",
                         oidcConfig.id().get(), (isRefresh(op) ? OidcConstants.REFRESH_TOKEN_GRANT : grantType),
-                        OidcCommonUtils.getClientAssertionTokenType(oidcConfig.credentials().jwt().source()),
-                        assertionParam);
+                        tokenParam);
                 LOG.error(errorMessage);
                 throw new OidcClientException(errorMessage);
             }
-            body.set(assertionParam, asyncCredentials.clientAssertion);
+            body.set(tokenParam, token);
         }
     }
 
@@ -490,6 +490,9 @@ public class OidcClientImpl implements OidcClient {
             if (clientAssertionProvider != null) {
                 clientAssertionProvider.close();
             }
+            if (grantParameterToken != null && grantParameterToken.provider() != null) {
+                grantParameterToken.provider().close();
+            }
             closed = true;
         }
     }
@@ -506,9 +509,14 @@ public class OidcClientImpl implements OidcClient {
         return OidcCommonUtils.filterHttpRequest(requestProps, request, body, requestFilters, endpointType);
     }
 
-    private Uni<AsyncCredentials> withAsyncCredentials() {
+    private Uni<AsyncCredentials> withAsyncCredentials(Operation op) {
         if (clientAssertionProvider != null) {
-            return clientAssertionProvider.getClientAssertion().map(AsyncCredentials::new);
+            // The client is authenticated with the provided JWT bearer or SPIFFE client assertion
+            return clientAssertionProvider.getClientAssertion().map(assertion -> new AsyncCredentials(assertion, null));
+        }
+        if (grantParameterToken != null && grantParameterToken.provider() != null && op == Operation.GET) {
+            // The provided JWT bearer or SPIFFE token is a grant parameter token, it is only sent with the token grant request
+            return grantParameterToken.provider().getClientAssertion().map(token -> new AsyncCredentials(null, token));
         }
         return AsyncCredentials.UNI_WITH_EMPTY_CREDENTIALS;
     }
@@ -530,17 +538,44 @@ public class OidcClientImpl implements OidcClient {
             MultiMap tokenGrantParams, MultiMap commonRefreshGrantParams, OidcClientConfig oidcClientConfig,
             Map<OidcEndpoint.Type, List<OidcRequestFilter>> requestFilters,
             Map<OidcEndpoint.Type, List<OidcResponseFilter>> responseFilters, Vertx vertx) {
-        final boolean jwtAssertionProvided = oidcClientConfig.credentials().jwt().source() != Source.CLIENT;
-        final ClientAssertionProvider assertionProvider = getClientAssertionProvider(vertx, oidcClientConfig.credentials(),
-                oidcClientConfig.authServerUrl());
+        final boolean jwtClientAssertionProvided;
+        final ClientAssertionProvider clientAssertionProvider;
+        final GrantParameterToken grantParameterToken;
+        if (oidcClientConfig.credentials().jwt().source() == Source.CLIENT) {
+            // No JWT bearer or SPIFFE token is provided, the client JWT, if required, is generated from the client key
+            jwtClientAssertionProvided = false;
+            clientAssertionProvider = null;
+            grantParameterToken = null;
+        } else if (OidcCommonUtils.isJwtAssertion(oidcClientConfig.credentials())) {
+            // The provided JWT bearer or SPIFFE token is a JWT bearer grant assertion, not a client credential,
+            // the client itself can be authenticated with a client secret
+            if (!OidcConstants.JWT_BEARER_GRANT_TYPE.equals(grantType)) {
+                client.close();
+                throw new ConfigurationException(String.format(
+                        "%s OidcClient wants to use JWT bearer grant assertion but has a wrong grant type %s configured."
+                                + " You must set 'quarkus.oidc-client.grant.type' property to 'jwt'.",
+                        oidcClientConfig.id().get(), grantType));
+            }
+            jwtClientAssertionProvided = false;
+            clientAssertionProvider = null;
+            grantParameterToken = new GrantParameterToken(OidcConstants.JWT_BEARER_GRANT_ASSERTION,
+                    getClientAssertionProvider(vertx, oidcClientConfig.credentials(), oidcClientConfig.authServerUrl()));
+        } else {
+            // The provided JWT bearer or SPIFFE token is a client assertion used to authenticate the client
+            jwtClientAssertionProvided = true;
+            clientAssertionProvider = getClientAssertionProvider(vertx, oidcClientConfig.credentials(),
+                    oidcClientConfig.authServerUrl());
+            grantParameterToken = null;
+        }
         return OidcCommonUtils.clientSecret(oidcClientConfig.credentials())
                 .onItem().ifNotNull()
                 .transform(clientSecret -> new ClientCredentials(null, clientSecret,
                         OidcCommonUtils.initClientSecretBasicAuth(oidcClientConfig, clientSecret),
-                        jwtAssertionProvided, assertionProvider))
+                        jwtClientAssertionProvided, clientAssertionProvider))
                 .onItem().ifNull()
                 .switchTo(() -> OidcCommonUtils.initClientJwtKey(oidcClientConfig)
-                        .map(key -> new ClientCredentials(key, null, null, jwtAssertionProvided, assertionProvider)))
+                        .map(key -> new ClientCredentials(key, null, null, jwtClientAssertionProvided,
+                                clientAssertionProvider)))
                 .<OidcClient> flatMap(clientCredentials -> metadataResolver.apply(clientCredentials)
                         .map(metadata -> {
                             if (metadata == null || metadata.tokenRequestUri() == null) {
@@ -550,7 +585,7 @@ public class OidcClientImpl implements OidcClient {
                             return new OidcClientImpl(client, metadata, grantType,
                                     tokenGrantParams,
                                     commonRefreshGrantParams, oidcClientConfig, requestFilters, responseFilters, vertx,
-                                    clientCredentials);
+                                    clientCredentials, grantParameterToken);
                         }))
                 .onFailure().invoke(t -> {
                     LOG.error("Failed to create OidcClientImpl", t);
@@ -561,12 +596,23 @@ public class OidcClientImpl implements OidcClient {
     }
 
     record ClientCredentials(Key clientJwtKey, String clientSecret, String clientSecretBasicAuthScheme,
-            boolean jwtAssertionProvided, ClientAssertionProvider clientAssertionProvider) {
+            boolean jwtClientAssertionProvided, ClientAssertionProvider clientAssertionProvider) {
     }
 
-    record AsyncCredentials(String clientAssertion) {
+    // TODO: consider renaming ClientAssertionProvider to reflect that the JWT bearer or SPIFFE token can be provided
+    // both for the client authentication and as a grant parameter token
+    /**
+     * JWT bearer or SPIFFE JWT-SVID token sent as a grant parameter.
+     *
+     * @param param name of the grant parameter, for example, the JWT bearer grant `assertion`
+     * @param provider provider of the token, null if the token is not available
+     */
+    record GrantParameterToken(String param, ClientAssertionProvider provider) {
+    }
+
+    record AsyncCredentials(String clientAssertion, String grantParameterToken) {
         private static final Uni<AsyncCredentials> UNI_WITH_EMPTY_CREDENTIALS = Uni.createFrom()
-                .item(new AsyncCredentials(null));
+                .item(new AsyncCredentials(null, null));
     }
 
 }

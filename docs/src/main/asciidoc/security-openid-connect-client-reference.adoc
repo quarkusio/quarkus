@@ -204,6 +204,24 @@ If it is not set, the JWT-SVID is requested with the audiences configured with t
 No custom code is required to provide the assertion, therefore you can use `OidcClient` with the <<rest-client-oidc-filter,OIDC client filters>> as usual.
 If you prefer to provide the assertion yourself, use `OidcClient` methods which accept additional grant parameters, for example, `oidcClient.getTokens(Map.of("assertion", "ey..."))`. This assertion takes precedence over the one loaded by Quarkus.
 
+Client authentication is often not required when the JWT bearer token is sent as the `assertion` grant parameter.
+For example, some Workload Identity Federation providers identify the client with additional grant parameters, such as the organization and service account identifiers, instead.
+However, if the provider does require the client to authenticate, use the <<oidc-client-authentication,client secret>> based authentication, for example:
+
+[source,properties]
+----
+quarkus.oidc-client.auth-server-url=${auth-server-url}
+quarkus.oidc-client.client-id=quarkus-app
+quarkus.oidc-client.credentials.secret=secret <1>
+quarkus.oidc-client.grant.type=jwt
+quarkus.oidc-client.credentials.jwt.source=bearer
+quarkus.oidc-client.credentials.jwt.token-path=/var/run/secrets/tokens
+quarkus.oidc-client.credentials.jwt.assertion=true
+----
+<1> Client secret used to authenticate the client. The JWT bearer token is sent as the `assertion` grant parameter, it is not used to authenticate the client.
+
+Authenticating the client with a <<oidc-client-jwt-bearer,JWT bearer client assertion>> is currently not supported in this case, because the `quarkus.oidc-client.credentials.jwt` properties configure the JWT bearer grant assertion.
+
 ==== Grant scopes
 
 You might need to request that a specific set of scopes be associated with an issued access token.
@@ -1386,6 +1404,7 @@ For example, the Kubernetes API server acts as an OIDC provider for service acco
 
 To send client credentials to the discovery endpoint, set `quarkus.oidc-client.credentials.for-all-endpoints=true`.
 Since the discovery endpoint is accessed with an HTTP GET request, only authentication methods that use the HTTP `Authorization` header are effective, such as `client_secret_basic` and <<oidc-client-jwt-bearer,JWT bearer>>.
+When the JWT bearer token is sent as the <<oidc-client-jwt-bearer-grant-assertion,JWT bearer grant assertion>>, it is not a client credential, therefore the client secret must be configured for the discovery endpoint to be accessed with the `client_secret_basic` method.
 Alternatively, you can use <<oidc-client-ref-oidc-request-filters,OidcRequestFilter>> to customize the authentication.
 
 [[integration-testing-oidc-client]]

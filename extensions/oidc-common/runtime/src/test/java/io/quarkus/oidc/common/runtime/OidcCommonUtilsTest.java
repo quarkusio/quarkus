@@ -443,6 +443,33 @@ public class OidcCommonUtilsTest {
     }
 
     @Test
+    public void testClientSecretAndJwtBearerGrantAssertionAreValid() {
+        OidcClientCommonConfig cfg = createConfig(Map.of("credentials.secret", "secret", "credentials.jwt.source", "BEARER",
+                "credentials.jwt.assertion", "true"));
+        // the JWT bearer token is a grant assertion, the client secret authenticates the client
+        OidcCommonUtils.verifyCommonConfiguration(cfg, false, false);
+    }
+
+    @Test
+    public void testClientSecretAndJwtSpiffeGrantAssertionAreValid() {
+        // the token path avoids the SPIFFE client bean lookup which requires a running CDI container
+        OidcClientCommonConfig cfg = createConfig(Map.of("credentials.secret", "secret", "credentials.jwt.source", "SPIFFE_JWT",
+                "credentials.jwt.token-path", "/var/run/secrets/svid.jwt", "credentials.jwt.assertion", "true"));
+        OidcCommonUtils.verifyCommonConfiguration(cfg, false, false);
+    }
+
+    @Test
+    public void testClientSecretAndJwtBearerGrantAssertionAreMutuallyExclusiveForServer() {
+        OidcClientCommonConfig cfg = createConfig(Map.of("credentials.secret", "secret", "credentials.jwt.source", "BEARER",
+                "credentials.jwt.assertion", "true"));
+        // the grant assertion is not supported by the OIDC server configuration
+        ConfigurationException ex = assertThrows(ConfigurationException.class,
+                () -> OidcCommonUtils.verifyCommonConfiguration(cfg, false, true));
+        assertTrue(ex.getMessage().contains("client secret"));
+        assertTrue(ex.getMessage().contains("jwt.source=bearer"));
+    }
+
+    @Test
     public void testSingleClientSecretIsValid() {
         OidcClientCommonConfig cfg = createConfig(Map.of("credentials.client-secret.value", "secret"));
         OidcCommonUtils.verifyCommonConfiguration(cfg, false, false);

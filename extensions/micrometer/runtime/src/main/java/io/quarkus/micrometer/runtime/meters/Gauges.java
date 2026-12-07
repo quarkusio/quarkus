@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 
 import io.micrometer.core.instrument.Meter;
+import io.micrometer.core.instrument.MeterRegistry;
 
 public class Gauges<T> {
 
@@ -33,5 +34,17 @@ public class Gauges<T> {
 
     public GaugeBuilder<T> builder(String name, ToDoubleFunction<T> func) {
         return new GaugeBuilder<>(name, map, factory, func);
+    }
+
+    /**
+     * Removes the gauge with the given id from the registry and drops its backing value.
+     * A later registration of the same id starts with a new value from the factory.
+     *
+     * @param registry the registry the gauge was registered with
+     * @param id the id of the registered gauge, see {@link GaugeBuilder#id()}
+     */
+    public void remove(MeterRegistry registry, Meter.Id id) {
+        registry.remove(id);
+        map.remove(id);
     }
 }

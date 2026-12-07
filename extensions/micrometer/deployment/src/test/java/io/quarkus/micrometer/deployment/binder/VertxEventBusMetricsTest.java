@@ -1,5 +1,9 @@
 package io.quarkus.micrometer.deployment.binder;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.AfterAll;
@@ -13,6 +17,7 @@ import io.micrometer.core.instrument.search.Search;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkus.test.QuarkusExtensionTest;
 import io.vertx.mutiny.core.Vertx;
+import io.vertx.mutiny.core.eventbus.MessageConsumer;
 
 public class VertxEventBusMetricsTest {
 
@@ -76,4 +81,44 @@ public class VertxEventBusMetricsTest {
         Assertions.assertEquals(1, getMeter("eventBus.delivered", "rpc").gauge().getId().getTags().size());
     }
 
+    @Test
+    void testGaugesRemovedWhenLastHandlerUnregisters() {
+        List<String> gauges = List.of("eventBus.handlers", "eventBus.delivered", "eventBus.discarded");
+        var bus = vertx.eventBus();
+        MessageConsumer<String> kept1 = bus.<String> consumer("kept").handler(m -> m.reply(m.body()));
+        MessageConsumer<String> kept2 = bus.<String> consumer("kept").handler(m -> m.reply(m.body()));
+        assertThat(bus.<String> requestAndAwait("kept", "hello").body()).isEqualTo("hello");
+
+        for (int i = 0; i < 200; i++) {
+            String address = "transient-" + i;
+            MessageConsumer<String> consumer = bus.<String> consumer(address).handler(m -> m.reply(m.body()));
+            assertThat(bus.<String> requestAndAwait(address, "hello").body()).isEqualTo("hello");
+            assertThat(getMeter("eventBus.handlers", address).gauge().value()).isEqualTo(1);
+            assertThat(getMeter("eventBus.delivered", address).gauge().value()).isEqualTo(1);
+
+            consumer.unregisterAndAwait();
+            for (String name : gauges) {
+                assertThat(getMeter(name, address).gauge()).as(name + " for " + address).isNull();
+            }
+        }
+        assertThat(registry.find("eventBus.handlers").gauges())
+                .noneMatch(g -> g.getId().getTag("address").startsWith("transient-"));
+
+        // An address that still has a handler keeps its gauges
+        kept1.unregisterAndAwait();
+        assertThat(getMeter("eventBus.handlers", "kept").gauge().value()).isEqualTo(1);
+        assertThat(getMeter("eventBus.delivered", "kept").gauge().value()).isEqualTo(1);
+        assertThat(getMeter("eventBus.discarded", "kept").gauge().value()).isEqualTo(0);
+
+        // A removed address can be registered again, and its gauges start from scratch
+        MessageConsumer<String> again = bus.<String> consumer("transient-0").handler(m -> m.reply(m.body()));
+        assertThat(bus.<String> requestAndAwait("transient-0", "hello").body()).isEqualTo("hello");
+        assertThat(getMeter("eventBus.handlers", "transient-0").gauge().value()).isEqualTo(1);
+        assertThat(getMeter("eventBus.delivered", "transient-0").gauge().value()).isEqualTo(1);
+        again.unregisterAndAwait();
+        assertThat(getMeter("eventBus.handlers", "transient-0").gauge()).isNull();
+
+        kept2.unregisterAndAwait();
+        assertThat(getMeter("eventBus.handlers", "kept").gauge()).isNull();
+    }
 }

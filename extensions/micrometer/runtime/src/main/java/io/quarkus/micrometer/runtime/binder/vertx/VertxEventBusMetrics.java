@@ -1,5 +1,7 @@
 package io.quarkus.micrometer.runtime.binder.vertx;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
@@ -9,6 +11,7 @@ import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
+import io.quarkus.micrometer.runtime.meters.GaugeBuilder;
 import io.quarkus.micrometer.runtime.meters.Gauges;
 import io.vertx.core.eventbus.Message;
 import io.vertx.core.eventbus.ReplyFailure;
@@ -66,17 +69,21 @@ public class VertxEventBusMetrics implements EventBusMetrics<VertxEventBusMetric
             // Ignore internal metrics
             return ignored;
         }
-        return handlers.computeIfAbsent(address, a -> new Handler(address))
-                .increment();
-
+        // Atomic per address, so that it cannot interleave with the removal in handlerUnregistered
+        return handlers.compute(address, (a, h) -> (h == null ? new Handler(a) : h).increment());
     }
 
     @Override
     public void handlerUnregistered(Handler handler) {
         if (isValid(handler)) {
-            if (handlers.get(handler.address).decrement()) {
-                handlers.remove(handler.address);
-            }
+            handlers.computeIfPresent(handler.address, (a, h) -> {
+                if (h.decrement()) {
+                    // Last handler of this address is gone, drop its gauges so transient addresses do not leak
+                    h.removeGauges();
+                    return null;
+                }
+                return h;
+            });
         }
     }
 
@@ -149,6 +156,7 @@ public class VertxEventBusMetrics implements EventBusMetrics<VertxEventBusMetric
         private final LongAdder count;
         private final LongAdder delivered;
         private final LongAdder discarded;
+        private final List<Meter.Id> gaugeIds;
 
         Handler(String address) {
             if (address == null) {
@@ -156,24 +164,30 @@ public class VertxEventBusMetrics implements EventBusMetrics<VertxEventBusMetric
                 this.count = null;
                 this.delivered = null;
                 this.discarded = null;
+                this.gaugeIds = List.of();
                 return;
             }
 
             this.address = address;
-            this.count = gauges.builder("eventBus.handlers", LongAdder::longValue)
-                    .description("Number of handlers per address")
-                    .tags(tags.and("address", address))
-                    .register(registry);
+            this.gaugeIds = new ArrayList<>(3);
+            this.count = registerGauge("eventBus.handlers", "Number of handlers per address");
+            this.delivered = registerGauge("eventBus.delivered", "Number of messages delivered");
+            this.discarded = registerGauge("eventBus.discarded", "Number of messages discarded");
+        }
 
-            this.delivered = gauges.builder("eventBus.delivered", LongAdder::longValue)
-                    .description("Number of messages delivered")
-                    .tags(tags.and("address", address))
-                    .register(registry);
+        private LongAdder registerGauge(String name, String description) {
+            GaugeBuilder<LongAdder> builder = gauges.builder(name, LongAdder::longValue)
+                    .description(description)
+                    .tags(tags.and("address", address));
+            LongAdder value = builder.register(registry);
+            gaugeIds.add(builder.id());
+            return value;
+        }
 
-            this.discarded = gauges.builder("eventBus.discarded", LongAdder::longValue)
-                    .description("Number of messages discarded")
-                    .tags(tags.and("address", address))
-                    .register(registry);
+        void removeGauges() {
+            for (Meter.Id id : gaugeIds) {
+                gauges.remove(registry, id);
+            }
         }
 
         public Handler increment() {

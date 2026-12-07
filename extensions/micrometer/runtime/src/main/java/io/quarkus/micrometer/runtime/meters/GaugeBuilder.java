@@ -15,6 +15,7 @@ public class GaugeBuilder<T> {
     private final Gauge.Builder<Supplier<Number>> builder;
     private final ConcurrentMap<Meter.Id, T> map;
     private final Supplier<T> factory;
+    private Meter.Id id;
 
     GaugeBuilder(String name, ConcurrentMap<Meter.Id, T> map,
             Supplier<T> factory, ToDoubleFunction<T> func) {
@@ -42,12 +43,21 @@ public class GaugeBuilder<T> {
     public T register(MeterRegistry registry) {
         Meter.Id meterId = builder.register(registry).getId();
         supplier.setId(meterId);
+        this.id = meterId;
         return map.computeIfAbsent(meterId, id -> factory.get());
     }
 
     public T register(MeterRegistry registry, T externalValue) {
         Meter.Id meterId = builder.register(registry).getId();
         supplier.setId(meterId);
+        this.id = meterId;
         return map.computeIfAbsent(meterId, id -> externalValue);
+    }
+
+    /**
+     * @return the id of the registered gauge, or {@code null} if {@link #register(MeterRegistry)} has not been called yet
+     */
+    public Meter.Id id() {
+        return id;
     }
 }

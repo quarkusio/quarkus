@@ -20,6 +20,7 @@ import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.AnnotationsTransformerBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.builditem.AlwaysResultBuildItem;
 import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
@@ -29,7 +30,6 @@ import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.Produce;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.LaunchModeBuildItem;
-import io.quarkus.deployment.pkg.builditem.ArtifactResultBuildItem;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.smallrye.health.deployment.spi.HealthBuildItem;
 import io.quarkus.websockets.next.HttpUpgradeCheck;
@@ -169,7 +169,7 @@ class AeshWebSocketProcessor {
     }
 
     @BuildStep
-    @Produce(ArtifactResultBuildItem.class)
+    @Produce(AlwaysResultBuildItem.class)
     void warnIfInsecureInProduction(AeshWebSocketConfig config,
             LaunchModeBuildItem launchMode) {
         if (config.enabled() && launchMode.getLaunchMode() == LaunchMode.NORMAL) {

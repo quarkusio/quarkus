@@ -93,7 +93,7 @@ public class RemoteThread extends Thread {
         this.lock = new Object();
         this.frames = new LinkedList<>();
         this.sectionFrameStack = new LinkedList<>();
-        super.setId((int) thread.getId());
+        super.setId((int) thread.threadId());
         super.setName(thread.getName());
         this.agent = agent;
         this.state = DebuggerState.INITIALIZED;

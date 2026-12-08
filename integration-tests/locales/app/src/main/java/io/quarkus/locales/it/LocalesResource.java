@@ -27,7 +27,7 @@ public class LocalesResource {
     @Path("/locale/{country}/{language}")
     @GET
     public Response inLocale(@PathParam("country") String country, @NotNull @PathParam("language") String language) {
-        return Response.ok().entity(Locale.forLanguageTag(country).getDisplayCountry(new Locale(language))).build();
+        return Response.ok().entity(Locale.forLanguageTag(country).getDisplayCountry(Locale.of(language))).build();
     }
 
     @Path("/default/{country}")
@@ -39,7 +39,7 @@ public class LocalesResource {
     @Path("/currency/{country}/{language}")
     @GET
     public Response currencyInLocale(@PathParam("country") String country, @NotNull @PathParam("language") String language) {
-        return Response.ok().entity(Currency.getInstance(Locale.forLanguageTag(country)).getDisplayName(new Locale(language)))
+        return Response.ok().entity(Currency.getInstance(Locale.forLanguageTag(country)).getDisplayName(Locale.of(language)))
                 .build();
     }
 
@@ -47,7 +47,7 @@ public class LocalesResource {
     @GET
     public Response timeZoneInLocale(@NotNull @QueryParam("zone") String zone,
             @NotNull @QueryParam("language") String language) {
-        return Response.ok().entity(TimeZone.getTimeZone(ZoneId.of(zone)).getDisplayName(new Locale(language))).build();
+        return Response.ok().entity(TimeZone.getTimeZone(ZoneId.of(zone)).getDisplayName(Locale.of(language))).build();
     }
 
     @Path("/numbers")

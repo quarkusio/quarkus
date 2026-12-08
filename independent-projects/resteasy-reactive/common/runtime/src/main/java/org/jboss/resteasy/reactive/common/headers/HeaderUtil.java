@@ -33,7 +33,7 @@ import org.jboss.resteasy.reactive.common.util.WeightedLanguage;
  */
 @SuppressWarnings({ "rawtypes", "unchecked" })
 public class HeaderUtil {
-    private static final List<Locale> LANGUAGE_WILDCARD = List.of(new Locale("*"));
+    private static final List<Locale> LANGUAGE_WILDCARD = List.of(Locale.of("*"));
 
     private static volatile ClassValue<RuntimeDelegate.HeaderDelegate<?>> HEADER_DELEGATE_CACHE = newHeaderDelegateCache();
 

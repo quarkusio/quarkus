@@ -2,6 +2,7 @@ package io.quarkus.swaggerui.deployment;
 
 import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
@@ -36,6 +37,7 @@ public class NoConfigTest {
         assertTrue(indexHtml.contains("id='swaggerUiLogoLink' href='.'"));
         assertTrue(indexHtml.contains("id='swaggerUiTitleLink' href='.'"));
         assertTrue(indexHtml.contains("usePkceWithAuthorizationCodeGrant: true"));
+        assertFalse(indexHtml.contains("nonce"));
     }
 
     private static void assertResolvedPath(String indexHtml, Pattern pattern, String pageUrl, String expectedPath) {

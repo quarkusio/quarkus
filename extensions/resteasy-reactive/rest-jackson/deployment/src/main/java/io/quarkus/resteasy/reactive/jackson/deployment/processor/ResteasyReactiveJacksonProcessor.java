@@ -471,11 +471,16 @@ public class ResteasyReactiveJacksonProcessor {
             boolean isJsonResponse = false;
             if (resourceInfo.getProduces() != null) {
                 for (String produces : resourceInfo.getProduces()) {
-                    if (produces.toLowerCase(Locale.ROOT).contains(MediaType.APPLICATION_JSON)) {
+                    if (isHandledMediaType(produces)) {
                         isJsonResponse = true;
                         break;
                     }
                 }
+            }
+            // the elements of a stream (server-sent events for instance) are serialized individually
+            if (!isJsonResponse && resourceInfo.getStreamElementType() != null
+                    && isHandledMediaType(resourceInfo.getStreamElementType())) {
+                isJsonResponse = true;
             }
             // when the secure serialization is explicitly enabled, it must be applied whatever we know about the response
             // at build time: the media type may only be known at runtime (e.g. when the method returns a Response),
@@ -530,6 +535,16 @@ public class ResteasyReactiveJacksonProcessor {
                 producer.produce(bi);
             }
         }
+    }
+
+    private static boolean isHandledMediaType(String mediaType) {
+        String lowercaseMediaType = mediaType.toLowerCase(Locale.ROOT);
+        for (String handledMediaType : HANDLED_MEDIA_TYPES) {
+            if (lowercaseMediaType.contains(handledMediaType)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ClassInfo getEffectiveClassInfo(Type type, IndexView indexView) {

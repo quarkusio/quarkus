@@ -179,8 +179,8 @@ public class PublicResource {
 }
 ----
 ====
-** Implement an /api/admin endpoint that can only be accessed by users who have the admin role.
-The source code for the `/api/admin` endpoint is similar, but instead, you use a `@RolesAllowed` annotation to ensure that only users granted the `admin` role can access the endpoint.
+** Implement the `/api/admin` endpoint that only users with the `admin` role can access.
+The source code is similar to `/api/public`, but instead of using `@PermitAll`, use a `@RolesAllowed` annotation to allow access to users with the `admin` role.
 Add a Jakarta REST resource with the following `@RolesAllowed` annotation:
 +
 ====

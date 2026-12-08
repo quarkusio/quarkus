@@ -697,12 +697,12 @@ public class HttpServerOptionsUtils {
     private static TrafficShapingOptions buildTrafficShapingOptions(VertxHttpConfig httpConfig) {
         TrafficShapingOptions options = new TrafficShapingOptions();
         if (httpConfig.trafficShaping().checkInterval().isPresent()) {
-            options.setCheckIntervalForStats(httpConfig.trafficShaping().checkInterval().get().toSeconds());
-            options.setCheckIntervalForStatsTimeUnit(TimeUnit.SECONDS);
+            options.setCheckIntervalForStats(httpConfig.trafficShaping().checkInterval().get().toMillis());
+            options.setCheckIntervalForStatsTimeUnit(TimeUnit.MILLISECONDS);
         }
         if (httpConfig.trafficShaping().maxDelay().isPresent()) {
-            options.setMaxDelayToWait(httpConfig.trafficShaping().maxDelay().get().toSeconds());
-            options.setMaxDelayToWaitUnit(TimeUnit.SECONDS);
+            options.setMaxDelayToWait(httpConfig.trafficShaping().maxDelay().get().toMillis());
+            options.setMaxDelayToWaitUnit(TimeUnit.MILLISECONDS);
         }
         if (httpConfig.trafficShaping().inboundGlobalBandwidth().isPresent()) {
             options.setInboundGlobalBandwidth(httpConfig.trafficShaping().inboundGlobalBandwidth().get().asLongValue());

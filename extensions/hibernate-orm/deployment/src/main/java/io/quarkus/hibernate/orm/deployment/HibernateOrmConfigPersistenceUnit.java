@@ -76,7 +76,7 @@ public interface HibernateOrmConfigPersistenceUnit {
      * if they complete the schema, then delete it, or set this property to `no-file`.
      *
      * If you need different SQL statements between dev mode, test (`@QuarkusTest`) and in production, use Quarkus
-     * https://quarkus.io/guides/config#configuration-profiles[configuration profiles facility].
+     * xref:config-reference.adoc#profiles[configuration profiles].
      *
      * [source,property]
      * .application.properties
@@ -199,13 +199,13 @@ public interface HibernateOrmConfigPersistenceUnit {
     HibernateOrmConfigPersistenceValidation validation();
 
     /**
-     * Defines the method for multi-tenancy (DATABASE, NONE, SCHEMA). The complete list of allowed values is available in the
-     * https://javadoc.io/doc/org.hibernate/hibernate-core/5.6.10.Final/org/hibernate/MultiTenancyStrategy.html[Hibernate ORM
-     * JavaDoc].
-     * The type DISCRIMINATOR is currently not supported. The default value is NONE (no multi-tenancy).
+     * The Hibernate ORM multitenancy strategy.
+     * Supported values are `DATABASE`, `SCHEMA`, `DISCRIMINATOR`, and `NONE` (the default).
+     * See the xref:hibernate-orm.adoc#multitenancy[Hibernate ORM multitenancy].
      *
      * @asciidoclet
      */
+    @ConfigDocDefault("NONE")
     Optional<@WithConverter(TrimmedStringConverter.class) String> multitenant();
 
     /**
@@ -346,8 +346,10 @@ public interface HibernateOrmConfigPersistenceUnit {
              *
              * This default may be overridden on a per-property basis using `@TimeZoneStorage`.
              *
-             * NOTE: Properties of type `OffsetTime` are https://hibernate.atlassian.net/browse/HHH-16287[not affected by this
-             * setting].
+             * This setting does not affect properties of type `OffsetTime`.
+             * See link:https://hibernate.atlassian.net/browse/HHH-16287[Hibernate issue HHH-16287].
+             *
+             * @asciidoclet
              */
             @WithName("default-storage")
             @ConfigDocDefault("default")
@@ -937,7 +939,7 @@ public interface HibernateOrmConfigPersistenceUnit {
          * Don't name your data init script `import.sql`: that file enables a deprecated behavior.
          *
          * If you need different SQL statements between dev mode, test (`@QuarkusTest`) and in production, use Quarkus
-         * https://quarkus.io/guides/config#configuration-profiles[configuration profiles facility].
+         * xref:config-reference.adoc#profiles[configuration profiles].
          *
          * [source,property]
          * .application.properties

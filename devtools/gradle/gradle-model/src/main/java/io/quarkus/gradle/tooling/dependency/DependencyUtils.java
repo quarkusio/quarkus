@@ -23,13 +23,11 @@ import org.gradle.api.artifacts.ResolvedArtifact;
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier;
 import org.gradle.api.artifacts.dsl.DependencyHandler;
 import org.gradle.api.capabilities.Capability;
-import org.gradle.api.initialization.IncludedBuild;
 import org.gradle.api.internal.artifacts.DefaultModuleVersionIdentifier;
 import org.gradle.api.internal.artifacts.dependencies.DefaultExternalModuleDependency;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.SourceSetContainer;
-import org.gradle.internal.composite.IncludedBuildInternal;
 import org.jetbrains.annotations.Nullable;
 
 import io.quarkus.bootstrap.BootstrapConstants;
@@ -193,15 +191,7 @@ public class DependencyUtils {
             Project project,
             String projectPath,
             @Nullable String buildPath) {
-        Project extensionProject = project.getRootProject().findProject(projectPath);
-        if (extensionProject == null) {
-            IncludedBuild extProjIncludedBuild = ToolingUtils.includedBuild(project, buildPath);
-            if (extProjIncludedBuild instanceof IncludedBuildInternal) {
-                extensionProject = ToolingUtils
-                        .includedBuildProject((IncludedBuildInternal) extProjIncludedBuild, projectPath);
-            }
-        }
-
+        Project extensionProject = ToolingUtils.findProject(project, buildPath, projectPath);
         if (extensionProject != null) {
             return getExtensionInfoOrNull(project, extensionProject);
         }

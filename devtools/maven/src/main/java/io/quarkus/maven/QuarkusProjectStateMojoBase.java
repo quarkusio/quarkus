@@ -68,7 +68,9 @@ public abstract class QuarkusProjectStateMojoBase extends QuarkusProjectMojoBase
 
     protected ApplicationModel resolveApplicationModel() throws MojoExecutionException {
         try {
+            // test mode so that extensions declared with the provided and test scopes are part of the project state
             return new BootstrapAppModelResolver(artifactResolver())
+                    .setTest(true)
                     .resolveModel(ArtifactCoords.pom(project.getGroupId(), project.getArtifactId(), project.getVersion()));
         } catch (AppModelResolverException e) {
             throw new MojoExecutionException("Failed to resolve the Quarkus application model for project "

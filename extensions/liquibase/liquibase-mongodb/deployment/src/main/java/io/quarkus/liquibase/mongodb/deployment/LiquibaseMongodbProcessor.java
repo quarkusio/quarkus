@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -50,6 +49,7 @@ import io.quarkus.deployment.pkg.steps.NativeOrNativeSourcesBuild;
 import io.quarkus.deployment.util.ServiceUtil;
 import io.quarkus.liquibase.common.LiquibaseChangeLogResourceDiscovery;
 import io.quarkus.liquibase.common.LiquibaseChangeLogResourceDiscovery.LogicalPhysicalAlias;
+import io.quarkus.liquibase.common.LiquibaseChangeLogResourceDiscovery.ScanResult;
 import io.quarkus.liquibase.common.runtime.LiquibaseLogicalPathMappings;
 import io.quarkus.liquibase.mongodb.LiquibaseMongodbFactory;
 import io.quarkus.liquibase.mongodb.runtime.LiquibaseMongodbBuildTimeClientConfig;
@@ -60,6 +60,7 @@ import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.maven.dependency.Dependency;
 import io.quarkus.mongodb.runtime.MongoConfig;
 import io.quarkus.paths.PathFilter;
+import liquibase.Scope;
 import liquibase.change.DatabaseChangeProperty;
 import liquibase.changelog.ChangeLogParameters;
 import liquibase.changelog.DatabaseChangeLog;
@@ -67,6 +68,7 @@ import liquibase.parser.ChangeLogParser;
 import liquibase.parser.ChangeLogParserFactory;
 import liquibase.plugin.AbstractPluginFactory;
 import liquibase.resource.ClassLoaderResourceAccessor;
+import liquibase.resource.ResourceAccessor;
 
 class LiquibaseMongodbProcessor {
     private static final String LIQUIBASE_MONGODB_BEAN_NAME_PREFIX = "liquibase_mongodb_";
@@ -100,7 +102,6 @@ class LiquibaseMongodbProcessor {
 
     @BuildStep
     void nativeImageConfiguration(
-            LiquibaseMongodbBuildTimeConfig liquibaseBuildConfig,
             CombinedIndexBuildItem combinedIndex,
             CurateOutcomeBuildItem curateOutcome,
             BuildProducer<ReflectiveClassBuildItem> reflective,
@@ -190,9 +191,6 @@ class LiquibaseMongodbProcessor {
                         .reason(getClass().getName())
                         .constructors().methods().fields().build());
 
-        resource.produce(
-                new NativeImageResourceBuildItem(getChangeLogs(liquibaseBuildConfig).toArray(new String[0])));
-
         // Register Precondition services, and the implementation class for reflection while also registering fields for reflection
         addService(services, reflective, liquibase.precondition.Precondition.class.getName(), true);
 
@@ -214,32 +212,48 @@ class LiquibaseMongodbProcessor {
         resourceBundle.produce(new NativeImageResourceBundleBuildItem("liquibase/i18n/liquibase-mongo"));
     }
 
+    /**
+     * Parses the configured change logs once to register the resources they reference for the native image
+     * and to write a small logical→physical classpath mapping for Liquibase {@code logicalFilePath} entries so native
+     * image can resolve changelog paths without duplicating file contents.
+     * <p>
+     * Parsing the change logs is costly so this must only be done when building a native image.
+     */
     @BuildStep(onlyIf = NativeOrNativeSourcesBuild.class)
-    void liquibaseNativeLogicalPathMappings(
+    void nativeImageChangeLogResources(
             LiquibaseMongodbBuildTimeConfig liquibaseBuildConfig,
             BuildProducer<GeneratedResourceBuildItem> generatedResources,
             BuildProducer<NativeImageResourceBuildItem> nativeImageResources) {
 
         ChangeLogParameters changeLogParameters = new ChangeLogParameters();
         ChangeLogParserFactory changeLogParserFactory = ChangeLogParserFactory.getInstance();
+        Set<String> resources = new LinkedHashSet<>();
         LinkedHashSet<LogicalPhysicalAlias> allAliases = new LinkedHashSet<>();
         try (var classLoaderResourceAccessor = new ClassLoaderResourceAccessor(
                 Thread.currentThread().getContextClassLoader())) {
             for (LiquibaseMongodbBuildTimeClientConfig buildConfig : liquibaseBuildConfig.clientConfigs().values()) {
                 String changeLog = resolveChangeLog(buildConfig.changeLog(), buildConfig.searchPath());
                 if (changeLog == null) {
+                    LOGGER.debugf("Liquibase changeLog '%s' not found, skipping", buildConfig.changeLog());
                     continue;
                 }
                 ChangeLogParser parser = changeLogParserFactory.getParser(changeLog, classLoaderResourceAccessor);
-                DatabaseChangeLog root = parser.parse(changeLog, changeLogParameters, classLoaderResourceAccessor);
+                DatabaseChangeLog root = parseInChildScope(parser, changeLog, changeLogParameters,
+                        classLoaderResourceAccessor);
                 if (root != null) {
-                    allAliases.addAll(LiquibaseChangeLogResourceDiscovery.scan(root).logicalPhysicalAliases());
+                    ScanResult scanResult = LiquibaseChangeLogResourceDiscovery.scan(root);
+                    resources.addAll(scanResult.resourcePaths());
+                    allAliases.addAll(scanResult.logicalPhysicalAliases());
                 }
             }
         } catch (Exception ex) {
+            // close() really shouldn't declare that exception, see also https://github.com/liquibase/liquibase/pull/2576
             throw new IllegalStateException(
                     "Error while loading the liquibase changelogs: %s".formatted(ex.getMessage()), ex);
         }
+
+        LOGGER.debugf("Liquibase changeLogs: %s", resources);
+        nativeImageResources.produce(new NativeImageResourceBuildItem(resources.toArray(new String[0])));
 
         byte[] mappingBytes = mergeLogicalPathMappingProperties(allAliases);
         if (mappingBytes != null) {
@@ -346,41 +360,10 @@ class LiquibaseMongodbProcessor {
                 .withSharedFilesystem(true);
     }
 
-    /**
-     * Collect the configured changeLog file for the default and all named clients.
-     * <p>
-     * A {@link LinkedHashSet} is used to avoid duplications.
-     */
-    private List<String> getChangeLogs(LiquibaseMongodbBuildTimeConfig liquibaseBuildConfig) {
-        ChangeLogParameters changeLogParameters = new ChangeLogParameters();
-
-        ChangeLogParserFactory changeLogParserFactory = ChangeLogParserFactory.getInstance();
-
-        try (var classLoaderResourceAccessor = new ClassLoaderResourceAccessor(
-                Thread.currentThread().getContextClassLoader())) {
-
-            Set<String> resources = new LinkedHashSet<>();
-            for (LiquibaseMongodbBuildTimeClientConfig buildConfig : liquibaseBuildConfig.clientConfigs().values()) {
-                String changeLog = resolveChangeLog(buildConfig.changeLog(), buildConfig.searchPath());
-                if (changeLog == null) {
-                    LOGGER.debugf("Liquibase changeLog '%s' not found, skipping", buildConfig.changeLog());
-                    continue;
-                }
-                ChangeLogParser parser = changeLogParserFactory.getParser(changeLog, classLoaderResourceAccessor);
-                DatabaseChangeLog changelog = parser.parse(changeLog, changeLogParameters,
-                        classLoaderResourceAccessor);
-                if (changelog != null) {
-                    resources.addAll(LiquibaseChangeLogResourceDiscovery.scan(changelog).resourcePaths());
-                }
-            }
-            LOGGER.debugf("Liquibase changeLogs: %s", resources);
-            return new ArrayList<>(resources);
-
-        } catch (Exception ex) {
-            // close() really shouldn't declare that exception, see also https://github.com/liquibase/liquibase/pull/2576
-            throw new IllegalStateException(
-                    "Error while loading the liquibase changelogs: %s".formatted(ex.getMessage()), ex);
-        }
+    private static DatabaseChangeLog parseInChildScope(ChangeLogParser parser, String changeLog,
+            ChangeLogParameters changeLogParameters, ResourceAccessor resourceAccessor) throws Exception {
+        // Liquibase keys MDC cleanup lists by scope id, so concurrent build steps need their own child scope.
+        return Scope.child(Map.of(), () -> parser.parse(changeLog, changeLogParameters, resourceAccessor));
     }
 
     /**

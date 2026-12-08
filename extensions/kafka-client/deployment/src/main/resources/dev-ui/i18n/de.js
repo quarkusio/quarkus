@@ -28,7 +28,7 @@ export const templates = {
     'quarkus-kafka-client-key': 'Schlüssel',
     'quarkus-kafka-client-value': 'Wert',
     'quarkus-kafka-client-message-value': 'Nachrichtwert:',
-    'quarkus-kafka-client-message-headers': 'Nachrichtenköpfe:',
+    'quarkus-kafka-client-message-headers': 'Kopfzeilen:',
     'quarkus-kafka-client-create-message': 'Nachricht erstellen',
     'quarkus-kafka-client-any': 'Beliebig',
     'quarkus-kafka-client-text': 'Text',

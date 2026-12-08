@@ -11,6 +11,7 @@ import static org.jboss.resteasy.reactive.common.processor.ResteasyReactiveDotNa
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,12 +21,15 @@ import jakarta.ws.rs.core.MediaType;
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
+import org.jboss.jandex.FieldInfo;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.MethodInfo;
 import org.jboss.jandex.Type;
 import org.jboss.resteasy.reactive.client.api.ClientRequestOptions;
+import org.jboss.resteasy.reactive.client.processor.beanparam.BeanParamItem;
 import org.jboss.resteasy.reactive.client.processor.beanparam.BeanParamParser;
 import org.jboss.resteasy.reactive.client.processor.beanparam.ClientBeanParamInfo;
+import org.jboss.resteasy.reactive.client.processor.beanparam.FieldExtractor;
 import org.jboss.resteasy.reactive.client.processor.beanparam.Item;
 import org.jboss.resteasy.reactive.common.model.InjectableBean;
 import org.jboss.resteasy.reactive.common.model.MaybeRestClientInterface;
@@ -54,6 +58,7 @@ public class ClientEndpointIndexer
     private final String[] defaultProduces;
     private final String[] defaultProducesNegotiated;
     private final boolean smartDefaultProduces;
+    private final Map<DotName, Map<String, FieldInfo>> beanParamFieldsNeedingAccessor = new LinkedHashMap<>();
 
     public ClientEndpointIndexer(AbstractBuilder builder, String defaultProduces, boolean smartDefaultProduces) {
         super(builder);
@@ -133,6 +138,7 @@ public class ClientEndpointIndexer
         if (methodParameters[i] != null) {
             // TODO: we might want to make this smarter
             List<Item> items = BeanParamParser.parse(beanParamClassInfo, index);
+            collectFieldsNeedingAccessor(items);
             ClientBeanParamInfo clientBeanParamInfo = new ClientBeanParamInfo(items, beanParamClassInfo.name().toString());
             clientBeanParamInfo.setDeclaredType(methodParameters[i].getDeclaredType());
             methodParameters[i] = clientBeanParamInfo;
@@ -146,7 +152,27 @@ public class ClientEndpointIndexer
 
     private MethodParameter parseClientBeanParam(ClassInfo beanParamClassInfo, IndexView index) {
         List<Item> items = BeanParamParser.parse(beanParamClassInfo, index);
+        collectFieldsNeedingAccessor(items);
         return new ClientBeanParamInfo(items, beanParamClassInfo.name().toString());
+    }
+
+    private void collectFieldsNeedingAccessor(List<Item> items) {
+        for (Item item : items) {
+            item.fieldNeedingAccessor().ifPresent(field -> beanParamFieldsNeedingAccessor
+                    .computeIfAbsent(field.declaringClass().name(), k -> new LinkedHashMap<>())
+                    .put(field.name(), field));
+            if (item instanceof BeanParamItem beanParamItem) {
+                collectFieldsNeedingAccessor(beanParamItem.items());
+            }
+        }
+    }
+
+    /**
+     * @return the fields of the bean param classes encountered so far that the generated client can only read through the
+     *         accessor named by {@link FieldExtractor#accessorName(FieldInfo)}, keyed by declaring class and then by name
+     */
+    public Map<DotName, Map<String, FieldInfo>> getBeanParamFieldsNeedingAccessor() {
+        return beanParamFieldsNeedingAccessor;
     }
 
     @Override

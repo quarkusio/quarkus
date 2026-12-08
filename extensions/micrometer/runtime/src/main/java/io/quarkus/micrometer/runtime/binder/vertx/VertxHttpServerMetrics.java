@@ -23,6 +23,7 @@ import io.quarkus.micrometer.runtime.binder.HttpCommonTags;
 import io.quarkus.micrometer.runtime.export.exemplars.OpenTelemetryContextUnwrapper;
 import io.quarkus.micrometer.runtime.meters.Gauges;
 import io.smallrye.common.vertx.VertxContext;
+import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.HttpServerConfig;
 import io.vertx.core.http.HttpServerRequest;
@@ -153,6 +154,10 @@ public class VertxHttpServerMetrics extends VertxTcpServerMetrics
     public void requestRouted(HttpRequestMetric requestMetric, String route) {
         log.debugf("requestRouted %s %s", route, requestMetric);
         requestMetric.appendCurrentRoutePath(route);
+        if (requestMetric.request() == null && VertxContext.isOnDuplicatedContext()) {
+            // An HTTP/2 or HTTP/3 stream gives no HttpServerRequestInternal, but routing runs on the request context
+            requestMetric.setExecutionContext(Vertx.currentContext());
+        }
         if (route != null && requestMetric.request() != null) {
             var c = requestMetric.request().context();
             VertxContext.localContextData(c).put("VertxRoute", route);

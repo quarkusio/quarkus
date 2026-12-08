@@ -7,7 +7,6 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
-import java.util.concurrent.CompletionStage;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -27,6 +26,7 @@ import io.quarkus.opentelemetry.runtime.exporter.otlp.OTelExporterUtil;
 import io.quarkus.vertx.core.runtime.BufferOutputStream;
 import io.smallrye.common.annotation.SuppressForbidden;
 import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.subscription.UniEmitter;
 import io.vertx.core.Future;
 import io.vertx.core.Handler;
 import io.vertx.core.Promise;
@@ -66,6 +66,7 @@ public final class VertxGrpcSender implements GrpcSender {
     private final boolean compressionEnabled;
     private final Map<String, String> headers;
     private final String grpcEndpointPath;
+    private final OtlpSignal signal;
     private final Duration exportTimeout;
 
     private final GrpcClient client;
@@ -79,6 +80,7 @@ public final class VertxGrpcSender implements GrpcSender {
             Consumer<HttpClientOptions> clientOptionsCustomizer,
             Vertx vertx) {
         this.grpcEndpointPath = grpcEndpointPath;
+        this.signal = OtlpSignal.ofGrpcService(grpcEndpointPath);
         this.server = SocketAddress.inetSocketAddress(OTelExporterUtil.getPort(grpcBaseUri), grpcBaseUri.getHost());
         this.compressionEnabled = compressionEnabled;
         this.headers = headersMap;
@@ -108,16 +110,15 @@ public final class VertxGrpcSender implements GrpcSender {
             return;
         }
 
-        final String marshalerType = messageWriter.getClass().getSimpleName();
         var onSuccessHandler = new ClientRequestOnSuccessHandler(client, server, headers, compressionEnabled,
                 messageWriter,
-                loggedUnimplemented, logger, marshalerType, onResponse, onError, 1, grpcEndpointPath,
+                loggedUnimplemented, logger, signal, onResponse, onError, 1, grpcEndpointPath,
                 isShutdown::get, exportTimeout);
 
         initiateSend(client, server, MAX_ATTEMPTS, onSuccessHandler, exportTimeout, new Consumer<>() {
             @Override
             public void accept(Throwable throwable) {
-                failOnClientRequest(marshalerType, throwable, onError);
+                failOnClientRequest(throwable, onError);
             }
         });
     }
@@ -174,12 +175,26 @@ public final class VertxGrpcSender implements GrpcSender {
         if (client == null) {
             return;
         }
-        Uni.createFrom().completionStage(new Supplier<CompletionStage<GrpcClientRequest<Buffer, Buffer>>>() {
+        // The request is emitted by the listener of the Vert.x future, which always runs on the context of the request.
+        // A completion stage would emit it on the calling thread when the request is already available, e.g. on a
+        // pooled connection: the response could then end on the event loop before its handlers are set, and the export
+        // would never complete.
+        Uni.createFrom().emitter(new Consumer<UniEmitter<? super GrpcClientRequest<Buffer, Buffer>>>() {
             @Override
-            public CompletionStage<GrpcClientRequest<Buffer, Buffer>> get() {
-                return client.request(server)
+            public void accept(UniEmitter<? super GrpcClientRequest<Buffer, Buffer>> emitter) {
+                client.request(server)
                         .timeout(exportTimeout.toMillis(), MILLISECONDS)
-                        .toCompletionStage();
+                        .onComplete(new Handler<>() {
+                            @Override
+                            public void handle(GrpcClientRequest<Buffer, Buffer> request) {
+                                emitter.complete(request);
+                            }
+                        }, new Handler<>() {
+                            @Override
+                            public void handle(Throwable t) {
+                                emitter.fail(t);
+                            }
+                        });
             }
         })
                 .onFailure(new Predicate<Throwable>() {
@@ -205,9 +220,9 @@ public final class VertxGrpcSender implements GrpcSender {
     }
 
     @SuppressForbidden(reason = "The use of ThrottlingLogger mandates the use of java.util.logging")
-    private void failOnClientRequest(String type, Throwable t, Consumer<Throwable> onError) {
+    private void failOnClientRequest(Throwable t, Consumer<Throwable> onError) {
         String message = "Failed to export "
-                + type
+                + signal.exportedItems
                 + ". The request could not be executed. Full error message: "
                 + (t.getMessage() == null ? t.getClass().getName() : t.getMessage());
         logger.log(Level.WARNING, message);
@@ -224,7 +239,7 @@ public final class VertxGrpcSender implements GrpcSender {
         private final MessageWriter messageWriter;
         private final AtomicBoolean loggedUnimplemented;
         private final ThrottlingLogger logger;
-        private final String type;
+        private final OtlpSignal signal;
         private final Consumer<GrpcResponse> onResponse;
         private final Consumer<Throwable> onError;
         private final String grpcEndpointPath;
@@ -240,7 +255,7 @@ public final class VertxGrpcSender implements GrpcSender {
                 MessageWriter messageWriter,
                 AtomicBoolean loggedUnimplemented,
                 ThrottlingLogger logger,
-                String type,
+                OtlpSignal signal,
                 Consumer<GrpcResponse> onResponse,
                 Consumer<Throwable> onError,
                 int attemptNumber,
@@ -255,7 +270,7 @@ public final class VertxGrpcSender implements GrpcSender {
             this.messageWriter = messageWriter;
             this.loggedUnimplemented = loggedUnimplemented;
             this.logger = logger;
-            this.type = type;
+            this.signal = signal;
             this.onResponse = onResponse;
             this.onError = onError;
             this.attemptNumber = attemptNumber;
@@ -290,7 +305,9 @@ public final class VertxGrpcSender implements GrpcSender {
                 Buffer buffer = Buffer.buffer(messageSize);
                 var os = new BufferOutputStream(buffer);
                 messageWriter.writeMessage(os);
-                request.send(buffer).onSuccess(new Handler<>() {
+                // Registered before the request is ended: Vert.x drops an end of stream that arrives before the
+                // end handler is set, which would leave the export uncompleted forever
+                request.response().onSuccess(new Handler<>() {
                     @Override
                     public void handle(GrpcClientResponse<Buffer, Buffer> response) {
                         response.exceptionHandler(new Handler<>() {
@@ -369,22 +386,26 @@ public final class VertxGrpcSender implements GrpcSender {
 
                     private void handleError(GrpcStatus status, GrpcClientResponse<Buffer, Buffer> response) {
                         String statusMessage = getStatusMessage(response);
-                        logAppropriateWarning(status, statusMessage);
-                        onError.accept(new IllegalStateException(statusMessage));
+                        try {
+                            logAppropriateWarning(status, statusMessage);
+                        } finally {
+                            // The export has to complete even if logging fails, see send()
+                            onError.accept(new IllegalStateException(statusMessage));
+                        }
                     }
 
                     private void logAppropriateWarning(GrpcStatus status,
                             String statusMessage) {
                         if (status == GrpcStatus.UNIMPLEMENTED) {
                             if (loggedUnimplemented.compareAndSet(false, true)) {
-                                logUnimplemented(internalLogger, type, statusMessage);
+                                logUnimplemented(internalLogger, statusMessage);
                             }
                         } else if (status == GrpcStatus.UNAVAILABLE) {
                             logger.log(
                                     Level.WARNING,
                                     "Failed to export "
-                                            + type
-                                            + "s. Server is UNAVAILABLE. "
+                                            + signal.exportedItems
+                                            + ". Server is UNAVAILABLE. "
                                             + "Make sure your collector is running and reachable from this network. "
                                             + "Full error message:"
                                             + statusMessage);
@@ -394,22 +415,26 @@ public final class VertxGrpcSender implements GrpcSender {
                                     logger.log(
                                             Level.WARNING,
                                             "Failed to export "
-                                                    + type
-                                                    + "s. Perhaps the collector does not support collecting traces using grpc? Try configuring 'quarkus.otel.exporter.otlp.traces.protocol=http/protobuf'");
+                                                    + signal.exportedItems
+                                                    + ". Perhaps the collector does not support collecting "
+                                                    + signal.configName
+                                                    + " using grpc? Try configuring 'quarkus.otel.exporter.otlp."
+                                                    + signal.configName
+                                                    + ".protocol=http/protobuf'");
                                 } else {
                                     logger.log(
                                             Level.WARNING,
                                             "Failed to export "
-                                                    + type
-                                                    + "s. Server responded with error message: "
+                                                    + signal.exportedItems
+                                                    + ". Server responded with error message: "
                                                     + statusMessage);
                                 }
                             } else {
                                 logger.log(
                                         Level.WARNING,
                                         "Failed to export "
-                                                + type
-                                                + "s. Server responded with "
+                                                + signal.exportedItems
+                                                + ". Server responded with "
                                                 + status.code
                                                 + ". Error message: "
                                                 + statusMessage);
@@ -418,33 +443,17 @@ public final class VertxGrpcSender implements GrpcSender {
                     }
 
                     @SuppressForbidden(reason = "The use of ThrottlingLogger mandates the use of java.util.logging")
-                    private void logUnimplemented(Logger logger, String type, String fullErrorMessage) {
-                        String envVar;
-                        switch (type) {
-                            case "span":
-                                envVar = "OTEL_TRACES_EXPORTER";
-                                break;
-                            case "metric":
-                                envVar = "OTEL_METRICS_EXPORTER";
-                                break;
-                            case "log":
-                                envVar = "OTEL_LOGS_EXPORTER";
-                                break;
-                            default:
-                                throw new IllegalStateException(
-                                        "Unrecognized type, this is a programming bug in the OpenTelemetry SDK");
-                        }
-
+                    private void logUnimplemented(Logger logger, String fullErrorMessage) {
                         logger.log(
                                 Level.WARNING,
                                 "Failed to export "
-                                        + type
-                                        + "s. Server responded with UNIMPLEMENTED. "
+                                        + signal.exportedItems
+                                        + ". Server responded with UNIMPLEMENTED. "
                                         + "This usually means that your collector is not configured with an otlp "
                                         + "receiver in the \"pipelines\" section of the configuration. "
                                         + "If export is not desired and you are using OpenTelemetry autoconfiguration or the javaagent, "
                                         + "disable export by setting "
-                                        + envVar
+                                        + signal.exporterEnvVar
                                         + "=none. "
                                         + "Full error message: "
                                         + fullErrorMessage);
@@ -494,10 +503,11 @@ public final class VertxGrpcSender implements GrpcSender {
                         }
                     }
                 });
+                request.end(buffer);
             } catch (IOException e) {
                 final String message = "Failed to export "
-                        + type
-                        + "s. Unable to serialize payload. Full error message: "
+                        + signal.exportedItems
+                        + ". Unable to serialize payload. Full error message: "
                         + (e.getMessage() == null ? e.getClass().getName() : e.getMessage());
                 logger.log(Level.WARNING, message);
                 onError.accept(e);
@@ -506,8 +516,8 @@ public final class VertxGrpcSender implements GrpcSender {
 
         private void failOnClientRequest(Throwable t, Consumer<Throwable> onError, int attemptNumber) {
             final String message = "Failed to export "
-                    + type
-                    + "s. The request could not be executed after " + attemptNumber
+                    + signal.exportedItems
+                    + ". The request could not be executed after " + attemptNumber
                     + " attempts. Full error message: "
                     + (t != null ? t.getMessage() : "");
             logger.log(Level.WARNING, message);
@@ -516,7 +526,7 @@ public final class VertxGrpcSender implements GrpcSender {
 
         public ClientRequestOnSuccessHandler newAttempt() {
             return new ClientRequestOnSuccessHandler(client, server, headers, compressionEnabled, messageWriter,
-                    loggedUnimplemented, logger, type, onResponse, onError, attemptNumber + 1,
+                    loggedUnimplemented, logger, signal, onResponse, onError, attemptNumber + 1,
                     grpcEndpointPath, isShutdown, exportTimeout);
         }
     }

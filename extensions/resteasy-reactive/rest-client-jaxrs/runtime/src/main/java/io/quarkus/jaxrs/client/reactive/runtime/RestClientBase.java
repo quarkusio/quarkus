@@ -2,10 +2,14 @@ package io.quarkus.jaxrs.client.reactive.runtime;
 
 import java.io.Closeable;
 import java.lang.annotation.Annotation;
+import java.lang.invoke.MethodType;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.StringJoiner;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -136,9 +140,8 @@ public abstract class RestClientBase implements Closeable {
     }
 
     @SuppressWarnings("unused") // used by generated code
-    public <T> Object[] convertParamArray(T[] values, Class<T> type, Type genericType, Annotation[] annotations,
-            String separator) {
-        ParamConverter<T> converter = getConverter(type, genericType, annotations);
+    public <T> Object[] convertParamArray(T[] values, Type genericType, Annotation[] annotations, String separator) {
+        ParamConverter<T> converter = getConverter((Class<T>) elementType(genericType), genericType, annotations);
 
         Object[] resultArray;
 
@@ -163,8 +166,21 @@ public abstract class RestClientBase implements Closeable {
         return new Object[] { sj.toString() };
     }
 
-    @SuppressWarnings("unused") // used by generated code
-    public <T> Object convertParam(T value, Class<T> type, Type genericType, Annotation[] annotations) {
+    @SuppressWarnings({ "unused", "unchecked" }) // used by generated code
+    public <T> Object convertParam(T value, Type genericType, Annotation[] annotations) {
+        return convertParam(value, (Class<T>) rawType(genericType), genericType, annotations);
+    }
+
+    /**
+     * Converts a single value of a parameter that can hold multiple ones, i.e. an element of an array, a {@link Collection}
+     * or the value of a {@link Map}.
+     */
+    @SuppressWarnings({ "unused", "unchecked" }) // used by generated code
+    public <T> Object convertParamElement(T value, Type genericType, Annotation[] annotations) {
+        return convertParam(value, (Class<T>) elementType(genericType), genericType, annotations);
+    }
+
+    private <T> Object convertParam(T value, Class<T> type, Type genericType, Annotation[] annotations) {
         ParamConverter<T> converter = getConverter(type, genericType, annotations);
         if (converter != null) {
             return converter.toString(value);
@@ -175,6 +191,47 @@ public abstract class RestClientBase implements Closeable {
             }
             return value;
         }
+    }
+
+    /**
+     * The type of the values that a parameter of the given type results in: the component type of array, the type argument
+     * of a {@link Collection} or an {@link Optional}, the same for the values of a {@link Map}, or the type itself otherwise.
+     * <p>
+     * This is determined from the generic type instead of having the generated code look up the class by name, as that would
+     * depend on the context ClassLoader of the calling thread.
+     */
+    private static Class<?> elementType(Type genericType) {
+        if (genericType instanceof ParameterizedType parameterizedType) {
+            Class<?> rawType = (Class<?>) parameterizedType.getRawType();
+            Type[] typeArguments = parameterizedType.getActualTypeArguments();
+            if (Map.class.isAssignableFrom(rawType) && typeArguments.length == 2) {
+                // the values of a MultivaluedMap are lists of its second type argument
+                return elementType(typeArguments[1]);
+            }
+            if (isContainer(rawType)) {
+                return typeArguments.length == 1 ? rawType(typeArguments[0]) : Object.class;
+            }
+            return rawType;
+        }
+        Class<?> rawType = rawType(genericType);
+        if (rawType.isArray()) {
+            return MethodType.methodType(rawType.getComponentType()).wrap().returnType();
+        }
+        return isContainer(rawType) ? Object.class : rawType;
+    }
+
+    private static boolean isContainer(Class<?> type) {
+        return Collection.class.isAssignableFrom(type) || Optional.class.isAssignableFrom(type);
+    }
+
+    private static Class<?> rawType(Type genericType) {
+        if (genericType instanceof Class) {
+            return (Class<?>) genericType;
+        }
+        if (genericType instanceof ParameterizedType) {
+            return (Class<?>) ((ParameterizedType) genericType).getRawType();
+        }
+        return Object.class;
     }
 
     private <T> ParamConverter<T> getConverter(Class<T> type, Type genericType, Annotation[] annotations) {

@@ -144,7 +144,6 @@ import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.BeanArchiveIndexBuildItem;
 import io.quarkus.arc.deployment.BeanContainerBuildItem;
 import io.quarkus.arc.deployment.ValidationPhaseBuildItem;
-import io.quarkus.arc.processor.DotNames;
 import io.quarkus.arc.processor.Types;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
 import io.quarkus.deployment.Capabilities;
@@ -488,6 +487,12 @@ public class JaxrsClientReactiveProcessor {
             } else {
                 failures.put(clazz.name().toString(), maybeClientProxy.getFailure());
             }
+        }
+
+        for (Map.Entry<DotName, Map<String, FieldInfo>> entry : clientEndpointIndexer.getBeanParamFieldsNeedingAccessor()
+                .entrySet()) {
+            bytecodeTransformerBuildItemBuildProducer.produce(new BytecodeTransformerBuildItem(entry.getKey().toString(),
+                    new BeanParamFieldAccessorTransformer(entry.getValue().values())));
         }
 
         recorder.setupClientProxies(clientImplementations, failures);
@@ -1191,7 +1196,7 @@ public class JaxrsClientReactiveProcessor {
                         } else if (param.parameterType == ParameterType.PATH) {
                             // methodTarget = methodTarget.resolveTemplate(paramname, paramvalue);
                             addPathParam(methodCreator, methodTarget, param.name, methodCreator.getMethodParam(paramIdx),
-                                    param.type, methodCreator.getThis(),
+                                    methodCreator.getThis(),
                                     getGenericTypeFromArray(methodCreator, methodGenericParametersField, paramIdx),
                                     getAnnotationsFromArray(methodCreator, methodParamAnnotationsField, paramIdx));
                         } else if (param.parameterType == ParameterType.BODY
@@ -1258,7 +1263,7 @@ public class JaxrsClientReactiveProcessor {
                                     .createVariable(Invocation.Builder.class);
                             handleCookieMethod.assign(invocationBuilderRef, handleCookieMethod.getMethodParam(0));
                             addCookieParam(handleCookieMethod, invocationBuilderRef, param.name,
-                                    handleCookieMethod.getMethodParam(1), param.type,
+                                    handleCookieMethod.getMethodParam(1),
                                     handleCookieMethod.getThis(),
                                     getGenericTypeFromArray(handleCookieMethod, methodGenericParametersField, paramIdx),
                                     getAnnotationsFromArray(handleCookieMethod, methodParamAnnotationsField, paramIdx));
@@ -1884,7 +1889,6 @@ public class JaxrsClientReactiveProcessor {
                         } else if (param.parameterType == ParameterType.PATH) {
                             // methodTarget = methodTarget.resolveTemplate(paramname, paramvalue);
                             addPathParam(subMethodCreator, methodTarget, param.name, paramValue,
-                                    param.type,
                                     subMethodCreator.readInstanceField(clientField, subMethodCreator.getThis()),
                                     getGenericTypeFromArray(subMethodCreator, subParamField.genericsParametersField,
                                             subParamField.paramIndex),
@@ -1951,7 +1955,6 @@ public class JaxrsClientReactiveProcessor {
                             handleCookieMethod.assign(invocationBuilderRef, handleCookieMethod.getMethodParam(0));
                             addCookieParam(handleCookieMethod, invocationBuilderRef, param.name,
                                     handleCookieMethod.getMethodParam(1),
-                                    param.type,
                                     handleCookieMethod.readInstanceField(clientField, handleCookieMethod.getThis()),
                                     getGenericTypeFromArray(handleCookieMethod, subParamField.genericsParametersField,
                                             subParamField.paramIndex),
@@ -2046,7 +2049,7 @@ public class JaxrsClientReactiveProcessor {
                                     subMethodCreator.getMethodParam(paramIdx));
                         } else if (param.parameterType == ParameterType.PATH) {
                             addPathParam(subMethodCreator, methodTarget, param.name,
-                                    subMethodCreator.getMethodParam(paramIdx), param.type,
+                                    subMethodCreator.getMethodParam(paramIdx),
                                     subMethodCreator.readInstanceField(clientField, subMethodCreator.getThis()),
                                     getGenericTypeFromArray(subMethodCreator, subMethodGenericParametersField, paramIdx),
                                     getAnnotationsFromArray(subMethodCreator, subMethodParamAnnotationsField, paramIdx));
@@ -2108,7 +2111,6 @@ public class JaxrsClientReactiveProcessor {
                             handleCookieMethod.assign(invocationBuilderRef, handleCookieMethod.getMethodParam(0));
                             addCookieParam(handleCookieMethod, invocationBuilderRef, param.name,
                                     handleCookieMethod.getMethodParam(1),
-                                    param.type,
                                     handleCookieMethod.readInstanceField(clientField, handleCookieMethod.getThis()),
                                     getGenericTypeFromArray(handleCookieMethod, subMethodGenericParametersField, paramIdx),
                                     getAnnotationsFromArray(handleCookieMethod, subMethodParamAnnotationsField, paramIdx));
@@ -2261,7 +2263,6 @@ public class JaxrsClientReactiveProcessor {
                 ResultHandle paramValue = ownerMethod.getMethodParam(i);
                 // methodTarget = methodTarget.resolveTemplate(paramname, paramvalue);
                 addPathParam(ownerMethod, webTarget, param.name, paramValue,
-                        param.type,
                         client,
                         getGenericTypeFromArray(ownerMethod, methodGenericParametersField, i),
                         getAnnotationsFromArray(ownerMethod, methodParamAnnotationsField, i));
@@ -2358,11 +2359,12 @@ public class JaxrsClientReactiveProcessor {
             doHandleMultipartField(formParamName, mimeType, partFilename, componentType, null, loop.element(),
                     multipartForm,
                     methodCreator,
-                    client, restClientInterfaceClassName, parameterAnnotations, genericType, errorLocation, block);
+                    client, restClientInterfaceClassName, parameterAnnotations, genericType, errorLocation, block, true);
         } else {
             doHandleMultipartField(formParamName, mimeType, partFilename, type, parameterSignature, fieldValue, multipartForm,
                     methodCreator,
-                    client, restClientInterfaceClassName, parameterAnnotations, genericType, errorLocation, ifValueNotNull);
+                    client, restClientInterfaceClassName, parameterAnnotations, genericType, errorLocation, ifValueNotNull,
+                    false);
         }
     }
 
@@ -2370,7 +2372,7 @@ public class JaxrsClientReactiveProcessor {
             String parameterSignature, ResultHandle fieldValue, AssignableResultHandle multipartForm,
             BytecodeCreator methodCreator, ResultHandle client, String restClientInterfaceClassName,
             ResultHandle parameterAnnotations, ResultHandle genericType, String errorLocation,
-            BytecodeCreator bytecodeCreator) {
+            BytecodeCreator bytecodeCreator, boolean element) {
         // we support string, and send it as an attribute unconverted
         String typeStr = type.name().toString();
         if (typeStr.equals(String.class.getName())) {
@@ -2418,7 +2420,7 @@ public class JaxrsClientReactiveProcessor {
             addPojo(bytecodeCreator, multipartForm, formParamName, mimeType, fieldValue, typeStr);
         } else {
             // go via converter
-            ResultHandle convertedFormParam = convertParamToString(bytecodeCreator, client, fieldValue, typeStr,
+            ResultHandle convertedFormParam = convertParamToString(bytecodeCreator, client, fieldValue, element,
                     genericType,
                     parameterAnnotations);
             BytecodeCreator parameterIsStringBranch = checkStringParam(bytecodeCreator, convertedFormParam,
@@ -3145,7 +3147,7 @@ public class JaxrsClientReactiveProcessor {
                     addCookieParam(invoEnricher, invocationBuilder,
                             cookieParam.getCookieName(),
                             cookieParam.extract(invoEnricher, invoEnricher.getMethodParam(1)),
-                            cookieParam.getParamType(), invocationEnricherClient,
+                            invocationEnricherClient,
                             getGenericTypeFromParameter(invoEnricher, beanParamDescriptorField, item.fieldName()),
                             getAnnotationsFromParameter(invoEnricher, beanParamDescriptorField, item.fieldName()));
                     break;
@@ -3162,7 +3164,7 @@ public class JaxrsClientReactiveProcessor {
                     PathParamItem pathParam = (PathParamItem) item;
                     addPathParam(creator, target,
                             pathParam.getPathParamName(),
-                            pathParam.extract(creator, param), pathParam.getParamType(), client,
+                            pathParam.extract(creator, param), client,
                             getGenericTypeFromParameter(creator, beanParamDescriptorField, item.fieldName()),
                             getAnnotationsFromParameter(creator, beanParamDescriptorField, item.fieldName()));
                     break;
@@ -3326,18 +3328,8 @@ public class JaxrsClientReactiveProcessor {
             ResultHandle value = loopCreator.invokeInterfaceMethod(ofMethod(Map.class, "get", Object.class, Object.class),
                     paramHandle, key);
             var valueType = resolvesTypes.getValue();
-            String componentType = valueType.name().toString();
             ResultHandle paramArray;
             if (isCollection(valueType, index)) {
-                if (valueType.kind() == PARAMETERIZED_TYPE) {
-                    Type paramType = valueType.asParameterizedType().arguments().get(0);
-                    if ((paramType.kind() == CLASS) || (paramType.kind() == PARAMETERIZED_TYPE)) {
-                        componentType = paramType.name().toString();
-                    }
-                }
-                if (componentType == null) {
-                    componentType = DotNames.OBJECT.toString();
-                }
                 paramArray = loopCreator.invokeStaticMethod(
                         MethodDescriptor.ofMethod(ToObjectArray.class, "collection", Object[].class, Collection.class),
                         value);
@@ -3348,53 +3340,44 @@ public class JaxrsClientReactiveProcessor {
             }
             // get the new WebTarget
             addWebTargetParamToWebTarget(loopCreator, key, result, client, genericType, paramAnnotations,
-                    paramArray, componentType, result, webTargetParamMethod, separator);
+                    paramArray, result, webTargetParamMethod, separator);
         } else {
             ResultHandle paramArray;
-            String componentType = null;
             if (type.kind() == Type.Kind.ARRAY) {
                 Type constituentType = type.asArrayType().constituent();
                 if (constituentType.kind() == PRIMITIVE) {
                     PrimitiveType primitiveType = constituentType.asPrimitiveType();
                     if (primitiveType == PrimitiveType.BYTE) {
-                        componentType = DotNames.BYTE.toString();
                         paramArray = notNullParam.invokeStaticMethod(
                                 MethodDescriptor.ofMethod(ToObjectArray.class, "primitiveArray", Byte[].class, byte[].class),
                                 paramHandle);
                     } else if (primitiveType == PrimitiveType.CHAR) {
-                        componentType = DotNames.CHARACTER.toString();
                         paramArray = notNullParam.invokeStaticMethod(
                                 MethodDescriptor.ofMethod(ToObjectArray.class, "primitiveArray", Character[].class,
                                         char[].class),
                                 paramHandle);
                     } else if (primitiveType == PrimitiveType.DOUBLE) {
-                        componentType = DotNames.DOUBLE.toString();
                         paramArray = notNullParam.invokeStaticMethod(
                                 MethodDescriptor.ofMethod(ToObjectArray.class, "primitiveArray", Double[].class,
                                         double[].class),
                                 paramHandle);
                     } else if (primitiveType == PrimitiveType.FLOAT) {
-                        componentType = DotNames.FLOAT.toString();
                         paramArray = notNullParam.invokeStaticMethod(
                                 MethodDescriptor.ofMethod(ToObjectArray.class, "primitiveArray", Float[].class, float[].class),
                                 paramHandle);
                     } else if (primitiveType == PrimitiveType.INT) {
-                        componentType = DotNames.INTEGER.toString();
                         paramArray = notNullParam.invokeStaticMethod(
                                 MethodDescriptor.ofMethod(ToObjectArray.class, "primitiveArray", Integer[].class, int[].class),
                                 paramHandle);
                     } else if (primitiveType == PrimitiveType.LONG) {
-                        componentType = DotNames.LONG.toString();
                         paramArray = notNullParam.invokeStaticMethod(
                                 MethodDescriptor.ofMethod(ToObjectArray.class, "primitiveArray", Long[].class, long[].class),
                                 paramHandle);
                     } else if (primitiveType == PrimitiveType.SHORT) {
-                        componentType = DotNames.SHORT.toString();
                         paramArray = notNullParam.invokeStaticMethod(
                                 MethodDescriptor.ofMethod(ToObjectArray.class, "primitiveArray", Short[].class, short[].class),
                                 paramHandle);
                     } else if (primitiveType == PrimitiveType.BOOLEAN) {
-                        componentType = DotNames.BOOLEAN.toString();
                         paramArray = notNullParam.invokeStaticMethod(
                                 MethodDescriptor.ofMethod(ToObjectArray.class, "primitiveArray", Boolean[].class,
                                         boolean[].class),
@@ -3403,44 +3386,24 @@ public class JaxrsClientReactiveProcessor {
                         throw new IllegalArgumentException("not supported yet");
                     }
                 } else {
-                    componentType = constituentType.name().toString();
                     paramArray = notNullParam.checkCast(paramHandle, Object[].class);
                 }
             } else if (isCollection(type, index)) {
-                if (type.kind() == PARAMETERIZED_TYPE) {
-                    Type paramType = type.asParameterizedType().arguments().get(0);
-                    if ((paramType.kind() == CLASS) || (paramType.kind() == PARAMETERIZED_TYPE)) {
-                        componentType = paramType.name().toString();
-                    }
-                }
-                if (componentType == null) {
-                    componentType = DotNames.OBJECT.toString();
-                }
                 paramArray = notNullParam.invokeStaticMethod(
                         MethodDescriptor.ofMethod(ToObjectArray.class, "collection", Object[].class, Collection.class),
                         paramHandle);
             } else if (isOptional(type, index)) {
-                if (type.kind() == PARAMETERIZED_TYPE) {
-                    Type paramType = type.asParameterizedType().arguments().get(0);
-                    if ((paramType.kind() == CLASS) || (paramType.kind() == PARAMETERIZED_TYPE)) {
-                        componentType = paramType.name().toString();
-                    }
-                }
-                if (componentType == null) {
-                    componentType = DotNames.OBJECT.toString();
-                }
                 paramArray = notNullParam.invokeStaticMethod(
                         MethodDescriptor.ofMethod(ToObjectArray.class, "optional", Object[].class, Optional.class),
                         paramHandle);
             } else {
-                componentType = type.name().toString();
                 paramArray = notNullParam.invokeStaticMethod(
                         MethodDescriptor.ofMethod(ToObjectArray.class, "value", Object[].class, Object.class),
                         paramHandle);
             }
 
             addWebTargetParamToWebTarget(notNullParam, notNullParam.load(paramName), webTarget, client, genericType,
-                    paramAnnotations, paramArray, componentType, result, webTargetParamMethod, separator);
+                    paramAnnotations, paramArray, result, webTargetParamMethod, separator);
         }
 
         isParamNull.trueBranch().assign(result, webTarget);
@@ -3480,14 +3443,13 @@ public class JaxrsClientReactiveProcessor {
             ResultHandle webTarget,
             ResultHandle client, ResultHandle genericType,
             ResultHandle paramAnnotations, ResultHandle paramArray,
-            String componentType,
             AssignableResultHandle resultVariable,
             String webTargetParamMethod,
             String separator) {
         ResultHandle convertedParamArray = creator.invokeVirtualMethod(
                 MethodDescriptor.ofMethod(RestClientBase.class, "convertParamArray", Object[].class, Object[].class,
-                        Class.class, java.lang.reflect.Type.class, Annotation[].class, String.class),
-                client, paramArray, creator.loadClassFromTCCL(componentType), genericType, paramAnnotations,
+                        java.lang.reflect.Type.class, Annotation[].class, String.class),
+                client, paramArray, genericType, paramAnnotations,
                 separator == null ? creator.loadNull() : creator.load(separator));
 
         creator.assign(resultVariable, creator.invokeInterfaceMethod(
@@ -3537,25 +3499,14 @@ public class JaxrsClientReactiveProcessor {
             ResultHandle mapValue = keySetLoop.invokeInterfaceMethod(ofMethod(Map.class, "get", Object.class, Object.class),
                     headerValueHandle, mapKey);
             Type valueType = resolvesTypes.getValue();
-            String effectiveValueTypeStr = valueType.name().toString();
             if (isCollection(valueType, index)) {
-                if (valueType.kind() == PARAMETERIZED_TYPE) {
-                    Type componentType = valueType.asParameterizedType().arguments().get(0);
-                    if ((componentType.kind() == CLASS) || (componentType.kind() == PARAMETERIZED_TYPE)) {
-                        effectiveValueTypeStr = componentType.name().toString();
-                    }
-                }
-                if (effectiveValueTypeStr == null) {
-                    effectiveValueTypeStr = DotNames.OBJECT.toString();
-                }
                 ForEachLoop mapValueForLoop = keySetLoop.forEach(mapValue);
                 BytecodeCreator mapValueCreator = mapValueForLoop.block();
 
                 mapValue = mapValueCreator.invokeVirtualMethod(
-                        MethodDescriptor.ofMethod(RestClientBase.class, "convertParam", Object.class,
-                                Object.class, Class.class, java.lang.reflect.Type.class, Annotation[].class),
-                        client, mapValueForLoop.element(),
-                        mapValueCreator.loadClassFromTCCL(effectiveValueTypeStr), genericType, annotations);
+                        MethodDescriptor.ofMethod(RestClientBase.class, "convertParamElement", Object.class,
+                                Object.class, java.lang.reflect.Type.class, Annotation[].class),
+                        client, mapValueForLoop.element(), genericType, annotations);
 
                 mapValueCreator.assign(invocationBuilder,
                         mapValueCreator.invokeInterfaceMethod(
@@ -3564,10 +3515,9 @@ public class JaxrsClientReactiveProcessor {
                                 invocationBuilder, mapKey, mapValue));
             } else {
                 mapValue = keySetLoop.invokeVirtualMethod(
-                        MethodDescriptor.ofMethod(RestClientBase.class, "convertParam", Object.class,
-                                Object.class, Class.class, java.lang.reflect.Type.class, Annotation[].class),
-                        client, mapValue,
-                        keySetLoop.loadClassFromTCCL(valueType.name().toString()), genericType, annotations);
+                        MethodDescriptor.ofMethod(RestClientBase.class, "convertParamElement", Object.class,
+                                Object.class, java.lang.reflect.Type.class, Annotation[].class),
+                        client, mapValue, genericType, annotations);
 
                 keySetLoop.assign(invocationBuilder,
                         keySetLoop.invokeInterfaceMethod(
@@ -3578,9 +3528,8 @@ public class JaxrsClientReactiveProcessor {
         } else {
             headerValueHandle = notNullValue.invokeVirtualMethod(
                     MethodDescriptor.ofMethod(RestClientBase.class, "convertParam", Object.class,
-                            Object.class, Class.class, java.lang.reflect.Type.class, Annotation[].class),
-                    client, headerValueHandle,
-                    notNullValue.loadClassFromTCCL(paramType.name().toString()), genericType, annotations);
+                            Object.class, java.lang.reflect.Type.class, Annotation[].class),
+                    client, headerValueHandle, genericType, annotations);
 
             notNullValue.assign(invocationBuilder,
                     notNullValue.invokeInterfaceMethod(
@@ -3591,13 +3540,12 @@ public class JaxrsClientReactiveProcessor {
     }
 
     private void addPathParam(BytecodeCreator methodCreator, AssignableResultHandle methodTarget,
-            String paramName, ResultHandle pathParamHandle, String parameterType, ResultHandle client,
+            String paramName, ResultHandle pathParamHandle, ResultHandle client,
             ResultHandle genericType, ResultHandle parameterAnnotations) {
         ResultHandle handle = methodCreator.invokeVirtualMethod(
                 MethodDescriptor.ofMethod(RestClientBase.class, "convertParam", Object.class,
-                        Object.class, Class.class, java.lang.reflect.Type.class, Annotation[].class),
-                client, pathParamHandle,
-                methodCreator.loadClassFromTCCL(parameterType), genericType, parameterAnnotations);
+                        Object.class, java.lang.reflect.Type.class, Annotation[].class),
+                client, pathParamHandle, genericType, parameterAnnotations);
         methodCreator.assign(methodTarget,
                 methodCreator.invokeInterfaceMethod(WEB_TARGET_RESOLVE_TEMPLATE_METHOD,
                         methodTarget,
@@ -3623,23 +3571,13 @@ public class JaxrsClientReactiveProcessor {
         } else {
             BytecodeCreator creator = methodCreator.ifNull(formParamHandle).falseBranch();
             if (isCollection(parameterType, index)) {
-                String componentType = null;
-                if (parameterType.kind() == PARAMETERIZED_TYPE) {
-                    Type paramType = parameterType.asParameterizedType().arguments().get(0);
-                    if ((paramType.kind() == CLASS) || (paramType.kind() == PARAMETERIZED_TYPE)) {
-                        componentType = paramType.name().toString();
-                    }
-                }
-                if (componentType == null) {
-                    componentType = DotNames.OBJECT.toString();
-                }
                 ResultHandle paramArray = creator.invokeStaticMethod(
                         MethodDescriptor.ofMethod(ToObjectArray.class, "collection", Object[].class, Collection.class),
                         formParamHandle);
                 ResultHandle convertedParamArray = creator.invokeVirtualMethod(
                         MethodDescriptor.ofMethod(RestClientBase.class, "convertParamArray", Object[].class, Object[].class,
-                                Class.class, java.lang.reflect.Type.class, Annotation[].class, String.class),
-                        client, paramArray, creator.loadClassFromTCCL(componentType), genericType,
+                                java.lang.reflect.Type.class, Annotation[].class, String.class),
+                        client, paramArray, genericType,
                         creator.newArray(Annotation.class, 0),
                         separator == null ? creator.loadNull() : creator.load(separator));
                 creator.invokeInterfaceMethod(MULTIVALUED_MAP_ADD_ALL, formParams,
@@ -3663,18 +3601,8 @@ public class JaxrsClientReactiveProcessor {
                 ResultHandle value = loopCreator.invokeInterfaceMethod(ofMethod(Map.class, "get", Object.class, Object.class),
                         formParamHandle, key);
                 var valueType = resolvesTypes.getValue();
-                String componentType = valueType.name().toString();
                 ResultHandle paramArray;
                 if (isCollection(valueType, index)) {
-                    if (valueType.kind() == PARAMETERIZED_TYPE) {
-                        Type paramType = valueType.asParameterizedType().arguments().get(0);
-                        if ((paramType.kind() == CLASS) || (paramType.kind() == PARAMETERIZED_TYPE)) {
-                            componentType = paramType.name().toString();
-                        }
-                    }
-                    if (componentType == null) {
-                        componentType = DotNames.OBJECT.toString();
-                    }
                     paramArray = loopCreator.invokeStaticMethod(
                             MethodDescriptor.ofMethod(ToObjectArray.class, "collection", Object[].class, Collection.class),
                             value);
@@ -3685,14 +3613,13 @@ public class JaxrsClientReactiveProcessor {
                 }
                 ResultHandle convertedParamArray = loopCreator.invokeVirtualMethod(
                         MethodDescriptor.ofMethod(RestClientBase.class, "convertParamArray", Object[].class, Object[].class,
-                                Class.class, java.lang.reflect.Type.class, Annotation[].class, String.class),
-                        client, paramArray, loopCreator.loadClassFromTCCL(componentType), genericType,
+                                java.lang.reflect.Type.class, Annotation[].class, String.class),
+                        client, paramArray, genericType,
                         loopCreator.newArray(Annotation.class, 0), loopCreator.loadNull());
                 loopCreator.invokeInterfaceMethod(MULTIVALUED_MAP_ADD_ALL, formParams,
                         key, convertedParamArray);
             } else {
-                ResultHandle convertedFormParam = convertParamToString(creator, client, formParamHandle,
-                        parameterType.name().toString(),
+                ResultHandle convertedFormParam = convertParamToString(creator, client, formParamHandle, false,
                         genericType, parameterAnnotations);
                 BytecodeCreator parameterIsStringBranch = checkStringParam(creator, convertedFormParam,
                         restClientInterfaceClassName, errorLocation);
@@ -3717,26 +3644,24 @@ public class JaxrsClientReactiveProcessor {
     }
 
     private ResultHandle convertParamToString(BytecodeCreator notNullValue, ResultHandle client,
-            ResultHandle formParamHandle, String parameterType,
+            ResultHandle formParamHandle, boolean element,
             ResultHandle genericType, ResultHandle parameterAnnotations) {
         return notNullValue.invokeVirtualMethod(
-                MethodDescriptor.ofMethod(RestClientBase.class, "convertParam", Object.class,
-                        Object.class, Class.class, java.lang.reflect.Type.class, Annotation[].class),
-                client, formParamHandle,
-                notNullValue.loadClassFromTCCL(parameterType), genericType, parameterAnnotations);
+                MethodDescriptor.ofMethod(RestClientBase.class, element ? "convertParamElement" : "convertParam", Object.class,
+                        Object.class, java.lang.reflect.Type.class, Annotation[].class),
+                client, formParamHandle, genericType, parameterAnnotations);
     }
 
     private void addCookieParam(BytecodeCreator invoBuilderEnricher, AssignableResultHandle invocationBuilder,
-            String paramName, ResultHandle cookieParamHandle, String paramType, ResultHandle client,
+            String paramName, ResultHandle cookieParamHandle, ResultHandle client,
             ResultHandle genericType, ResultHandle annotations) {
 
         BytecodeCreator notNullValue = invoBuilderEnricher.ifNull(cookieParamHandle).falseBranch();
 
         cookieParamHandle = notNullValue.invokeVirtualMethod(
                 MethodDescriptor.ofMethod(RestClientBase.class, "convertParam", Object.class,
-                        Object.class, Class.class, java.lang.reflect.Type.class, Annotation[].class),
-                client, cookieParamHandle,
-                notNullValue.loadClassFromTCCL(paramType), genericType, annotations);
+                        Object.class, java.lang.reflect.Type.class, Annotation[].class),
+                client, cookieParamHandle, genericType, annotations);
         notNullValue.assign(invocationBuilder,
                 notNullValue.invokeInterfaceMethod(
                         MethodDescriptor.ofMethod(Invocation.Builder.class, "cookie", Invocation.Builder.class, String.class,

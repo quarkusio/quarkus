@@ -23,7 +23,6 @@ import jakarta.inject.Singleton;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jboss.logging.Logger;
-import org.jboss.logmanager.Level;
 import org.jboss.logmanager.LogManager;
 import org.jboss.threads.ContextHandler;
 
@@ -47,7 +46,6 @@ import io.quarkus.deployment.builditem.ContextHandlerBuildItem;
 import io.quarkus.deployment.builditem.ExecutorBuildItem;
 import io.quarkus.deployment.builditem.IOThreadDetectorBuildItem;
 import io.quarkus.deployment.builditem.LaunchModeBuildItem;
-import io.quarkus.deployment.builditem.LogCategoryBuildItem;
 import io.quarkus.deployment.builditem.ModuleExportBuildItem;
 import io.quarkus.deployment.builditem.PreInitRunnableBuildItem;
 import io.quarkus.deployment.builditem.ServiceStartBuildItem;
@@ -91,10 +89,11 @@ class VertxCoreProcessor {
 
     private static final Logger log = Logger.getLogger(VertxCoreProcessor.class);
 
-    private static final Set<String> BLOCKED_THREAD_LOGGER_NAMES = Set.of(
-            "io.vertx.core.impl.BlockedThreadChecker", // Vert.x 4.2-
-            "io.vertx.core.impl.btc.BlockedThreadChecker" // Vert.x 4.3+
-    );
+    /**
+     * The logger name of {@code io.vertx.core.internal.threadchecker.BlockedThreadChecker}
+     * ({@code BlockedThreadChecker.LOGGER_NAME}), kept from the class name in Vert.x 4.2 and earlier.
+     */
+    private static final String BLOCKED_THREAD_LOGGER_NAME = "io.vertx.core.impl.BlockedThreadChecker";
 
     @BuildStep
     ModuleExportBuildItem exportVertxInternalsToVertxUtils() {
@@ -153,22 +152,6 @@ class VertxCoreProcessor {
                 });
         // recorder bridge for the build item (until consumers are converted)
         return new EventLoopCountBuildItem(recorder.calculateEventLoopThreads());
-    }
-
-    @BuildStep
-    LogCleanupFilterBuildItem cleanupVertxWarnings() {
-        return new LogCleanupFilterBuildItem("io.vertx.core.impl.ContextImpl", "You have disabled TCCL checks");
-    }
-
-    @BuildStep
-    LogCategoryBuildItem preventLoggerContention() {
-        //Prevent the Logging warning about the TCCL checks being disabled to be logged;
-        //this is similar to #cleanupVertxWarnings but prevents it by changing the level:
-        // it takes advantage of the fact that there is a single other log in this class,
-        // and it happens to be at error level.
-        //This is more effective than the LogCleanupFilterBuildItem as we otherwise have
-        //contention since this message could be logged very frequently.
-        return new LogCategoryBuildItem("io.vertx.core.impl.ContextImpl", Level.ERROR);
     }
 
     @BuildStep
@@ -423,9 +406,7 @@ class VertxCoreProcessor {
                 }
             };
 
-            for (String classname : BLOCKED_THREAD_LOGGER_NAMES) {
-                logManager.getLogger(classname).setFilter(filter);
-            }
+            logManager.getLogger(BLOCKED_THREAD_LOGGER_NAME).setFilter(filter);
             // The loggers are global to the JVM, while the filter is an instance of a class loaded by this class
             // loader: remove it when the class loader is closed, otherwise the logger retains the class loader.
             ClassLoader cl = VertxCoreProcessor.class.getClassLoader();
@@ -433,11 +414,9 @@ class VertxCoreProcessor {
                 qcl.addCloseTask(new Runnable() {
                     @Override
                     public void run() {
-                        for (String classname : BLOCKED_THREAD_LOGGER_NAMES) {
-                            java.util.logging.Logger logger = logManager.getLogger(classname);
-                            if (logger != null && logger.getFilter() == filter) {
-                                logger.setFilter(null);
-                            }
+                        java.util.logging.Logger logger = logManager.getLogger(BLOCKED_THREAD_LOGGER_NAME);
+                        if (logger != null && logger.getFilter() == filter) {
+                            logger.setFilter(null);
                         }
                     }
                 });

@@ -47,10 +47,6 @@
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-grpc-common-deployment</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>io.quarkus</groupId>
             <artifactId>quarkus-resteasy-common-spi</artifactId>
         </dependency>
         <dependency>
@@ -293,6 +289,18 @@
                             <includes>
                                 <include>**/deployment/interceptor/**/*Test.java</include>
                                 <include>**/deployment/propagation/**/*Test.java</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>prod-mode</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/*PMT.java</include>
                             </includes>
                         </configuration>
                     </execution>

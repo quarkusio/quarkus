@@ -4,6 +4,7 @@ import static io.quarkus.devtools.commands.CreateProject.CreateProjectKey.*;
 import static io.quarkus.devtools.commands.handlers.CreateProjectCodestartDataConverter.PlatformPropertiesKey.QUARKUS_GRADLE_PLUGIN_VERSION;
 import static io.quarkus.devtools.commands.handlers.CreateProjectCodestartDataConverter.PlatformPropertiesKey.QUARKUS_MAVEN_PLUGIN_VERSION;
 import static io.quarkus.devtools.project.JavaVersion.computeJavaVersion;
+import static io.quarkus.platform.catalog.processor.CatalogProcessor.getMinimumJavaVersion;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Collections;
@@ -19,6 +20,7 @@ import io.quarkus.devtools.commands.data.QuarkusCommandInvocation;
 import io.quarkus.devtools.commands.data.QuarkusCommandOutcome;
 import io.quarkus.devtools.commands.handlers.CreateProjectCommandHandler;
 import io.quarkus.devtools.project.BuildTool;
+import io.quarkus.devtools.project.JavaVersion;
 import io.quarkus.devtools.project.QuarkusProject;
 import io.quarkus.devtools.project.SourceType;
 import io.quarkus.platform.tools.ToolsUtils;
@@ -224,7 +226,8 @@ public class CreateProject {
 
     public QuarkusCommandOutcome execute() throws QuarkusCommandException {
         final SourceType sourceType = SourceType.resolve(extensions);
-        setValue(CreateProjectKey.JAVA_VERSION, computeJavaVersion(sourceType, javaVersion));
+        setValue(CreateProjectKey.JAVA_VERSION, computeJavaVersion(sourceType, javaVersion,
+                new JavaVersion(getMinimumJavaVersion(quarkusProject.getExtensionsCatalog())), quarkusProject.log()));
 
         CreateProjectHelper.handleSpringConfiguration(values, extensions);
 

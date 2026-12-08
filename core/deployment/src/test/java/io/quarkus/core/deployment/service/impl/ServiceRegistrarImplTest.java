@@ -23,16 +23,23 @@ import io.quarkus.runtime.RuntimeValue;
  */
 class ServiceRegistrarImplTest {
 
+    /**
+     * Dummy interface for testing service-to-recorder bridge methods.
+     */
+    interface TestService {
+    }
+
     @Test
     void serviceAsRuntimeValueReturnsReturnedProxy() {
         List<MainBytecodeRecorderBuildItem> recorderItems = new ArrayList<>();
         ServiceRegistrarImpl builder = createBuilder(recorderItems, new ArrayList<>());
 
-        RuntimeValue<CharSequence> rv = builder.serviceAsRuntimeValue(CharSequence.class);
+        RuntimeValue<TestService> rv = builder.serviceAsRuntimeValue(TestService.class);
 
         assertThat(rv).isInstanceOf(BytecodeRecorderImpl.ReturnedProxy.class);
         BytecodeRecorderImpl.ReturnedProxy proxy = (BytecodeRecorderImpl.ReturnedProxy) rv;
-        assertThat(proxy.__returned$proxy$key()).isEqualTo("runtimevalue:java.lang.CharSequence");
+        assertThat(proxy.__returned$proxy$key())
+                .isEqualTo("runtimevalue:io.quarkus.core.deployment.service.impl.ServiceRegistrarImplTest$TestService");
         assertThat(proxy.__static$$init()).isFalse();
     }
 
@@ -41,14 +48,16 @@ class ServiceRegistrarImplTest {
         List<MainBytecodeRecorderBuildItem> recorderItems = new ArrayList<>();
         ServiceRegistrarImpl builder = createBuilder(recorderItems, new ArrayList<>());
 
-        builder.serviceAsRuntimeValue(CharSequence.class);
+        builder.serviceAsRuntimeValue(TestService.class);
 
         assertThat(recorderItems).hasSize(1);
         TransliteratedAction ta = recorderItems.get(0).getTransliteratedAction();
         assertThat(ta).isInstanceOf(TransliteratedAction.RuntimeValueWrapper.class);
         TransliteratedAction.RuntimeValueWrapper rvw = (TransliteratedAction.RuntimeValueWrapper) ta;
-        assertThat(rvw.sourceServiceKey()).isEqualTo("java.lang.CharSequence");
-        assertThat(rvw.rvKey()).isEqualTo("runtimevalue:java.lang.CharSequence");
+        assertThat(rvw.sourceServiceKey())
+                .isEqualTo("io.quarkus.core.deployment.service.impl.ServiceRegistrarImplTest$TestService");
+        assertThat(rvw.rvKey())
+                .isEqualTo("runtimevalue:io.quarkus.core.deployment.service.impl.ServiceRegistrarImplTest$TestService");
         assertThat(rvw.staticInit()).isFalse();
     }
 
@@ -57,10 +66,12 @@ class ServiceRegistrarImplTest {
         List<MainBytecodeRecorderBuildItem> recorderItems = new ArrayList<>();
         ServiceRegistrarImpl builder = createBuilder(recorderItems, new ArrayList<>());
 
-        RuntimeValue<CharSequence> rv = builder.serviceAsRuntimeValue(CharSequence.class, "primary");
+        RuntimeValue<TestService> rv = builder.serviceAsRuntimeValue(TestService.class, "primary");
 
         BytecodeRecorderImpl.ReturnedProxy proxy = (BytecodeRecorderImpl.ReturnedProxy) rv;
-        assertThat(proxy.__returned$proxy$key()).isEqualTo("runtimevalue:java.lang.CharSequence\0primary");
+        assertThat(proxy.__returned$proxy$key())
+                .isEqualTo(
+                        "runtimevalue:io.quarkus.core.deployment.service.impl.ServiceRegistrarImplTest$TestService\0primary");
     }
 
     @Test
@@ -68,7 +79,7 @@ class ServiceRegistrarImplTest {
         List<StaticBytecodeRecorderBuildItem> staticItems = new ArrayList<>();
         ServiceRegistrarImpl builder = createBuilder(new ArrayList<>(), staticItems);
 
-        RuntimeValue<CharSequence> rv = builder.staticInitServiceAsRuntimeValue(CharSequence.class);
+        RuntimeValue<TestService> rv = builder.staticInitServiceAsRuntimeValue(TestService.class);
 
         BytecodeRecorderImpl.ReturnedProxy proxy = (BytecodeRecorderImpl.ReturnedProxy) rv;
         assertThat(proxy.__static$$init()).isTrue();
@@ -84,10 +95,11 @@ class ServiceRegistrarImplTest {
         List<StaticBytecodeRecorderBuildItem> staticItems = new ArrayList<>();
         ServiceRegistrarImpl builder = createBuilder(new ArrayList<>(), staticItems);
 
-        RuntimeValue<CharSequence> rv = builder.staticInitServiceAsRuntimeValue(CharSequence.class, "named");
+        RuntimeValue<TestService> rv = builder.staticInitServiceAsRuntimeValue(TestService.class, "named");
 
         BytecodeRecorderImpl.ReturnedProxy proxy = (BytecodeRecorderImpl.ReturnedProxy) rv;
-        assertThat(proxy.__returned$proxy$key()).isEqualTo("runtimevalue:java.lang.CharSequence\0named");
+        assertThat(proxy.__returned$proxy$key())
+                .isEqualTo("runtimevalue:io.quarkus.core.deployment.service.impl.ServiceRegistrarImplTest$TestService\0named");
         assertThat(proxy.__static$$init()).isTrue();
     }
 

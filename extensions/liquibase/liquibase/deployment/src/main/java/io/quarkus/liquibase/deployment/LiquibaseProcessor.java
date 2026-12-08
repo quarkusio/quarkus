@@ -7,7 +7,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -72,6 +71,7 @@ import io.quarkus.liquibase.LiquibaseDataSource;
 import io.quarkus.liquibase.LiquibaseFactory;
 import io.quarkus.liquibase.common.LiquibaseChangeLogResourceDiscovery;
 import io.quarkus.liquibase.common.LiquibaseChangeLogResourceDiscovery.LogicalPhysicalAlias;
+import io.quarkus.liquibase.common.LiquibaseChangeLogResourceDiscovery.ScanResult;
 import io.quarkus.liquibase.common.runtime.LiquibaseLogicalPathMappings;
 import io.quarkus.liquibase.runtime.LiquibaseBuildTimeConfig;
 import io.quarkus.liquibase.runtime.LiquibaseDataSourceBuildTimeConfig;
@@ -84,6 +84,7 @@ import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.maven.dependency.Dependency;
 import io.quarkus.paths.PathFilter;
 import io.quarkus.runtime.util.ProgrammingParadigm;
+import liquibase.Scope;
 import liquibase.change.DatabaseChangeProperty;
 import liquibase.changelog.ChangeLogParameters;
 import liquibase.changelog.DatabaseChangeLog;
@@ -137,8 +138,6 @@ class LiquibaseProcessor {
 
     @BuildStep
     void nativeImageConfiguration(
-            LiquibaseBuildTimeConfig liquibaseBuildConfig,
-            List<JdbcDataSourceBuildItem> jdbcDataSourceBuildItems,
             CombinedIndexBuildItem combinedIndex,
             CurateOutcomeBuildItem curateOutcome,
             BuildProducer<ReflectiveClassBuildItem> reflective,
@@ -242,13 +241,6 @@ class LiquibaseProcessor {
                 .constructors().methods()
                 .build());
 
-        Collection<String> dataSourceNames = jdbcDataSourceBuildItems.stream()
-                .map(JdbcDataSourceBuildItem::getName)
-                .collect(Collectors.toSet());
-
-        resource.produce(
-                new NativeImageResourceBuildItem(getChangeLogs(dataSourceNames, liquibaseBuildConfig).toArray(new String[0])));
-
         // Register Precondition services, and the implementation class for reflection while also registering fields for reflection
         consumeService(liquibase.precondition.Precondition.class.getName(), (serviceClassName, implementations) -> {
             services.produce(new ServiceProviderBuildItem(serviceClassName, implementations.toArray(new String[0])));
@@ -272,11 +264,14 @@ class LiquibaseProcessor {
     }
 
     /**
-     * Writes a small logical→physical classpath mapping for Liquibase {@code logicalFilePath} entries so native
+     * Parses the configured change logs once to register the resources they reference for the native image
+     * and to write a small logical→physical classpath mapping for Liquibase {@code logicalFilePath} entries so native
      * image can resolve changelog paths without duplicating file contents.
+     * <p>
+     * Parsing the change logs is costly so this must only be done when building a native image.
      */
     @BuildStep(onlyIf = NativeOrNativeSourcesBuild.class)
-    void liquibaseNativeLogicalPathMappings(
+    void nativeImageChangeLogResources(
             LiquibaseBuildTimeConfig liquibaseBuildConfig,
             List<JdbcDataSourceBuildItem> jdbcDataSourceBuildItems,
             BuildProducer<GeneratedResourceBuildItem> generatedResources,
@@ -295,9 +290,16 @@ class LiquibaseProcessor {
             liquibaseDataSources.add(liquibaseBuildConfig.datasources().get(dataSourceName));
         }
 
+        Set<String> resources = new LinkedHashSet<>();
         LinkedHashSet<LogicalPhysicalAlias> allAliases = new LinkedHashSet<>();
-        forEachChangeLog(liquibaseDataSources, changelog -> allAliases.addAll(
-                LiquibaseChangeLogResourceDiscovery.scan(changelog).logicalPhysicalAliases()));
+        forEachChangeLog(liquibaseDataSources, changelog -> {
+            ScanResult scanResult = LiquibaseChangeLogResourceDiscovery.scan(changelog);
+            resources.addAll(scanResult.resourcePaths());
+            allAliases.addAll(scanResult.logicalPhysicalAliases());
+        });
+
+        LOGGER.debugf("Liquibase changeLogs: %s", resources);
+        nativeImageResources.produce(new NativeImageResourceBuildItem(resources.toArray(new String[0])));
 
         byte[] mappingBytes = mergeLogicalPathMappingProperties(allAliases);
         if (mappingBytes != null) {
@@ -437,30 +439,6 @@ class LiquibaseProcessor {
     }
 
     /**
-     * Collect the configured changeLog file for the default and all named datasources.
-     * <p>
-     * A {@link LinkedHashSet} is used to avoid duplications.
-     */
-    private List<String> getChangeLogs(Collection<String> dataSourceNames, LiquibaseBuildTimeConfig liquibaseBuildConfig) {
-        if (dataSourceNames.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        List<LiquibaseDataSourceBuildTimeConfig> liquibaseDataSources = new ArrayList<>();
-
-        for (String dataSourceName : dataSourceNames) {
-            liquibaseDataSources.add(liquibaseBuildConfig.datasources().get(dataSourceName));
-        }
-
-        Set<String> resources = new LinkedHashSet<>();
-        forEachChangeLog(liquibaseDataSources, changelog -> resources.addAll(
-                LiquibaseChangeLogResourceDiscovery.scan(changelog).resourcePaths()));
-
-        LOGGER.debugf("Liquibase changeLogs: %s", resources);
-        return new ArrayList<>(resources);
-    }
-
-    /**
      * Resolves and parses the change log for each datasource configuration, passing each
      * successfully parsed {@link DatabaseChangeLog} to the given consumer. Configurations
      * whose change log cannot be found are silently skipped.
@@ -483,8 +461,9 @@ class LiquibaseProcessor {
                 try (resolved) {
                     ChangeLogParser parser = changeLogParserFactory.getParser(resolved.path(),
                             resolved.resourceAccessor());
-                    DatabaseChangeLog changelog = parser.parse(resolved.path(), changeLogParameters,
-                            resolved.resourceAccessor());
+                    // Liquibase keys MDC cleanup lists by scope id, so concurrent build steps need their own child scope.
+                    DatabaseChangeLog changelog = Scope.child(Map.of(),
+                            () -> parser.parse(resolved.path(), changeLogParameters, resolved.resourceAccessor()));
                     if (changelog != null) {
                         consumer.accept(changelog);
                     }

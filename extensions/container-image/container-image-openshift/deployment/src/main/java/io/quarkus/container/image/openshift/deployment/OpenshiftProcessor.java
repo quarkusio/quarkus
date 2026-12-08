@@ -135,7 +135,7 @@ public class OpenshiftProcessor {
         String outputJarFileName = jarBuildItem.getPath().getFileName().toString();
         String jarFileName = config.jarFileName().orElse(outputJarFileName);
         String baseJvmImage = config.baseJvmImage()
-                .orElse(ContainerImageOpenshiftConfig.getDefaultJvmImage(compiledJavaVersion.getJavaVersion()));
+                .orElseGet(() -> ContainerImageOpenshiftConfig.getDefaultJvmImage(compiledJavaVersion.getJavaVersion()));
 
         boolean hasCustomJarPath = config.jarFileName().isPresent() || config.jarDirectory().isPresent();
         boolean hasCustomJvmArguments = config.jvmArguments().isPresent();

@@ -1,0 +1,7 @@
+ARG BASE_IMAGE=registry.access.redhat.com/ubi9/openjdk-17-runtime:1.24
+
+FROM ${BASE_IMAGE}
+
+COPY --chown=185 target/quarkus-app/ /deployments/
+USER 185
+ENTRYPOINT [ "java", "-jar", "/deployments/quarkus-run.jar" ]

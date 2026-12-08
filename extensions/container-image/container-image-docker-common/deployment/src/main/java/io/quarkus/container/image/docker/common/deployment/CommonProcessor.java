@@ -77,7 +77,7 @@ public abstract class CommonProcessor<C extends CommonConfig> {
 
             var dockerfilePaths = getDockerfilePaths(config, false, packageConfig, out);
             var dockerfileBaseInformation = DockerFileBaseInformationProvider.impl()
-                    .determine(dockerfilePaths.dockerfilePath());
+                    .determine(dockerfilePaths.dockerfilePath(), config.buildArgs());
 
             if (dockerfileBaseInformation.isPresent() && (dockerfileBaseInformation.get().javaVersion() < 21)) {
                 throw new IllegalStateException(

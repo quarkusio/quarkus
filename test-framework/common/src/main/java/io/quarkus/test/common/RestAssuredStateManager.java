@@ -180,9 +180,9 @@ public class RestAssuredStateManager {
 
     private static void configureTimeouts(Duration d) {
         RestAssured.config = RestAssured.config().httpClient(new HttpClientConfig()
-                .setParam("http.conn-manager.timeout", d.toMillis()) // this needs to be long
-                .setParam("http.connection.timeout", (int) d.toMillis()) // this needs to be int
-                .setParam("http.socket.timeout", (int) d.toMillis())); // same here
+                .connectionRequestTimeout(d)
+                .connectTimeout(d)
+                .readTimeout(d));
     }
 
     public static void clearState() {

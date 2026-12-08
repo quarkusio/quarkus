@@ -3,8 +3,8 @@ package io.quarkus.resteasy.test;
 import java.net.Socket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 
-import org.apache.http.params.CoreConnectionPNames;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -45,8 +45,8 @@ public class IncompletePostTestCase {
         Assertions.assertFalse(PostEndpoint.invoked);
         RestAssuredConfig config = RestAssured.config()
                 .httpClient(HttpClientConfig.httpClientConfig()
-                        .setParam(CoreConnectionPNames.CONNECTION_TIMEOUT, 60000)
-                        .setParam(CoreConnectionPNames.SO_TIMEOUT, 60000));
+                        .connectTimeout(Duration.ofSeconds(60))
+                        .readTimeout(Duration.ofSeconds(60)));
 
         RestAssured.given().config(config).get("/post").then().body(Matchers.is("ok"));
     }

@@ -53,4 +53,28 @@ public class SpringPreAuthorizeWithExpressionsTest {
         assertSuccess(() -> bean.allowedForAdminOrAnonymous(), "allowedForAdminOrAnonymous", ANONYMOUS);
         assertSuccess(() -> bean.allowedForAdminOrAnonymous(), "allowedForAdminOrAnonymous", ADMIN);
     }
+
+    @Test
+    public void testAllowedForUserWithSymbolicAnd() {
+        assertFailureFor(() -> bean.allowedForUserWithSymbolicAnd("user"), UnauthorizedException.class, ANONYMOUS);
+        assertFailureFor(() -> bean.allowedForUserWithSymbolicAnd("user"), ForbiddenException.class, ADMIN);
+        assertFailureFor(() -> bean.allowedForUserWithSymbolicAnd("other"), ForbiddenException.class, USER);
+        assertSuccess(() -> bean.allowedForUserWithSymbolicAnd("user"), "allowedForUserWithSymbolicAnd", USER);
+    }
+
+    @Test
+    public void testAllowedForNobodyWithSymbolicAnd() {
+        assertFailureFor(() -> bean.allowedForNobodyWithSymbolicAnd(), UnauthorizedException.class, ANONYMOUS);
+        assertFailureFor(() -> bean.allowedForNobodyWithSymbolicAnd(), ForbiddenException.class, USER);
+        assertFailureFor(() -> bean.allowedForNobodyWithSymbolicAnd(), ForbiddenException.class, ADMIN);
+    }
+
+    @Test
+    public void testAllowedForAdminOrAnonymousWithSymbolicOr() {
+        assertFailureFor(() -> bean.allowedForAdminOrAnonymousWithSymbolicOr(), ForbiddenException.class, USER);
+        assertSuccess(() -> bean.allowedForAdminOrAnonymousWithSymbolicOr(), "allowedForAdminOrAnonymousWithSymbolicOr",
+                ANONYMOUS);
+        assertSuccess(() -> bean.allowedForAdminOrAnonymousWithSymbolicOr(), "allowedForAdminOrAnonymousWithSymbolicOr",
+                ADMIN);
+    }
 }

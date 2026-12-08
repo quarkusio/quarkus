@@ -1046,8 +1046,6 @@ public class NativeImageBuildStep {
 
                 handleAdditionalProperties(nativeImageArgs);
 
-                addExperimentalVMOption(nativeImageArgs, "-H:+AllowFoldMethods");
-
                 if (nativeConfig.headless()) {
                     nativeImageArgs.add("-J-Djava.awt.headless=true");
                 }

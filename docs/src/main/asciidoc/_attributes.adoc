@@ -96,6 +96,7 @@ endif::[]
 :amazon-services-guide: https://docs.quarkiverse.io/quarkus-amazon-services/dev/index.html
 :config-consul-guide: https://docs.quarkiverse.io/quarkus-config-extensions/dev/consul.html
 :hibernate-search-orm-elasticsearch-aws-guide: https://docs.quarkiverse.io/quarkus-hibernate-search-extras/dev/index.html
+:undertow-websockets-guide: https://docs.quarkiverse.io/quarkus-undertow-websockets/dev/index.html
 :neo4j-guide: https://docs.quarkiverse.io/quarkus-neo4j/dev/index.html
 :vault-guide: https://docs.quarkiverse.io/quarkus-vault/dev/index.html
 :vault-datasource-guide: https://docs.quarkiverse.io/quarkus-vault/dev/vault-datasource.html

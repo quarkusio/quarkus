@@ -50,10 +50,10 @@ public abstract class ResourcePropertiesProvider {
 
         return new ResourceProperties(isExposed(annotation), resourcePath, paged, true, halCollectionName,
                 new String[0], isAuthenticated(annotation), collectAnnotationsToCopy(repositoryInterfaceName),
-                getMethodProperties(repositoryInterfaceName));
+                getMethodProperties(repositoryInterfaceName, isExposed(annotation)));
     }
 
-    private Map<String, MethodProperties> getMethodProperties(DotName interfaceName) {
+    private Map<String, MethodProperties> getMethodProperties(DotName interfaceName, boolean repositoryExposed) {
         Map<String, MethodProperties> methodPropertiesMap = new HashMap<>();
         for (Map.Entry<String, Predicate<MethodInfo>> method : getMethodPredicates().entrySet()) {
             MethodWithAnnotation methodWithAnnotation = findMethodAnnotation(interfaceName, method.getValue());
@@ -66,14 +66,18 @@ public abstract class ResourcePropertiesProvider {
                 }
 
                 methodPropertiesMap.putIfAbsent(method.getKey(),
-                        getMethodProperties(methodWithAnnotation.annotation, annotationsToCopy));
+                        getMethodProperties(methodWithAnnotation.annotation, annotationsToCopy, repositoryExposed));
             }
         }
         return methodPropertiesMap;
     }
 
-    private MethodProperties getMethodProperties(AnnotationInstance annotation, Set<AnnotationInstance> annotationsToCopy) {
-        return new MethodProperties(isExposed(annotation), getPath(annotation, ""), new String[0], annotationsToCopy);
+    private MethodProperties getMethodProperties(AnnotationInstance annotation, Set<AnnotationInstance> annotationsToCopy,
+            boolean repositoryExposed) {
+        // a method that is redeclared without being annotated is exposed the way its repository is:
+        // redeclaring a method must not expose it when the repository is not exported
+        boolean exposed = annotation == null ? repositoryExposed : isExposed(annotation);
+        return new MethodProperties(exposed, getPath(annotation, ""), new String[0], annotationsToCopy);
     }
 
     private Collection<AnnotationInstance> collectAnnotationsToCopy(DotName className) {

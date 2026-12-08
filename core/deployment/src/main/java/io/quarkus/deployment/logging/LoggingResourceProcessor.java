@@ -2,7 +2,6 @@ package io.quarkus.deployment.logging;
 
 import static io.quarkus.runtime.logging.LoggingSetupRecorder.initializeBuildTimeLogging;
 
-import java.lang.annotation.RetentionPolicy;
 import java.lang.constant.ClassDesc;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -844,8 +843,6 @@ public final class LoggingResourceProcessor {
             mc.public_();
             mc.returning(boolean.class);
             mc.addAnnotation(Substitute.class);
-            mc.addAnnotation(ClassDesc.of("org.graalvm.compiler.api.replacements.Fold"), RetentionPolicy.RUNTIME, ac -> {
-            });
             mc.body(BlockCreator::returnFalse);
         });
     }

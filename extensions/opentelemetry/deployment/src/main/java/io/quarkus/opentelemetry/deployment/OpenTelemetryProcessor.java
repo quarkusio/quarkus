@@ -469,7 +469,8 @@ public class OpenTelemetryProcessor {
                 || capabilities.isPresent(Capability.REACTIVE_PG_CLIENT);
         boolean redisClientAvailable = capabilities.isPresent(Capability.REDIS_CLIENT);
         boolean grpcAvailable = capabilities.isPresent(Capability.GRPC);
-        serviceRegistrar.forService("io.quarkus.opentelemetry.setup-vertx-tracer")
+        serviceRegistrar.forService(OpenTelemetrySdkBuildItem.VERTX_TRACER_SERVICE)
+                .atPhase(Phase.INFRASTRUCTURE)
                 .require(BeanContainer.class)
                 .require(OTelRuntimeConfig.class)
                 .require(VertxSupplier.class)

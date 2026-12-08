@@ -22,7 +22,6 @@ import io.vertx.core.http.HttpConnection;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.http.HttpServerResponse;
-import io.vertx.core.http.HttpVersion;
 import io.vertx.core.internal.buffer.BufferInternal;
 import io.vertx.core.net.impl.ConnectionBase;
 import io.vertx.ext.web.RoutingContext;
@@ -303,18 +302,15 @@ public class VertxInputStream extends InputStream {
 
         @Override
         public void handle(Buffer event) {
-            // Lock to publish the buffer (or eof) and signal the blocked reader from the event loop.
+            // An empty buffer carries no data and does not end the body (HTTP/2 and HTTP/3 allow empty DATA frames);
+            // the end handler signals eof. Ask for the next chunk, as this one used up the demand from fetch(1).
+            if (event.length() == 0) {
+                request.fetch(1);
+                return;
+            }
+            // Lock to publish the buffer and signal the blocked reader from the event loop.
             lock.lock();
             try {
-                if (event.length() == 0
-                        && (request.version() == HttpVersion.HTTP_2 || request.version() == HttpVersion.HTTP_3)) {
-                    // When using HTTP/2 or HTTP/3, this indicates that we won't receive anymore data.
-                    eof = true;
-                    if (waiting) {
-                        dataAvailable.signalAll(); // HTTP/2 or HTTP/3 EOF marker; wake the blocked reader.
-                    }
-                    return;
-                }
                 if (input1 == null) {
                     input1 = event;
                 } else {

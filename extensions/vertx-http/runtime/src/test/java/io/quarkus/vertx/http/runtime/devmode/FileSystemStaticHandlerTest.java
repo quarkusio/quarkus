@@ -23,7 +23,6 @@ import org.junit.jupiter.api.io.TempDir;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpClient;
-import io.vertx.core.http.HttpClientResponse;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.HttpServer;
 import io.vertx.ext.web.Router;
@@ -92,41 +91,34 @@ class FileSystemStaticHandlerTest {
     }
 
     @Test
-    void toRelativePath() {
-        assertThat(FileSystemStaticHandler.toRelativePath("/index.html")).isEqualTo("index.html");
-        assertThat(FileSystemStaticHandler.toRelativePath("/css/./main.css")).isEqualTo("css/./main.css");
-        assertThat(FileSystemStaticHandler.toRelativePath("/..foo")).isEqualTo("..foo");
-        assertThat(FileSystemStaticHandler.toRelativePath("/")).isEmpty();
-
-        assertThat(FileSystemStaticHandler.toRelativePath("/..")).isNull();
-        assertThat(FileSystemStaticHandler.toRelativePath("/../secret.txt")).isNull();
-        assertThat(FileSystemStaticHandler.toRelativePath("/css/../../secret.txt")).isNull();
-        assertThat(FileSystemStaticHandler.toRelativePath("/css/../index.html")).isNull();
-        assertThat(FileSystemStaticHandler.toRelativePath("//" + secret.toAbsolutePath())).isNull();
-    }
-
-    @Test
-    @EnabledOnOs(OS.WINDOWS)
-    void toRelativePathWindows() {
-        assertThat(FileSystemStaticHandler.toRelativePath("/C:/Windows/win.ini")).isNull();
-        assertThat(FileSystemStaticHandler.toRelativePath("C:/Windows/win.ini")).isNull();
-        assertThat(FileSystemStaticHandler.toRelativePath("/C:win.ini")).isNull();
-        assertThat(FileSystemStaticHandler.toRelativePath("/" + secret.toAbsolutePath())).isNull();
-        assertThat(FileSystemStaticHandler.toRelativePath("\\\\server\\share\\file")).isNull();
-        assertThat(FileSystemStaticHandler.toRelativePath("\\Windows\\win.ini")).isNull();
-        assertThat(FileSystemStaticHandler.toRelativePath("/index.html::$DATA")).isNull();
-    }
-
-    @Test
     void resolveUnderDirectoryRoot() {
         Path root = tempDir.resolve("webroot");
         assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "index.html")).isEqualTo(root.resolve("index.html"));
         assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "css/./main.css")).isEqualTo(root.resolve("css/main.css"));
         assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "")).isEqualTo(root);
         assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "..foo")).isEqualTo(root.resolve("..foo"));
-        // not valid relative paths but the root containment check still applies
+
+        assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "..")).isNull();
         assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "../secret.txt")).isNull();
+        assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "css/../../secret.txt")).isNull();
+        assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "css/../index.html")).isNull();
+        assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "../webroot/index.html")).isNull();
         assertThat(FileSystemStaticHandler.resolveUnderRoot(root, secret.toAbsolutePath().toString())).isNull();
+        assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "/" + secret.toAbsolutePath())).isNull();
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void resolveUnderDirectoryRootWindows() {
+        Path root = tempDir.resolve("webroot");
+        assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "C:/Windows/win.ini")).isNull();
+        assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "/C:/Windows/win.ini")).isNull();
+        assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "C:win.ini")).isNull();
+        assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "\\\\server\\share\\file")).isNull();
+        assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "//server/share/file")).isNull();
+        assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "\\Windows\\win.ini")).isNull();
+        assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "/Windows/win.ini")).isNull();
+        assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "index.html::$DATA")).isNull();
     }
 
     @Test
@@ -137,34 +129,46 @@ class FileSystemStaticHandlerTest {
             assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "index.html"))
                     .isEqualTo(fs.getPath("/META-INF/resources/webjars/test/index.html"));
             assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "../../../../MANIFEST.MF")).isNull();
+            assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "css/../index.html")).isNull();
             assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "/MANIFEST.MF")).isNull();
+            // the path is parsed by the file system of the jar: these are plain entry names there, whatever the OS
+            assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "a:b*.js"))
+                    .isEqualTo(fs.getPath("/META-INF/resources/webjars/test/a:b*.js"));
+            assertThat(FileSystemStaticHandler.resolveUnderRoot(root, "C:/Windows/win.ini"))
+                    .isEqualTo(fs.getPath("/META-INF/resources/webjars/test/C:/Windows/win.ini"));
 
             // the root of the jar: nothing can be located outside of it
             Path emptyRoot = fs.getPath("");
             assertThat(FileSystemStaticHandler.resolveUnderRoot(emptyRoot, "index.html")).isEqualTo(fs.getPath("/index.html"));
             assertThat(FileSystemStaticHandler.resolveUnderRoot(emptyRoot, "META-INF/MANIFEST.MF"))
                     .isEqualTo(fs.getPath("/META-INF/MANIFEST.MF"));
+            assertThat(FileSystemStaticHandler.resolveUnderRoot(emptyRoot, "../secret.txt")).isNull();
         }
     }
 
     private void assertNotFound(String uri) throws Exception {
-        HttpClientResponse response = request(uri);
-        assertThat(response.statusCode()).as(uri).isEqualTo(404);
-        assertThat(await(response.body()).toString(StandardCharsets.UTF_8)).as(uri).doesNotContain("secret");
+        Response response = request(uri);
+        assertThat(response.status()).as(uri).isEqualTo(404);
+        assertThat(response.body()).as(uri).doesNotContain("secret");
     }
 
     private void assertResponse(String uri, int status, String body) throws Exception {
-        HttpClientResponse response = request(uri);
-        assertThat(response.statusCode()).as(uri).isEqualTo(status);
-        String content = await(response.body()).toString(StandardCharsets.UTF_8);
+        Response response = request(uri);
+        assertThat(response.status()).as(uri).isEqualTo(status);
         if (body != null) {
-            assertThat(content).as(uri).isEqualTo(body);
+            assertThat(response.body()).as(uri).isEqualTo(body);
         }
     }
 
-    private HttpClientResponse request(String uri) throws Exception {
+    private Response request(String uri) throws Exception {
+        // the body has to be collected on the event loop, otherwise it might be gone by the time we ask for it
         return await(client.request(HttpMethod.GET, server.actualPort(), "localhost", uri)
-                .compose(request -> request.send()));
+                .compose(request -> request.send())
+                .compose(response -> response.body()
+                        .map(body -> new Response(response.statusCode(), body.toString(StandardCharsets.UTF_8)))));
+    }
+
+    private record Response(int status, String body) {
     }
 
     private static <T> T await(Future<T> future) throws Exception {

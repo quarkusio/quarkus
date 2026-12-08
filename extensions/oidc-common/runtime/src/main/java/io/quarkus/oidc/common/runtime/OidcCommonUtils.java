@@ -668,7 +668,7 @@ public class OidcCommonUtils {
      * The `Authorization` header value for the `basic-url-encoded` client secret method. The client id and secret are
      * encoded with the `application/x-www-form-urlencoded` algorithm first, as RFC 6749, section 2.3.1 requires.
      */
-    public static String clientSecretBasicSchemeValue(String clientId, String clientSecret) {
+    public static String basicSchemeUrlEncodedValue(String clientId, String clientSecret) {
         return basicSchemeValue(urlEncode(clientId), urlEncode(clientSecret));
     }
 

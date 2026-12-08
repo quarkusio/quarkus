@@ -10,50 +10,47 @@ include::_attributes.adoc[]
 
 Hibernate projects use the Hibernate Accessor library to read and write fields,
 invoke methods, and create objects through constructors.
-The https://github.com/hibernate/hibernate-accessor/blob/main/README.md[Hibernate Accessor README]
-describes the library and its access strategies.
-
 Quarkus integrates Hibernate Accessor with xref:hibernate-orm.adoc[Hibernate ORM],
-xref:validation.adoc[Hibernate Validator],
-xref:hibernate-search-orm-elasticsearch.adoc[Hibernate Search with Hibernate ORM], and
+xref:validation.adoc[Hibernate Validator], xref:hibernate-search-orm-elasticsearch.adoc[Hibernate Search with Hibernate ORM], and
 xref:hibernate-search-standalone-elasticsearch.adoc[Hibernate Search Standalone].
+For details about the library and access strategies, see the link:https://github.com/hibernate/hibernate-accessor/blob/main/README.md[Hibernate Accessor README].
 
-Quarkus analyzes application metadata during the build and generates accessors for the members it discovers.
-Generated accessors let Hibernate libraries perform these operations without the overhead of reflective access.
-Most applications need no configuration. The default strategy, `generated-with-fallback`, uses generated
-accessors when available and reflection otherwise.
+Quarkus analyzes application metadata during the build and generates bytecode accessors for the members it discovers.
+Generated accessors avoid the overhead of reflective access.
+Most applications need no configuration.
+The default strategy, `generated-with-fallback`, uses generated accessors when available and reflection otherwise.
 
 == Disable reflection fallback
 
-Disable reflection fallback if you want to enforce generated access and identify missing accessors
-that would otherwise be handled by reflection. Set the following property and rebuild your application:
+Use the `generated` strategy to require generated accessors and detect missing registrations.
+Set the following property and rebuild the application:
 
 [source,properties]
 ----
 quarkus.hibernate-accessor.strategy=generated
 ----
 
-With this strategy, a request for a missing accessor fails when Hibernate needs it,
-which can happen during application startup or later at runtime.
+With this strategy, the operation fails when a Hibernate library requests an accessor that Quarkus did not generate.
+The request can occur at application startup or later at runtime.
+See the <<configuration-reference,configuration reference>> for all access strategies.
 
 == Register members explicitly
 
-Quarkus may miss members referenced only in XML or programmatic mappings. Use the
-annotations in `io.quarkus.hibernate.accessor` to tell Quarkus which fields, methods,
-and constructors need generated accessors. This is called _explicit registration_.
-With the default `generated-with-fallback` strategy, explicit registration avoids
-reflection for those members. With the `generated` strategy, explicit registration
-prevents failures for those members that were not automatically discovered by Quarkus
-but are required by a Hibernate library.
+Quarkus discovers members at build time using application metadata.
+Quarkus may miss members referenced only in XML or programmatic mappings.
+If a Hibernate library needs an accessor for one of these members, use the annotations in `io.quarkus.hibernate.accessor` to register the field, method, or constructor.
+This is called _explicit registration_.
+With `generated-with-fallback`, explicit registration avoids reflection for those members.
+With `generated`, it prevents failures due to missing accessors for those members.
 
-To register an individual member, choose the annotation that matches it.
+Choose the annotation for the member you want to register:
 
 * `@GeneratedFieldAccessor` on an instance field.
-  Its `access` attribute accepts `FieldAccess.READ` (the default), `FieldAccess.WRITE`,
-  or `FieldAccess.READ_WRITE`.
+  Its `access` attribute accepts `FieldAccess.READ` (the default), `FieldAccess.WRITE`, or `FieldAccess.READ_WRITE`.
 * `@GeneratedMethodAccessor` on an instance method.
   A reader (getter) must have no parameters and a non-void return type.
-  A writer (setter) must have exactly one parameter; its return value is ignored.
+  A writer (setter) must have exactly one parameter.
+  Hibernate Accessor ignores the setter's return value.
 * `@GeneratedConstructorAccessor` on a constructor of a concrete, non-enum class.
 
 For example, register only the constructor and field reader required for a model class:
@@ -75,12 +72,10 @@ public class Book {
 ----
 
 To register a type's declared members together, use `@GeneratedAccessor`.
-By default, it registers instance fields for reading, methods matching the
-reader or writer signatures rules described above, and constructors of concrete,
-non-enum classes. It does not register inherited members; annotate their
-declaring types or members separately.
+By default, it registers instance fields for reading, methods with a supported reader or writer signature, and constructors of concrete, non-enum classes.
+To register inherited members, annotate their declaring types or the members themselves.
 
-You can configure each member category and override those settings on individual members:
+Use `@GeneratedAccessor` to configure each member category and use member annotations to override those settings:
 
 [source,java]
 ----
@@ -107,23 +102,22 @@ public class Book {
 }
 ----
 
-Here, `title` has both a field reader and a field writer, `internalNotes` is excluded
-from annotation-based registration, and `title()` is registered despite methods being
-disabled at the type level. Member annotations override the type-level settings for
-that member. Setting `enabled = false` does not cancel registrations requested independently
-by the extension.
+In this example, Quarkus registers a reader and writer for the `title` field.
+Quarkus skips `internalNotes` during annotation-based registration.
+The member annotation on `title()` overrides the type-level setting that disables method registration, so Quarkus registers the method.
+Setting `enabled = false` does not cancel registrations requested independently by an extension.
 
 The configured strategy still determines how annotated members are accessed.
-With `reflection`, the annotations register members for reflection instead of
-generating bytecode accessors.
+With `reflection`, the annotations register members for reflective access.
 
 [IMPORTANT]
 ====
-Generated field writers remove `final` from ordinary instance fields; the `reflection`
-strategy leaves field modifiers unchanged. Requesting write access to a record field
-fails the build with every strategy. Explicitly enabling a member annotation on a static
-field, a static method, a method with an unsupported signature, or a constructor of an
-abstract class or enum also fails the build.
+The following rules apply to member registration:
+
+* Generated field writers remove `final` from ordinary instance fields.
+The `reflection` strategy leaves field modifiers unchanged.
+* Requesting write access to a record field fails the build under every strategy.
+* Explicitly enabling a member annotation on a static field, a static method, a method with an unsupported signature, or a constructor of an abstract class or enum fails the build.
 ====
 
 == Examples of explicit registration
@@ -156,8 +150,7 @@ In this example, `META-INF/car-constraints.xml` declares a `@NotNull` constraint
 ----
 
 Hibernate Validator reads the XML mapping at startup.
-Because the constraint is declared only in XML,
-Quarkus does not register a reader for `manufacturer` during the build.
+Because the constraint is declared only in XML, Quarkus does not register a reader for `manufacturer` during the build.
 Add `@GeneratedFieldAccessor` to the field to generate the reader Hibernate Validator needs.
 
 // Source: extensions/hibernate-validator/deployment/src/test/java/io/quarkus/hibernate/validator/test/accessor/XmlConstraintAccessorTest.java
@@ -176,11 +169,10 @@ public class Car {
 === Hibernate Search Standalone programmatic mapping
 
 Quarkus uses built-in and custom Search mapping annotations to discover types and their supertypes.
-It registers accessors for eligible members of those types, including members without mapping annotations.
+It registers accessors for eligible members declared by those types, including members without mapping annotations of their own.
 
 In this example, `Author` has no Search mapping annotations.
-The mapping configurer marks it for indexing with `indexed()` and attaches a binder
-that asks Search for a reader for the `name` property.
+The mapping configurer registers it for indexing with `indexed()` and attaches a binder that requests a reader for the `name` property.
 
 // Source: extensions/hibernate-search-standalone-elasticsearch/deployment/src/test/java/io/quarkus/hibernate/search/standalone/elasticsearch/test/accessor/ProgrammaticBinderAccessorTest.java
 [source,java]
@@ -208,9 +200,9 @@ public class NameBinder implements TypeBinder {
 }
 ----
 
-Quarkus does not discover `Author` from Search annotations in this mapping.
-Add `@GeneratedMethodAccessor` to `getName()` for the binder
-and `@GeneratedFieldAccessor` to `id` for the document ID mapping.
+The programmatic mapping registers `Author` with Search, but the build-time Search annotation scan does not discover it.
+Add `@GeneratedMethodAccessor` to `getName()` so the binder can read the name.
+Add `@GeneratedFieldAccessor` to `id` so Search can read the document ID.
 
 // Source: extensions/hibernate-search-standalone-elasticsearch/deployment/src/test/java/io/quarkus/hibernate/search/standalone/elasticsearch/test/accessor/ProgrammaticBinderAccessorTest.java
 [source,java]
@@ -238,8 +230,7 @@ public class Author {
 === Hibernate ORM identifier classes in XML
 
 Quarkus registers accessors for the managed model and for ID classes referenced by `@IdClass`.
-Suppose your application maps the `Purchase` entity in `META-INF/orm.xml`
-and refers to `PurchaseId` only through the `<id-class>` element.
+The following `META-INF/orm.xml` example maps `Purchase` as an entity and refers to `PurchaseId` only through the `<id-class>` element:
 
 // Source: extensions/hibernate-orm/deployment/src/test/resources/accessor-guide/orm.xml
 [source,xml]
@@ -255,8 +246,7 @@ and refers to `PurchaseId` only through the `<id-class>` element.
 </entity-mappings>
 ----
 
-Quarkus discovers `Purchase` from the XML mapping.
-But it does not follow the `<id-class>` reference to discover `PurchaseId`.
+Quarkus discovers `Purchase` from the XML mapping but does not follow the `<id-class>` reference to discover `PurchaseId`.
 Add `@GeneratedAccessor` to the ID record to register its canonical constructor and readable members.
 
 // Source: extensions/hibernate-orm/deployment/src/test/java/io/quarkus/hibernate/orm/xml/orm/XmlIdClassAccessorTest.java

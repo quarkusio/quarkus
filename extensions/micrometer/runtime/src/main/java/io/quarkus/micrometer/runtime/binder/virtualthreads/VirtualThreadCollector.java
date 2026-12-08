@@ -21,7 +21,7 @@ import io.quarkus.runtime.StartupEvent;
 
 /**
  * A component collecting metrics about virtual threads.
- * It will be only available when the virtual threads are enabled (Java 21+).
+ * It will be only available when {@code io.micrometer:micrometer-java21} is on the classpath and the binder is enabled.
  * <p>
  * Note that metrics are collected using JFR events.
  */
@@ -61,7 +61,7 @@ public class VirtualThreadCollector {
     }
 
     /**
-     * Use reflection to avoid calling a class touching Java 21+ APIs.
+     * Use reflection because {@code io.micrometer:micrometer-java21} is an optional dependency.
      *
      * @param tags the tags.
      * @return the binder, {@code null} if the instantiation failed.

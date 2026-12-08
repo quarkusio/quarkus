@@ -21,7 +21,7 @@ import com.oracle.svm.core.annotate.TargetClass;
 /**
  * Original builder checks whether to use {@code ConscryptClientTlsStrategy}
  * if it's on JDK <= 8 and has {@code org.conscrypt} on a classpath.
- * That condition will not be true here as we target JDK 17+, so we replace the impl and remove the check entirely.
+ * That condition will not be true here as we target JDK 21+, so we replace the impl and remove the check entirely.
  */
 @TargetClass(className = "org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManagerBuilder")
 final class Substitute_PoolingAsyncClientConnectionManagerBuilder {

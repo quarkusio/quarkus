@@ -592,9 +592,9 @@ class NettyProcessor {
     /**
      * Rewrites {@code PlatformDependent0} to eliminate expensive {@code MethodHandle} lookups
      * from its static initializer and replace {@code MethodHandle.invokeExact} dispatch with
-     * direct method calls. Since we target Java 17+, the following APIs are always available:
+     * direct method calls. Since we target Java 21+, the following APIs are always available:
      * <ul>
-     * <li>{@code Thread.isVirtual()} (Java 21+, but Quarkus minimum is 21)</li>
+     * <li>{@code Thread.isVirtual()} (Java 21+)</li>
      * <li>{@code ByteBuffer.alignedSlice(int)} (Java 9+)</li>
      * <li>{@code ByteBuffer.slice(int, int)} (Java 13+)</li>
      * <li>{@code ByteBuffer.put(int, ByteBuffer, int, int)} (Java 16+)</li>
@@ -841,7 +841,7 @@ class NettyProcessor {
      */
     @BuildStep
     void transformDefaultChannelId(BuildProducer<BytecodeTransformerBuildItem> bytecodeTransformers) {
-        // we know we are using Java 17+ so we can always apply this transformation
+        // we know we are using Java 21+ so we can always apply this transformation
 
         String className = DefaultChannelId.class.getName();
 

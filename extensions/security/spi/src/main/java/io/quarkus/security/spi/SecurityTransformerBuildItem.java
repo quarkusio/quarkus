@@ -218,7 +218,15 @@ public final class SecurityTransformerBuildItem extends SimpleBuildItem {
             var securedMethodParams = securedMethod.parameterTypes();
             if (hasNoTypeVariable(securedMethodParams)) {
                 // no type variables
-                return securedMethodParams.equals(unsecuredMethod.parameterTypes());
+                // compare the erased types: Type#equals takes the type annotations into account and the implementation
+                // of a method does not necessarily repeat the ones of the method it implements (the secured method
+                // would then silently be left unsecured)
+                for (int i = 0; i < securedMethodParams.size(); i++) {
+                    if (!securedMethodParams.get(i).name().equals(unsecuredMethod.parameterType(i).name())) {
+                        return false;
+                    }
+                }
+                return true;
             } else {
                 // methods with type variables are currently not supported
                 throw newUnableToDetermineIfSecuredException(securedMethod, unsecuredMethod);

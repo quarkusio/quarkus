@@ -115,7 +115,7 @@ use of init containers to achieve this. An init container that `waits for` the j
 
 === Using a custom wait-for container image
 
-By default, the `wait-for` image is `groundnuty/k8s-wait-for:no-root-v1.7`.
+By default, the `wait-for` image is `groundnuty/k8s-wait-for:no-root-v2.0`.
 You can define another image:
 
 [source,properties]

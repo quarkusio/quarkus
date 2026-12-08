@@ -199,7 +199,7 @@ quarkus.openshift.init-task-defaults.enabled=false
 
 === Using a custom image that controls waiting for the Job
 
-To change the `wait-for` image which by default is `groundnuty/k8s-wait-for:no-root-v1.7` you can use:
+To change the `wait-for` image which by default is `groundnuty/k8s-wait-for:no-root-v2.0` you can use:
 
 [source,properties]
 ----

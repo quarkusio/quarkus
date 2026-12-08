@@ -156,7 +156,12 @@ import io.quarkus.arc.deployment.GeneratedBeanBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
 import io.quarkus.arc.deployment.ValidationPhaseBuildItem;
 import io.quarkus.arc.processor.KotlinUtils;
+import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
+import io.quarkus.builder.item.SimpleBuildItem;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
+import io.quarkus.core.service.impl.NodeShutdownContext;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.Feature;
@@ -1665,6 +1670,29 @@ public class ResteasyReactiveProcessor {
     }
 
     @BuildStep
+    FilterCleanupBuildItem filterCleanup(ServiceRegistrar services) {
+        String name = "io.quarkus.rest.filter-cleanup";
+        services.forService(NodeShutdownContext.class, name)
+                .atPhase(Phase.STATIC_INIT)
+                .onStart(ctx -> new NodeShutdownContext());
+        // REST creates handles at static init but must close them before ArC stops.
+        services.forService(name)
+                .atPhase(Phase.INFRASTRUCTURE)
+                .after(BeanContainer.BEANS_SERVICE)
+                .require(NodeShutdownContext.class, name)
+                .onStart((ctx, cleanup) -> ctx.onStop(cleanup));
+        return new FilterCleanupBuildItem(services.staticInitServiceAsRuntimeValue(NodeShutdownContext.class, name));
+    }
+
+    static final class FilterCleanupBuildItem extends SimpleBuildItem {
+        final RuntimeValue<NodeShutdownContext> cleanup;
+
+        FilterCleanupBuildItem(RuntimeValue<NodeShutdownContext> cleanup) {
+            this.cleanup = cleanup;
+        }
+    }
+
+    @BuildStep
     @Record(value = ExecutionTime.STATIC_INIT, useIdentityComparisonForParameters = false)
     public void setupDeployment(BeanContainerBuildItem beanContainerBuildItem,
             ValidationPhaseBuildItem validationPhase,
@@ -1674,6 +1702,7 @@ public class ResteasyReactiveProcessor {
             ResteasyReactiveRecorder recorder,
             RecorderContext recorderContext,
             ShutdownContextBuildItem shutdownContext,
+            FilterCleanupBuildItem filterCleanup,
             VertxHttpBuildTimeConfig httpBuildTimeConfig,
             SetupEndpointsResultBuildItem setupEndpointsResult,
             ServerSerialisersBuildItem serverSerialisersBuildItem,
@@ -1818,7 +1847,7 @@ public class ResteasyReactiveProcessor {
         }
 
         RuntimeValue<Deployment> deployment = recorder.createDeployment(deploymentPath, deploymentInfo,
-                beanContainerBuildItem.getValue(), shutdownContext, httpBuildTimeConfig,
+                beanContainerBuildItem.getValue(), shutdownContext, filterCleanup.cleanup, httpBuildTimeConfig,
                 requestContextFactoryBuildItem.map(RequestContextFactoryBuildItem::getFactory).orElse(null),
                 initClassFactory, launchModeBuildItem.getLaunchMode(), servletPresent, HANDLER_DISPATCHER_CLASS);
 

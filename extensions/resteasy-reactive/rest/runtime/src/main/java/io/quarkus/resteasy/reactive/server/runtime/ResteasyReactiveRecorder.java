@@ -49,6 +49,7 @@ import org.jboss.resteasy.reactive.spi.ThreadSetupAction;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.arc.runtime.BeanContainer;
+import io.quarkus.core.service.impl.NodeShutdownContext;
 import io.quarkus.resteasy.reactive.common.runtime.ArcBeanFactory;
 import io.quarkus.resteasy.reactive.common.runtime.ArcThreadSetupAction;
 import io.quarkus.resteasy.reactive.common.runtime.ResteasyReactiveCommonRecorder;
@@ -111,6 +112,7 @@ public class ResteasyReactiveRecorder extends ResteasyReactiveCommonRecorder imp
     public RuntimeValue<Deployment> createDeployment(String applicationPath, DeploymentInfo info,
             BeanContainer beanContainer,
             ShutdownContext shutdownContext,
+            RuntimeValue<NodeShutdownContext> filterCleanup,
             VertxHttpBuildTimeConfig httpBuildTimeConfig,
             RequestContextFactory contextFactory,
             BeanFactory<ResteasyReactiveInitialiser> initClassFactory,
@@ -131,12 +133,11 @@ public class ResteasyReactiveRecorder extends ResteasyReactiveCommonRecorder imp
             }
         });
 
-        Consumer<Closeable> closeTaskHandler = new Consumer<>() {
-            @Override
-            public void accept(Closeable closeable) {
-                shutdownContext.addShutdownTask(new ShutdownContext.CloseRunnable(closeable));
-            }
-        };
+        NodeShutdownContext cleanup = filterCleanup.getValue();
+        // Fall back to static-init cleanup if runtime init never ran. Running the collector drains its tasks.
+        shutdownContext.addShutdownTask(cleanup);
+        Consumer<Closeable> closeTaskHandler = closeable -> cleanup
+                .addShutdownTask(new ShutdownContext.CloseRunnable(closeable));
         CurrentIdentityAssociation currentIdentityAssociation = Arc.container().select(CurrentIdentityAssociation.class)
                 .orNull();
         if (contextFactory == null) {

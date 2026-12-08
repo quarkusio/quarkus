@@ -28,12 +28,12 @@ public class QueryParameterAttribute implements ExchangeAttribute {
         } else if (res.isEmpty()) {
             return "";
         } else if (res.size() == 1) {
-            return res.get(0);
+            return escapeControlCharacters(res.get(0));
         } else {
             StringBuilder sb = new StringBuilder("[");
             int i = 0;
             for (String s : res) {
-                sb.append(s);
+                sb.append(escapeControlCharacters(s));
                 if (++i != res.size()) {
                     sb.append(", ");
                 }
@@ -74,5 +74,39 @@ public class QueryParameterAttribute implements ExchangeAttribute {
         public int priority() {
             return 0;
         }
+    }
+
+    /**
+     * The values of the query parameters are decoded, so they may contain line breaks or other control characters,
+     * which would let a client add lines to the access log. The backslash is escaped as well, so that a backslash sent
+     * by the client cannot be taken for an escaped character.
+     */
+    private static String escapeControlCharacters(String value) {
+        StringBuilder escaped = null;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            // C0 control characters, DEL and the line separators of Unicode (NEL, LS and PS)
+            if (c < 0x20 || c == 0x7f || c == '\\' || c == 0x85 || c == 0x2028 || c == 0x2029) {
+                if (escaped == null) {
+                    escaped = new StringBuilder(value.length() + 8).append(value, 0, i);
+                }
+                switch (c) {
+                    case '\n' -> escaped.append("\\n");
+                    case '\r' -> escaped.append("\\r");
+                    case '\t' -> escaped.append("\\t");
+                    case '\\' -> escaped.append("\\\\");
+                    default -> {
+                        if (c < 0x80) {
+                            escaped.append(String.format("\\x%02x", (int) c));
+                        } else {
+                            escaped.append(String.format("\\u%04x", (int) c));
+                        }
+                    }
+                }
+            } else if (escaped != null) {
+                escaped.append(c);
+            }
+        }
+        return escaped == null ? value : escaped.toString();
     }
 }

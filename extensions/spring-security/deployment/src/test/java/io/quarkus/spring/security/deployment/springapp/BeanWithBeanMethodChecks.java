@@ -35,4 +35,15 @@ public class BeanWithBeanMethodChecks {
     public String principalChecker(String input) {
         return "principalChecker";
     }
+
+    @PreAuthorize("@principalChecker.isSame(#first, 'geo')")
+    public String firstThenSecond(String first, String second) {
+        return "firstThenSecond";
+    }
+
+    // same expression and same parameter types as the previous method, but the parameters are in another order
+    @PreAuthorize("@principalChecker.isSame(#first, 'geo')")
+    public String secondThenFirst(String second, String first) {
+        return "secondThenFirst";
+    }
 }

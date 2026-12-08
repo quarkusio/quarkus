@@ -83,10 +83,14 @@ class BeanMethodInvocationGenerator {
          * on which the SecurityCheck will apply
          * This is because the generated security check takes into account the parameter types in order to create the
          * proper calls to the bean method.
+         * The names of the parameters are also part of the key: the generated security check refers to the parameters
+         * by their position, which is not the same for two methods declaring the same parameters in another order.
          * If however the expressions indicated that no parameters are passed to the bean method, we can just use the
          * expression as the cache key
          */
-        String cacheKey = beanMethodArgumentExpressions.length > 0 ? expression + "-" + paramTypesDescriptor : expression;
+        String cacheKey = beanMethodArgumentExpressions.length > 0
+                ? expression + "-" + paramTypesDescriptor + "-" + getParamNames(securedMethodInfo)
+                : expression;
 
         String cachedGeneratedClassName = alreadyGeneratedClasses.get(cacheKey);
         if (cachedGeneratedClassName != null) {
@@ -249,6 +253,14 @@ class BeanMethodInvocationGenerator {
         beansReferencedInPreAuthorized.add(beanClassInfo.name().toString());
         alreadyGeneratedClasses.put(cacheKey, generatedClassName);
         return generatedClassName;
+    }
+
+    private String getParamNames(MethodInfo securedMethodInfo) {
+        StringBuilder names = new StringBuilder();
+        for (int i = 0; i < securedMethodInfo.parametersCount(); i++) {
+            names.append(securedMethodInfo.parameterName(i)).append(',');
+        }
+        return names.toString();
     }
 
     private String getParamTypesDescriptor(MethodInfo securedMethodInfo) {

@@ -267,6 +267,9 @@ public interface SwaggerUiConfig {
 
     /**
      * OAuth additional query parameters added to authorizationUrl and tokenUrl - Used in the initOAuth method.
+     * <p>
+     * The value is a JSON map, for example `{"nonce": "my-nonce"}`.
+     * Set a `nonce` here if your OpenID Connect provider requires one for the implicit flow.
      */
     Optional<String> oauthAdditionalQueryStringParams();
 

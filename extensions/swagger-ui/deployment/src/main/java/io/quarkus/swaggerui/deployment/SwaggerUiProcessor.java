@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -63,7 +62,6 @@ public class SwaggerUiProcessor {
     // To autoset some security config from OIDC
     private static final String OIDC_CLIENT_ID = "quarkus.oidc.client-id";
 
-    private static final String OIDC_NONCE_KEY = "nonce";
     private static final String DEFAULT_SWAGGER_UI_PLUGIN = "SwaggerUIBundle.plugins.DownloadUrl";
 
     @BuildStep
@@ -414,10 +412,6 @@ public class SwaggerUiProcessor {
             }
         }
 
-        // If not provided, add generated nonce id. Swagger UI should actually do this. They do not support nonce at the moment. Once they do we can remove this.
-        if (!oauthAdditionalQueryStringParamMap.containsKey(OIDC_NONCE_KEY)) {
-            oauthAdditionalQueryStringParamMap.put(OIDC_NONCE_KEY, UUID.randomUUID().toString());
-        }
         options.put(Option.oauthAdditionalQueryStringParams,
                 objectMapper.writeValueAsString(oauthAdditionalQueryStringParamMap));
 

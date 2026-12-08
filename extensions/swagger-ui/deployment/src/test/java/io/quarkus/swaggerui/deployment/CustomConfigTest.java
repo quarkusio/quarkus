@@ -22,7 +22,8 @@ public class CustomConfigTest {
     static final QuarkusExtensionTest config = new QuarkusExtensionTest()
             .withApplicationRoot((jar) -> jar
                     .addAsResource(new StringAsset("quarkus.swagger-ui.path=/custom\n"
-                            + "quarkus.swagger-ui.oauth-use-pkce-with-authorization-code-grant=false"),
+                            + "quarkus.swagger-ui.oauth-use-pkce-with-authorization-code-grant=false\n"
+                            + "quarkus.swagger-ui.oauth-additional-query-string-params={\"nonce\": \"user-nonce\"}"),
                             "application.properties"));
 
     @Test
@@ -32,5 +33,6 @@ public class CustomConfigTest {
         assertTrue(matcher.find());
         assertEquals("/prefix/q/openapi", URI.create("http://h/prefix/custom/").resolve(matcher.group(1)).getPath());
         assertTrue(indexHtml.contains("usePkceWithAuthorizationCodeGrant: false"));
+        assertTrue(indexHtml.contains("{\"nonce\":\"user-nonce\"}"));
     }
 }

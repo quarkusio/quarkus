@@ -202,19 +202,30 @@ public class ExecutorRecorder {
                 .setThreadFactory(JBossExecutors.resettingThreadFactory(threadFactory));
         // run time config variables
         builder.setCorePoolSize(threadPoolConfig.coreThreads());
-        builder.setMaximumPoolSize(getMaxSize(threadPoolConfig));
+        int maxThreads = getMaxSize(threadPoolConfig);
+        builder.setMaximumPoolSize(maxThreads);
+        boolean queueLimited = false;
         if (threadPoolConfig.queueSize().isPresent()) {
             if (threadPoolConfig.queueSize().getAsInt() < 0) {
                 builder.setMaximumQueueSize(Integer.MAX_VALUE);
                 builder.setQueueLimited(false);
             } else {
                 builder.setMaximumQueueSize(threadPoolConfig.queueSize().getAsInt());
+                queueLimited = true;
             }
         } else {
             builder.setQueueLimited(false);
         }
         builder.setGrowthResistance(threadPoolConfig.growthResistance());
         builder.setKeepAliveTime(threadPoolConfig.keepAliveTime());
+
+        if (queueLimited && maxThreads < Integer.MAX_VALUE) {
+            log.warnf("The thread pool is configured with both a queue limit (%d) and a thread limit (%d). "
+                    + "This configuration can cause tasks to be rejected when the thread pool is saturated, which may have significant and undesirable side-effects. "
+                    + "Thread pool rejection should not be used for load limiting; please use dedicated load-limiting mechanisms instead. "
+                    + "Configuring both a queue and thread limit is deprecated and will be forbidden in a future release.",
+                    threadPoolConfig.queueSize().getAsInt(), maxThreads);
+        }
 
         if (contextHandler != null) {
             builder.setContextHandler(contextHandler);

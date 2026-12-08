@@ -124,7 +124,9 @@ public class ServerWebSocketProcessor {
                 .after("io.quarkus.websocket.worker-setup")
                 .onStart((ctx, info, container) -> WebsocketServerRecorder.createHandler(info, container)::handle);
 
-        int priority = 1 + SecurityHandlerPriorities.AUTHORIZATION;
+        // filters with a higher priority run first and this handler completes the handshake without calling next(),
+        // therefore it must run after the HTTP permission check
+        int priority = SecurityHandlerPriorities.AUTHORIZATION - 1;
         RouteHandler handler = reg.getRecorderProxy(RouteHandler.class,
                 "io.quarkus.websocket.filter");
         return new FilterBuildItem(handler, priority);

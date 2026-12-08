@@ -660,7 +660,7 @@ public class OidcCommonUtils {
 
     static String clientSecretBasicAuth(Credentials creds, String clientId, String clientSecret) {
         return clientSecretMethod(creds) == Secret.Method.BASIC_URL_ENCODED
-                ? clientSecretBasicSchemeValue(clientId, clientSecret)
+                ? basicSchemeUrlEncodedValue(clientId, clientSecret)
                 : basicSchemeValue(clientId, clientSecret);
     }
 

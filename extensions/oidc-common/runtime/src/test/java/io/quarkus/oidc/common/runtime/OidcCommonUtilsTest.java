@@ -563,15 +563,15 @@ public class OidcCommonUtilsTest {
     }
 
     @Test
-    public void testClientSecretBasicSchemeValueEncodesClientIdAndSecret() {
-        String value = OidcCommonUtils.clientSecretBasicSchemeValue("my client", "ab+c/d=%:&");
+    public void testBasicSchemeUrlEncodedValueEncodesClientIdAndSecret() {
+        String value = OidcCommonUtils.basicSchemeUrlEncodedValue("my client", "ab+c/d=%:&");
 
         assertEquals("Basic " + base64Encode("my+client:ab%2Bc%2Fd%3D%25%3A%26"), value);
     }
 
     @Test
-    public void testClientSecretBasicSchemeValueLeavesUnreservedCharacters() {
-        String value = OidcCommonUtils.clientSecretBasicSchemeValue("quarkus-app", "s3cret_value.1");
+    public void testBasicSchemeUrlEncodedValueLeavesUnreservedCharacters() {
+        String value = OidcCommonUtils.basicSchemeUrlEncodedValue("quarkus-app", "s3cret_value.1");
 
         assertEquals("Basic " + base64Encode("quarkus-app:s3cret_value.1"), value);
     }

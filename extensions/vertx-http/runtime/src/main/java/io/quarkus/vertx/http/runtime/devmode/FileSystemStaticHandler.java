@@ -78,11 +78,9 @@ public class FileSystemStaticHandler implements Handler<RoutingContext>, Closeab
         }
         // will normalize and handle all paths as UNIX paths
         String path = uriDecodedPath.replace('\\', '/');
-        path = toRelativePath(Utils.pathOffset(path, context));
-        if (path == null) {
-            // absolute path, path escaping the web roots or invalid path
-            context.next();
-            return;
+        path = Utils.pathOffset(path, context);
+        if (path.startsWith("/")) {
+            path = path.substring(1);
         }
         try {
             sendStatic(context, path);
@@ -123,7 +121,7 @@ public class FileSystemStaticHandler implements Handler<RoutingContext>, Closeab
     /**
      *
      * @param context
-     * @param path a relative path validated by {@link #toRelativePath(String)}
+     * @param path the request path, relative to the web roots
      * @throws IOException if an I/O error occurs
      */
     private void sendStatic(RoutingContext context, String path) throws IOException {
@@ -164,20 +162,21 @@ public class FileSystemStaticHandler implements Handler<RoutingContext>, Closeab
     }
 
     /**
-     * Converts the request path to a path relative to the web roots.
+     * Resolves the request path against the root and makes sure the result is located under the root.
      * <p>
      * The path is rejected if it has a root component, as {@link Path#resolve(String)} would return it as is (e.g.
      * {@code C:/...} on Windows), or if it contains a {@code ..} segment: browsers and Vert.x resolve dot segments before
      * we get the path so they are only present in crafted requests.
      *
-     * @return the relative path or {@code null} if the path is not a valid relative path
+     * @param root the web root
+     * @param path the request path, relative to the web root
+     * @return the resolved path or {@code null} if the path is not a valid path located under the root
      */
-    static String toRelativePath(String path) {
-        // the request path is relative to the web roots
-        String relativePath = path.startsWith("/") ? path.substring(1) : path;
+    static Path resolveUnderRoot(Path root, String path) {
         try {
-            Path requestPath = Path.of(relativePath);
-            if (requestPath.getRoot() != null) {
+            // parse the path with the file system of the root: what is a valid relative path depends on it
+            Path requestPath = root.getFileSystem().getPath(path);
+            if (requestPath.isAbsolute() || requestPath.getRoot() != null) {
                 return null;
             }
             for (Path segment : requestPath) {
@@ -185,23 +184,9 @@ public class FileSystemStaticHandler implements Handler<RoutingContext>, Closeab
                     return null;
                 }
             }
-            return relativePath;
-        } catch (InvalidPathException e) {
-            return null;
-        }
-    }
-
-    /**
-     * Resolves a path, validated by {@link #toRelativePath(String)}, against the root and makes sure the result is
-     * located under the root.
-     *
-     * @return the resolved path or {@code null} if the path is not located under the root
-     */
-    static Path resolveUnderRoot(Path root, String relativePath) {
-        try {
             // make the root absolute: ZipPath.startsWith() fails with an empty path
             Path normalizedRoot = root.toAbsolutePath().normalize();
-            Path resolved = normalizedRoot.resolve(relativePath).normalize();
+            Path resolved = normalizedRoot.resolve(requestPath).normalize();
             return resolved.startsWith(normalizedRoot) ? resolved : null;
         } catch (InvalidPathException e) {
             return null;

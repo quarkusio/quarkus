@@ -27,6 +27,24 @@ class HeaderUtilTest {
     }
 
     @Test
+    void extractQuotedValueFromHeaderWithEncodingDecodesFilenameStar() {
+        assertEquals("résumé.pdf", HeaderUtil.extractQuotedValueFromHeaderWithEncoding(
+                "form-data; name=\"file\"; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf", "filename"));
+    }
+
+    @Test
+    void extractQuotedValueFromHeaderWithEncodingSkipsLanguageTag() {
+        assertEquals("report.pdf", HeaderUtil.extractQuotedValueFromHeaderWithEncoding(
+                "form-data; name=\"file\"; filename*=UTF-8'en'report.pdf", "filename"));
+    }
+
+    @Test
+    void extractQuotedValueFromHeaderWithEncodingKeepsPlusSign() {
+        assertEquals("a+b.txt", HeaderUtil.extractQuotedValueFromHeaderWithEncoding(
+                "form-data; name=\"file\"; filename*=UTF-8''a+b.txt", "filename"));
+    }
+
+    @Test
     void sanitizeFileNamePassesNormalFilenames() {
         assertEquals("report.pdf", HeaderUtil.sanitizeFileName("report.pdf"));
         assertEquals("my file (1).txt", HeaderUtil.sanitizeFileName("my file (1).txt"));

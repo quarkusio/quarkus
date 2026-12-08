@@ -477,18 +477,21 @@ public class ResteasyReactiveJacksonProcessor {
                     }
                 }
             }
-            if (!isJsonResponse) {
+            // when the secure serialization is explicitly enabled, it must be applied whatever we know about the response
+            // at build time: the media type may only be known at runtime (e.g. when the method returns a Response),
+            // and the same goes for the type of the entity
+            if (!isJsonResponse && !secureSerializationExplicitlyEnabled) {
                 continue;
             }
 
             var methodReturnType = methodInfo.returnType();
             ClassInfo effectiveReturnClassInfo = getEffectiveClassInfo(methodReturnType, indexView);
-            if (effectiveReturnClassInfo == null) {
+            if (effectiveReturnClassInfo == null && !secureSerializationExplicitlyEnabled) {
                 continue;
             }
 
             final Map<String, Type> typeParamIdentifierToParameterizedType;
-            if (methodReturnType.kind() == Type.Kind.PARAMETERIZED_TYPE) {
+            if (effectiveReturnClassInfo != null && methodReturnType.kind() == Type.Kind.PARAMETERIZED_TYPE) {
                 typeParamIdentifierToParameterizedType = new HashMap<>();
                 var parametrizedReturnType = methodReturnType.asParameterizedType();
                 for (int i = 0; i < parametrizedReturnType.arguments().size(); i++) {

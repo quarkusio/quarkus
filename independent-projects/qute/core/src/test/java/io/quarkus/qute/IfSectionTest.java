@@ -1,5 +1,6 @@
 package io.quarkus.qute;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -60,6 +61,34 @@ public class IfSectionTest {
         assertEquals("OK", engine.parse("{#if name or true}OK{/if}").render(data));
         assertEquals("OK", engine.parse("{#if !(true && false)}OK{/if}").render(data));
         assertEquals("OK", engine.parse("{#if two > 1 && two < 10}OK{/if}").render(data));
+    }
+
+    @Test
+    public void testNegatedCompositeParameterWithComparison() {
+        Engine engine = Engine.builder().addDefaults().build();
+        Template eq = engine.parse("{#if !(val == 1)}T{#else}F{/if}");
+        assertThat(eq.data("val", 1).render()).isEqualTo("F");
+        assertThat(eq.data("val", 2).render()).isEqualTo("T");
+        Template ne = engine.parse("{#if !(val != 1)}T{#else}F{/if}");
+        assertThat(ne.data("val", 1).render()).isEqualTo("T");
+        assertThat(ne.data("val", 2).render()).isEqualTo("F");
+        Template ge = engine.parse("{#if !(val >= 2)}T{#else}F{/if}");
+        assertThat(ge.data("val", 1).render()).isEqualTo("T");
+        assertThat(ge.data("val", 2).render()).isEqualTo("F");
+        Template le = engine.parse("{#if !(val <= 1)}T{#else}F{/if}");
+        assertThat(le.data("val", 1).render()).isEqualTo("F");
+        assertThat(le.data("val", 2).render()).isEqualTo("T");
+        Template and = engine.parse("{#if !(val == 1) && flag}T{#else}F{/if}");
+        assertThat(and.data("val", 2).data("flag", true).render()).isEqualTo("T");
+        assertThat(and.data("val", 2).data("flag", false).render()).isEqualTo("F");
+        assertThat(and.data("val", 1).data("flag", true).render()).isEqualTo("F");
+        Template or = engine.parse("{#if flag || !(val == 1)}T{#else}F{/if}");
+        assertThat(or.data("val", 1).data("flag", false).render()).isEqualTo("F");
+        assertThat(or.data("val", 2).data("flag", false).render()).isEqualTo("T");
+        Template nested = engine.parse("{#if !(val == 1 && !(flag == true))}T{#else}F{/if}");
+        assertThat(nested.data("val", 1).data("flag", false).render()).isEqualTo("F");
+        assertThat(nested.data("val", 1).data("flag", true).render()).isEqualTo("T");
+        assertThat(nested.data("val", 2).data("flag", false).render()).isEqualTo("T");
     }
 
     @Test

@@ -76,9 +76,9 @@ public class SingletonToApplicationScopedTestBuildChainCustomizerProducer implem
                             }
                         }
 
-                        // TODO: this annotation transformer is too simplistic and should be replaced
-                        //  by whatever build item comes out of the implementation
-                        //  of https://github.com/quarkusio/quarkus/issues/16572
+                        // TODO: this annotation transformer is too simplistic. A build item to change
+                        //  the scope of beans would replace it, but https://github.com/quarkusio/quarkus/issues/16572
+                        //  was closed as not planned
                         context.produce(new AnnotationsTransformerBuildItem(new AnnotationsTransformer() {
                             @Override
                             public boolean appliesTo(AnnotationTarget.Kind kind) {

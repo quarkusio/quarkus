@@ -234,7 +234,7 @@ public class GrpcCodeGen implements CodeGenProvider {
         //Each of these require custom logic to ensure we don't override an explicit user setting
 
         if (!existingValue.contains("-Dsun.stdout.encoding=")) {
-            //This one is always useful, especially on Java 17:
+            //This one is always useful:
             sb.append("-Dsun.stdout.encoding=UTF-8 ");
         }
 

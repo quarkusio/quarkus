@@ -312,7 +312,7 @@ To listen *only* on the domain socket (disabling TCP), set:
 quarkus.http.host-enabled=false
 ----
 
-NOTE: Unix domain sockets require JDK 16+ and are not available on Windows. Native transport (`quarkus.vertx.native-transport`) is not required.
+NOTE: Unix domain sockets are not available on Windows. Native transport (`quarkus.vertx.native-transport`) is not required.
 
 == Server Interceptors
 

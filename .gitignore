@@ -56,3 +56,5 @@ docs/.docs-preview-times
 docs/.docs-preview.lock/
 hostkey.ser
 java_pid*.hprof
+
+mise.toml

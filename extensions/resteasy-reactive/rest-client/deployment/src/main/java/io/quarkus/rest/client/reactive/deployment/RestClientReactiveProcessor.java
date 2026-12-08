@@ -32,6 +32,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -156,14 +157,18 @@ class RestClientReactiveProcessor {
     private static final MethodDesc GET_CONTEXT_CLASS_LOADER = MethodDesc.of(Thread.class, "getContextClassLoader",
             ClassLoader.class);
     private static final MethodDesc ADD_GLOBAL_PROVIDER_METHOD = MethodDesc.of(AnnotationRegisteredProviders.class,
-            "addGlobalProvider", void.class, Class.class, int.class);
+            "addGlobalProvider", void.class, Class.class, Integer.class);
     private static final MethodDesc ADD_PROVIDERS_METHOD = MethodDesc.of(AnnotationRegisteredProviders.class, "addProviders",
             void.class, String.class, Map.class);
-    private static final ConstructorDesc HASHMAP_CONSTRUCTOR = ConstructorDesc.of(HashMap.class);
+    private static final ConstructorDesc LINKED_HASHMAP_CONSTRUCTOR = ConstructorDesc.of(LinkedHashMap.class);
     private static final InterfaceMethodDesc MAP_PUT_GIZMO2 = InterfaceMethodDesc.of(ClassDesc.of(Map.class.getName()), "put",
             ClassDesc.of(Object.class.getName()), ClassDesc.of(Object.class.getName()), ClassDesc.of(Object.class.getName()));
 
-    private record ProviderToRegister(String className, int priority, boolean fromTCCL) {
+    /**
+     * @param priority the priority to register the provider with, or {@code null} for a {@code ResponseExceptionMapper}
+     *        registered without a priority, which is then ordered by its {@code getPriority()}
+     */
+    private record ProviderToRegister(String className, Integer priority, boolean fromTCCL) {
     }
 
     @BuildStep
@@ -332,7 +337,7 @@ class RestClientReactiveProcessor {
      * <li>puts all the providers registered by the @RegisterProvider annotation in a
      * map using the {@link AnnotationRegisteredProviders#addProviders(String, Map)} method</li>
      * <li>registers all the provider implementations annotated with @Provider using
-     * {@link AnnotationRegisteredProviders#addGlobalProvider(Class, int)}</li>
+     * {@link AnnotationRegisteredProviders#addGlobalProvider(Class)}</li>
      * </ul>
      */
     @BuildStep
@@ -358,6 +363,10 @@ class RestClientReactiveProcessor {
                     .add(bi.getAnnotationInstance());
         }
 
+        Set<DotName> responseExceptionMappers = index.getAllKnownImplementations(RESPONSE_EXCEPTION_MAPPER).stream()
+                .map(ClassInfo::name)
+                .collect(Collectors.toSet());
+
         // Collect global providers
         List<ProviderToRegister> globalProviders = new ArrayList<>();
         if (clientConfig.providerAutodiscovery()) {
@@ -378,7 +387,7 @@ class RestClientReactiveProcessor {
                 }
 
                 String className = providerClass.name().toString();
-                int priority = getAnnotatedPriority(index, className, Priorities.USER);
+                Integer priority = getDefaultPriority(index, responseExceptionMappers, className);
                 globalProviders.add(new ProviderToRegister(className, priority, true));
                 reflectiveClassesProducer.produce(ReflectiveClassBuildItem.builder(className).build());
             }
@@ -392,7 +401,7 @@ class RestClientReactiveProcessor {
         if (!providersFromBuildItems.isEmpty()) {
             for (DotName dotName : providersFromBuildItems) {
                 String className = dotName.toString();
-                int priority = getAnnotatedPriority(index, className, Priorities.USER);
+                Integer priority = getDefaultPriority(index, responseExceptionMappers, className);
                 globalProviders.add(new ProviderToRegister(className, priority, true));
                 reflectiveClassesProducer.produce(ReflectiveClassBuildItem.builder(className).build());
             }
@@ -421,9 +430,9 @@ class RestClientReactiveProcessor {
             for (AnnotationInstance value : annotationsForClass.getValue()) {
                 String className = value.value().asString();
                 AnnotationValue priorityAnnotationValue = value.value("priority");
-                int priority;
+                Integer priority;
                 if (priorityAnnotationValue == null) {
-                    priority = getAnnotatedPriority(index, className, Priorities.USER);
+                    priority = getDefaultPriority(index, responseExceptionMappers, className);
                 } else {
                     priority = priorityAnnotationValue.asInt();
                 }
@@ -464,7 +473,7 @@ class RestClientReactiveProcessor {
 
                 cc.method(methodName, mc -> {
                     mc.body(bc -> {
-                        LocalVar map = bc.localVar("map", bc.new_(HASHMAP_CONSTRUCTOR));
+                        LocalVar map = bc.localVar("map", bc.new_(LINKED_HASHMAP_CONSTRUCTOR));
                         for (ProviderToRegister provider : providers) {
                             Expr clazz;
                             if (provider.fromTCCL()) {
@@ -472,7 +481,10 @@ class RestClientReactiveProcessor {
                             } else {
                                 clazz = Const.of(ClassDesc.of(provider.className()));
                             }
-                            bc.withMap(map).put(clazz, Const.of(provider.priority()));
+                            Const priority = provider.priority() == null
+                                    ? Const.ofNull(Integer.class)
+                                    : Const.of(provider.priority().intValue());
+                            bc.withMap(map).put(clazz, priority);
                         }
                         bc.invokeVirtual(ADD_PROVIDERS_METHOD, cc.this_(), Const.of(ifaceName), map);
                         bc.return_();
@@ -488,7 +500,10 @@ class RestClientReactiveProcessor {
                     // Register global providers
                     for (ProviderToRegister provider : globalProviders) {
                         Expr clazz = loadClassFromTCCL(bc, provider.className(), reflectiveClassesProducer);
-                        bc.invokeVirtual(ADD_GLOBAL_PROVIDER_METHOD, cc.this_(), clazz, Const.of(provider.priority()));
+                        Expr priority = provider.priority() == null
+                                ? Const.ofNull(Integer.class)
+                                : bc.box(Const.of(provider.priority().intValue()));
+                        bc.invokeVirtual(ADD_GLOBAL_PROVIDER_METHOD, cc.this_(), clazz, priority);
                     }
 
                     // Call helper methods for interface providers
@@ -502,10 +517,10 @@ class RestClientReactiveProcessor {
 
                     // Handle remaining generated providers directly in constructor
                     for (Map.Entry<String, List<ProviderToRegister>> entry : remainingGeneratedProviders.entrySet()) {
-                        LocalVar map = bc.localVar("map", bc.new_(HASHMAP_CONSTRUCTOR));
+                        LocalVar map = bc.localVar("map", bc.new_(LINKED_HASHMAP_CONSTRUCTOR));
                         for (ProviderToRegister provider : entry.getValue()) {
                             Expr clazz = Const.of(ClassDesc.of(provider.className()));
-                            bc.invokeInterface(MAP_PUT_GIZMO2, map, clazz, bc.box(Const.of(provider.priority())));
+                            bc.invokeInterface(MAP_PUT_GIZMO2, map, clazz, bc.box(Const.of(provider.priority().intValue())));
                         }
                         bc.invokeVirtual(ADD_PROVIDERS_METHOD, cc.this_(), Const.of(entry.getKey()), map);
                     }
@@ -998,19 +1013,24 @@ class RestClientReactiveProcessor {
         return result;
     }
 
-    private int getAnnotatedPriority(IndexView index, String className, int defaultPriority) {
-        ClassInfo providerClass = index.getClassByName(DotName.createSimple(className));
-        int priority = defaultPriority;
+    /**
+     * @return the priority to register a provider with when none was given: the value of its {@code @Priority}, or
+     *         {@link Priorities#USER}. {@code null} for a {@code ResponseExceptionMapper}, which is then ordered by its
+     *         {@code getPriority()}, and for a class that is not indexed, which might be one.
+     */
+    private Integer getDefaultPriority(IndexView index, Set<DotName> responseExceptionMappers, String className) {
+        DotName name = DotName.createSimple(className);
+        ClassInfo providerClass = index.getClassByName(name);
         if (providerClass == null) {
             log.warnv("Unindexed provider class {0}. The priority of the provider will be set to {1}. ", className,
-                    defaultPriority);
-        } else {
-            AnnotationInstance priorityAnnoOnProvider = providerClass.declaredAnnotation(ResteasyReactiveDotNames.PRIORITY);
-            if (priorityAnnoOnProvider != null) {
-                priority = priorityAnnoOnProvider.value().asInt();
-            }
+                    Priorities.USER);
+            return null;
         }
-        return priority;
+        if (responseExceptionMappers.contains(name)) {
+            return null;
+        }
+        AnnotationInstance priorityAnnotation = providerClass.declaredAnnotation(ResteasyReactiveDotNames.PRIORITY);
+        return priorityAnnotation == null ? Priorities.USER : priorityAnnotation.value().asInt();
     }
 
     // By default, Kotlin does not use Java interface default methods, but generates a helper class that contains the implementation.

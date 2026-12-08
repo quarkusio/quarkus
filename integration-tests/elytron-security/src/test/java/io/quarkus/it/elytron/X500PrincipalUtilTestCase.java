@@ -19,4 +19,13 @@ public class X500PrincipalUtilTestCase {
                 .body(is("O=Fake X500Principal"));
     }
 
+    @Test
+    public void testAsX500PrincipalReturnsSameInstance() {
+        RestAssured.when()
+                .get("/x500/asX500Principal")
+                .then()
+                .statusCode(200)
+                .body(is("CN=Quarkus"));
+    }
+
 }

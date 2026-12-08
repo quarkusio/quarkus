@@ -52,7 +52,7 @@ public class ClientRequestHeaders {
     }
 
     public void setLanguage(String language) {
-        setLanguage(new Locale(language));
+        setLanguage(Locale.of(language));
     }
 
     public void setMediaType(MediaType mediaType) {

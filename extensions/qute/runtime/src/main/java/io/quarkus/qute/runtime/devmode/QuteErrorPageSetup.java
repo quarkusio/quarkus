@@ -152,14 +152,14 @@ public class QuteErrorPageSetup implements HotReplacementSetup {
         boolean endLinesSkipped = false;
         if (sourceLines.size() > 15) {
             // Line with error plus few surrounding lines
-            int fromIndex = lineNumber > 7 ? (lineNumber - 8) : 0;
             int toIndex = (lineNumber + 7) > sourceLines.size() ? sourceLines.size() : lineNumber + 7;
+            int fromIndex = Math.min(lineNumber > 7 ? (lineNumber - 8) : 0, toIndex - 1);
             for (int j = fromIndex; j < toIndex; j++) {
                 // e.g. [10,11,12]
                 realLines.add(j + 1);
             }
+            endLinesSkipped = toIndex < sourceLines.size();
             sourceLines = sourceLines.subList(fromIndex, toIndex);
-            endLinesSkipped = toIndex != sourceLines.size();
         } else {
             for (int j = 0; j < sourceLines.size(); j++) {
                 // [1,2,3]

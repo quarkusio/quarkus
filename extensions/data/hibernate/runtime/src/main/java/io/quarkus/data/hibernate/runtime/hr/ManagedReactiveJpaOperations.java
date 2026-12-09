@@ -2,6 +2,7 @@ package io.quarkus.data.hibernate.runtime.hr;
 
 import java.util.List;
 
+import org.hibernate.query.restriction.Restriction;
 import org.hibernate.reactive.mutiny.Mutiny;
 
 import io.quarkus.data.hibernate.reactive.ReactiveDataQuery;
@@ -16,6 +17,12 @@ public class ManagedReactiveJpaOperations extends AbstractManagedJpaOperations<R
             String originalQuery,
             Sort sort, Object paramsArrayOrMap) {
         return new PanacheManagedReactiveQueryImpl<>(session, entityClass, query, originalQuery, sort, paramsArrayOrMap);
+    }
+
+    @Override
+    protected ReactiveDataQuery<?> createPanacheQuery(Uni<Mutiny.Session> session, Class<?> entityClass, String query,
+            Restriction<?> restriction) {
+        return new PanacheManagedReactiveQueryImpl<>(session, entityClass, query, restriction);
     }
 
     @Override

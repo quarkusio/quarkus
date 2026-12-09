@@ -135,6 +135,12 @@ public class StatelessBlockingOperations implements PanacheBlockingOperations {
     }
 
     @Override
+    public <T> BlockingDataQuery<?> find(Class<?> entityClass,
+            org.hibernate.query.restriction.Restriction<? super T> restriction) {
+        return DELEGATE.find(entityClass, restriction);
+    }
+
+    @Override
     public BlockingDataQuery<?> findAll(Class<?> entityClass) {
         return DELEGATE.findAll(entityClass);
     }
@@ -147,6 +153,11 @@ public class StatelessBlockingOperations implements PanacheBlockingOperations {
     @Override
     public List<?> list(Class<?> entityClass, String query, Map<String, Object> params) {
         return DELEGATE.list(entityClass, query, params);
+    }
+
+    @Override
+    public <T> List<?> list(Class<?> entityClass, org.hibernate.query.restriction.Restriction<? super T> restriction) {
+        return DELEGATE.list(entityClass, restriction);
     }
 
     @Override
@@ -170,6 +181,11 @@ public class StatelessBlockingOperations implements PanacheBlockingOperations {
     }
 
     @Override
+    public <T> Long count(Class<?> entityClass, org.hibernate.query.restriction.Restriction<? super T> restriction) {
+        return DELEGATE.count(entityClass, restriction);
+    }
+
+    @Override
     public Long deleteAll(Class<?> entityClass) {
         return DELEGATE.deleteAll(entityClass);
     }
@@ -187,6 +203,11 @@ public class StatelessBlockingOperations implements PanacheBlockingOperations {
     @Override
     public Long delete(Class<?> entityClass, String query, Map<String, Object> params) {
         return DELEGATE.delete(entityClass, query, params);
+    }
+
+    @Override
+    public <T> Long delete(Class<?> entityClass, org.hibernate.query.restriction.Restriction<? super T> restriction) {
+        return DELEGATE.delete(entityClass, restriction);
     }
 
     @Override

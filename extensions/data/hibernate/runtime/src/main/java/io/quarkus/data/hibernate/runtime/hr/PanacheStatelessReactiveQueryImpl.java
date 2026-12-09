@@ -9,6 +9,7 @@ import jakarta.data.Order;
 import jakarta.data.page.PageRequest;
 import jakarta.persistence.LockModeType;
 
+import org.hibernate.query.restriction.Restriction;
 import org.hibernate.reactive.mutiny.Mutiny;
 
 import io.quarkus.data.hibernate.reactive.ReactiveDataQuery;
@@ -138,6 +139,11 @@ public class PanacheStatelessReactiveQueryImpl<Entity> implements ReactiveDataQu
             Object paramsArrayOrMap) {
         delegate = new CommonStatelessPanacheQueryImpl<Entity>(session, entityClass, query, originalQuery, sort,
                 paramsArrayOrMap);
+    }
+
+    PanacheStatelessReactiveQueryImpl(Uni<Mutiny.StatelessSession> session, Class<?> entityClass, String query,
+            Restriction<?> restriction) {
+        delegate = new CommonStatelessPanacheQueryImpl<Entity>(session, entityClass, query, restriction);
     }
 
     PanacheStatelessReactiveQueryImpl(CommonStatelessPanacheQueryImpl<Entity> delegate) {

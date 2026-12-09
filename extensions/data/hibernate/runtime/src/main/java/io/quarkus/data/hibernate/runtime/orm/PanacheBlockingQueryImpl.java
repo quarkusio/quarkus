@@ -12,6 +12,7 @@ import jakarta.data.page.PageRequest;
 import jakarta.persistence.LockModeType;
 
 import org.hibernate.SharedSessionContract;
+import org.hibernate.query.restriction.Restriction;
 
 import io.quarkus.data.hibernate.blocking.BlockingDataQuery;
 import io.quarkus.hibernate.orm.panache.common.runtime.CommonPanacheQueryImpl;
@@ -139,6 +140,11 @@ public class PanacheBlockingQueryImpl<Entity> implements BlockingDataQuery<Entit
             Sort sort,
             Object paramsArrayOrMap) {
         delegate = new CommonPanacheQueryImpl<Entity>(session, entityClass, query, originalQuery, sort, paramsArrayOrMap);
+    }
+
+    PanacheBlockingQueryImpl(SharedSessionContract session, Class<?> entityClass, String query,
+            Restriction<?> restriction) {
+        delegate = new CommonPanacheQueryImpl<Entity>(session, entityClass, query, restriction);
     }
 
     PanacheBlockingQueryImpl(CommonPanacheQueryImpl<Entity> delegate) {

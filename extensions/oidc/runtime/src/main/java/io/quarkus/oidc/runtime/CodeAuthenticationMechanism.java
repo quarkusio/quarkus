@@ -932,6 +932,13 @@ public class CodeAuthenticationMechanism extends AbstractOidcAuthenticationMecha
             }
         }
 
+        // The restore path is appended to the URI authority, it must be a relative path starting with '/'
+        if (userPath != null && !userPath.startsWith("/")) {
+            LOG.errorf("State cookie restore path for the %s tenant must start with '/'",
+                    configContext.oidcConfig().tenantId().get());
+            throw new AuthenticationCompletionException("Invalid state cookie restore path");
+        }
+
         final String finalUserPath = userPath;
         final String finalUserQuery = userQuery;
 

@@ -640,6 +640,54 @@ public class CodeFlowTest {
     }
 
     @Test
+    public void testCodeFlowRestorePathWithoutLeadingSlash() throws Exception {
+        try (final WebClient webClient = createWebClient()) {
+            webClient.getOptions().setRedirectEnabled(false);
+
+            WebResponse webResponse = webClient
+                    .loadWebResponse(new WebRequest(URI.create("http://localhost:8081/index.html").toURL()));
+            String keycloakUrl = webResponse.getResponseHeaderValue("location");
+            verifyLocationHeader(webClient, keycloakUrl, null, "web-app", false);
+
+            HtmlPage page = webClient.getPage(keycloakUrl);
+
+            assertEquals("Sign in to quarkus", page.getTitleText());
+            HtmlForm loginForm = page.getForms().get(0);
+            loginForm.getInputByName("username").setValueAttribute("alice");
+            loginForm.getInputByName("password").setValueAttribute("alice");
+
+            webClient.getOptions().setThrowExceptionOnFailingStatusCode(false);
+            webResponse = loginForm.getButtonByName("login").click().getWebResponse();
+            webClient.getOptions().setThrowExceptionOnFailingStatusCode(true);
+
+            // This is a redirect from the OIDC server to the endpoint
+            String endpointLocation = webResponse.getResponseHeaderValue("location");
+
+            Cookie stateCookie = getStateCookie(webClient, null);
+            assertEquals("/index.html", getStateCookieSavedPath(stateCookie));
+
+            // Replace the restore path with the one which would change the redirect URI authority
+            JsonObject json = new JsonObject();
+            json.put(OidcUtils.STATE_COOKIE_RESTORE_PATH, "@localhost:8082/index.html");
+            String modifiedCookieValue = getStateCookieStateParam(stateCookie) + "|"
+                    + Base64.getUrlEncoder().withoutPadding()
+                            .encodeToString(json.encode().getBytes(StandardCharsets.UTF_8));
+            Cookie modifiedStateCookie = new Cookie(stateCookie.getDomain(), stateCookie.getName(),
+                    modifiedCookieValue);
+            webClient.getCookieManager().clearCookies();
+            webClient.getCookieManager().addCookie(modifiedStateCookie);
+            assertEquals(modifiedCookieValue, getStateCookie(webClient, null).getValue());
+
+            webResponse = webClient.loadWebResponse(new WebRequest(URI.create(endpointLocation).toURL()));
+            assertEquals(401, webResponse.getStatusCode());
+            assertNull(webResponse.getResponseHeaderValue("location"));
+            assertNull(getStateCookie(webClient, null));
+
+            webClient.getCookieManager().clearCookies();
+        }
+    }
+
+    @Test
     public void testCodeFlowAbsoluteRedirect() throws Exception {
         try (final WebClient webClient = createWebClient()) {
             webClient.getOptions().setRedirectEnabled(false);

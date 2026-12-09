@@ -861,6 +861,8 @@ public class ApplicationDependencyResolver {
                 if (nextExcl != null && !nextExcl.isEmpty()) {
                     if (exclusions == null) {
                         exclusions = new ArrayList<>(nextExcl);
+                    } else {
+                        exclusions.addAll(nextExcl);
                     }
                 }
                 next = next.parent;

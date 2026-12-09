@@ -112,10 +112,12 @@ public class WebDependencyLocatorProcessor {
             throws IOException {
         StringJoiner modifiedContent = new StringJoiner(System.lineSeparator());
 
-        Files.lines(path).forEach(line -> {
-            String modifiedLine = processLine(line, cssFiles, jsFiles);
-            modifiedContent.add(modifiedLine);
-        });
+        try (Stream<String> lines = Files.lines(path)) {
+            lines.forEach(line -> {
+                String modifiedLine = processLine(line, cssFiles, jsFiles);
+                modifiedContent.add(modifiedLine);
+            });
+        }
 
         String result = modifiedContent.toString();
         return result.getBytes();

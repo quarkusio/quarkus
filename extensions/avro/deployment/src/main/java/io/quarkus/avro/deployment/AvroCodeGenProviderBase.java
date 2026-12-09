@@ -84,10 +84,10 @@ public abstract class AvroCodeGenProviderBase implements CodeGenProvider {
         if (!Files.exists(importPath)) {
             return Collections.emptySet();
         }
-        try {
-            return Files.find(importPath, 20,
-                    (path, ignored) -> Files.isRegularFile(path)
-                            && Arrays.stream(inputExtensions()).anyMatch(ext -> path.toString().endsWith("." + ext)))
+        try (Stream<Path> files = Files.find(importPath, 20,
+                (path, ignored) -> Files.isRegularFile(path)
+                        && Arrays.stream(inputExtensions()).anyMatch(ext -> path.toString().endsWith("." + ext)))) {
+            return files
                     .map(Path::toAbsolutePath)
                     .collect(Collectors.toList());
         } catch (IOException e) {

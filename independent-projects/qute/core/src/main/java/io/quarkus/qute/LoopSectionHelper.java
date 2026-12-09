@@ -89,9 +89,9 @@ public class LoopSectionHelper implements SectionHelper {
         } else if (it.getClass().isArray()) {
             return Array.getLength(it);
         } else if (it instanceof Integer integer) {
-            return integer;
+            return Math.max(integer, 0);
         } else if (it instanceof Long longValue) {
-            return longValue.intValue();
+            return Math.clamp(longValue, 0, Integer.MAX_VALUE);
         } else if (it instanceof Collection<?> collection) {
             return collection.size();
         } else if (it instanceof Map<?, ?> map) {

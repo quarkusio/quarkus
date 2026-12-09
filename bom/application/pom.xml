@@ -46,7 +46,7 @@
         <microprofile-jwt.version>2.2.1</microprofile-jwt.version>
         <microprofile-lra.version>2.0.2</microprofile-lra.version>
         <microprofile-openapi.version>4.2</microprofile-openapi.version>
-        <smallrye-common.version>2.20.0</smallrye-common.version>
+        <smallrye-common.version>2.21.1</smallrye-common.version>
         <smallrye-config.version>4.3.0</smallrye-config.version> <!-- keep in sync with microprofile-config-api -->
         <smallrye-health.version>4.3.0</smallrye-health.version>
         <smallrye-modules.version>1.0.beta3</smallrye-modules.version>
@@ -1875,6 +1875,26 @@
             <dependency>
                 <groupId>io.quarkus</groupId>
                 <artifactId>quarkus-jlink-spi</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.quarkus</groupId>
+                <artifactId>quarkus-uberjar</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.quarkus</groupId>
+                <artifactId>quarkus-uberjar-deployment</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.quarkus</groupId>
+                <artifactId>quarkus-uberjar-launcher</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.quarkus</groupId>
+                <artifactId>quarkus-uberjar-spi</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -4498,6 +4518,11 @@
                 <groupId>io.smallrye.serial</groupId>
                 <artifactId>smallrye-serial</artifactId>
                 <version>${smallrye-serial.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.smallrye.modules</groupId>
+                <artifactId>smallrye-modules-boot</artifactId>
+                <version>${smallrye-modules.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.smallrye</groupId>

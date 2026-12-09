@@ -446,6 +446,19 @@ quarkus jwt generate-key --algo RSA --size 4096
 ----
 
 The keys are written to `src/main/resources/privateKey.pem` and `src/main/resources/publicKey.pem` in PKCS#8 format, and the required JWT configuration properties are automatically added to `application.properties`.
+
+By default, the command generates a key pair to sign and verify tokens, which you can also request with the `--signature` option.
+To generate a key pair to encrypt and decrypt token claims or already signed tokens, add the `--encryption` option or its short form, `--enc`.
+The encryption keys are written to `src/main/resources/encryptionPrivateKey.pem` and `src/main/resources/encryptionPublicKey.pem`.
+To sign tokens and then encrypt them, add both options:
+
+[source,shell]
+----
+quarkus jwt generate-key --signature --encryption
+----
+
+The command generates a separate key pair for each purpose, because using the same key pair to sign and to encrypt is not recommended.
+With both key pairs configured, the application expects incoming tokens that are signed and then encrypted, as described in <<token-decryption>>.
 ====
 
 [NOTE]
@@ -803,6 +816,7 @@ public class SecuredResource {
 
 Please also see the <<add-smallrye-jwt,How to Add SmallRye JWT directly>> section about using `JWTParser` without the `HTTP` support provided by `quarkus-smallrye-jwt`.
 
+[id="token-decryption"]
 === Token decryption
 
 If your application needs to accept tokens with encrypted claims or encrypted inner-signed claims, simply set the `smallrye.jwt.decrypt.key.location` property to point to the decryption key.

@@ -11,7 +11,19 @@ import io.quarkus.bootstrap.resolver.TsQuarkusExt;
 import io.quarkus.deployment.runnerjar.BootstrapFromOriginalJarTestBase;
 import io.quarkus.maven.dependency.ResolvedDependency;
 
+/**
+ * {@code ext-c} declares a conditional dependency on {@code ext-d}, which has a dependency condition on {@code ext-b},
+ * which is also its own conditional dependency.
+ * <p>
+ * Conditional dependencies of a conditional extension are considered only once the extension is activated, the same way
+ * as in Gradle projects. So {@code ext-b} can't satisfy the dependency condition of {@code ext-d}, and neither of them
+ * is added to the application. The legacy model resolver still activates both of them.
+ */
 public class DependencyConditionMatchesConditionalDependencyTest extends BootstrapFromOriginalJarTestBase {
+
+    private static boolean isLegacyModelResolver() {
+        return BootstrapAppModelResolver.isLegacyModelResolver(null);
+    }
 
     @Override
     protected TsArtifact composeApplication() {
@@ -34,9 +46,11 @@ public class DependencyConditionMatchesConditionalDependencyTest extends Bootstr
         install(extD);
 
         addToExpectedLib(extA.getRuntime());
-        addToExpectedLib(extB.getRuntime());
         addToExpectedLib(extC.getRuntime());
-        addToExpectedLib(extD.getRuntime());
+        if (isLegacyModelResolver()) {
+            addToExpectedLib(extB.getRuntime());
+            addToExpectedLib(extD.getRuntime());
+        }
 
         return TsArtifact.jar("app")
                 .addManagedDependency(platformDescriptor())
@@ -51,38 +65,36 @@ public class DependencyConditionMatchesConditionalDependencyTest extends Bootstr
         for (var d : appModel.getDependencies()) {
             extensions.put(d.getArtifactId(), d);
         }
-        assertThat(extensions).hasSize(8);
-
-        if (!BootstrapAppModelResolver.isLegacyModelResolver(null)) {
-            var extA = extensions.get("ext-a");
-            assertThat(extA.getDependencies()).isEmpty();
-            var extADeployment = extensions.get("ext-a-deployment");
-            assertThat(extADeployment.getDependencies()).containsExactly(extA);
-
-            var extB = extensions.get("ext-b");
-            assertThat(extB.getDependencies()).isEmpty();
-            var extBDeployment = extensions.get("ext-b-deployment");
-            assertThat(extBDeployment.getDependencies()).containsExactly(extB);
-
-            var extD = extensions.get("ext-d");
-            assertThat(extD.getDependencies()).containsExactly(extB);
-            var extDDeployment = extensions.get("ext-d-deployment");
-            assertThat(extDDeployment.getDependencies()).containsExactlyInAnyOrder(extD, extBDeployment);
-
-            var extC = extensions.get("ext-c");
-            assertThat(extC.getDependencies()).containsExactly(extD);
-            var extCDeployment = extensions.get("ext-c-deployment");
-            assertThat(extCDeployment.getDependencies()).containsExactlyInAnyOrder(extC, extDDeployment);
+        if (isLegacyModelResolver()) {
+            assertThat(extensions).hasSize(8);
+            return;
         }
+        assertThat(extensions).hasSize(4);
+
+        var extA = extensions.get("ext-a");
+        assertThat(extA.getDependencies()).isEmpty();
+        var extADeployment = extensions.get("ext-a-deployment");
+        assertThat(extADeployment.getDependencies()).containsExactly(extA);
+
+        var extC = extensions.get("ext-c");
+        assertThat(extC.getDependencies()).isEmpty();
+        var extCDeployment = extensions.get("ext-c-deployment");
+        assertThat(extCDeployment.getDependencies()).containsExactly(extC);
     }
 
     @Override
     protected String[] expectedExtensionDependencies() {
+        if (isLegacyModelResolver()) {
+            return new String[] {
+                    "ext-a",
+                    "ext-b",
+                    "ext-c",
+                    "ext-d"
+            };
+        }
         return new String[] {
                 "ext-a",
-                "ext-b",
-                "ext-c",
-                "ext-d"
+                "ext-c"
         };
     }
 }

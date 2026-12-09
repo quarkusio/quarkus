@@ -15,6 +15,8 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -94,6 +96,16 @@ public class ApplicationDependencyResolver {
     private List<AppDep> deploymentInjectionPoints = new ArrayList<>();
     private final Map<ArtifactKey, ExtensionInfo> allExtensions = new ConcurrentHashMap<>();
     private Collection<ConditionalDependency> conditionalDepsToProcess = new ConcurrentLinkedDeque<>();
+    /**
+     * The number of indexed {@link AppDep}s, the next {@link AppDep#index} to assign.
+     * It is only accessed by the thread walking the dependency tree, never by the dependency visiting tasks.
+     */
+    private int appDepCount;
+    /**
+     * Session collecting the dependencies of activated conditional dependencies, see {@link #getConditionalDepsSession()}.
+     * It is only accessed by the thread activating conditional dependencies.
+     */
+    private RepositorySystemSession conditionalDepsSession;
 
     private MavenArtifactResolver resolver;
     private Map<ArtifactKey, Dependency> managedDeps;
@@ -263,6 +275,14 @@ public class ApplicationDependencyResolver {
     /**
      * Activates satisfied conditional dependencies.
      * <p>
+     * Conditional dependencies are activated in rounds. In each round, the queued conditional dependencies are visited
+     * in the order they should be activated in, see {@link #copySortedByDeclaringDependency(Collection)}, and those whose
+     * dependency conditions are satisfied by the application model are activated. A conditional dependency activated
+     * in a round may satisfy the dependency conditions of the ones that follow it in the same round, as well as
+     * add new conditional dependencies to the queue. The rounds stop once no conditional dependency could be activated.
+     * <p>
+     * Conditional dependencies declared by a conditional extension are queued only once the extension is activated.
+     * <p>
      * Activated conditional dependency nodes are not added to the dependency tree here. Instead, they are returned
      * keyed by the runtime artifact key of the extensions that declared them, so that during version conflict resolution
      * they are added as children of the extension nodes that win, see
@@ -278,7 +298,8 @@ public class ApplicationDependencyResolver {
         boolean checkDependencyConditions = true;
         while (!conditionalDepsToProcess.isEmpty() && checkDependencyConditions) {
             checkDependencyConditions = false;
-            var unsatisfiedConditionalDeps = conditionalDepsToProcess;
+            final List<ConditionalDependency> unsatisfiedConditionalDeps = copySortedByDeclaringDependency(
+                    conditionalDepsToProcess);
             conditionalDepsToProcess = new ConcurrentLinkedDeque<>();
             for (ConditionalDependency cd : unsatisfiedConditionalDeps) {
                 if (cd.isSatisfied()) {
@@ -297,6 +318,29 @@ public class ApplicationDependencyResolver {
         }
         conditionalDepsToProcess = List.of();
         return activated;
+    }
+
+    /**
+     * Returns conditional dependencies in the order they should be activated: the conditional dependencies
+     * of the dependencies closer to the root of the dependency tree first, according to {@link AppDep#index}.
+     * <p>
+     * Conditional dependencies are queued concurrently by dependency visiting tasks, so the order of the queue
+     * is not deterministic, while the activation order determines which conditional dependency wins
+     * if more than one of them depends on the same artifact.
+     * The conditional dependencies of the same dependency are queued by a single task in the order they are declared in,
+     * which is preserved, since the sort is stable.
+     *
+     * @param conditionalDeps conditional dependencies to sort
+     * @return conditional dependencies in the order they should be activated
+     */
+    private static List<ConditionalDependency> copySortedByDeclaringDependency(
+            Collection<ConditionalDependency> conditionalDeps) {
+        if (conditionalDeps.size() == 1) {
+            return List.of(conditionalDeps.iterator().next());
+        }
+        final List<ConditionalDependency> sorted = new ArrayList<>(conditionalDeps);
+        sorted.sort(Comparator.comparingInt(cd -> cd.conditionalDep.parent.index));
+        return sorted;
     }
 
     /**
@@ -364,7 +408,7 @@ public class ApplicationDependencyResolver {
      */
     private void initMissingDependencies(AppDep app) {
         final ModelResolutionTaskRunner taskRunner = getTaskRunner();
-        app.scheduleChildVisits(taskRunner, AppDep::initMissingDependencies);
+        app.scheduleDependencyVisits(taskRunner, AppDep::initMissingDependencies);
         taskRunner.waitForCompletion();
     }
 
@@ -560,7 +604,7 @@ public class ApplicationDependencyResolver {
 
     private void visitRuntimeDeps(AppDep appRoot) {
         final ModelResolutionTaskRunner taskRunner = getTaskRunner();
-        appRoot.scheduleChildVisits(taskRunner, AppDep::scheduleRuntimeVisit);
+        appRoot.scheduleDependencyVisits(taskRunner, AppDep::scheduleRuntimeVisit);
         taskRunner.waitForCompletion();
     }
 
@@ -570,16 +614,23 @@ public class ApplicationDependencyResolver {
         ExtensionDependency ext;
         ResolvedDependencyBuilder resolvedDep;
         final List<AppDep> children;
+        /**
+         * Position of this dependency in the breadth-first order the dependency tree is walked in.
+         * The dependencies of the runtime dependency tree are indexed first, followed by the dependencies
+         * added by each activated conditional dependency, in the order of activation.
+         * It determines the order in which conditional dependencies are activated, see
+         * {@link #copySortedByDeclaringDependency(Collection)}.
+         */
+        int index;
 
         AppDep(DependencyNode node) {
-            this.parent = null;
-            this.node = node;
-            this.children = new ArrayList<>(node.getChildren().size());
+            this(null, node, -1);
         }
 
-        AppDep(AppDep parent, DependencyNode node) {
+        AppDep(AppDep parent, DependencyNode node, int index) {
             this.parent = parent;
             this.node = node;
+            this.index = index;
             this.children = new ArrayList<>(node.getChildren().size());
         }
 
@@ -616,7 +667,6 @@ public class ApplicationDependencyResolver {
             } else {
                 taskRunner.run(this::initResolvedDependency);
             }
-            scheduleChildVisits(taskRunner, AppDep::initMissingDependencies);
         }
 
         /**
@@ -635,7 +685,6 @@ public class ApplicationDependencyResolver {
 
         void scheduleRuntimeVisit(ModelResolutionTaskRunner taskRunner) {
             taskRunner.run(this::visitRuntimeDependency);
-            scheduleChildVisits(taskRunner, AppDep::scheduleRuntimeVisit);
         }
 
         void visitRuntimeDependency() {
@@ -676,11 +725,23 @@ public class ApplicationDependencyResolver {
             }
         }
 
-        void scheduleChildVisits(ModelResolutionTaskRunner taskRunner,
-                BiConsumer<AppDep, ModelResolutionTaskRunner> childVisitor) {
+        /**
+         * Walks the dependencies of this dependency, and their dependencies, in breadth-first order,
+         * calling the visitor for each of them. The visited dependencies are indexed in the same order.
+         *
+         * @param taskRunner task runner
+         * @param visitor dependency visitor, which may schedule tasks but must not walk the dependencies of
+         *        the visited one
+         */
+        void scheduleDependencyVisits(ModelResolutionTaskRunner taskRunner,
+                BiConsumer<AppDep, ModelResolutionTaskRunner> visitor) {
             filterChildren();
-            for (var child : children) {
-                childVisitor.accept(child, taskRunner);
+            final Deque<AppDep> queue = new ArrayDeque<>(children);
+            while (!queue.isEmpty()) {
+                final AppDep dep = queue.poll();
+                visitor.accept(dep, taskRunner);
+                dep.filterChildren();
+                queue.addAll(dep.children);
             }
         }
 
@@ -692,9 +753,8 @@ public class ApplicationDependencyResolver {
             List<DependencyNode> filtered = null;
             for (int i = 0; i < childNodes.size(); ++i) {
                 var childNode = childNodes.get(i);
-                var winner = getWinner(childNode);
-                if (winner == null) {
-                    children.add(new AppDep(this, childNode));
+                if (getWinner(childNode) == null) {
+                    children.add(new AppDep(this, childNode, appDepCount++));
                     if (filtered != null) {
                         filtered.add(childNode);
                     }
@@ -838,11 +898,8 @@ public class ApplicationDependencyResolver {
                 if (condExtInfo != null && condExtInfo.activated) {
                     continue;
                 }
-                final ConditionalDependency conditionalDep = new ConditionalDependency(conditionalArtifact, condExtInfo, this);
-                conditionalDepsToProcess.add(conditionalDep);
-                if (condExtInfo != null) {
-                    conditionalDep.conditionalDep.collectConditionalDependencies();
-                }
+                // conditional dependencies of a conditional extension are queued only once it is activated
+                conditionalDepsToProcess.add(new ConditionalDependency(conditionalArtifact, condExtInfo, this));
             }
         }
 
@@ -915,11 +972,36 @@ public class ApplicationDependencyResolver {
 
     private DependencyNode collectDependencies(Artifact artifact, Collection<Exclusion> exclusions,
             List<RemoteRepository> repos) {
+        return collectDependencies(resolver.getSession(), artifact, exclusions, repos);
+    }
+
+    /**
+     * Returns a session collecting the dependencies of activated conditional dependencies.
+     * <p>
+     * An activated conditional dependency only adds dependencies that are new to the application,
+     * it never overrides the ones that have already been resolved, regardless of how close to the root of the
+     * dependency tree its nodes appear. So the dependencies already present in the application model are not collected,
+     * together with their dependencies, see {@link NewDependencySelector}. Otherwise, the dependencies of a node
+     * losing to the one present in the model, e.g. the ones excluded from the latter, would be added to the model.
+     *
+     * @return session collecting the dependencies of activated conditional dependencies
+     */
+    private RepositorySystemSession getConditionalDepsSession() {
+        if (conditionalDepsSession == null) {
+            final RepositorySystemSession session = resolver.getSession();
+            conditionalDepsSession = new DefaultRepositorySystemSession(session)
+                    .setDependencySelector(new NewDependencySelector(session.getDependencySelector(), appBuilder));
+        }
+        return conditionalDepsSession;
+    }
+
+    private DependencyNode collectDependencies(RepositorySystemSession session, Artifact artifact,
+            Collection<Exclusion> exclusions, List<RemoteRepository> repos) {
         final CollectRequest collectRequest = getCollectRequest(artifact, exclusions, repos);
         final DependencyNode root;
         try {
             root = resolver.getSystem()
-                    .collectDependencies(resolver.getSession(), collectRequest)
+                    .collectDependencies(session, collectRequest)
                     .getRoot();
         } catch (DependencyCollectionException e) {
             throw new DeploymentInjectionException("Failed to collect dependencies for " + artifact, e);
@@ -1098,7 +1180,9 @@ public class ApplicationDependencyResolver {
             rtNode.setVersionConstraint(new BootstrapArtifactVersionConstraint(
                     new BootstrapArtifactVersion(artifact.getVersion())));
             rtNode.setRepositories(parent.ext.runtimeNode.getRepositories());
-            conditionalDep = new AppDep(parent, rtNode);
+            // this constructor may be called from a dependency visiting task,
+            // the index is assigned when the conditional dependency is activated
+            conditionalDep = new AppDep(parent, rtNode, -1);
             conditionalDep.ext = info == null ? null : new ExtensionDependency(info, rtNode, parent.ext.exclusions);
         }
 
@@ -1108,7 +1192,8 @@ public class ApplicationDependencyResolver {
             }
             activated = true;
             final AppDep parent = conditionalDep.parent;
-            final DependencyNode originalNode = collectDependencies(conditionalDep.node.getArtifact(),
+            final DependencyNode originalNode = collectDependencies(getConditionalDepsSession(),
+                    conditionalDep.node.getArtifact(),
                     parent.ext.exclusions,
                     parent.node.getRepositories());
             ensureScopeAndOptionality(originalNode, parent.ext.runtimeNode.getDependency().getScope(),
@@ -1122,15 +1207,22 @@ public class ApplicationDependencyResolver {
             if (conditionalDep.ext != null && conditionalDep.ext.extDeps == null) {
                 conditionalDep.ext.extDeps = new ArrayList<>();
             }
+            conditionalDep.index = appDepCount++;
             visitRuntimeDeps();
             conditionalDep.setFlags(
                     (byte) (COLLECT_DEPLOYMENT_INJECTION_POINTS | (collectReloadableModules ? COLLECT_RELOADABLE_MODULES : 0)));
             dependencyMap.getOrCreate(parent.node.getDependency()).putDependency(conditionalDep.node.getDependency());
         }
 
+        /**
+         * Visits the runtime dependencies of this conditional dependency, which were collected separately from the rest
+         * of the dependency tree, without the dependencies already present in the application model,
+         * see {@link #getConditionalDepsSession()}.
+         */
         private void visitRuntimeDeps() {
             var taskRunner = getTaskRunner();
             conditionalDep.scheduleRuntimeVisit(taskRunner);
+            conditionalDep.scheduleDependencyVisits(taskRunner, AppDep::scheduleRuntimeVisit);
             taskRunner.waitForCompletion();
         }
 

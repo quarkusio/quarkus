@@ -3,6 +3,7 @@ package io.quarkus.opentelemetry.deployment.metric;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
@@ -25,6 +26,7 @@ import io.quarkus.deployment.builditem.NativeImageFeatureBuildItem;
 import io.quarkus.deployment.builditem.NativeMonitoringBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildItem;
 import io.quarkus.deployment.pkg.NativeConfig;
+import io.quarkus.opentelemetry.runtime.config.build.OTelBuildConfig;
 import io.quarkus.opentelemetry.runtime.graal.UnsignedFeature;
 import io.quarkus.opentelemetry.runtime.metrics.cdi.MetricsProducer;
 import io.quarkus.opentelemetry.runtime.metrics.instrumentation.JvmMetricsService;
@@ -36,13 +38,19 @@ public class MetricProcessor {
     private static final DotName METRIC_PROCESSOR = DotName.createSimple(MetricProcessor.class.getName());
 
     @BuildStep
-    void startJvmMetrics(BuildProducer<NativeMonitoringBuildItem> nativeMonitoring,
-            BuildProducer<AdditionalBeanBuildItem> additionalBeans) {
+    void startJvmMetrics(BuildProducer<AdditionalBeanBuildItem> additionalBeans) {
         additionalBeans.produce(AdditionalBeanBuildItem.builder()
                 .setUnremovable()
                 .addBeanClass(JvmMetricsService.class)
                 .build());
-        nativeMonitoring.produce(new NativeMonitoringBuildItem(NativeConfig.MonitoringOption.JFR));
+    }
+
+    /**
+     * The JFR based JVM metrics need the JFR monitoring option in native executables.
+     */
+    @BuildStep(onlyIf = JvmJfrMetricsEnabled.class)
+    NativeMonitoringBuildItem enableJfrNativeMonitoring() {
+        return new NativeMonitoringBuildItem(NativeConfig.MonitoringOption.JFR);
     }
 
     @BuildStep
@@ -98,7 +106,7 @@ public class MetricProcessor {
         return new UnremovableBeanBuildItem(new UnremovableBeanBuildItem.BeanClassNamesExclusion(retainProducers));
     }
 
-    @BuildStep
+    @BuildStep(onlyIf = JvmJfrMetricsEnabled.class)
     NativeImageFeatureBuildItem registerForReflection() {
         return new NativeImageFeatureBuildItem(UnsignedFeature.class);
     }
@@ -107,5 +115,19 @@ public class MetricProcessor {
     void runtimeInit(BuildProducer<RuntimeInitializedClassBuildItem> runtimeReinitialized) {
         runtimeReinitialized.produce(
                 new RuntimeInitializedClassBuildItem(CpuMethods.class.getName()));
+    }
+
+    static final class JvmJfrMetricsEnabled implements BooleanSupplier {
+
+        private final boolean enabled;
+
+        JvmJfrMetricsEnabled(OTelBuildConfig config) {
+            this.enabled = config.instrument().jvmJfrMetrics();
+        }
+
+        @Override
+        public boolean getAsBoolean() {
+            return enabled;
+        }
     }
 }

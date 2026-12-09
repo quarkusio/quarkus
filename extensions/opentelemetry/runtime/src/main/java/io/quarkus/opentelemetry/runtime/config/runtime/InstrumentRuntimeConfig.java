@@ -31,7 +31,9 @@ public interface InstrumentRuntimeConfig {
     boolean vertxRedisClient();
 
     /**
-     * Enables instrumentation for JVM Metrics.
+     * Enables instrumentation for the JVM metrics collected from the JVM management beans (JMX).
+     * <p>
+     * The JVM metrics based on JFR events are enabled separately, with {@code quarkus.otel.instrument.jvm-jfr-metrics}.
      */
     @WithDefault("true")
     boolean jvmMetrics();

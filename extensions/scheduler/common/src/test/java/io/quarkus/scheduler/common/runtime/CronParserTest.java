@@ -49,4 +49,13 @@ public class CronParserTest {
         assertEquals("1 10 14 L * ? *", quartz.asString());
     }
 
+    @Test
+    public void testMapSpring53DayOfWeekToQuartz() {
+        CronParser parser = new CronParser(CronType.SPRING53);
+        assertEquals("0 0 12 * * ? *", parser.mapToQuartz(parser.parse("0 0 12 * * *")).asString());
+        assertEquals("0 0 0 ? * 2-6 *", parser.mapToQuartz(parser.parse("0 0 0 ? * MON-FRI")).asString());
+        assertEquals("0 0 0 ? * 6L *", parser.mapToQuartz(parser.parse("0 0 0 ? * 5L")).asString());
+        assertEquals("0 0 0 ? * 1 *", parser.mapToQuartz(parser.parse("@weekly")).asString());
+    }
+
 }

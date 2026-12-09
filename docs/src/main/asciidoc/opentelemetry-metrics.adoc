@@ -719,7 +719,7 @@ The instrumentation for JVM metrics uses JFR events and not all native VM implem
 Setting `quarkus.native.monitoring=none` also disables the `jfr` monitoring option that the extension enables for these events: the native executable still starts, but the JFR-based JVM metrics are not produced.
 ====
 
-The native image assessment above was performed with Mandrel 25.0.5.1 and GraalVM Community Edition 25.6.5.1, both for JDK 25.0.5.1, on Linux x86_64 with the default serial garbage collector.
+The native image assessment above was performed with Mandrel 25.0.5.1 and GraalVM Community Edition 25.6.5.1, both for JDK 25.0.5.1, on Linux x86_64 with the default serial garbage collector. Oracle GraalVM 25i6, version 25.6.5.1, gives the same results as GraalVM Community Edition.
 Both give the same results, except for `jvm.cpu.limit`.
 In native mode:
 

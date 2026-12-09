@@ -42,7 +42,7 @@ public class KubernetesWithFlywayInitBase {
                         assertThat(podSpec.getServiceAccountName()).isEqualTo(serviceAccount);
                         assertThat(podSpec.getInitContainers()).singleElement().satisfies(container -> {
                             assertThat(container.getName()).isEqualTo("wait-for-" + taskName);
-                            assertThat(container.getImage()).isEqualTo("groundnuty/k8s-wait-for:no-root-v1.7");
+                            assertThat(container.getImage()).isEqualTo("groundnuty/k8s-wait-for:no-root-v2.0");
                         });
 
                     });

@@ -88,12 +88,12 @@ public class CreateExtension {
 
     public static final String DEFAULT_QUARKIVERSE_PARENT_GROUP_ID = "io.quarkiverse";
     public static final String DEFAULT_QUARKIVERSE_PARENT_ARTIFACT_ID = "quarkiverse-parent";
-    public static final String DEFAULT_QUARKIVERSE_PARENT_VERSION = "22";
+    public static final String DEFAULT_QUARKIVERSE_PARENT_VERSION = "26";
     public static final String DEFAULT_QUARKIVERSE_NAMESPACE_ID = "quarkus-";
     public static final String DEFAULT_QUARKIVERSE_GUIDE_URL = "https://docs.quarkiverse.io/%s/dev/";
 
-    private static final String DEFAULT_SUREFIRE_PLUGIN_VERSION = "3.5.4";
-    private static final String DEFAULT_COMPILER_PLUGIN_VERSION = "3.15.0";
+    private static final String DEFAULT_SUREFIRE_PLUGIN_VERSION = "3.5.6";
+    private static final String DEFAULT_COMPILER_PLUGIN_VERSION = "3.16.0";
 
     private final QuarkusExtensionCodestartProjectInputBuilder builder = QuarkusExtensionCodestartProjectInput.builder();
     private final Path baseDir;

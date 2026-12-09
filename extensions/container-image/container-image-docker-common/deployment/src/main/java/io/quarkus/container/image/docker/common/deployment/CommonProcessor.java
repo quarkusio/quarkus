@@ -47,6 +47,18 @@ public abstract class CommonProcessor<C extends CommonConfig> {
     protected static final String DOCKERFILE_NATIVE = "Dockerfile.native";
     protected static final String DOCKER_DIRECTORY_NAME = "docker";
 
+    /**
+     * Returns {@code true} when the additional build arguments select a build stage with {@code --target}.
+     * The image is then the selected stage, not the last stage of the Dockerfile, so the Java version check of the
+     * last stage does not apply.
+     */
+    static boolean selectsBuildTarget(Optional<List<String>> additionalArgs) {
+        return additionalArgs.map(args -> args.stream()
+                .map(String::trim)
+                .anyMatch(arg -> arg.equals("--target") || arg.startsWith("--target=") || arg.startsWith("--target ")))
+                .orElse(false);
+    }
+
     protected abstract String getProcessorImplementation();
 
     protected abstract String createContainerImage(ContainerImageConfig containerImageConfig, C config,
@@ -76,8 +88,10 @@ public abstract class CommonProcessor<C extends CommonConfig> {
             }
 
             var dockerfilePaths = getDockerfilePaths(config, false, packageConfig, out);
-            var dockerfileBaseInformation = DockerFileBaseInformationProvider.impl()
-                    .determine(dockerfilePaths.dockerfilePath());
+            var dockerfileBaseInformation = selectsBuildTarget(config.additionalArgs())
+                    ? Optional.<DockerFileBaseInformationProvider.DockerFileBaseInformation> empty()
+                    : DockerFileBaseInformationProvider.impl()
+                            .determine(dockerfilePaths.dockerfilePath(), config.buildArgs());
 
             if (dockerfileBaseInformation.isPresent() && (dockerfileBaseInformation.get().javaVersion() < 21)) {
                 throw new IllegalStateException(

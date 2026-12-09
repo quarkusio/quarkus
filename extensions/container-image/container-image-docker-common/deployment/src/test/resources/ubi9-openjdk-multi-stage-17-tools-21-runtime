@@ -1,0 +1,10 @@
+FROM registry.access.redhat.com/ubi9/openjdk-17-runtime:1.24 AS tools
+
+RUN echo tools > /tmp/tools
+
+FROM registry.access.redhat.com/ubi9/openjdk-21-runtime:1.24
+
+COPY --from=tools /tmp/tools /deployments/tools
+COPY --chown=185 target/quarkus-app/ /deployments/
+USER 185
+ENTRYPOINT [ "java", "-jar", "/deployments/quarkus-run.jar" ]

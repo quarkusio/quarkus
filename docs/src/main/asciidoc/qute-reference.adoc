@@ -976,7 +976,7 @@ Unlike in the <<if_section>> nested operators are not supported.
 <1> `case` is an alias for `is`.
 
 A tested value that resolves to an enum is handled specifically.
-The parameters of an `is`/`case` block are not evaluated as expressions but compared with the result of `toString()` invocation upon the tested value.
+The parameters of an `is`/`case` block are not evaluated as expressions but compared with the result of `name()` invocation upon the tested value.
 
 [source]
 ----
@@ -987,8 +987,8 @@ The parameters of an `is`/`case` block are not evaluated as expressions but comp
     It's broken or OFF. <2>
 {/when}
 ----
-<1> This block is executed if `machine.status.toString().equals("ON")`.
-<2> This block is executed if  `machine.status.toString().equals("OFF")` or `machine.status.toString().equals("BROKEN")`.
+<1> This block is executed if `machine.status.name().equals("ON")`.
+<2> This block is executed if  `machine.status.name().equals("OFF")` or `machine.status.name().equals("BROKEN")`.
 
 NOTE: An enum constant is validated if the tested value has a type information available and resolves to an enum type.
 

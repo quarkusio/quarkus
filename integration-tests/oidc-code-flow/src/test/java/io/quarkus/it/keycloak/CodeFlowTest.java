@@ -670,8 +670,7 @@ public class CodeFlowTest {
             JsonObject json = new JsonObject();
             json.put(OidcUtils.STATE_COOKIE_RESTORE_PATH, "@localhost:8082/index.html");
             String modifiedCookieValue = getStateCookieStateParam(stateCookie) + "|"
-                    + Base64.getUrlEncoder().withoutPadding()
-                            .encodeToString(json.encode().getBytes(StandardCharsets.UTF_8));
+                    + OidcUtils.encryptJson(json, getStateCookieEncryptionKey());
             Cookie modifiedStateCookie = new Cookie(stateCookie.getDomain(), stateCookie.getName(),
                     modifiedCookieValue);
             webClient.getCookieManager().clearCookies();
@@ -2121,8 +2120,23 @@ public class CodeFlowTest {
     }
 
     private String getSavedPathFromJson(String value) {
-        JsonObject json = new JsonObject(OidcCommonUtils.base64UrlDecode(value));
+        JsonObject json = null;
+        // The state cookie content is encrypted by default, JWE compact sequence has 5 parts
+        if (value.split("\\.").length == 5) {
+            try {
+                json = OidcUtils.decryptJson(value, getStateCookieEncryptionKey());
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            }
+        } else {
+            json = new JsonObject(OidcCommonUtils.base64UrlDecode(value));
+        }
         return json.getString(OidcUtils.STATE_COOKIE_RESTORE_PATH);
+    }
+
+    private static SecretKey getStateCookieEncryptionKey() throws Exception {
+        byte[] secretBytes = "eUk1p7UB3nFiXZGUXi0uph1Y9p34YhBU".getBytes(StandardCharsets.UTF_8);
+        return new SecretKeySpec(OidcUtils.getSha256Digest(secretBytes), "AES");
     }
 
     private Cookie getSessionCookie(WebClient webClient, String tenantId) {

@@ -1027,8 +1027,9 @@ public interface OidcTenantConfig extends OidcClientCommonConfig {
         Optional<Boolean> pkceRequired();
 
         /**
-         * Secret used to encrypt Proof Key for Code Exchange (PKCE) code verifier and/or nonce in the code flow
-         * state.
+         * Secret used to encrypt the code flow state cookie content such as Proof Key for Code Exchange (PKCE) code
+         * verifier, nonce and the original request path and query which must be restored after the authentication is
+         * complete.
          * This secret should be at least 32 characters long.
          * <p/>
          * If this secret is not set, the client secret configured with
@@ -1042,6 +1043,24 @@ public interface OidcTenantConfig extends OidcClientCommonConfig {
          * Error is reported if the secret length is less than 16 characters.
          */
         Optional<String> stateSecret();
+
+        /**
+         * Requires that the code flow state cookie content is encrypted.
+         * <p/>
+         * Besides the state value, the state cookie may contain the original request path and query which must be
+         * restored after the authentication is complete. This content is encrypted by default using the secret
+         * described in the {@link #stateSecret} property documentation.
+         * <p/>
+         * If the state encryption secret is auto-generated then the redirect from the OpenId Connect provider must be
+         * handled by the same application instance which started the authorization code flow. Configure
+         * {@link #stateSecret} if several application instances are deployed.
+         * <p/>
+         * Setting this property to `false` has no impact if either {@link #pkceRequired} or {@link #nonceRequired}
+         * property is enabled. The state cookie content is always encrypted in such cases because
+         * Proof Key for Code Exchange (PKCE) code verifier and nonce must be encrypted.
+         */
+        @WithDefault("true")
+        boolean stateCookieEncryptionRequired();
 
         /**
          * Configuration for the pushed authorization request (PAR)

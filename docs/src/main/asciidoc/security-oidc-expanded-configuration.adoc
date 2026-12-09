@@ -622,11 +622,16 @@ Ideally both the session and state cookies have the same `Same-Site` attribute v
 |Property | Default |Description
 
 |quarkus.oidc.authentication.state-secret || State cookie encryption secret
+|quarkus.oidc.authentication.state-cookie-encryption-required |true| Encrypt the state cookie content
 |quarkus.oidc.authentication.state-cookie-age |5 min| State cookie age
 |====
 
 Quarkus OIDC creates a state cookie whose value must match the `state` query parameter passed between Quarkus and the OIDC provider during two redirects.
-In addition to the actual state value, the state cookie may need to keep the `nonce` value if an ID token is required to contain a `nonce` claim with `quarkus.oidc.authentication.nonce-required=true` and a Proof Key for Code Exchange (PKCE) `code-verifier` if PKCE is required with `quarkus.oidc.authentication.pkce-required=true`. Both of these values must be encrypted. In such cases, the state cookie is encrypted with a generated secret key but you can provide your own, typically a 32 characters long, state cookie encryption secret with `quarkus.oidc.authentication.state-secret`.
+In addition to the actual state value, the state cookie may need to keep the `nonce` value if an ID token is required to contain a `nonce` claim with `quarkus.oidc.authentication.nonce-required=true` and a Proof Key for Code Exchange (PKCE) `code-verifier` if PKCE is required with `quarkus.oidc.authentication.pkce-required=true`. Both of these values must be encrypted. The state cookie may also need to keep the original request path and query which must be restored after the authentication is complete.
+
+The state cookie content is encrypted by default with a generated secret key but you can provide your own, typically a 32 characters long, state cookie encryption secret with `quarkus.oidc.authentication.state-secret`.
+
+You can disable the state cookie content encryption with `quarkus.oidc.authentication.state-cookie-encryption-required=false`, but it has no impact if either PKCE or `nonce` is required.
 
 `quarkus.oidc.authentication.state-cookie-age` defines a state cookie lifespan.
 

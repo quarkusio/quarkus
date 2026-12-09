@@ -79,9 +79,9 @@ public abstract class CommonProcessor<C extends CommonConfig> {
             var dockerfileBaseInformation = DockerFileBaseInformationProvider.impl()
                     .determine(dockerfilePaths.dockerfilePath());
 
-            if (dockerfileBaseInformation.isPresent() && (dockerfileBaseInformation.get().javaVersion() < 17)) {
+            if (dockerfileBaseInformation.isPresent() && (dockerfileBaseInformation.get().javaVersion() < 21)) {
                 throw new IllegalStateException(
-                        "The project is built with Java 17 or higher, but the selected Dockerfile (%s) is using a lower Java version in the base image (%s). Please ensure you are using the proper base image in the Dockerfile."
+                        "The project is built with Java 21 or higher, but the selected Dockerfile (%s) is using a lower Java version in the base image (%s). Please ensure you are using the proper base image in the Dockerfile."
                                 .formatted(
                                         dockerfilePaths.dockerfilePath().toAbsolutePath(),
                                         dockerfileBaseInformation.get().baseImage()));

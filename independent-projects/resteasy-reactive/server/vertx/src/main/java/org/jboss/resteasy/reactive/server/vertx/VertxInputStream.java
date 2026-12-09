@@ -22,7 +22,6 @@ import io.vertx.core.http.HttpConnection;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.http.HttpServerResponse;
-import io.vertx.core.http.HttpVersion;
 import io.vertx.core.internal.buffer.BufferInternal;
 import io.vertx.core.net.impl.ConnectionBase;
 import io.vertx.ext.web.RoutingContext;
@@ -186,6 +185,7 @@ public class VertxInputStream extends InputStream {
             this.request = request;
             this.timeout = timeout;
             final HttpConnection connection = request.connection();
+            boolean needsFetch = false;
             // Lock before registering handlers: a buffer arriving immediately after fetch(1) must not race with initialization.
             lock.lock();
             try {
@@ -235,17 +235,22 @@ public class VertxInputStream extends InputStream {
                             }
                         }
                     });
-                    request.fetch(1);
+                    needsFetch = true;
                 } else {
                     eof = true;
                 }
             } finally {
                 lock.unlock();
             }
+            if (needsFetch) {
+                request.fetch(1);
+            }
         }
 
         protected ByteBuf readBlocking() throws IOException {
             long expire = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
+            ByteBuf result;
+            boolean needsFetch = false;
             // Lock to guard input1/eof/readException while waiting for the event loop to deliver data.
             lock.lock();
             try {
@@ -280,31 +285,32 @@ public class VertxInputStream extends InputStream {
                 if (inputOverflow != null) {
                     input1 = inputOverflow.poll();
                     if (input1 == null) {
-                        request.fetch(1);
+                        needsFetch = true;
                     }
                 } else if (!eof) {
-                    request.fetch(1);
+                    needsFetch = true;
                 }
-                return ret == null ? null : ((BufferInternal) ret).getByteBuf();
+                result = ret == null ? null : ((BufferInternal) ret).getByteBuf();
             } finally {
                 lock.unlock();
             }
+            if (needsFetch) {
+                request.fetch(1);
+            }
+            return result;
         }
 
         @Override
         public void handle(Buffer event) {
-            // Lock to publish the buffer (or eof) and signal the blocked reader from the event loop.
+            // An empty buffer carries no data and does not end the body (HTTP/2 and HTTP/3 allow empty DATA frames);
+            // the end handler signals eof. Ask for the next chunk, as this one used up the demand from fetch(1).
+            if (event.length() == 0) {
+                request.fetch(1);
+                return;
+            }
+            // Lock to publish the buffer and signal the blocked reader from the event loop.
             lock.lock();
             try {
-                if (event.length() == 0
-                        && (request.version() == HttpVersion.HTTP_2 || request.version() == HttpVersion.HTTP_3)) {
-                    // When using HTTP/2 or HTTP/3, this indicates that we won't receive anymore data.
-                    eof = true;
-                    if (waiting) {
-                        dataAvailable.signalAll(); // HTTP/2 or HTTP/3 EOF marker; wake the blocked reader.
-                    }
-                    return;
-                }
                 if (input1 == null) {
                     input1 = event;
                 } else {
@@ -341,8 +347,12 @@ public class VertxInputStream extends InputStream {
             try {
                 return Integer.parseInt(length);
             } catch (NumberFormatException e) {
-                Long.parseLong(length); // ignore the value as can only return an int anyway
-                return Integer.MAX_VALUE;
+                try {
+                    Long.parseLong(length);
+                    return Integer.MAX_VALUE;
+                } catch (NumberFormatException e2) {
+                    return 0;
+                }
             }
         }
     }

@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -24,6 +25,7 @@ import java.util.function.Consumer;
 import javax.net.ssl.HostnameVerifier;
 import javax.net.ssl.SSLContext;
 
+import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.RuntimeType;
 import jakarta.ws.rs.core.Configuration;
 import jakarta.ws.rs.core.MultivaluedMap;
@@ -78,6 +80,8 @@ public class RestClientBuilderImpl implements RestClientBuilder, VertxRequestCus
     private final ClientBuilderImpl clientBuilder = (ClientBuilderImpl) new ClientBuilderImpl()
             .withConfig(new ConfigurationImpl(RuntimeType.CLIENT));
     private final List<ResponseExceptionMapper<?>> exceptionMappers = new ArrayList<>();
+    // priorities given explicitly when registering an exception mapper, which take precedence over its getPriority()
+    private final Map<ResponseExceptionMapper<?>, Integer> exceptionMapperPriorities = new IdentityHashMap<>();
     private final List<RedirectHandler> redirectHandlers = new ArrayList<>();
     private final List<ParamConverterProvider> paramConverterProviders = new ArrayList<>();
 
@@ -381,10 +385,10 @@ public class RestClientBuilderImpl implements RestClientBuilder, VertxRequestCus
     public RestClientBuilderImpl register(Class<?> componentClass) {
         Object bean = BeanGrabber.getBeanIfDefined(componentClass);
         if (bean != null) {
-            registerMpSpecificProvider(bean);
+            registerMpSpecificProvider(bean, null);
             clientBuilder.register(bean);
         } else {
-            registerMpSpecificProvider(componentClass);
+            registerMpSpecificProvider(componentClass, null);
             clientBuilder.register(componentClass);
         }
         return this;
@@ -392,25 +396,33 @@ public class RestClientBuilderImpl implements RestClientBuilder, VertxRequestCus
 
     @Override
     public RestClientBuilderImpl register(Class<?> componentClass, int priority) {
+        register(componentClass, priority, priority);
+        return this;
+    }
+
+    /**
+     * @param exceptionMapperPriority the priority that orders the component among the
+     *        {@link ResponseExceptionMapper}s, or {@code null} to use {@link ResponseExceptionMapper#getPriority()}
+     */
+    private void register(Class<?> componentClass, int priority, Integer exceptionMapperPriority) {
         InstanceHandle<?> instance = Arc.container().instance(componentClass);
         if (instance.isAvailable()) {
-            registerMpSpecificProvider(instance.get());
+            registerMpSpecificProvider(instance.get(), exceptionMapperPriority);
             clientBuilder.register(instance.get(), priority);
         } else {
-            registerMpSpecificProvider(componentClass);
+            registerMpSpecificProvider(componentClass, exceptionMapperPriority);
             clientBuilder.register(componentClass, priority);
         }
-        return this;
     }
 
     @Override
     public RestClientBuilderImpl register(Class<?> componentClass, Class<?>... contracts) {
         InstanceHandle<?> instance = Arc.container().instance(componentClass);
         if (instance.isAvailable()) {
-            registerMpSpecificProvider(instance.get());
+            registerMpSpecificProvider(instance.get(), null);
             clientBuilder.register(instance.get(), contracts);
         } else {
-            registerMpSpecificProvider(componentClass);
+            registerMpSpecificProvider(componentClass, null);
             clientBuilder.register(componentClass, contracts);
         }
         return this;
@@ -420,10 +432,10 @@ public class RestClientBuilderImpl implements RestClientBuilder, VertxRequestCus
     public RestClientBuilderImpl register(Class<?> componentClass, Map<Class<?>, Integer> contracts) {
         InstanceHandle<?> instance = Arc.container().instance(componentClass);
         if (instance.isAvailable()) {
-            registerMpSpecificProvider(instance.get());
+            registerMpSpecificProvider(instance.get(), exceptionMapperPriority(contracts));
             clientBuilder.register(instance.get(), contracts);
         } else {
-            registerMpSpecificProvider(componentClass);
+            registerMpSpecificProvider(componentClass, exceptionMapperPriority(contracts));
             clientBuilder.register(componentClass, contracts);
         }
         return this;
@@ -431,28 +443,28 @@ public class RestClientBuilderImpl implements RestClientBuilder, VertxRequestCus
 
     @Override
     public RestClientBuilderImpl register(Object component) {
-        registerMpSpecificProvider(component);
+        registerMpSpecificProvider(component, null);
         clientBuilder.register(component);
         return this;
     }
 
     @Override
     public RestClientBuilderImpl register(Object component, int priority) {
-        registerMpSpecificProvider(component);
+        registerMpSpecificProvider(component, priority);
         clientBuilder.register(component, priority);
         return this;
     }
 
     @Override
     public RestClientBuilderImpl register(Object component, Class<?>... contracts) {
-        registerMpSpecificProvider(component);
+        registerMpSpecificProvider(component, null);
         clientBuilder.register(component, contracts);
         return this;
     }
 
     @Override
     public RestClientBuilderImpl register(Object component, Map<Class<?>, Integer> contracts) {
-        registerMpSpecificProvider(component);
+        registerMpSpecificProvider(component, exceptionMapperPriority(contracts));
         clientBuilder.register(component, contracts);
         return this;
     }
@@ -463,11 +475,15 @@ public class RestClientBuilderImpl implements RestClientBuilder, VertxRequestCus
         return this;
     }
 
-    private void registerMpSpecificProvider(Class<?> componentClass) {
+    private static Integer exceptionMapperPriority(Map<Class<?>, Integer> contracts) {
+        return contracts == null ? null : contracts.get(ResponseExceptionMapper.class);
+    }
+
+    private void registerMpSpecificProvider(Class<?> componentClass, Integer exceptionMapperPriority) {
         if (ResponseExceptionMapper.class.isAssignableFrom(componentClass)
                 || ParamConverterProvider.class.isAssignableFrom(componentClass)) {
             try {
-                registerMpSpecificProvider(componentClass.getDeclaredConstructor().newInstance());
+                registerMpSpecificProvider(componentClass.getDeclaredConstructor().newInstance(), exceptionMapperPriority);
             } catch (InstantiationException | IllegalAccessException | InvocationTargetException | NoSuchMethodException e) {
                 throw new IllegalArgumentException("Failed to instantiate provider " + componentClass
                         + ". Does it have a public no-arg constructor?", e);
@@ -475,9 +491,12 @@ public class RestClientBuilderImpl implements RestClientBuilder, VertxRequestCus
         }
     }
 
-    private void registerMpSpecificProvider(Object component) {
-        if (component instanceof ResponseExceptionMapper) {
-            exceptionMappers.add((ResponseExceptionMapper<?>) component);
+    private void registerMpSpecificProvider(Object component, Integer exceptionMapperPriority) {
+        if (component instanceof ResponseExceptionMapper<?> exceptionMapper) {
+            exceptionMappers.add(exceptionMapper);
+            if (exceptionMapperPriority != null) {
+                exceptionMapperPriorities.put(exceptionMapper, exceptionMapperPriority);
+            }
         }
         if (component instanceof ParamConverterProvider) {
             paramConverterProviders.add((ParamConverterProvider) component);
@@ -539,11 +558,26 @@ public class RestClientBuilderImpl implements RestClientBuilder, VertxRequestCus
 
         AnnotationRegisteredProviders annotationRegisteredProviders = arcContainer
                 .instance(AnnotationRegisteredProviders.class).get();
-        for (Map.Entry<Class<?>, Integer> mapper : annotationRegisteredProviders.getProviders(aClass).entrySet()) {
-            register(mapper.getKey(), mapper.getValue());
+        for (Map.Entry<Class<?>, Integer> provider : annotationRegisteredProviders.getProviders(aClass).entrySet()) {
+            Class<?> providerClass = provider.getKey();
+            Integer priority = provider.getValue();
+            if (priority == null) {
+                // a mapper registered without a priority (or a class missing from the index):
+                // mappers are ordered by their getPriority(), and JAX-RS doesn't use the priority of a mapper
+                register(providerClass, Priorities.USER, null);
+            } else {
+                register(providerClass, priority, priority);
+            }
         }
 
-        exceptionMappers.sort(Comparator.comparingInt(ResponseExceptionMapper::getPriority));
+        // the sort is stable, so mappers with the same priority keep their registration order
+        exceptionMappers.sort(new Comparator<ResponseExceptionMapper<?>>() {
+            @Override
+            public int compare(ResponseExceptionMapper<?> first, ResponseExceptionMapper<?> second) {
+                return Integer.compare(exceptionMapperPriorities.getOrDefault(first, first.getPriority()),
+                        exceptionMapperPriorities.getOrDefault(second, second.getPriority()));
+            }
+        });
         redirectHandlers.sort(Comparator.comparingInt(RedirectHandler::getPriority));
         clientBuilder.register(new MicroProfileRestClientResponseFilter(exceptionMappers));
         clientBuilder.followRedirects(followRedirects != null ? followRedirects : restClients.followRedirects().orElse(false));

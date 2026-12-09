@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 
-import org.jboss.shrinkwrap.api.asset.StringAsset;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -20,13 +19,10 @@ public class TrafficShapingSubSecondDurationTest {
 
     @RegisterExtension
     static final QuarkusExtensionTest config = new QuarkusExtensionTest()
-            .withApplicationRoot((jar) -> jar
-                    .addClasses(Routes.class)
-                    .addAsResource(new StringAsset("""
-                            quarkus.http.traffic-shaping.enabled=true
-                            quarkus.http.traffic-shaping.max-delay=500ms
-                            quarkus.http.traffic-shaping.check-interval=500ms
-                            """), "application.properties"));
+            .withApplicationRoot((jar) -> jar.addClasses(Routes.class))
+            .overrideConfigKey("quarkus.http.traffic-shaping.enabled", "true")
+            .overrideConfigKey("quarkus.http.traffic-shaping.max-delay", "500ms")
+            .overrideConfigKey("quarkus.http.traffic-shaping.check-interval", "500ms");
 
     @Test
     public void testSubSecondDurations() {

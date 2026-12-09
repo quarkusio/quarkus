@@ -707,7 +707,7 @@ public class VertxHttpRecorder {
                     new QuarkusErrorHandler(launchMode.isDevOrTest(), decorateStacktrace(launchMode, logBuildTimeConfig),
                             httpConfig.unhandledErrorContentTypeDefault(), srcMainJava, knowClasses, actions));
 
-            Handler<RoutingContext> hostValidationHandler = HostValidationRecorder.hostValidationHandler(
+            Handler<RoutingContext> hostValidationHandler = HostValidationFilter.create(
                     managementConfig.getValue().hostValidation(),
                     managementConfig.getValue().host(),
                     true);
@@ -1875,7 +1875,7 @@ public class VertxHttpRecorder {
         return header != null && header.toLowerCase(Locale.ROOT).startsWith("application/grpc"); //See https://chromium.googlesource.com/external/github.com/grpc/grpc/+/HEAD/doc/PROTOCOL-HTTP2.md
     }
 
-    private static Handler<RoutingContext> configureAndGetBody(Optional<MemorySize> maxBodySize, BodyConfig bodyConfig) {
+    private static RouteHandler configureAndGetBody(Optional<MemorySize> maxBodySize, BodyConfig bodyConfig) {
         BodyHandler bodyHandler = BodyHandler.create();
         if (maxBodySize.isPresent()) {
             bodyHandler.setBodyLimit(maxBodySize.get().asLongValue());
@@ -1885,7 +1885,7 @@ public class VertxHttpRecorder {
         bodyHandler.setDeleteUploadedFilesOnEnd(bodyConfig.deleteUploadedFilesOnEnd());
         bodyHandler.setMergeFormAttributes(bodyConfig.mergeFormAttributes());
         bodyHandler.setPreallocateBodyBuffer(bodyConfig.preallocateBodyBuffer());
-        return new Handler<RoutingContext>() {
+        return new RouteHandler() {
             @Override
             public void handle(RoutingContext event) {
                 // Skip gRPC content
@@ -1929,12 +1929,17 @@ public class VertxHttpRecorder {
         };
     }
 
-    public Handler<RoutingContext> createBodyHandler() {
-        Optional<MemorySize> maxBodySize = httpConfig.getValue().limits().maxBodySize();
-        return configureAndGetBody(maxBodySize, httpConfig.getValue().body());
+    /**
+     * Create the body handler installed on every HTTP route.
+     *
+     * @param httpConfig the HTTP runtime configuration (must not be {@code null})
+     * @return the body handler (not {@code null})
+     */
+    public static RouteHandler createBodyHandler(VertxHttpConfig httpConfig) {
+        return configureAndGetBody(httpConfig.limits().maxBodySize(), httpConfig.body());
     }
 
-    public Handler<RoutingContext> createBodyHandlerForManagementInterface() {
+    public RouteHandler createBodyHandlerForManagementInterface() {
         Optional<MemorySize> maxBodySize = managementConfig.getValue().limits().maxBodySize();
         return configureAndGetBody(maxBodySize, managementConfig.getValue().body());
     }

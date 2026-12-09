@@ -7,5 +7,5 @@ import io.smallrye.mutiny.Uni;
 
 public interface ReactiveRepositoryQueries<Entity, Id>
         extends
-        RepositoryQueries<Uni<Entity>, Uni<List<Entity>>, ReactiveDataQuery<Entity>, Uni<Long>, Uni<Boolean>, Id> {
+        RepositoryQueries<Entity, Uni<Entity>, Uni<List<Entity>>, ReactiveDataQuery<Entity>, Uni<Long>, Uni<Boolean>, Id> {
 }

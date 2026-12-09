@@ -5,12 +5,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import jakarta.data.metamodel.Attribute;
 import jakarta.persistence.LockModeType;
 
 import io.quarkus.data.hibernate.RepositoryQueries;
 
 public interface BlockingRepositoryQueries<Entity, Id>
-        extends RepositoryQueries<Entity, List<Entity>, BlockingDataQuery<Entity>, Long, Boolean, Id> {
+        extends RepositoryQueries<Entity, Entity, List<Entity>, BlockingDataQuery<Entity>, Long, Boolean, Id> {
 
     // Queries
 
@@ -80,4 +81,25 @@ public interface BlockingRepositoryQueries<Entity, Id>
      * @see #listAll()
      */
     Stream<Entity> streamAll();
+
+    /**
+     * Find entities matching a query based on an entity attribute and a value.
+     * This method accepts Jakarta Data metamodel attributes.
+     * This method is a shortcut for <code>find(attribute, value).stream()</code>.
+     * It requires a transaction to work.
+     * Without a transaction, the underlying cursor can be closed before the end of the stream.
+     * <p>
+     * The returned stream holds open database resources, so it must be closed after use, preferably
+     * with a try-with-resources statement, to release them promptly.
+     *
+     * @param attribute the entity attribute from the Jakarta Data metamodel
+     * @param value the value to match
+     * @return a {@link Stream} containing all results, without paging
+     * @throws IllegalArgumentException if the attribute is null, attribute.name() returns null/empty, or value is null
+     * @see #find(Attribute, Object)
+     * @see #stream(String, Object...)
+     */
+    default Stream<Entity> stream(Attribute<Entity> attribute, Object value) {
+        return find(attribute, value).stream();
+    }
 }

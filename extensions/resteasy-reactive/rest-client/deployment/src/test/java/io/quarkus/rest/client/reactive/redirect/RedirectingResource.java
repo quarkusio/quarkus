@@ -6,7 +6,9 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.Request;
 import jakarta.ws.rs.core.Response;
 
 @Path("/redirect")
@@ -43,5 +45,23 @@ public class RedirectingResource {
         }
         // will redirect back to this method since the HTTP method should not change when returning 307
         return Response.status(Response.Status.TEMPORARY_REDIRECT).location(URI.create("/redirect/307?redirects=0")).build();
+    }
+
+    @POST
+    @Path("/308")
+    public Response permanentRedirectedResponse() {
+        return Response.status(Response.Status.PERMANENT_REDIRECT).location(URI.create("/redirect/method")).build();
+    }
+
+    @GET
+    @Path("/method")
+    public String getMethod(@Context Request request) {
+        return request.getMethod();
+    }
+
+    @POST
+    @Path("/method")
+    public String postMethod(@Context Request request) {
+        return request.getMethod();
     }
 }

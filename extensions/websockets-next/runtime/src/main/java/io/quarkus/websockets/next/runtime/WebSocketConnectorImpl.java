@@ -34,6 +34,7 @@ import io.vertx.core.http.WebSocketClient;
 import io.vertx.core.http.WebSocketConnectOptions;
 import io.vertx.core.internal.ContextInternal;
 import io.vertx.core.internal.VertxInternal;
+import io.vertx.core.internal.http.ClientWebSocketInternal;
 
 @Typed(WebSocketConnector.class)
 @Dependent
@@ -105,18 +106,15 @@ public class WebSocketConnectorImpl<CLIENT> extends WebSocketConnectorBase<WebSo
             // Create a new event loop context for each client, otherwise the current context is used
             // We want to avoid a situation where if multiple clients/connections are created in a row,
             // the same event loop is used and so writing/receiving messages is de-facto serialized
-            // Get rid of this workaround once https://github.com/eclipse-vertx/vert.x/issues/5366 is resolved
             ContextInternal context = ((VertxInternal) vertx).createEventLoopContext();
-            context.dispatch(new Handler<Void>() {
-                @Override
-                public void handle(Void event) {
-                    try {
-                        WebSocketClient c = vertx.createWebSocketClient(populateClientOptions());
-                        client.setPlain(c);
-                        if (telemetrySupport != null && telemetrySupport.interceptConnection()) {
-                            telemetrySupport.connectionOpened();
-                        }
-                        c.connect(connectOptions).onComplete(new Handler<AsyncResult<WebSocket>>() {
+            try {
+                WebSocketClient c = vertx.createWebSocketClient(populateClientOptions());
+                client.setPlain(c);
+                if (telemetrySupport != null && telemetrySupport.interceptConnection()) {
+                    telemetrySupport.connectionOpened();
+                }
+                ((ClientWebSocketInternal) c.webSocket()).connect(context, connectOptions)
+                        .onComplete(new Handler<AsyncResult<WebSocket>>() {
                             @Override
                             public void handle(AsyncResult<WebSocket> r) {
                                 if (r.succeeded()) {
@@ -129,11 +127,9 @@ public class WebSocketConnectorImpl<CLIENT> extends WebSocketConnectorBase<WebSo
                                 }
                             }
                         });
-                    } catch (RuntimeException re) {
-                        e.fail(re);
-                    }
-                }
-            });
+            } catch (RuntimeException re) {
+                e.fail(re);
+            }
         });
         return websocketOpen.map(wsOpen -> {
             WebSocket ws = wsOpen.websocket();

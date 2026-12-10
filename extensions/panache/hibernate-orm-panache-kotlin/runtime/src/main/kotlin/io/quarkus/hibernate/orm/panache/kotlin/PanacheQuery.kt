@@ -21,11 +21,39 @@ import org.hibernate.annotations.FilterDef
  */
 interface PanacheQuery<Entity : Any> {
     /**
-     * Defines a projection class: the getters, and the public fields, will be used to restrict
-     * which fields should be retrieved from the database.
+     * Defines a projection class. This will transform the returned values into instances of the
+     * given type using the following mapping rules:
+     * - If your query already selects some specific columns (starts with `select distinct? a, b,
+     *   c…`) then we transform it into a query of the form: `select distinct? new
+     *   ProjectionClass(a, b, c)…`. There must be a matching constructor that accepts the selected
+     *   column types, in the right order.
+     * - If your query does not select any specific column (starts with `from…`) then we transform
+     *   it into a query of the form: `select new ProjectionClass(a, b, c…) from…`, where the
+     *   selected columns are the parameters of one of the projection class' constructors, using
+     *   their names (or their [io.quarkus.hibernate.orm.panache.common.ProjectedFieldName]
+     *   annotations), in the same order as the constructor. The constructor is selected as follows:
+     *     1. The constructor annotated with
+     *        [io.quarkus.hibernate.orm.panache.common.ProjectedConstructor], if any.
+     *     2. Otherwise, the constructor with parameters annotated with
+     *        [io.quarkus.hibernate.orm.panache.common.ProjectedFieldName], if any.
+     *     3. Otherwise, the constructor with the fewest parameters, ignoring constructors without
+     *        parameters, synthetic constructors (such as those generated for default parameter
+     *        values or value classes), and constructors whose parameter names are not available
+     *        (the class must be compiled with `-parameters`).
      *
+     *    If more than one constructor matches the first applicable rule (for example two
+     *    constructors annotated with `@ProjectedConstructor`, or two constructors tied for the
+     *    fewest parameters), or if no constructor is usable, a `PanacheQueryException` is thrown:
+     *    annotate the constructor to use with `@ProjectedConstructor` to disambiguate.
+     * - If this is already a project query of the form `select distinct? new…`, a
+     *   `PanacheQueryException` is thrown.
+     *
+     * @param type the projected class type
      * @return a new query with the same state as the previous one (params, page, range, lockMode,
      *   hints, ...).
+     * @throws io.quarkus.panache.common.exception.PanacheQueryException if this represents an
+     *   already-projected query, or if the projection constructor is ambiguous or cannot be
+     *   determined
      */
     fun <NewEntity : Any> project(type: Class<NewEntity>): PanacheQuery<NewEntity>
 

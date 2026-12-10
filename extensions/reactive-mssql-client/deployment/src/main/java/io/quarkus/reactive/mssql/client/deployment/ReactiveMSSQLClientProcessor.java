@@ -31,6 +31,7 @@ import io.quarkus.reactive.mssql.client.runtime.MSSQLPoolRecorder;
 import io.quarkus.reactive.mssql.client.runtime.MsSQLServiceBindingConverter;
 import io.quarkus.runtime.util.ProgrammingParadigm;
 import io.quarkus.tls.TlsConfigurationRegistry;
+import io.quarkus.vertx.deployment.spi.VertxServiceNames;
 import io.vertx.core.Vertx;
 import io.vertx.mssqlclient.spi.MSSQLDriver;
 import io.vertx.sqlclient.Pool;
@@ -69,7 +70,7 @@ class ReactiveMSSQLClientProcessor {
                     .require(DataSourcesReactiveRuntimeConfig.class)
                     .require(DataSourcesReactiveMSSQLConfig.class)
                     .require(Vertx.class)
-                    .require(IntSupplier.class, "io.quarkus.vertx.event-loop-count")
+                    .require(IntSupplier.class, VertxServiceNames.EVENT_LOOP_COUNT)
                     .require(BeanContainer.class)
                     .request(TlsConfigurationRegistry.class)
                     .optional()

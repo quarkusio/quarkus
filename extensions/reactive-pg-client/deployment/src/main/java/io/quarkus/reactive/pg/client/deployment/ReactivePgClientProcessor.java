@@ -31,6 +31,7 @@ import io.quarkus.reactive.pg.client.runtime.PgPoolRecorder;
 import io.quarkus.reactive.pg.client.runtime.PostgreSQLServiceBindingConverter;
 import io.quarkus.runtime.util.ProgrammingParadigm;
 import io.quarkus.tls.TlsConfigurationRegistry;
+import io.quarkus.vertx.deployment.spi.VertxServiceNames;
 import io.vertx.core.Vertx;
 import io.vertx.pgclient.spi.PgDriver;
 import io.vertx.sqlclient.Pool;
@@ -75,7 +76,7 @@ class ReactivePgClientProcessor {
                     .require(DataSourcesReactiveRuntimeConfig.class)
                     .require(DataSourcesReactivePostgreSQLConfig.class)
                     .require(Vertx.class)
-                    .require(IntSupplier.class, "io.quarkus.vertx.event-loop-count")
+                    .require(IntSupplier.class, VertxServiceNames.EVENT_LOOP_COUNT)
                     .require(BeanContainer.class)
                     .request(TlsConfigurationRegistry.class)
                     .optional()

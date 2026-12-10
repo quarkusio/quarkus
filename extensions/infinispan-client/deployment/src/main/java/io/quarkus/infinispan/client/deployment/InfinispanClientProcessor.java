@@ -65,6 +65,7 @@ import io.quarkus.arc.deployment.InjectionPointTransformerBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeansRuntimeInitBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
+import io.quarkus.arc.deployment.spi.ArcServiceNames;
 import io.quarkus.arc.processor.Annotations;
 import io.quarkus.arc.processor.DotNames;
 import io.quarkus.arc.processor.InjectionPointsTransformer;
@@ -641,7 +642,7 @@ class InfinispanClientProcessor {
         //      ServiceStartBuildItem; when it is a service, replace the ServiceStartBuildItem with a before() on it
         var eagerInit = serviceRegistrar.forService("io.quarkus.infinispan-client.eager-init-caches")
                 .atPhase(Phase.DATA)
-                .before("io.quarkus.arc.startup-event")
+                .before(ArcServiceNames.STARTUP_EVENT)
                 .afterBuildItem(SyntheticBeansRuntimeInitBuildItem.class);
         for (String name : names) {
             eagerInit.after(RemoteCacheManager.class, name);

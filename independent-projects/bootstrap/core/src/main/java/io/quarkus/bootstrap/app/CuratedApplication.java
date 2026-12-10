@@ -299,7 +299,12 @@ public class CuratedApplication implements Serializable, AutoCloseable {
                 }
             } else {
                 for (Path root : quarkusBootstrap.getApplicationRoot()) {
-                    builder.addBannedElement(new ClassFilteredBannedElement(ClassPathElement.fromPath(root, true)));
+                    ClassPathElement element = ClassPathElement.fromPath(root, true);
+                    builder.addBannedElement(new ClassFilteredBannedElement(element));
+                    // the application resources are only added by the runtime class loader, but the configuration
+                    // files are required by the fallbacks that run with this class loader when the application fails
+                    // to start, like the logging setup and the HTTP server to recover from the failure
+                    builder.addNormalPriorityElement(new NonClassResourcesElement(element));
                 }
             }
 
@@ -581,4 +586,99 @@ public class CuratedApplication implements Serializable, AutoCloseable {
         }
     }
 
+    /**
+     * A class path element that exposes the resources of the delegate, except for classes, service files and
+     * directories. This makes the configuration files of the application available, like
+     * {@code application.properties}, without having to know which files each configuration source reads.
+     * <p>
+     * Directories are excluded because a directory found in this element is not looked up in the parent, and that
+     * would hide the classes of the package, which cannot be loaded from this element, from the code that lists
+     * them.
+     * <p>
+     * Service files are excluded because they reference classes that cannot be loaded from this element, and that
+     * would fail the {@link java.util.ServiceLoader} lookups, like the discovery of configuration sources.
+     * <p>
+     * The provided resources are computed once, because the class loader queries them on every lookup. The
+     * resources themselves are read from the delegate when requested, so changes to existing resources are visible
+     * without recreating the element. Resources added after the element is created are not visible.
+     */
+    static class NonClassResourcesElement implements ClassPathElement {
+
+        private static final String META_INF_SERVICES = "META-INF/services/";
+
+        private final ClassPathElement delegate;
+        private final Set<String> providedResources;
+
+        NonClassResourcesElement(ClassPathElement delegate) {
+            this.delegate = delegate;
+            Set<String> resources = delegate.getProvidedResources();
+            Set<String> directories = new HashSet<>();
+            for (String name : resources) {
+                for (int i = name.lastIndexOf('/'); i > 0; i = name.lastIndexOf('/', i - 1)) {
+                    directories.add(name.substring(0, i));
+                }
+            }
+            Set<String> providedResources = new HashSet<>();
+            for (String name : resources) {
+                if (isExposed(name) && !directories.contains(name)) {
+                    providedResources.add(name);
+                }
+            }
+            this.providedResources = Collections.unmodifiableSet(providedResources);
+        }
+
+        static boolean isExposed(String name) {
+            return !name.isEmpty() && !name.endsWith(".class") && !name.startsWith(META_INF_SERVICES);
+        }
+
+        @Override
+        public ResolvedDependency getResolvedDependency() {
+            return delegate.getResolvedDependency();
+        }
+
+        @Override
+        public boolean isRuntime() {
+            return delegate.isRuntime();
+        }
+
+        @Override
+        public <T> T apply(Function<OpenPathTree, T> func) {
+            return delegate.apply(func);
+        }
+
+        @Override
+        public Path getRoot() {
+            return delegate.getRoot();
+        }
+
+        @Override
+        public ClassPathResource getResource(String name) {
+            return providedResources.contains(name) ? delegate.getResource(name) : null;
+        }
+
+        @Override
+        public Set<String> getProvidedResources() {
+            return providedResources;
+        }
+
+        @Override
+        public boolean containsReloadableResources() {
+            return delegate.containsReloadableResources();
+        }
+
+        @Override
+        public ProtectionDomain getProtectionDomain() {
+            return delegate.getProtectionDomain();
+        }
+
+        @Override
+        public ManifestAttributes getManifestAttributes() {
+            return delegate.getManifestAttributes();
+        }
+
+        @Override
+        public void close() throws IOException {
+            delegate.close();
+        }
+    }
 }

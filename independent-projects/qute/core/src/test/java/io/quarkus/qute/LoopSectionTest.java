@@ -1,5 +1,6 @@
 package io.quarkus.qute;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -117,6 +118,14 @@ public class LoopSectionTest {
 
         assertEquals("1:2:3:",
                 engine.parse("{#for i in total}{i}:{/for}").data("total", 3L).render());
+    }
+
+    @Test
+    public void testNegativeIntegerAndLong() {
+        Engine engine = Engine.builder().addDefaults().build();
+        Template template = engine.parse("{#for i in total}{i}:{#else}none{/for}");
+        assertThat(template.data("total", -1).render()).isEqualTo("none");
+        assertThat(template.data("total", -1L).render()).isEqualTo("none");
     }
 
     @Test

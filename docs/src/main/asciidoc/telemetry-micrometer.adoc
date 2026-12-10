@@ -554,6 +554,51 @@ For example, setting
 By default, the  metrics are exported using the Prometheus format `application/openmetrics-text`,
 you can revert to the former format by specifying the `Accept` request header to `text/plain` (`curl -H "Accept: text/plain" localhost:8080/q/metrics/`).
 
+=== Vert.x event bus
+
+The Micrometer extension measures the Vert.x event bus, with an `address` tag on every meter.
+Internal Vert.x addresses, such as the reply addresses of request/reply (`+__vertx.reply.*+`), are not measured.
+
+.Handler gauges
+
+The `eventBus.handlers`, `eventBus.delivered` and `eventBus.discarded` gauges exist while the address has at least
+one registered handler.
+When the last handler of an address is unregistered, its gauges are removed.
+If a handler registers on that address again, the gauges come back, and `eventBus.delivered` and
+`eventBus.discarded` start again from 0.
+
+The counters and distribution summaries (`eventBus.sent`, `eventBus.published`, `eventBus.scheduled`,
+`eventBus.replyFailures`, `eventBus.bytes.written` and `eventBus.bytes.read`) are not removed.
+
+.Addresses with generated parts
+
+An application that uses a new address for each request, for example `orders.<UUID>`, creates a new `address`
+value each time.
+Use the `quarkus.micrometer.binder.vertx.event-bus.match-patterns` property to group such addresses.
+It accepts a comma-separated list of `pattern=replacement` entries.
+An address that fully matches a pattern is measured with the replacement as its `address` value.
+Patterns are tried in the order they are listed, the first match wins, and the replacement is used as is.
+For example, setting
+`quarkus.micrometer.binder.vertx.event-bus.match-patterns=orders[.][0-9a-f-]+=orders.{id}` measures
+`orders.3f9a2c1e-0b7d-4c55-9e0a-1d2f3a4b5c6d` as `address=orders.{id}`.
+
+Use the `quarkus.micrometer.binder.vertx.event-bus.ignore-patterns` property to stop measuring addresses.
+It accepts a comma-separated list of regular expressions, applied after `match-patterns`.
+An ignored address produces no event bus metrics at all.
+
+.Limit on address values
+
+The number of distinct `address` values is limited by `quarkus.micrometer.binder.vertx.event-bus.max-address-tags`,
+which defaults to `100`.
+The limit counts the values left after `match-patterns` and `ignore-patterns`, across all event bus metrics of the
+application, and an address keeps counting after its gauges are removed.
+Once the limit is reached, addresses that were not measured yet are not measured at all, and a warning is logged once.
+Addresses already measured keep being measured.
+Unlike `max-uri-tags`, which applies to each HTTP metric separately, this is one limit for all event bus metrics.
+An application with more than 100 distinct addresses should group them with `match-patterns` or raise the limit.
+
+In dev mode, the three properties are applied again on each live reload, and the count starts over.
+
 === Netty memory management metrics
 
 https://netty.io/[Netty] memory management metrics are important because Quarkus is built on top of https://vertx.io/[Eclipse Vert.x], which is a framework built on top of Netty to create reactive applications in Java. Even if you use imperative style programing in Quarkus, under the surface it is conveniently handled by Vert.x in a reactive way.

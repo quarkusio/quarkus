@@ -55,6 +55,7 @@ import io.netty.handler.ssl.CipherSuiteFilter;
 import io.netty.handler.ssl.ClientAuth;
 import io.netty.handler.ssl.JdkApplicationProtocolNegotiator;
 import io.netty.handler.ssl.OpenSslCredential;
+import io.netty.handler.ssl.SessionIdContextBuilder;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextOption;
 import io.netty.handler.ssl.SslProvider;
@@ -262,7 +263,8 @@ final class Target_io_netty_handler_ssl_SslContext {
             long sessionCacheSize, long sessionTimeout, ClientAuth clientAuth, String[] protocols, boolean startTls,
             boolean enableOcsp, SecureRandom secureRandom, String keyStoreType,
             Map.Entry<SslContextOption<?>, Object>[] ctxOptions,
-            List<OpenSslCredential> credentials) throws SSLException {
+            List<OpenSslCredential> credentials,
+            SessionIdContextBuilder sessionIdContextBuilder) throws SSLException {
         if (enableOcsp) {
             throw new IllegalArgumentException("OCSP is not supported with this SslProvider: " + provider);
         }
@@ -283,7 +285,8 @@ final class Target_io_netty_handler_ssl_SslContext {
             SecureRandom secureRandom, String keyStoreType, String endpointIdentificationAlgorithm,
             List<SNIServerName> serverNames,
             Map.Entry<SslContextOption<?>, Object>[] options,
-            List<OpenSslCredential> credentials) throws SSLException {
+            List<OpenSslCredential> credentials,
+            SessionIdContextBuilder sessionIdContextBuilder) throws SSLException {
         return newClientContextInternal(provider,
                 sslContextProvider,
                 trustCert, trustManagerFactory,
@@ -292,7 +295,7 @@ final class Target_io_netty_handler_ssl_SslContext {
                 sessionCacheSize, sessionTimeout, false, enableOcsp,
                 secureRandom, keyStoreType, endpointIdentificationAlgorithm,
                 serverNames,
-                options, credentials);
+                options, credentials, sessionIdContextBuilder);
     }
 
     @Substitute
@@ -305,7 +308,8 @@ final class Target_io_netty_handler_ssl_SslContext {
             SecureRandom secureRandom, String keyStoreType, String endpointIdentificationAlgorithm,
             List<SNIServerName> serverNames,
             Map.Entry<SslContextOption<?>, Object>[] options,
-            List<OpenSslCredential> credentials) throws SSLException {
+            List<OpenSslCredential> credentials,
+            SessionIdContextBuilder sessionIdContextBuilder) throws SSLException {
         if (enableOcsp) {
             throw new IllegalArgumentException("OCSP is not supported with this SslProvider: " + provider);
         }

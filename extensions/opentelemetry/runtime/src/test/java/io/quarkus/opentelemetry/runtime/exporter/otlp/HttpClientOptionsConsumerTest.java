@@ -31,7 +31,7 @@ class HttpClientOptionsConsumerTest {
         HttpClientOptionsConsumer consumer = new HttpClientOptionsConsumer(
                 createExporterConfig(false),
                 URI.create("http://localhost:4317"),
-                new NoopTlsConfigurationRegistry());
+                new NoopTlsConfigurationRegistry(), true);
 
         HttpClientOptions httpClientOptions = new HttpClientOptions();
         consumer.accept(httpClientOptions);
@@ -43,7 +43,7 @@ class HttpClientOptionsConsumerTest {
         HttpClientOptionsConsumer consumer = new HttpClientOptionsConsumer(
                 createExporterConfig(true),
                 URI.create("http://localhost:4317"),
-                new NoopTlsConfigurationRegistry());
+                new NoopTlsConfigurationRegistry(), true);
 
         HttpClientOptions httpClientOptions = new HttpClientOptions();
         consumer.accept(httpClientOptions);
@@ -77,7 +77,7 @@ class HttpClientOptionsConsumerTest {
             HttpClientOptionsConsumer consumer = new HttpClientOptionsConsumer(
                     createExporterConfig(false),
                     URI.create("https://localhost:4317"),
-                    createTrustAllRegistry());
+                    createTrustAllRegistry(), true);
 
             HttpClientOptions httpClientOptions = new HttpClientOptions();
             consumer.accept(httpClientOptions);

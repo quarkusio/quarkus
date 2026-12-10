@@ -207,7 +207,7 @@ public class HibernateSearchStandaloneRecorder {
                     StandalonePojoMapperSettings.INDEXING_PLAN_SYNCHRONIZATION_STRATEGY,
                     HibernateSearchBeanUtil.singleExtensionBeanReferenceFor(
                             runtimeConfig == null ? Optional.empty()
-                                    : runtimeConfig.indexing().plan().synchronization().strategy(),
+                                    : runtimeConfig.indexing().planSynchronizationStrategy(),
                             IndexingPlanSynchronizationStrategy.class, null, null));
 
             HibernateSearchBackendElasticsearchConfigHandler.contributeBackendRuntimeProperties(

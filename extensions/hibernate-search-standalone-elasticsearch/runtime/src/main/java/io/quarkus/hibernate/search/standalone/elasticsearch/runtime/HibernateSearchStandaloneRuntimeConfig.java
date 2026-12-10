@@ -60,34 +60,6 @@ public interface HibernateSearchStandaloneRuntimeConfig {
     @ConfigGroup
     interface IndexingConfig {
 
-        /**
-         * Configuration for indexing plans.
-         */
-        IndexingPlanConfig plan();
-
-    }
-
-    // Having a dedicated config group class feels a bit unnecessary
-    // because we could just use @WithName("plan.synchronization.strategy")
-    // but that leads to bugs
-    // see https://github.com/quarkusio/quarkus/pull/34251#issuecomment-1611273375
-    @ConfigGroup
-    interface IndexingPlanConfig {
-
-        /**
-         * Configuration for indexing plan synchronization.
-         */
-        IndexingPlanSynchronizationConfig synchronization();
-
-    }
-
-    // Having a dedicated config group class feels a bit unnecessary
-    // because we could just use @WithName("plan.synchronization.strategy")
-    // but that leads to bugs
-    // see https://github.com/quarkusio/quarkus/pull/34251#issuecomment-1611273375
-    @ConfigGroup
-    interface IndexingPlanSynchronizationConfig {
-
         // @formatter:off
         /**
          * How to synchronize between application threads and indexing,
@@ -153,7 +125,8 @@ public interface HibernateSearchStandaloneRuntimeConfig {
          */
         // @formatter:on
         @ConfigDocDefault("write-sync")
-        Optional<String> strategy();
+        @WithName("plan.synchronization.strategy")
+        Optional<String> planSynchronizationStrategy();
 
     }
 

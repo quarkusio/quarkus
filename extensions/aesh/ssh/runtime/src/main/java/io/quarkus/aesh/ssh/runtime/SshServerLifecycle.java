@@ -24,6 +24,7 @@ import org.jboss.logging.Logger;
 
 import io.quarkus.aesh.runtime.AeshRemoteConnectionHandler;
 import io.quarkus.aesh.runtime.TransportSessionInfo;
+import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
 
@@ -56,6 +57,24 @@ public class SshServerLifecycle implements TransportSessionInfo {
     private volatile ScheduledExecutorService idleScheduler;
 
     void onStart(@Observes StartupEvent event) throws Exception {
+        boolean passwordConfigured = config.password().isPresent()
+                && !config.password().get().isBlank();
+        boolean keysConfigured = config.authorizedKeysFile().isPresent()
+                && !config.authorizedKeysFile().get().isBlank();
+
+        // Production requires authentication: refuse to bring up an open
+        // terminal. The application itself keeps running, so a missing
+        // credential fails the transport, not the deployment. Checked before
+        // any side effects (security provider mutation, host key provider,
+        // Netty event loop groups).
+        if (!passwordConfigured && !keysConfigured && LaunchMode.current() == LaunchMode.NORMAL) {
+            LOG.error("Aesh SSH server not started: no authentication is configured " +
+                    "and production mode requires authentication. Set " +
+                    "'quarkus.aesh.ssh.password' or 'quarkus.aesh.ssh.authorized-keys-file' " +
+                    "to enable the SSH terminal.");
+            return;
+        }
+
         // In native images, security providers registered during build-time
         // class initialization are not preserved. Re-register them at runtime
         // so SSHD can use them for key generation and crypto operations.
@@ -70,19 +89,25 @@ public class SshServerLifecycle implements TransportSessionInfo {
                 .port(config.port())
                 .setKeyPairProvider(keyProvider);
 
-        if (config.password().isPresent()) {
+        if (passwordConfigured) {
             String expectedPassword = config.password().get();
             bootstrap.setPasswordAuthenticator(
                     (username, password, session) -> expectedPassword.equals(password));
         }
 
-        if (config.authorizedKeysFile().isPresent()) {
+        if (keysConfigured) {
             bootstrap.setPublicKeyAuthenticator(
                     new AuthorizedKeysAuthenticator(Path.of(config.authorizedKeysFile().get())));
             LOG.infof("SSH public key authentication enabled from %s", config.authorizedKeysFile().get());
         }
 
-        if (config.password().isEmpty() && config.authorizedKeysFile().isEmpty()) {
+        if (!passwordConfigured && !keysConfigured) {
+            // Development and test keep the documented open behavior — any
+            // password accepted, with the warning below. Since aesh-readline
+            // 3.19.3 the bootstrap fails start() when no authenticator is
+            // configured (aeshell/aesh-readline#422), so opt into the
+            // accept-all authenticator explicitly.
+            bootstrap.setPasswordAuthenticator((username, password, session) -> true);
             LOG.warn("Aesh SSH server is running without authentication. " +
                     "Any password will be accepted. Set 'quarkus.aesh.ssh.password' or " +
                     "'quarkus.aesh.ssh.authorized-keys-file' to secure access.");

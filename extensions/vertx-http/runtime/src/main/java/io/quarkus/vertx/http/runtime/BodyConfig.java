@@ -9,7 +9,7 @@ public interface BodyConfig {
     /**
      * Whether the files sent using {@code multipart/form-data} will be stored locally.
      * <p>
-     * If {@code true}, they will be stored in {@code quarkus.http.body-handler.uploads-directory} and will be made
+     * If {@code true}, they will be stored in {@code uploads-directory} and will be made
      * available via {@code io.vertx.ext.web.RoutingContext.fileUploads()}. Otherwise, the files sent using
      * {@code multipart/form-data} will not be stored locally, and {@code io.vertx.ext.web.RoutingContext.fileUploads()}
      * will always return an empty collection. Note that even with this option being set to {@code false}, the
@@ -38,7 +38,7 @@ public interface BodyConfig {
     /**
      * Whether the uploaded files should be removed after serving the request.
      * <p>
-     * If {@code true} the uploaded files stored in {@code quarkus.http.body-handler.uploads-directory} will be removed
+     * If {@code true} the uploaded files stored in {@code uploads-directory} will be removed
      * after handling the request. Otherwise, the files will be left there forever.
      */
     @WithDefault("true")

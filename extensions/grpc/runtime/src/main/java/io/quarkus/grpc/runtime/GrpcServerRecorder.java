@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 import jakarta.enterprise.inject.Any;
@@ -332,12 +331,6 @@ public class GrpcServerRecorder {
             }
             return service.getClass().getName();
         }
-    }
-
-    public RuntimeValue<ServerInterceptorStorage> initServerInterceptorStorage(
-            Map<String, Set<Class<?>>> perServiceInterceptors,
-            Set<Class<?>> globalInterceptors) {
-        return new RuntimeValue<>(new ServerInterceptorStorage(perServiceInterceptors, globalInterceptors));
     }
 
     /**

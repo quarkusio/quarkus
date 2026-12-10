@@ -1,8 +1,9 @@
 package io.quarkus.micrometer.runtime.binder.vertx;
 
-import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.function.BiFunction;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.DistributionSummary;
@@ -21,7 +22,29 @@ public class VertxEventBusMetrics implements EventBusMetrics<VertxEventBusMetric
     private final Handler ignored;
     private final Gauges<LongAdder> gauges;
 
-    private Map<String, Handler> handlers = new ConcurrentHashMap<>();
+    /**
+     * Addresses with at least one live handler in this event bus. Every change to an entry happens inside
+     * {@code compute} for its address, so a registration and the unregistration of the last handler of the same
+     * address never interleave. Those {@code compute} calls may acquire or release gauges, never the reverse.
+     */
+    private final ConcurrentMap<String, Handler> handlers = new ConcurrentHashMap<>();
+    private final BiFunction<String, Handler, Handler> registerHandler = new BiFunction<>() {
+        @Override
+        public Handler apply(String address, Handler handler) {
+            if (handler == null) {
+                handler = new Handler(address);
+            }
+            handler.increment();
+            return handler;
+        }
+    };
+    private final BiFunction<String, Handler, Handler> closeHandler = new BiFunction<>() {
+        @Override
+        public Handler apply(String address, Handler handler) {
+            handler.releaseAll();
+            return null;
+        }
+    };
 
     private final Meter.MeterProvider<Counter> published;
     private final Meter.MeterProvider<Counter> sent;
@@ -33,7 +56,7 @@ public class VertxEventBusMetrics implements EventBusMetrics<VertxEventBusMetric
     VertxEventBusMetrics(MeterRegistry registry, Tags tags, Gauges<LongAdder> gauges) {
         this.registry = registry;
         this.tags = tags;
-        this.ignored = new Handler(null);
+        this.ignored = new Handler();
         this.gauges = gauges;
 
         published = Counter.builder("eventBus.published")
@@ -66,17 +89,14 @@ public class VertxEventBusMetrics implements EventBusMetrics<VertxEventBusMetric
             // Ignore internal metrics
             return ignored;
         }
-        return handlers.computeIfAbsent(address, a -> new Handler(address))
-                .increment();
-
+        return handlers.compute(address, registerHandler);
     }
 
     @Override
     public void handlerUnregistered(Handler handler) {
         if (isValid(handler)) {
-            if (handlers.get(handler.address).decrement()) {
-                handlers.remove(handler.address);
-            }
+            // Vert.x gives back what handlerRegistered returned, once per registration
+            handlers.computeIfPresent(handler.address, handler.unregister);
         }
     }
 
@@ -138,6 +158,10 @@ public class VertxEventBusMetrics implements EventBusMetrics<VertxEventBusMetric
 
     @Override
     public void close() {
+        // The event bus unregisters its handlers before closing its metrics, so this normally finds nothing
+        for (String address : handlers.keySet()) {
+            handlers.computeIfPresent(address, closeHandler);
+        }
     }
 
     private static boolean isValid(Handler handler) {
@@ -146,52 +170,87 @@ public class VertxEventBusMetrics implements EventBusMetrics<VertxEventBusMetric
 
     class Handler {
         private final String address;
-        private final LongAdder count;
-        private final LongAdder delivered;
-        private final LongAdder discarded;
+        private final Gauges.Lease<LongAdder> count;
+        private final Gauges.Lease<LongAdder> delivered;
+        private final Gauges.Lease<LongAdder> discarded;
+        private final BiFunction<String, Handler, Handler> unregister;
+        // Live handlers on this address in this event bus. Only read and changed inside handlers' compute for the
+        // address. The count gauge can't be used for this: other addresses may share its id.
+        private int registrations;
+
+        // The handler returned for addresses that are not measured
+        Handler() {
+            this.address = null;
+            this.count = null;
+            this.delivered = null;
+            this.discarded = null;
+            this.unregister = null;
+        }
 
         Handler(String address) {
-            if (address == null) {
-                this.address = null;
-                this.count = null;
-                this.delivered = null;
-                this.discarded = null;
-                return;
-            }
-
             this.address = address;
             this.count = gauges.builder("eventBus.handlers", LongAdder::longValue)
                     .description("Number of handlers per address")
                     .tags(tags.and("address", address))
-                    .register(registry);
+                    .acquire(registry);
 
             this.delivered = gauges.builder("eventBus.delivered", LongAdder::longValue)
                     .description("Number of messages delivered")
                     .tags(tags.and("address", address))
-                    .register(registry);
+                    .acquire(registry);
 
             this.discarded = gauges.builder("eventBus.discarded", LongAdder::longValue)
                     .description("Number of messages discarded")
                     .tags(tags.and("address", address))
-                    .register(registry);
+                    .acquire(registry);
+
+            this.unregister = new BiFunction<>() {
+                @Override
+                public Handler apply(String key, Handler current) {
+                    if (current != Handler.this) {
+                        // this handler was already released
+                        return current;
+                    }
+                    decrement();
+                    if (registrations > 0) {
+                        return current;
+                    }
+                    release();
+                    return null;
+                }
+            };
         }
 
-        public Handler increment() {
-            count.increment();
-            return this;
+        void increment() {
+            registrations++;
+            count.gaugeValue().increment();
         }
 
-        public boolean decrement() {
-            count.decrement();
-            return count.longValue() == 0;
+        void decrement() {
+            registrations--;
+            count.gaugeValue().decrement();
+        }
+
+        void releaseAll() {
+            count.gaugeValue().add(-registrations);
+            registrations = 0;
+            release();
+        }
+
+        private void release() {
+            gauges.release(count);
+            gauges.release(delivered);
+            gauges.release(discarded);
         }
 
         public void delivered() {
-            delivered.increment();
+            // May run after the handler was released: the value is then no longer read, unless another address
+            // still shares its gauge
+            delivered.gaugeValue().increment();
         }
 
         public void discarded() {
-            discarded.increment();
+            discarded.gaugeValue().increment();
         }
     }
 }

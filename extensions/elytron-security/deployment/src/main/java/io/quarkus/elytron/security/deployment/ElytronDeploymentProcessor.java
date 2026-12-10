@@ -7,6 +7,7 @@ import org.wildfly.security.auth.server.SecurityDomain;
 import org.wildfly.security.auth.server.SecurityRealm;
 
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
+import io.quarkus.arc.deployment.spi.ArcServiceNames;
 import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.core.Phase;
 import io.quarkus.core.deployment.service.ServiceRegistrar;
@@ -86,7 +87,7 @@ class ElytronDeploymentProcessor {
                 // TODO: when Vert.x HTTP Security is migrated, we should migrate this 'before' to its init service
                 //      until then, this is fine since the HTTP router socket is only opened after the startup event
                 //      and this security domain is currently not needed before the first HTTP request
-                .before("io.quarkus.arc.startup-event")
+                .before(ArcServiceNames.STARTUP_EVENT)
                 .onStart((ctx, bc, securityDomain) -> securityDomain
                         .ifPresent(domain -> ElytronRecorder.setDomainForIdentityProvider(bc, domain)));
     }

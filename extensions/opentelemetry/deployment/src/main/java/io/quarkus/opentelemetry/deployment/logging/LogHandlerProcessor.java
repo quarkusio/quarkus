@@ -10,6 +10,7 @@ import io.opentelemetry.sdk.logs.LogRecordProcessor;
 import io.opentelemetry.sdk.logs.export.LogRecordExporter;
 import io.quarkus.arc.deployment.SyntheticBeansRuntimeInitBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
+import io.quarkus.arc.deployment.spi.ArcServiceNames;
 import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.core.Phase;
 import io.quarkus.core.deployment.service.ServiceRegistrar;
@@ -31,7 +32,6 @@ import io.quarkus.vertx.VertxSupplier;
 class LogHandlerProcessor {
 
     private static final String HANDLER_NAME = "opentelemetry";
-    private static final String STARTUP_EVENT_SERVICE_NAME = "io.quarkus.arc.startup-event";
 
     private static final DotName LOG_RECORD_EXPORTER = DotName.createSimple(LogRecordExporter.class.getName());
     private static final DotName LOG_RECORD_PROCESSOR = DotName.createSimple(LogRecordProcessor.class.getName());
@@ -92,7 +92,7 @@ class LogHandlerProcessor {
                 .afterBuildItem(SyntheticBeansRuntimeInitBuildItem.class)
                 // before the startup event, declared as a service edge; ServiceStartBuildItem is declared only to come
                 // before the socket opening, which is still a recorder step
-                .before(STARTUP_EVENT_SERVICE_NAME)
+                .before(ArcServiceNames.STARTUP_EVENT)
                 .onStart((ctx, handler, beanContainer, vertx) -> OpenTelemetryLogHandler.activateHandler(handler,
                         beanContainer));
     }

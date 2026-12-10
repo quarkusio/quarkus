@@ -33,6 +33,7 @@ import io.quarkus.vertx.http.runtime.WebsocketServerConfig;
 import io.quarkus.vertx.http.runtime.management.ManagementConfig;
 import io.quarkus.vertx.http.runtime.management.ManagementInterfaceBuildTimeConfig;
 import io.vertx.core.http.ClientAuth;
+import io.vertx.core.http.Http2Settings;
 import io.vertx.core.http.HttpServerConfig;
 
 class HttpServerOptionsUtilsTest {
@@ -429,6 +430,31 @@ class HttpServerOptionsUtilsTest {
         HttpServerOptionsUtils.applyCommonOptionsForManagementInterface(https, buildTimeConfig, managementConfig,
                 Collections.emptyList(), ProxyProtocolListener.HTTPS);
         assertThat(https.getTcpConfig().isUseProxyProtocol()).isFalse();
+    }
+
+    @Test
+    void managementHttp2LimitsAreApplied() {
+        ManagementInterfaceBuildTimeConfig buildTimeConfig = minimalManagementBuildTimeConfig();
+        ManagementConfig managementConfig = minimalManagementConfig();
+        ServerLimitsConfig limits = managementConfig.limits();
+        when(limits.headerTableSize()).thenReturn(OptionalLong.of(1024));
+        when(limits.maxConcurrentStreams()).thenReturn(42L);
+        when(limits.maxFrameSize()).thenReturn(OptionalInt.of(32768));
+        when(limits.maxHeaderListSize()).thenReturn(OptionalLong.of(4096));
+        when(limits.rstFloodMaxRstFramePerWindow()).thenReturn(OptionalInt.of(50));
+        when(limits.rstFloodWindowDuration()).thenReturn(Optional.of(Duration.ofSeconds(10)));
+
+        HttpServerConfig config = new HttpServerConfig();
+        HttpServerOptionsUtils.applyCommonOptionsForManagementInterface(config, buildTimeConfig, managementConfig,
+                Collections.emptyList(), ProxyProtocolListener.HTTPS);
+
+        Http2Settings settings = config.getHttp2Config().getInitialSettings();
+        assertThat(settings.getHeaderTableSize()).isEqualTo(1024);
+        assertThat(settings.getMaxConcurrentStreams()).isEqualTo(42);
+        assertThat(settings.getMaxFrameSize()).isEqualTo(32768);
+        assertThat(settings.getMaxHeaderListSize()).isEqualTo(4096);
+        assertThat(config.getHttp2Config().getRstFloodMaxRstFramePerWindow()).isEqualTo(50);
+        assertThat(config.getHttp2Config().getRstFloodWindowDuration()).isEqualTo(Duration.ofSeconds(10));
     }
 
     private ManagementInterfaceBuildTimeConfig minimalManagementBuildTimeConfig() {

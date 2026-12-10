@@ -672,7 +672,6 @@ public class QuarkusPlugin implements Plugin<Project> {
         task.getPlatformInfo().configureFrom(classpath.getPlatformPropertiesConfiguration());
         task.getDeploymentClasspath().configureFrom(classpath.getDeploymentConfiguration());
         task.getCompileOnlyClasspath().configureFrom(classpath.getCompileOnlyWithoutResolvingDeployment());
-        task.dependsOn(classpath.getDeploymentConfiguration().getIncoming().getFiles().getBuildDependencies());
         task.getDeploymentClasspathFiles().from(classpath.getDeploymentConfiguration());
         File projectDir = project.getLayout().getProjectDirectory().getAsFile();
         // evaluated when the task runs, after the artifacts were built, so the files are not configuration cache inputs

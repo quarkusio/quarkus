@@ -545,14 +545,15 @@ quarkus.otel.instrument.jvm-metrics=false
 quarkus.otel.instrument.http-server-metrics=false
 ----
 
-These are the metrics produced by the OpenTelemetry extension when metrics are enabled, as of June 12, 2025:
+These are the metrics produced by the OpenTelemetry extension when metrics are enabled, as of December 9, 2026:
 
 |===
-|Metric Name |Description |Type |Available on JVM? |Available on Native?|MP 2.0?
+|Metric Name |Description |Type |Available on JVM? |Available on Native with Mandrel? |Available on Native with GraalVM? |MP 2.0?
 
 |http.server.request.duration
 |Duration of HTTP server requests
 |HISTOGRAM
+|Y
 |Y
 |Y
 |Y
@@ -561,28 +562,32 @@ These are the metrics produced by the OpenTelemetry extension when metrics are e
 |Measure of memory committed
 |LONG_SUM
 |Y
-|No data produced
+|Y, but the survivor and old generation pools are 0 until the first garbage collection
+|Y, but the survivor and old generation pools are 0 until the first garbage collection
 |Y
 
 |jvm.memory.used
 |Measure of memory used
 |LONG_SUM
 |Y
-|No data produced
+|Y, but the survivor and old generation pools are 0 until the first garbage collection
+|Y, but the survivor and old generation pools are 0 until the first garbage collection
 |Y
 
 |jvm.memory.limit
 |Measure of max obtainable memory
 |LONG_SUM
 |Y
-|Not present
+|Not present: the memory pools report no maximum
+|Not present: the memory pools report no maximum
 |Y
 
 |jvm.memory.used_after_last_gc
 |Measure of memory used, as measured after the most recent garbage collection event on this pool.
 |LONG_SUM
 |Y
-|No data produced
+|Y for the survivor and old generation pools after the first garbage collection
+|Y for the survivor and old generation pools after the first garbage collection
 |Y
 
 |jvm.gc.duration
@@ -590,32 +595,37 @@ These are the metrics produced by the OpenTelemetry extension when metrics are e
 |HISTOGRAM
 |Y
 |Not present
+|Not present
 |Y
 
 |jvm.class.count
 |Number of classes currently loaded.
 |LONG_SUM
 |Y
-|No data produced
+|Y
+|Y
 |Y
 
 |jvm.class.loaded
 |Number of classes loaded since JVM start.
 |LONG_SUM
 |Y
-|No data produced
+|Y
+|Y
 |Y
 
 |jvm.class.unloaded
 |Number of classes unloaded since JVM start.
 |LONG_SUM
 |Y
-|No data produced
+|Always 0: a native executable does not unload classes
+|Always 0: a native executable does not unload classes
 |Y
 
 |jvm.cpu.count
 |Number of processors available to the Java virtual machine.
 |LONG_SUM
+|Y
 |Y
 |Y
 |N
@@ -624,33 +634,38 @@ These are the metrics produced by the OpenTelemetry extension when metrics are e
 |
 |LONG_SUM
 |Y
-|No data produced
+|Always 0, also in a container
+|Y in a container, 0 outside a container
 |N
 
 |jvm.cpu.time
 |CPU time used by the process as reported by the JVM.
 |DOUBLE_SUM
 |Y
-|Not present
+|Y
+|Y
 |N
 
 |jvm.system.cpu.utilization
-|CPU time used by the process as reported by the JVM.
-|DOUBLE_SUM
+|Recent CPU utilization for the whole system as reported by the JVM.
+|DOUBLE_GAUGE
 |Not present
-|No data produced
+|Always 0: no `jdk.CPULoad` JFR event
+|Always 0: no `jdk.CPULoad` JFR event
 |N
 
 |jvm.cpu.recent_utilization
 |Recent CPU utilization for the process as reported by the JVM.
 |DOUBLE_GAUGE
 |Y
-|No data produced
+|Y
+|Y
 |N
 
 |jvm.cpu.longlock
 |Long lock times
 |HISTOGRAM
+|Y
 |Y
 |Y
 |N
@@ -659,22 +674,24 @@ These are the metrics produced by the OpenTelemetry extension when metrics are e
 |
 |DOUBLE_SUM
 |Y
-|No data produced
+|Always 0: no `jdk.ThreadContextSwitchRate` JFR event
+|Always 0: no `jdk.ThreadContextSwitchRate` JFR event
 |N
 
-// not on native
 |jvm.network.io
 |Network read/write bytes.
 |HISTOGRAM
 |Y
-|Not present
+|Y
+|Y
 |N
 
 |jvm.network.time
 |Network read/write duration.
 |HISTOGRAM
 |Y
-|Not present
+|Y
+|Y
 |N
 
 |jvm.thread.count
@@ -683,6 +700,15 @@ These are the metrics produced by the OpenTelemetry extension when metrics are e
 |Y
 |Y
 |Y
+|Y
+
+|jvm.memory.allocation
+|Measure of memory allocations.
+|HISTOGRAM
+|Not present
+|Y
+|Y
+|N
 
 |===
 
@@ -693,7 +719,13 @@ The instrumentation for JVM metrics uses JFR events and not all native VM implem
 Setting `quarkus.native.monitoring=none` also disables the `jfr` monitoring option that the extension enables for these events: the native executable still starts, but the JFR-based JVM metrics are not produced.
 ====
 
-The native image assessment above was performed using GraalVM 23.0.2.
+The native image assessment above was performed with Mandrel 25.0.5.1 and GraalVM Community Edition 25.6.5.1, both for JDK 25.0.5.1, on Linux x86_64 with the default serial garbage collector. Oracle GraalVM 25i6, version 25.6.5.1, gives the same results as GraalVM Community Edition.
+Both give the same results, except for `jvm.cpu.limit`.
+In native mode:
+
+- `jvm.gc.duration` is not produced: the OpenTelemetry Java instrumentation version that Quarkus uses does not handle the `jdk.GarbageCollection` JFR event of native executables.
+- `jvm.network.io` and `jvm.network.time` need a native image builder for JDK 23 or later.
+- The survivor and old generation memory pools show the values of the last garbage collection.
 
 [NOTE]
 ====

@@ -20,6 +20,7 @@ public class RedirectTest {
     static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
             .withApplicationRoot((jar) -> jar
                     .addClasses(RedirectingResourceClient302.class, RedirectingResourceClient307.class,
+                            RedirectingResourceClient308.class,
                             RedirectingResourceWithRegisterProviderRedirectHandlerClient.class,
                             RedirectingResourceWithRedirectHandlerAnnotationClient.class,
                             RedirectingResourceWithSeveralRedirectHandlerAnnotationsClient.class,
@@ -86,6 +87,16 @@ public class RedirectTest {
                 .register(EnablePostRedirectHandler.class)
                 .build(RedirectingResourceClient307.class);
         assertThat(client307.post(1).getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void shouldKeepMethodOnPermanentRedirectWhenUsingCustomRedirectHandler() {
+        RedirectingResourceClient308 client = RestClientBuilder.newBuilder()
+                .baseUri(uri)
+                .followRedirects(true)
+                .register(EnablePostRedirectHandler.class)
+                .build(RedirectingResourceClient308.class);
+        assertThat(client.post()).isEqualTo("POST");
     }
 
     @Test

@@ -140,9 +140,9 @@ quarkus.http.port=9090 <2>
 <1> This is a user-defined configuration property.
 <2> This is a configuration property consumed by the `quarkus-vertx-http` extension.
 
-NOTE: The `config/application.properties` is also available in `dev` mode. The file needs to be placed inside the build
-tool output directory (`target` for Maven and `build/classes/java/main` for Gradle). Keep in mind however that any
-cleaning operation from the build tool like `mvn clean` or `gradle clean` will remove the `config` directory as well.
+NOTE: The `config/application.properties` is also available in `dev` mode.
+Place the file in a `config` subdirectory of the project directory, which is the working directory of dev mode by default.
+To use another working directory, set the `workingDir` parameter of the Maven plugin or the `workingDirectory` property of the `quarkusDev` Gradle task.
 
 [[microprofile-config-properties-file]]
 === MicroProfile Config configuration file

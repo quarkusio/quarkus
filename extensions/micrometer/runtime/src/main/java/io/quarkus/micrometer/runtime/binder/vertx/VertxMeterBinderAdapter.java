@@ -1,8 +1,11 @@
 package io.quarkus.micrometer.runtime.binder.vertx;
 
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.jboss.logging.Logger;
@@ -35,6 +38,11 @@ public class VertxMeterBinderAdapter extends MetricsOptions
     private final Gauges<LongAdder> longAdderGauges = Gauges.longAdder();
     private final Gauges<AtomicReference<Double>> doubleGauges = Gauges.of(() -> new AtomicReference<>(0.0));
 
+    // Vert.x asks for the metrics of an HTTP server once per event loop the server is deployed on.
+    // The meters only depend on the port and the scheme, so all the event loops share one instance:
+    // creating one per event loop would try to register the same gauges again and again.
+    private final ConcurrentMap<HttpServerMetricsKey, VertxHttpServerMetrics> httpServerMetrics = new ConcurrentHashMap<>();
+
     private HttpBinderConfiguration httpBinderConfiguration;
     private OpenTelemetryContextUnwrapper openTelemetryContextUnwrapper;
 
@@ -45,6 +53,15 @@ public class VertxMeterBinderAdapter extends MetricsOptions
             OpenTelemetryContextUnwrapper openTelemetryContextUnwrapper) {
         this.openTelemetryContextUnwrapper = openTelemetryContextUnwrapper;
         this.httpBinderConfiguration = httpBinderConfiguration;
+    }
+
+    /**
+     * Forgets the HTTP server metrics of the previous application start.
+     * The adapter outlives the application in dev mode, while the meter registry does not: the meters must be
+     * registered again when the HTTP servers are created again.
+     */
+    void resetHttpServerMetrics() {
+        httpServerMetrics.clear();
     }
 
     @Override
@@ -76,11 +93,23 @@ public class VertxMeterBinderAdapter extends MetricsOptions
             throw new VertxException("OpenTelemetryContextUnwrapper was not found");
         }
         if (httpBinderConfiguration.isServerEnabled()) {
-            log.debugf("Create HttpServerMetrics with options %s and address %s", options, localAddress);
-            return new VertxHttpServerMetrics(Metrics.globalRegistry, httpBinderConfiguration, openTelemetryContextUnwrapper,
-                    options, longAdderGauges);
+            HttpServerMetricsKey key = new HttpServerMetricsKey(options.getTcpPort(), options.getTcpConfig().isSsl());
+            return httpServerMetrics.computeIfAbsent(key, new Function<HttpServerMetricsKey, VertxHttpServerMetrics>() {
+                @Override
+                public VertxHttpServerMetrics apply(HttpServerMetricsKey k) {
+                    log.debugf("Create HttpServerMetrics with options %s and address %s", options, tcpLocalAddress);
+                    return new VertxHttpServerMetrics(Metrics.globalRegistry, httpBinderConfiguration,
+                            openTelemetryContextUnwrapper, options, longAdderGauges);
+                }
+            });
         }
         return null;
+    }
+
+    /**
+     * What the meters of {@link VertxHttpServerMetrics} are tagged with.
+     */
+    private record HttpServerMetricsKey(int port, boolean ssl) {
     }
 
     @Override

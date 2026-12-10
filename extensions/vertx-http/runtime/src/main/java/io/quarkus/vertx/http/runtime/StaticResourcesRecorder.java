@@ -83,7 +83,7 @@ public class StaticResourcesRecorder {
         if (!knownPaths.isEmpty()) {
             ClassLoader currentCl = Thread.currentThread().getContextClassLoader();
             StaticHandler staticHandler = StaticHandler.create(META_INF_RESOURCES)
-                    .setDefaultContentEncoding("UTF-8")
+                    .setDefaultContentEncoding(config.contentEncoding().name())
                     .setCachingEnabled(config.cachingEnabled())
                     .setIndexPage(config.indexPage())
                     .setIncludeHidden(config.includeHidden())

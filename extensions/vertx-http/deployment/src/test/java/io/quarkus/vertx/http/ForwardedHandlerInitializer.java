@@ -13,6 +13,8 @@ public class ForwardedHandlerInitializer {
         router.route("/forward").handler(rc -> rc.response()
                 .end(rc.request().scheme() + "|" + rc.request().getHeader(HttpHeaders.HOST) + "|"
                         + rc.request().remoteAddress().toString()));
+        router.route("/forward-ip").handler(rc -> rc.response()
+                .end(rc.request().remoteAddress().hostAddress()));
         router.route("/path").handler(rc -> rc.response()
                 .end(rc.request().scheme()
                         + "|" + rc.request().getHeader(HttpHeaders.HOST)

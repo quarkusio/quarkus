@@ -106,7 +106,7 @@ public class ForwardedForHeaderTest {
         RestAssured.given().header("X-Forwarded-Proto", "https")
                 .header("X-Forwarded-For", "[2001:db8:85a3:8d3:1319:8a2e:370:ac]:101")
                 .header("X-Forwarded-Host", "somehost").get("/forward").then()
-                .body(Matchers.containsString("[2001:db8:85a3:8d3:1319:8a2e:370:ac]:101"));
+                .body(Matchers.containsString("|2001:db8:85a3:8d3:1319:8a2e:370:ac:101"));
     }
 
     @Test
@@ -115,7 +115,13 @@ public class ForwardedForHeaderTest {
 
         RestAssured.given().header("X-Forwarded-Proto", "https").header("X-Forwarded-For", "[2001:db8:85a3:8d3::]:101")
                 .header("X-Forwarded-Host", "somehost").get("/forward").then()
-                .body(Matchers.containsString("[2001:db8:85a3:8d3::]:101"));
+                .body(Matchers.containsString("|2001:db8:85a3:8d3:::101"));
+    }
+
+    @Test
+    public void testIPV6WithPortGivesIpAddress() {
+        RestAssured.given().header("X-Forwarded-For", "[2001:db8:85a3:8d3::]:101").get("/forward-ip").then()
+                .body(Matchers.equalTo("2001:db8:85a3:8d3:0:0:0:0"));
     }
 
     @Test

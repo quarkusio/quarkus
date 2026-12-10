@@ -122,10 +122,12 @@ public class ContextEndpoint {
         ManagedExecutor me = ManagedExecutor.builder().cleared(ThreadContext.CDI).build();
         Assert.assertTrue(Arc.container().instance(RequestBean.class).isAvailable());
         RequestBean instance = Arc.container().instance(RequestBean.class).get();
+        instance.track();
         String previousValue = instance.callMe();
         CompletableFuture<String> ret = me.completedFuture("OK");
         return ret.thenApplyAsync(text -> {
             RequestBean instance2 = Arc.container().instance(RequestBean.class).get();
+            instance2.track();
             Assertions.assertNotEquals(previousValue, instance2.callMe());
             return text;
         });
@@ -138,10 +140,12 @@ public class ContextEndpoint {
         ThreadContext tc = ThreadContext.builder().cleared(ThreadContext.CDI).build();
         Assert.assertTrue(Arc.container().instance(RequestBean.class).isAvailable());
         RequestBean instance = Arc.container().instance(RequestBean.class).get();
+        instance.track();
         String previousValue = instance.callMe();
         CompletableFuture<String> ret = tc.withContextCapture(CompletableFuture.completedFuture("OK"));
         return ret.thenApplyAsync(text -> {
             RequestBean instance2 = Arc.container().instance(RequestBean.class).get();
+            instance2.track();
             Assertions.assertNotEquals(previousValue, instance2.callMe());
             return text;
         }, executor);

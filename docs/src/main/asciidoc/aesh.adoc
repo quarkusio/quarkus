@@ -812,8 +812,12 @@ When `roles-allowed` is set, `authenticated` is ignored since role-based access 
 
 [NOTE]
 ====
-The extension will log a warning at build time if the WebSocket terminal is enabled
-in production without authentication configured.
+When the WebSocket terminal is enabled in production without authentication
+configured, the extension logs a warning at build time.
+
+If authentication is requested (`roles-allowed` or `authenticated`) but no
+xref:security-overview.adoc[Quarkus Security extension] is present, the build
+fails: the terminal would otherwise start without the requested authentication.
 ====
 
 === SSH terminal
@@ -849,7 +853,7 @@ quarkus.aesh.ssh.host=localhost
 # (recommended for production)
 quarkus.aesh.ssh.authorized-keys-file=/path/to/authorized_keys
 
-# Password for SSH authentication (default: any password accepted)
+# Password for SSH authentication.
 # For production, use an environment variable instead of plaintext:
 # quarkus.aesh.ssh.password=${SSH_PASSWORD}
 quarkus.aesh.ssh.password=mysecret
@@ -862,12 +866,17 @@ quarkus.aesh.ssh.enabled=true
 ----
 
 Password and public key authentication can be used simultaneously. When both are configured,
-clients can authenticate with either method. If neither is configured, any password is accepted.
+clients can authenticate with either method. When only `authorized-keys-file` is configured,
+password authentication is rejected: clients must present a key listed in the file.
+
+If neither is configured, any password is accepted — in development and test mode only,
+with a warning at startup. In production the SSH terminal refuses to start and logs an error;
+configure `quarkus.aesh.ssh.password` or `quarkus.aesh.ssh.authorized-keys-file` to enable it.
 
 [NOTE]
 ====
-The extension will log a warning at startup if the SSH server is running without
-any authentication configured (no password, no authorized-keys-file).
+The error case above keeps the application running: only the SSH transport is
+skipped in production without authentication.
 ====
 
 === Connection management
@@ -977,9 +986,12 @@ In production, always configure authentication:
 * **SSH**: Use `quarkus.aesh.ssh.authorized-keys-file` for public key authentication (recommended),
   or set `quarkus.aesh.ssh.password` for password authentication (use `${SSH_PASSWORD}` to avoid
   storing the password in plaintext). Both methods can be used simultaneously.
-  Without either, any password is accepted.
+  In production, at least one of the two must be configured — the SSH terminal does not
+  start otherwise. Without either, development and test mode accept any password with
+  a startup warning.
 * **WebSocket**: Set `quarkus.aesh.websocket.authenticated=true` or `quarkus.aesh.websocket.roles-allowed`
-  to require authentication. This requires a Quarkus Security extension.
+  to require authentication. This requires a Quarkus Security extension; the build fails if
+  authentication is requested but no security extension is present.
 
 Additionally, restrict network access to these endpoints using firewalls or bind addresses.
 Use `idle-timeout` to automatically close abandoned sessions and `max-connections` to limit concurrent sessions and prevent resource exhaustion. Health checks (when `quarkus-smallrye-health` is present) provide visibility into the number of active sessions.

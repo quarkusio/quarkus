@@ -29,6 +29,7 @@ import io.quarkus.opentelemetry.runtime.exporter.otlp.logs.VertxHttpLogRecordExp
 import io.quarkus.opentelemetry.runtime.exporter.otlp.sender.VertxGrpcSender;
 import io.quarkus.opentelemetry.runtime.exporter.otlp.sender.VertxHttpSender;
 import io.quarkus.tls.TlsConfigurationRegistry;
+import io.quarkus.vertx.core.runtime.config.VertxConfiguration;
 import io.smallrye.config.Config;
 
 /**
@@ -48,6 +49,8 @@ public class OtlpLogRecordExporterCreator implements BeanCreator<LogRecordExport
         }
 
         MemoryMode memoryMode = exporterRuntimeConfig.memoryMode();
+        boolean useHttp2Multiplex = config.getConfigMapping(VertxConfiguration.class)
+                .useHttp2MultiplexImplementation();
         LogRecordExporter logRecordExporter;
 
         try {
@@ -69,7 +72,8 @@ public class OtlpLogRecordExporterCreator implements BeanCreator<LogRecordExport
                                         determineCompression(logsConfig),
                                         logsConfig.timeout(),
                                         populateTracingExportHttpHeaders(logsConfig),
-                                        new HttpClientOptionsConsumer(logsConfig, baseUri, tlsConfigurationRegistry),
+                                        new HttpClientOptionsConsumer(logsConfig, baseUri, tlsConfigurationRegistry,
+                                                useHttp2Multiplex),
                                         OTelExporterUtil.vertx()),
                                 InternalTelemetryVersion.LATEST,
                                 ComponentId.generateLazy(
@@ -91,7 +95,8 @@ public class OtlpLogRecordExporterCreator implements BeanCreator<LogRecordExport
                                         logsConfig.timeout(),
                                         populateTracingExportHttpHeaders(logsConfig),
                                         exportAsJson ? "application/json" : "application/x-protobuf",
-                                        new HttpClientOptionsConsumer(logsConfig, baseUri, tlsConfigurationRegistry),
+                                        new HttpClientOptionsConsumer(logsConfig, baseUri, tlsConfigurationRegistry,
+                                                useHttp2Multiplex),
                                         OTelExporterUtil.vertx()),
                                 MeterProvider::noop,
                                 InternalTelemetryVersion.LATEST,

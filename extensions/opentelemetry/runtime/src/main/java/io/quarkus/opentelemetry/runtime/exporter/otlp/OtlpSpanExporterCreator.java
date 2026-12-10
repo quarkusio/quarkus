@@ -28,6 +28,7 @@ import io.quarkus.opentelemetry.runtime.exporter.otlp.sender.VertxHttpSender;
 import io.quarkus.opentelemetry.runtime.exporter.otlp.tracing.VertxGrpcSpanExporter;
 import io.quarkus.opentelemetry.runtime.exporter.otlp.tracing.VertxHttpSpanExporter;
 import io.quarkus.tls.TlsConfigurationRegistry;
+import io.quarkus.vertx.core.runtime.config.VertxConfiguration;
 import io.smallrye.config.Config;
 import io.vertx.core.Vertx;
 
@@ -51,8 +52,10 @@ public class OtlpSpanExporterCreator implements BeanCreator<SpanExporter> {
             TlsConfigurationRegistry tlsConfigurationRegistry = context
                     .getInjectedReference(TlsConfigurationRegistry.class);
 
+            boolean useHttp2Multiplex = config.getConfigMapping(VertxConfiguration.class)
+                    .useHttp2MultiplexImplementation();
             return createSpanExporter(exporterRuntimeConfig, OTelExporterUtil.vertx(), baseUri,
-                    tlsConfigurationRegistry);
+                    tlsConfigurationRegistry, useHttp2Multiplex);
 
         } catch (IllegalArgumentException iae) {
             throw new IllegalStateException("Unable to install OTLP Exporter", iae);
@@ -62,7 +65,8 @@ public class OtlpSpanExporterCreator implements BeanCreator<SpanExporter> {
     private static SpanExporter createSpanExporter(OtlpExporterRuntimeConfig exporterRuntimeConfig,
             Vertx vertx,
             URI baseUri,
-            TlsConfigurationRegistry tlsConfigurationRegistry) {
+            TlsConfigurationRegistry tlsConfigurationRegistry,
+            boolean useHttp2Multiplex) {
         OtlpExporterTracesConfig tracesConfig = exporterRuntimeConfig.traces();
         if (tracesConfig.protocol().isEmpty()) {
             throw new IllegalStateException("No OTLP protocol specified. " +
@@ -72,10 +76,10 @@ public class OtlpSpanExporterCreator implements BeanCreator<SpanExporter> {
         String protocol = tracesConfig.protocol().get();
         if (GRPC.equals(protocol)) {
             return createOtlpGrpcSpanExporter(exporterRuntimeConfig, vertx, baseUri,
-                    tlsConfigurationRegistry);
+                    tlsConfigurationRegistry, useHttp2Multiplex);
         } else if (HTTP_PROTOBUF.equals(protocol)) {
             return createHttpSpanExporter(exporterRuntimeConfig, vertx, baseUri, protocol,
-                    tlsConfigurationRegistry);
+                    tlsConfigurationRegistry, useHttp2Multiplex);
         }
 
         throw new IllegalArgumentException(String.format("Unsupported OTLP protocol %s specified. " +
@@ -84,7 +88,7 @@ public class OtlpSpanExporterCreator implements BeanCreator<SpanExporter> {
 
     private static SpanExporter createOtlpGrpcSpanExporter(OtlpExporterRuntimeConfig exporterRuntimeConfig,
             Vertx vertx, final URI baseUri,
-            TlsConfigurationRegistry tlsConfigurationRegistry) {
+            TlsConfigurationRegistry tlsConfigurationRegistry, boolean useHttp2Multiplex) {
 
         OtlpExporterTracesConfig tracesConfig = exporterRuntimeConfig.traces();
         MemoryMode memoryMode = exporterRuntimeConfig.memoryMode();
@@ -96,7 +100,8 @@ public class OtlpSpanExporterCreator implements BeanCreator<SpanExporter> {
                         determineCompression(tracesConfig),
                         tracesConfig.timeout(),
                         populateTracingExportHttpHeaders(tracesConfig),
-                        new HttpClientOptionsConsumer(tracesConfig, baseUri, tlsConfigurationRegistry),
+                        new HttpClientOptionsConsumer(tracesConfig, baseUri, tlsConfigurationRegistry,
+                                useHttp2Multiplex),
                         vertx),
                 InternalTelemetryVersion.LATEST,
                 ComponentId.generateLazy(StandardComponentId.ExporterType.OTLP_GRPC_SPAN_EXPORTER), // use the same as OTel does
@@ -108,7 +113,7 @@ public class OtlpSpanExporterCreator implements BeanCreator<SpanExporter> {
 
     private static SpanExporter createHttpSpanExporter(OtlpExporterRuntimeConfig exporterRuntimeConfig, Vertx vertx,
             URI baseUri, String protocol,
-            TlsConfigurationRegistry tlsConfigurationRegistry) {
+            TlsConfigurationRegistry tlsConfigurationRegistry, boolean useHttp2Multiplex) {
 
         OtlpExporterTracesConfig tracesConfig = exporterRuntimeConfig.traces();
         MemoryMode memoryMode = exporterRuntimeConfig.memoryMode();
@@ -124,7 +129,8 @@ public class OtlpSpanExporterCreator implements BeanCreator<SpanExporter> {
                         tracesConfig.timeout(),
                         populateTracingExportHttpHeaders(tracesConfig),
                         exportAsJson ? "application/json" : "application/x-protobuf",
-                        new HttpClientOptionsConsumer(tracesConfig, baseUri, tlsConfigurationRegistry),
+                        new HttpClientOptionsConsumer(tracesConfig, baseUri, tlsConfigurationRegistry,
+                                useHttp2Multiplex),
                         vertx),
                 MeterProvider::noop,
                 InternalTelemetryVersion.LATEST,

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import org.hibernate.Session;
+import org.hibernate.query.restriction.Restriction;
 
 import io.quarkus.data.hibernate.blocking.BlockingDataQuery;
 import io.quarkus.hibernate.orm.panache.common.runtime.AbstractManagedJpaOperations;
@@ -16,6 +17,12 @@ public class ManagedBlockingJpaOperations extends AbstractManagedJpaOperations<B
             String originalQuery,
             Sort sort, Object paramsArrayOrMap) {
         return new PanacheBlockingQueryImpl<>(session, entityClass, query, originalQuery, sort, paramsArrayOrMap);
+    }
+
+    @Override
+    protected BlockingDataQuery<?> createPanacheQuery(Session session, Class<?> entityClass, String query,
+            Restriction<?> restriction) {
+        return new PanacheBlockingQueryImpl<>(session, entityClass, query, restriction);
     }
 
     @Override

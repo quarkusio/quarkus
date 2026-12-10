@@ -5,6 +5,8 @@ import java.util.stream.Stream;
 
 import jakarta.persistence.LockModeType;
 
+import org.hibernate.query.restriction.Restriction;
+
 import io.quarkus.data.hibernate.runtime.hr.ManagedReactiveOperations;
 import io.quarkus.data.hibernate.runtime.hr.StatelessReactiveOperations;
 import io.quarkus.data.hibernate.runtime.orm.ManagedBlockingOperations;
@@ -70,11 +72,15 @@ public interface PanacheOperations<One, Many, Query, Count, Completion, Confirma
 
     Query find(Class<?> entityClass, String query, Map<String, Object> params);
 
+    <T> Query find(Class<?> entityClass, Restriction<? super T> restriction);
+
     Query findAll(Class<?> entityClass);
 
     Many list(Class<?> entityClass, String query, Object... params);
 
     Many list(Class<?> entityClass, String query, Map<String, Object> params);
+
+    <T> Many list(Class<?> entityClass, Restriction<? super T> restriction);
 
     Many listAll(Class<?> entityClass);
 
@@ -84,6 +90,8 @@ public interface PanacheOperations<One, Many, Query, Count, Completion, Confirma
 
     Count count(Class<?> entityClass, String query, Map<String, Object> params);
 
+    <T> Count count(Class<?> entityClass, Restriction<? super T> restriction);
+
     Count deleteAll(Class<?> entityClass);
 
     Confirmation deleteById(Class<?> entityClass, Object id);
@@ -91,6 +99,8 @@ public interface PanacheOperations<One, Many, Query, Count, Completion, Confirma
     Count delete(Class<?> entityClass, String query, Object... params);
 
     Count delete(Class<?> entityClass, String query, Map<String, Object> params);
+
+    <T> Count delete(Class<?> entityClass, Restriction<? super T> restriction);
 
     Count update(Class<?> entityClass, String query, Object... params);
 

@@ -128,6 +128,12 @@ public class StatelessReactiveOperations implements PanacheReactiveOperations {
     }
 
     @Override
+    public <T> ReactiveDataQuery<?> find(Class<?> entityClass,
+            org.hibernate.query.restriction.Restriction<? super T> restriction) {
+        return DELEGATE.find(entityClass, restriction);
+    }
+
+    @Override
     public ReactiveDataQuery<?> findAll(Class<?> entityClass) {
         return DELEGATE.findAll(entityClass);
     }
@@ -140,6 +146,11 @@ public class StatelessReactiveOperations implements PanacheReactiveOperations {
     @Override
     public Uni<List<?>> list(Class<?> entityClass, String query, Map<String, Object> params) {
         return DELEGATE.list(entityClass, query, params);
+    }
+
+    @Override
+    public <T> Uni<List<?>> list(Class<?> entityClass, org.hibernate.query.restriction.Restriction<? super T> restriction) {
+        return DELEGATE.list(entityClass, restriction);
     }
 
     @Override
@@ -163,6 +174,11 @@ public class StatelessReactiveOperations implements PanacheReactiveOperations {
     }
 
     @Override
+    public <T> Uni<Long> count(Class<?> entityClass, org.hibernate.query.restriction.Restriction<? super T> restriction) {
+        return DELEGATE.count(entityClass, restriction);
+    }
+
+    @Override
     public Uni<Long> deleteAll(Class<?> entityClass) {
         return DELEGATE.deleteAll(entityClass);
     }
@@ -180,6 +196,11 @@ public class StatelessReactiveOperations implements PanacheReactiveOperations {
     @Override
     public Uni<Long> delete(Class<?> entityClass, String query, Map<String, Object> params) {
         return DELEGATE.delete(entityClass, query, params);
+    }
+
+    @Override
+    public <T> Uni<Long> delete(Class<?> entityClass, org.hibernate.query.restriction.Restriction<? super T> restriction) {
+        return DELEGATE.delete(entityClass, restriction);
     }
 
     @Override

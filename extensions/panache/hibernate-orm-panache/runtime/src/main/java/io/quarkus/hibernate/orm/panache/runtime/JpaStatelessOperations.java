@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import org.hibernate.StatelessSession;
+import org.hibernate.query.restriction.Restriction;
 
 import io.quarkus.hibernate.orm.panache.common.runtime.AbstractStatelessJpaOperations;
 import io.quarkus.panache.common.Sort;
@@ -20,6 +21,12 @@ public class JpaStatelessOperations extends AbstractStatelessJpaOperations<Panac
             Sort sort,
             Object paramsArrayOrMap) {
         return new PanacheQueryImpl<>(session, entityClass, query, originalQuery, sort, paramsArrayOrMap);
+    }
+
+    @Override
+    protected PanacheQueryImpl<?> createPanacheQuery(StatelessSession session, Class<?> entityClass, String query,
+            Restriction<?> restriction) {
+        return new PanacheQueryImpl<>(session, entityClass, query, restriction);
     }
 
     @Override

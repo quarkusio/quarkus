@@ -5,10 +5,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import jakarta.data.restrict.Restriction;
 import jakarta.persistence.LockModeType;
 
 import io.quarkus.data.hibernate.blocking.BlockingDataQuery;
 import io.quarkus.data.hibernate.blocking.BlockingRepositoryQueries;
+import io.quarkus.data.hibernate.runtime.RestrictionAdapter;
 import io.quarkus.data.hibernate.runtime.spi.PanacheBlockingOperations;
 import io.quarkus.data.hibernate.runtime.spi.PanacheOperations;
 import io.quarkus.hibernate.orm.panache.common.runtime.AbstractJpaOperations;
@@ -53,6 +55,11 @@ public interface BlockingRecordRepositoryQueries<Entity, Id> extends BlockingRep
     }
 
     @Override
+    default BlockingDataQuery<Entity> find(Restriction<? super Entity> restriction) {
+        return (BlockingDataQuery<Entity>) operations().find(getEntityClass(), RestrictionAdapter.<Entity> adapt(restriction));
+    }
+
+    @Override
     default BlockingDataQuery<Entity> findAll() {
         return (BlockingDataQuery<Entity>) operations().findAll(getEntityClass());
     }
@@ -65,6 +72,11 @@ public interface BlockingRecordRepositoryQueries<Entity, Id> extends BlockingRep
     @Override
     default List<Entity> list(String query, Map<String, Object> params) {
         return (List<Entity>) operations().list(getEntityClass(), query, params);
+    }
+
+    @Override
+    default List<Entity> list(Restriction<? super Entity> restriction) {
+        return (List<Entity>) operations().list(getEntityClass(), RestrictionAdapter.<Entity> adapt(restriction));
     }
 
     @Override
@@ -103,6 +115,11 @@ public interface BlockingRecordRepositoryQueries<Entity, Id> extends BlockingRep
     }
 
     @Override
+    default Long count(Restriction<? super Entity> restriction) {
+        return operations().count(getEntityClass(), RestrictionAdapter.<Entity> adapt(restriction));
+    }
+
+    @Override
     default Long deleteAll() {
         return operations().deleteAll(getEntityClass());
     }
@@ -120,6 +137,11 @@ public interface BlockingRecordRepositoryQueries<Entity, Id> extends BlockingRep
     @Override
     default Long delete(String query, Map<String, Object> params) {
         return operations().delete(getEntityClass(), query, params);
+    }
+
+    @Override
+    default Long delete(Restriction<? super Entity> restriction) {
+        return operations().delete(getEntityClass(), RestrictionAdapter.<Entity> adapt(restriction));
     }
 
     @Override

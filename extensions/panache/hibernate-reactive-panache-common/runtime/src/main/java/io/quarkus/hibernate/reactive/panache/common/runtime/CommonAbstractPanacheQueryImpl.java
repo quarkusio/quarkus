@@ -9,10 +9,14 @@ import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Root;
 
 import org.hibernate.Filter;
 import org.hibernate.query.KeyedPage;
 import org.hibernate.query.KeyedResultList;
+import org.hibernate.query.restriction.Restriction;
 import org.hibernate.reactive.mutiny.Mutiny;
 
 import io.quarkus.panache.common.Page;
@@ -41,6 +45,10 @@ public abstract class CommonAbstractPanacheQueryImpl<Entity, SessionType extends
      * Otherwise we do not use this, and rely on ORM to generate count queries
      */
     protected String customCountQueryForSpring;
+    /**
+     * Hibernate Restriction to apply to the query.
+     */
+    private Restriction<?> restriction;
     private Sort sort;
 
     // We can only have one of page|range|keyedPage set at the same time, they're mutually exclusive
@@ -72,6 +80,14 @@ public abstract class CommonAbstractPanacheQueryImpl<Entity, SessionType extends
         this.paramsArrayOrMap = paramsArrayOrMap;
     }
 
+    public CommonAbstractPanacheQueryImpl(Uni<SessionType> em, Class<?> entityClass, String query,
+            Restriction<?> restriction) {
+        this.em = em;
+        this.entityClass = entityClass;
+        this.query = query;
+        this.restriction = restriction;
+    }
+
     protected CommonAbstractPanacheQueryImpl(CommonAbstractPanacheQueryImpl<?, SessionType> previousQuery,
             String newQueryString,
             String customCountQueryForSpring,
@@ -90,6 +106,7 @@ public abstract class CommonAbstractPanacheQueryImpl<Entity, SessionType extends
         this.lockModeType = previousQuery.lockModeType;
         this.hints = previousQuery.hints;
         this.filters = previousQuery.filters;
+        this.restriction = previousQuery.restriction;
         this.projectionType = projectionType;
     }
 
@@ -100,6 +117,10 @@ public abstract class CommonAbstractPanacheQueryImpl<Entity, SessionType extends
 
     protected abstract void disableFilter(SessionType session, String filter);
 
+    protected abstract CriteriaBuilder getCriteriaBuilder(SessionType session);
+
+    protected abstract <R> Mutiny.SelectionQuery<R> createCriteriaQuery(SessionType session, CriteriaQuery<R> criteria);
+
     // Builder
 
     public CommonAbstractPanacheQueryImpl<Entity, SessionType> sort(Sort sort) {
@@ -108,6 +129,12 @@ public abstract class CommonAbstractPanacheQueryImpl<Entity, SessionType extends
     }
 
     public <T> CommonAbstractPanacheQueryImpl<T, SessionType> project(Class<T> type) {
+        if (restriction != null) {
+            throw new UnsupportedOperationException(
+                    "Projections are not yet supported with restriction-based queries. " +
+                            "Use either find(restriction) or project(type), but not both.");
+        }
+
         String selectQuery = query;
         if (PanacheJpaUtil.isNamedQuery(query)) {
             selectQuery = NamedQueryUtil.getNamedQuery(query.substring(1));
@@ -421,7 +448,19 @@ public abstract class CommonAbstractPanacheQueryImpl<Entity, SessionType extends
     @SuppressWarnings("unchecked")
     private Mutiny.SelectionQuery<?> createBaseQuery(SessionType em) {
         Mutiny.SelectionQuery<?> hibernateQuery;
-        if (PanacheJpaUtil.isNamedQuery(query)) {
+
+        if (restriction != null) {
+            // Mutiny.SelectionQuery has no addRestriction(), so we build a criteria query
+            CriteriaBuilder builder = getCriteriaBuilder(em);
+            @SuppressWarnings("rawtypes")
+            CriteriaQuery criteria = builder.createQuery(entityClass);
+            Root<?> root = criteria.from(entityClass);
+            criteria.where(PanacheJpaUtil.toPredicate(restriction, root, builder));
+            if (sort != null) {
+                criteria.orderBy(PanacheJpaUtil.toCriteriaOrders(root, builder, sort, entityClass));
+            }
+            hibernateQuery = createCriteriaQuery(em, criteria);
+        } else if (PanacheJpaUtil.isNamedQuery(query)) {
             String namedQuery = query.substring(1);
             hibernateQuery = projectionType == null ? em.createNamedQuery(namedQuery)
                     : em.createNamedQuery(namedQuery, projectionType);

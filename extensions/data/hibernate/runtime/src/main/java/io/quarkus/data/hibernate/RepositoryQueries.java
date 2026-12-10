@@ -3,6 +3,7 @@ package io.quarkus.data.hibernate;
 import java.util.Map;
 
 import jakarta.data.metamodel.Attribute;
+import jakarta.data.restrict.Restriction;
 import jakarta.persistence.LockModeType;
 
 public interface RepositoryQueries<Entity, EntityResult, EntityList, Query extends DataQuery<?, ?, ?, ?, ?, ?, ?>, Count, Confirmation, Id> {
@@ -82,6 +83,16 @@ public interface RepositoryQueries<Entity, EntityResult, EntityList, Query exten
     }
 
     /**
+     * Find entities matching a restriction.
+     *
+     * @param restriction the restriction to apply
+     * @return a new {@link DataQuery} instance for the entities matching the restriction
+     * @see #list(Restriction)
+     * @see #count(Restriction)
+     */
+    Query find(Restriction<? super Entity> restriction);
+
+    /**
      * Find all entities of this type.
      *
      * @return a new {@link DataQuery} instance to find all entities of this type.
@@ -115,6 +126,17 @@ public interface RepositoryQueries<Entity, EntityResult, EntityList, Query exten
      * @see #stream(String, Map)
      */
     EntityList list(String query, Map<String, Object> params);
+
+    /**
+     * Find entities matching a restriction.
+     * This method is a shortcut for <code>find(restriction).list()</code>.
+     *
+     * @param restriction the restriction to apply
+     * @return a {@link List} containing all results matching the restriction, without paging
+     * @see #find(Restriction)
+     * @see #count(Restriction)
+     */
+    EntityList list(Restriction<? super Entity> restriction);
 
     /**
      * Find all entities of this type.
@@ -172,6 +194,16 @@ public interface RepositoryQueries<Entity, EntityResult, EntityList, Query exten
      * @see #count(String, Object...)
      */
     Count count(String query, Map<String, Object> params);
+
+    /**
+     * Counts the number of this type of entity matching the given restriction.
+     *
+     * @param restriction the restriction to apply
+     * @return the number of entities counted.
+     * @see #count()
+     * @see #find(Restriction)
+     */
+    Count count(Restriction<? super Entity> restriction);
 
     /**
      * Counts the number of this type of entity matching a query based on an entity attribute and a value.
@@ -235,6 +267,19 @@ public interface RepositoryQueries<Entity, EntityResult, EntityList, Query exten
      * @see #delete(String, Object...)
      */
     Count delete(String query, Map<String, Object> params);
+
+    /**
+     * Delete all entities of this type matching the given restriction.
+     *
+     * WARNING: the default implementation of this method uses a bulk delete query and ignores
+     * cascading rules from the JPA model.
+     *
+     * @param restriction the restriction to apply
+     * @return the number of entities deleted.
+     * @see #deleteAll()
+     * @see #find(Restriction)
+     */
+    Count delete(Restriction<? super Entity> restriction);
 
     /**
      * Delete all entities of this type matching a query based on an entity attribute and a value.

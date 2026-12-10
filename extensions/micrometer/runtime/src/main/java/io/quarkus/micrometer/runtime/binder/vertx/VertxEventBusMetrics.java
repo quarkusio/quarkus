@@ -21,6 +21,7 @@ public class VertxEventBusMetrics implements EventBusMetrics<VertxEventBusMetric
     private final MeterRegistry registry;
     private final Handler ignored;
     private final Gauges<LongAdder> gauges;
+    private final EventBusAddressNormalizer addresses;
 
     /**
      * Addresses with at least one live handler in this event bus. Every change to an entry happens inside
@@ -53,11 +54,13 @@ public class VertxEventBusMetrics implements EventBusMetrics<VertxEventBusMetric
     private final Meter.MeterProvider<Counter> replyFailures;
     private final Meter.MeterProvider<Counter> scheduled;
 
-    VertxEventBusMetrics(MeterRegistry registry, Tags tags, Gauges<LongAdder> gauges) {
+    VertxEventBusMetrics(MeterRegistry registry, Tags tags, Gauges<LongAdder> gauges,
+            EventBusAddressNormalizer addresses) {
         this.registry = registry;
         this.tags = tags;
         this.ignored = new Handler();
         this.gauges = gauges;
+        this.addresses = addresses;
 
         published = Counter.builder("eventBus.published")
                 .description("Number of messages published to the event bus")
@@ -79,17 +82,15 @@ public class VertxEventBusMetrics implements EventBusMetrics<VertxEventBusMetric
                 .withRegistry(registry);
     }
 
-    private static boolean isInternal(String address) {
-        return address.startsWith("__vertx.");
-    }
-
     @Override
     public Handler handlerRegistered(String address) {
-        if (isInternal(address)) {
-            // Ignore internal metrics
+        String normalized = addresses.normalize(address);
+        if (normalized == null) {
+            // Internal, ignored or over the limit
             return ignored;
         }
-        return handlers.compute(address, registerHandler);
+        // Handlers of addresses rewritten to the same value share their state
+        return handlers.compute(normalized, registerHandler);
     }
 
     @Override
@@ -124,34 +125,38 @@ public class VertxEventBusMetrics implements EventBusMetrics<VertxEventBusMetric
 
     @Override
     public void messageSent(String address, boolean publish, boolean local, boolean remote) {
-        if (!isInternal(address)) {
+        String normalized = addresses.normalize(address);
+        if (normalized != null) {
             if (publish) {
-                published.withTags(this.tags.and("address", address)).increment();
+                published.withTags(this.tags.and("address", normalized)).increment();
             } else {
-                sent.withTags(this.tags.and("address", address)).increment();
+                sent.withTags(this.tags.and("address", normalized)).increment();
             }
         }
     }
 
     @Override
     public void messageWritten(String address, int numberOfBytes) {
-        if (!isInternal(address)) {
-            written.withTags(this.tags.and("address", address)).record(numberOfBytes);
+        String normalized = addresses.normalize(address);
+        if (normalized != null) {
+            written.withTags(this.tags.and("address", normalized)).record(numberOfBytes);
         }
     }
 
     @Override
     public void messageRead(String address, int numberOfBytes) {
-        if (!isInternal(address)) {
-            read.withTags(this.tags.and("address", address)).record(numberOfBytes);
+        String normalized = addresses.normalize(address);
+        if (normalized != null) {
+            read.withTags(this.tags.and("address", normalized)).record(numberOfBytes);
         }
     }
 
     @Override
     public void replyFailure(String address, ReplyFailure failure) {
-        if (!isInternal(address)) {
+        String normalized = addresses.normalize(address);
+        if (normalized != null) {
             replyFailures
-                    .withTags(this.tags.and("address", address, "failure", failure.name()))
+                    .withTags(this.tags.and("address", normalized, "failure", failure.name()))
                     .increment();
         }
     }

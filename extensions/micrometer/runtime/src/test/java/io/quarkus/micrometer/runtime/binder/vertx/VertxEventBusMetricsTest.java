@@ -3,12 +3,21 @@ package io.quarkus.micrometer.runtime.binder.vertx;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.regex.PatternSyntaxException;
 
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +26,9 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.config.MeterFilter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.quarkus.micrometer.runtime.config.runtime.VertxEventBusConfig;
 import io.quarkus.micrometer.runtime.meters.Gauges;
+import io.vertx.core.eventbus.ReplyFailure;
 
 class VertxEventBusMetricsTest {
 
@@ -26,8 +37,45 @@ class VertxEventBusMetricsTest {
     private final MeterRegistry registry = new SimpleMeterRegistry();
     private final Gauges<LongAdder> gauges = Gauges.longAdder();
 
+    private final EventBusAddressNormalizer defaultAddresses = addresses(null, null, 100);
+
     private VertxEventBusMetrics newMetrics() {
-        return new VertxEventBusMetrics(registry, Tags.empty(), gauges);
+        return newMetrics(defaultAddresses);
+    }
+
+    private VertxEventBusMetrics newMetrics(EventBusAddressNormalizer addresses) {
+        return new VertxEventBusMetrics(registry, Tags.empty(), gauges, addresses);
+    }
+
+    private static EventBusAddressNormalizer addresses(List<String> match, List<String> ignore, int max) {
+        EventBusAddressNormalizer addresses = new EventBusAddressNormalizer();
+        addresses.configure(config(match, ignore, max));
+        return addresses;
+    }
+
+    private static VertxEventBusConfig config(List<String> match, List<String> ignore, int max) {
+        return new VertxEventBusConfig() {
+            @Override
+            public Optional<List<String>> matchPatterns() {
+                return Optional.ofNullable(match);
+            }
+
+            @Override
+            public Optional<List<String>> ignorePatterns() {
+                return Optional.ofNullable(ignore);
+            }
+
+            @Override
+            public int maxAddressTags() {
+                return max;
+            }
+        };
+    }
+
+    private void assertNoMeters(String address) {
+        assertEquals(0, registry.getMeters().stream()
+                .filter(m -> address.equals(m.getId().getTag("address")))
+                .count(), address);
     }
 
     private Gauge gauge(String name, String address) {
@@ -216,5 +264,189 @@ class VertxEventBusMetricsTest {
         metrics.handlerUnregistered(handler);
 
         assertNoGauges();
+    }
+
+    // A fresh address per request, the case that makes the address tag grow without bound
+    private static final String ORDER_PATTERN = "orders\\.[0-9a-f-]{36}=orders.{id}";
+
+    private static String orderAddress() {
+        return "orders." + UUID.randomUUID();
+    }
+
+    @Test
+    void matchPatternsRewriteEveryMeter() {
+        VertxEventBusMetrics metrics = newMetrics(addresses(
+                List.of(ORDER_PATTERN, "orders\\..*=orders.other", "invoices\\.(.*)=invoices.$1"), null, 100));
+        String order = orderAddress();
+
+        metrics.handlerRegistered(order);
+        metrics.messageSent(order, false, true, false);
+        metrics.messageSent(order, true, true, false);
+        metrics.messageWritten(order, 10);
+        metrics.messageRead(order, 10);
+        metrics.replyFailure(order, ReplyFailure.TIMEOUT);
+        metrics.handlerRegistered("invoices.2026");
+        // the default @ConsumeEvent address: the bean class name
+        metrics.handlerRegistered("org.acme.GreetingService");
+
+        // the first matching pattern wins
+        for (String name : GAUGES) {
+            assertNotNull(gauge(name, "orders.{id}"), name);
+        }
+        assertEquals(1, registry.find("eventBus.sent").tags("address", "orders.{id}").counter().count());
+        assertEquals(1, registry.find("eventBus.published").tags("address", "orders.{id}").counter().count());
+        assertEquals(1, registry.find("eventBus.replyFailures").tags("address", "orders.{id}").counter().count());
+        assertEquals(1, registry.find("eventBus.bytes.written").tags("address", "orders.{id}").summary().count());
+        assertEquals(1, registry.find("eventBus.bytes.read").tags("address", "orders.{id}").summary().count());
+        assertNoMeters(order);
+        assertNoMeters("orders.other");
+        // the replacement is literal
+        assertNotNull(gauge("eventBus.handlers", "invoices.$1"));
+        // an address that matches no pattern keeps its value
+        assertNotNull(gauge("eventBus.handlers", "org.acme.GreetingService"));
+    }
+
+    @Test
+    void rewrittenAddressesShareGauges() {
+        VertxEventBusMetrics metrics = newMetrics(addresses(List.of(ORDER_PATTERN), null, 100));
+
+        VertxEventBusMetrics.Handler first = metrics.handlerRegistered(orderAddress());
+        VertxEventBusMetrics.Handler second = metrics.handlerRegistered(orderAddress());
+        assertEquals(2, gauge("eventBus.handlers", "orders.{id}").value());
+
+        metrics.handlerUnregistered(first);
+        assertEquals(1, gauge("eventBus.handlers", "orders.{id}").value());
+
+        metrics.handlerUnregistered(second);
+        assertNoGauges();
+    }
+
+    @Test
+    void ignoredAddressesAreNotMeasuredNorCounted() {
+        // ignore patterns apply to the rewritten value
+        VertxEventBusMetrics metrics = newMetrics(addresses(List.of(ORDER_PATTERN),
+                List.of("orders\\.\\{id\\}", "health\\..*"), 1));
+        String order = orderAddress();
+
+        VertxEventBusMetrics.Handler handler = metrics.handlerRegistered(order);
+        metrics.messageSent(order, false, true, false);
+        metrics.messageWritten(order, 10);
+        metrics.messageDelivered(handler, true);
+        metrics.handlerRegistered("health.check");
+        assertEquals(0, registry.getMeters().size());
+
+        metrics.handlerUnregistered(handler);
+
+        // the single allowed value is still free
+        metrics.handlerRegistered("greeting");
+        assertNotNull(gauge("eventBus.handlers", "greeting"));
+    }
+
+    @Test
+    void addressLimit() {
+        WarningRecorder warnings = new WarningRecorder();
+        try {
+            VertxEventBusMetrics metrics = newMetrics(addresses(null, null, 2));
+
+            // reply handlers of request/reply are internal: never measured, never counted
+            VertxEventBusMetrics.Handler reply = metrics.handlerRegistered("__vertx.reply.1");
+            metrics.handlerUnregistered(reply);
+
+            // an address whose gauges were removed still counts
+            VertxEventBusMetrics.Handler greeting = metrics.handlerRegistered("greeting");
+            metrics.handlerUnregistered(greeting);
+            metrics.messageSent("org.acme.GreetingService", false, true, false);
+            assertNoGauges();
+
+            String first = orderAddress();
+            String second = orderAddress();
+            VertxEventBusMetrics.Handler order = metrics.handlerRegistered(first);
+            metrics.messageDelivered(order, true);
+            metrics.messageSent(first, false, true, false);
+            metrics.messageSent(second, true, true, false);
+            assertNoMeters(first);
+            assertNoMeters(second);
+
+            // known addresses keep recording, also with new tag combinations
+            metrics.handlerRegistered("greeting");
+            metrics.messageSent("org.acme.GreetingService", true, true, false);
+            assertEquals(1, gauge("eventBus.handlers", "greeting").value());
+            assertEquals(1, registry.find("eventBus.published").tags("address", "org.acme.GreetingService")
+                    .counter().count());
+
+            assertEquals(1, warnings.records.size());
+        } finally {
+            warnings.close();
+        }
+    }
+
+    @Test
+    void invalidPatterns() {
+        VertxEventBusMetrics metrics = newMetrics(addresses(
+                List.of("no-equals", "=orders", "[=orders", ORDER_PATTERN), null, 100));
+        metrics.handlerRegistered(orderAddress());
+        metrics.handlerRegistered("[");
+        assertNotNull(gauge("eventBus.handlers", "orders.{id}"));
+        assertNotNull(gauge("eventBus.handlers", "["));
+
+        EventBusAddressNormalizer addresses = new EventBusAddressNormalizer();
+        VertxEventBusConfig invalidIgnore = config(null, List.of("orders.["), 100);
+        assertThrows(PatternSyntaxException.class, () -> addresses.configure(invalidIgnore));
+    }
+
+    /**
+     * Every application start configures the addresses again, dev-mode restarts included, where Vert.x and the
+     * metrics are reused.
+     */
+    @Test
+    void reconfiguringStartsOver() {
+        WarningRecorder warnings = new WarningRecorder();
+        try {
+            EventBusAddressNormalizer addresses = addresses(null, null, 1);
+            VertxEventBusMetrics metrics = newMetrics(addresses);
+            String first = orderAddress();
+            String second = orderAddress();
+            metrics.messageSent(first, false, true, false);
+            metrics.messageSent(second, false, true, false);
+            assertNoMeters(second);
+            assertEquals(1, warnings.records.size());
+
+            addresses.configure(config(List.of(ORDER_PATTERN), null, 1));
+
+            // the new pattern applies, and the address measured before no longer counts
+            metrics.messageSent(second, false, true, false);
+            assertEquals(1, registry.find("eventBus.sent").tags("address", "orders.{id}").counter().count());
+            metrics.handlerRegistered("greeting");
+            assertNull(gauge("eventBus.handlers", "greeting"));
+            assertEquals(2, warnings.records.size());
+        } finally {
+            warnings.close();
+        }
+    }
+
+    /** Records the warnings of the address normalizer until closed */
+    private static final class WarningRecorder extends Handler {
+        private final Logger logger = Logger.getLogger(EventBusAddressNormalizer.class.getName());
+        final List<LogRecord> records = new CopyOnWriteArrayList<>();
+
+        WarningRecorder() {
+            logger.addHandler(this);
+        }
+
+        @Override
+        public void publish(LogRecord record) {
+            if (record.getLevel().intValue() >= Level.WARNING.intValue()) {
+                records.add(record);
+            }
+        }
+
+        @Override
+        public void flush() {
+        }
+
+        @Override
+        public void close() {
+            logger.removeHandler(this);
+        }
     }
 }

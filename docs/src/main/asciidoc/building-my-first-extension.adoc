@@ -171,13 +171,13 @@ Your extension is a multi-module project. So let's start by checking out the par
     <module>runtime</module>
   </modules>
   <properties>
-    <compiler-plugin.version>3.15.0</compiler-plugin.version><!--2-->
+    <compiler-plugin.version>{compiler-version}</compiler-plugin.version><!--2-->
     <failsafe-plugin.version>${surefire-plugin.version}</failsafe-plugin.version>
     <maven.compiler.release>{jdk-version-earliest}</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <quarkus.version>{quarkus-version}</quarkus.version>
-    <surefire-plugin.version>3.5.4</surefire-plugin.version>
+    <surefire-plugin.version>{surefire-version}</surefire-plugin.version>
   </properties>
   <dependencyManagement>
     <dependencies>
@@ -856,7 +856,7 @@ $ mvn quarkus:dev
 [INFO] Building greeting-app 1.0.0-SNAPSHOT
 [INFO] --------------------------------[ jar ]---------------------------------
 [INFO]
-[INFO] --- maven-compiler-plugin:3.15.0:compile (default-compile) @ greeting-app ---
+[INFO] --- maven-compiler-plugin:{compiler-version}:compile (default-compile) @ greeting-app ---
 [INFO] Nothing to compile - all classes are up to date
 [INFO]
 [INFO] --- quarkus-maven-plugin:{quarkus-version}:dev (default-cli) @ greeting-app ---

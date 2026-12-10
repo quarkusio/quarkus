@@ -16,7 +16,6 @@ import java.util.stream.Collectors;
 
 import javax.inject.Inject;
 
-import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
@@ -71,7 +70,6 @@ import io.quarkus.gradle.tasks.QuarkusRemoveExtension;
 import io.quarkus.gradle.tasks.QuarkusRun;
 import io.quarkus.gradle.tasks.QuarkusShowEffectiveConfig;
 import io.quarkus.gradle.tasks.QuarkusTest;
-import io.quarkus.gradle.tasks.QuarkusTestConfig;
 import io.quarkus.gradle.tasks.QuarkusUpdate;
 import io.quarkus.gradle.tasks.services.ForcedPropertieBuildService;
 import io.quarkus.gradle.tooling.DefaultProjectDescriptor;
@@ -116,13 +114,7 @@ public class QuarkusPlugin implements Plugin<Project> {
     public static final String DEPLOY_TASK_NAME = "deploy";
     public static final String BUILD_AOT_ENHANCED_IMAGE_TASK_NAME = "buildAotEnhancedImage";
 
-    @Deprecated
-    public static final String BUILD_NATIVE_TASK_NAME = "buildNative";
-    @Deprecated
     public static final String TEST_NATIVE_TASK_NAME = "testNative";
-
-    @Deprecated
-    public static final String QUARKUS_TEST_CONFIG_TASK_NAME = "quarkusTestConfig";
 
     // this name has to be the same as the directory in which the tests reside
     public static final String NATIVE_TEST_SOURCE_SET_NAME = "native-test";
@@ -373,13 +365,6 @@ public class QuarkusPlugin implements Plugin<Project> {
                 devRuntimeDependencies, quarkusExt);
         TaskProvider<QuarkusTest> quarkusTest = tasks.register(QUARKUS_TEST_TASK_NAME, QuarkusTest.class,
                 devRuntimeDependencies, quarkusExt);
-        tasks.register(QUARKUS_TEST_CONFIG_TASK_NAME, QuarkusTestConfig.class);
-
-        tasks.register(BUILD_NATIVE_TASK_NAME, DefaultTask.class, task -> {
-            task.finalizedBy(quarkusBuild);
-            task.doFirst(t -> t.getLogger()
-                    .warn("The 'buildNative' task has been deprecated in favor of 'build -Dquarkus.native.enabled=true'"));
-        });
 
         configureBuildNativeTask(project);
         project.getPlugins().withType(
@@ -776,8 +761,8 @@ public class QuarkusPlugin implements Plugin<Project> {
 
     private void configureBuildNativeTask(Project project) {
         project.getGradle().getTaskGraph().whenReady(taskGraph -> {
-            if (taskGraph.hasTask(project.getPath() + BUILD_NATIVE_TASK_NAME)
-                    || taskGraph.hasTask(project.getPath() + TEST_NATIVE_TASK_NAME)) {
+            String prefix = project.getPath().endsWith(":") ? project.getPath() : project.getPath() + ":";
+            if (taskGraph.hasTask(prefix + TEST_NATIVE_TASK_NAME)) {
                 project.getExtensions().getExtraProperties()
                         .set("quarkus.native.enabled", "true");
             }

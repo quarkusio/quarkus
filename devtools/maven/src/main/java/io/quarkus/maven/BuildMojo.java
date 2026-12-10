@@ -60,14 +60,6 @@ public class BuildMojo extends QuarkusBootstrapMojo {
     boolean skip = false;
 
     /**
-     * When the building an Uber JAR, the default JAR is renamed by adding {@code .original} suffix.
-     * Enabling this property will disable the renaming of the original JAR.
-     */
-    @Deprecated
-    @Parameter(property = "skipOriginalJarRename")
-    boolean skipOriginalJarRename;
-
-    /**
      * Whether to replace the original JAR with the Uber runner JAR as the main project artifact
      */
     @Parameter(property = "attachRunnerAsMainArtifact", required = false)
@@ -152,7 +144,7 @@ public class BuildMojo extends QuarkusBootstrapMojo {
                     final boolean uberJarWithSuffix = result.getJar().isUberJar()
                             && result.getJar().getOriginalArtifact() != null
                             && !result.getJar().getOriginalArtifact().equals(result.getJar().getPath());
-                    if (!skipOriginalJarRename && uberJarWithSuffix) {
+                    if (uberJarWithSuffix) {
                         final Path standardJar = result.getJar().getOriginalArtifact();
                         if (Files.exists(standardJar)) {
                             final Path renamedOriginal = standardJar.getParent().toAbsolutePath()

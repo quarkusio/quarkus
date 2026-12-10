@@ -205,7 +205,7 @@ public final class MultipartSupport {
         // this is only for the TCK and regular form params
         if (value.isFileItem()) {
             try {
-                return new String(value.getFileItem().getInputStream().readAllBytes());
+                return new String(readAllBytes(value.getFileItem()), Charset.defaultCharset());
             } catch (IOException e) {
                 throw new MultipartPartReadingException(e);
             }

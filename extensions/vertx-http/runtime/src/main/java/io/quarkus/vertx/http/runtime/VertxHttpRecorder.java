@@ -1495,7 +1495,7 @@ public class VertxHttpRecorder {
                                     //TODO: solution for HTTP/1.0, but really there is not much we can do
                                     req.response().setStatusCode(HttpResponseStatus.NOT_FOUND.code()).end();
                                 } else {
-                                    int includedPort = host.indexOf(":");
+                                    int includedPort = host.indexOf(':', host.lastIndexOf(']') + 1);
                                     if (includedPort != -1) {
                                         host = host.substring(0, includedPort);
                                     }

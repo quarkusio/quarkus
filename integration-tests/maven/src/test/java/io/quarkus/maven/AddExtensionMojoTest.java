@@ -68,7 +68,7 @@ class AddExtensionMojoTest {
                         .setOffline(true)));
         mojo.repoSession = mvn.getSession();
         mojo.repos = mvn.getRepositories();
-        mojo.workspaceProvider = new QuarkusWorkspaceProvider(null, null, null, null, null,
+        mojo.workspaceProvider = new QuarkusWorkspaceProvider(null, null, null, null, null, null,
                 mvn.getRemoteRepositoryManager(),
                 mvn.getMavenContext().getSettingsDecrypter()) {
             @Override

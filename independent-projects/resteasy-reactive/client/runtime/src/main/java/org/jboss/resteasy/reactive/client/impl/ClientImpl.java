@@ -12,6 +12,7 @@ import static org.jboss.resteasy.reactive.client.api.QuarkusRestClientProperties
 import static org.jboss.resteasy.reactive.client.api.QuarkusRestClientProperties.SHARED;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -140,11 +141,13 @@ public class ClientImpl implements Client {
             });
             closeVertx = true;
         }
-        Object connectTimeoutMs = configuration.getProperty(CONNECT_TIMEOUT);
-        if (connectTimeoutMs == null) {
+        Object connectTimeout = configuration.getProperty(CONNECT_TIMEOUT);
+        if (connectTimeout == null) {
             options.setConnectTimeout(DEFAULT_CONNECT_TIMEOUT);
+        } else if (connectTimeout instanceof Duration timeout) {
+            options.setConnectTimeout(Math.toIntExact(timeout.toMillis()));
         } else {
-            options.setConnectTimeout((int) connectTimeoutMs);
+            options.setConnectTimeout(((Number) connectTimeout).intValue());
         }
 
         Object maxRedirects = configuration.getProperty(MAX_REDIRECTS);

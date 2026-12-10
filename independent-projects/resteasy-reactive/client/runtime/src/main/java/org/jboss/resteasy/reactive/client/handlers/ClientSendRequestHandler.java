@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -601,8 +602,10 @@ public class ClientSendRequestHandler implements ClientRestHandler {
                     return r;
                 })
                 .onItem().invoke(r -> {
-                    if (readTimeout instanceof Long) {
-                        r.setTimeout((Long) readTimeout);
+                    if (readTimeout instanceof Number timeout) {
+                        r.setTimeout(timeout.longValue());
+                    } else if (readTimeout instanceof Duration timeout) {
+                        r.setTimeout(timeout.toMillis());
                     }
                     if (clientRequestOptions instanceof ClientRequestOptions cro) {
                         applyClientRequestOptions(r, cro);

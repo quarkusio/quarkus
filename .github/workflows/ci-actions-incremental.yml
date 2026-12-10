@@ -629,7 +629,7 @@ jobs:
           sudo service mysql stop || true
       - name: Support longpaths on Windows
         if: startsWith(matrix.java.os-name, 'windows')
-        run: git config --global core.longpaths true
+        run: git config --global core.longpaths true && (command -v unzip >/dev/null || choco install unzip --no-progress -y) # unzip: actions/runner-images#15504
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: apt clean
@@ -799,7 +799,7 @@ jobs:
           echo "GE_CUSTOM_VALUES=gh-job-name=Maven Tests - JDK ${{matrix.java.name}}" >> "$GITHUB_ENV"
       - name: Support longpaths on Windows
         if: startsWith(matrix.java.os-name, 'windows')
-        run: git config --global core.longpaths true
+        run: git config --global core.longpaths true && (command -v unzip >/dev/null || choco install unzip --no-progress -y) # unzip: actions/runner-images#15504
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Restore Maven Repository
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
@@ -907,7 +907,7 @@ jobs:
           echo "GE_CUSTOM_VALUES=gh-job-name=Gradle Tests - JDK ${{matrix.java.name}}" >> "$GITHUB_ENV"
       - name: Support longpaths on Windows
         if: startsWith(matrix.java.os-name, 'windows')
-        run: git config --global core.longpaths true
+        run: git config --global core.longpaths true && (command -v unzip >/dev/null || choco install unzip --no-progress -y) # unzip: actions/runner-images#15504
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Restore Maven Repository
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
@@ -1004,7 +1004,7 @@ jobs:
           echo "GE_CUSTOM_VALUES=gh-job-name=Devtools Tests - JDK ${{matrix.java.name}}" >> "$GITHUB_ENV"
       - name: Support longpaths on Windows
         if: startsWith(matrix.java.os-name, 'windows')
-        run: git config --global core.longpaths true
+        run: git config --global core.longpaths true && (command -v unzip >/dev/null || choco install unzip --no-progress -y) # unzip: actions/runner-images#15504
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Restore Maven Repository
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
@@ -1097,7 +1097,7 @@ jobs:
           echo "GE_CUSTOM_VALUES=gh-job-name=Kubernetes Tests - JDK ${{matrix.java.name}}" >> "$GITHUB_ENV"
       - name: Support longpaths on Windows
         if: startsWith(matrix.java.os-name, 'windows')
-        run: git config --global core.longpaths true
+        run: git config --global core.longpaths true && (command -v unzip >/dev/null || choco install unzip --no-progress -y) # unzip: actions/runner-images#15504
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Restore Maven Repository
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
@@ -1572,7 +1572,7 @@ jobs:
           echo "GE_CUSTOM_VALUES=gh-job-name=Native Tests - ${{matrix.category}}" >> "$GITHUB_ENV"
       - name: Support longpaths on Windows
         if: startsWith(matrix.os-name, 'windows')
-        run: git config --global core.longpaths true
+        run: git config --global core.longpaths true && (command -v unzip >/dev/null || choco install unzip --no-progress -y) # unzip: actions/runner-images#15504
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Reclaim Disk Space
         run: .github/ci-prerequisites.sh

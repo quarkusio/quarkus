@@ -2,6 +2,7 @@ package io.quarkus.deployment.util;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.FileSystem;
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.stream.Stream;
 
 import io.quarkus.bootstrap.BootstrapConstants;
 import io.quarkus.deployment.pkg.builditem.CurateOutcomeBuildItem;
@@ -176,14 +178,22 @@ public final class ArtifactInfoUtil {
     }
 
     public static AbstractMap.SimpleEntry<String, String> groupIdAndArtifactId(Path pomPropertiesContainer) throws IOException {
-        Optional<Path> pomProperties = Files.walk(pomPropertiesContainer)
-                .filter(Files::isRegularFile)
-                .filter(p -> p.toString().endsWith("pom.properties"))
-                .findFirst();
+        Optional<Path> pomProperties;
+        try (Stream<Path> files = Files.walk(pomPropertiesContainer)) {
+            pomProperties = files
+                    .filter(Files::isRegularFile)
+                    .filter(p -> p.toString().endsWith("pom.properties"))
+                    .findFirst();
+        }
         if (pomProperties.isPresent()) {
             Properties props = new Properties();
-            props.load(Files.newInputStream(pomProperties.get()));
+            try (InputStream in = Files.newInputStream(pomProperties.get())) {
+                props.load(in);
+            }
             String artifactId = props.getProperty("artifactId");
+            if (artifactId == null) {
+                return null;
+            }
             if (artifactId.endsWith(DEPLOYMENT)) {
                 artifactId = artifactId.substring(0, artifactId.length() - DEPLOYMENT.length());
             }

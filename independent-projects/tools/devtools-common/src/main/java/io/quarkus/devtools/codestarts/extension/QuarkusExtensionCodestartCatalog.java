@@ -1,18 +1,30 @@
 package io.quarkus.devtools.codestarts.extension;
 
 import static io.quarkus.devtools.codestarts.CodestartResourceLoader.loadCodestartsFromResources;
+import static io.quarkus.devtools.project.CodestartResourceLoadersBuilder.codestartLoadersBuilder;
 import static io.quarkus.devtools.project.CodestartResourceLoadersBuilder.getCodestartResourceLoaders;
+import static io.quarkus.devtools.project.CodestartResourceLoadersBuilder.getDefaultBaseCodestartsArtifactCoords;
+import static io.quarkus.platform.catalog.processor.CatalogProcessor.getCodestartArtifacts;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
+import org.eclipse.aether.artifact.Artifact;
+
+import io.quarkus.bootstrap.resolver.maven.BootstrapMavenException;
+import io.quarkus.bootstrap.resolver.maven.MavenArtifactResolver;
+import io.quarkus.bootstrap.util.DependencyUtils;
 import io.quarkus.devtools.codestarts.Codestart;
 import io.quarkus.devtools.codestarts.DataKey;
 import io.quarkus.devtools.codestarts.core.GenericCodestartCatalog;
 import io.quarkus.devtools.messagewriter.MessageWriter;
+import io.quarkus.devtools.project.QuarkusProjectHelper;
+import io.quarkus.platform.descriptor.loader.json.ResourceLoader;
+import io.quarkus.registry.catalog.ExtensionCatalog;
 
 public final class QuarkusExtensionCodestartCatalog extends GenericCodestartCatalog<QuarkusExtensionCodestartProjectInput> {
 
@@ -85,6 +97,108 @@ public final class QuarkusExtensionCodestartCatalog extends GenericCodestartCata
         final Map<String, Codestart> codestarts = loadCodestartsFromResources(getCodestartResourceLoaders(log),
                 QUARKUS_EXTENSION_CODESTARTS_DIR);
         return new QuarkusExtensionCodestartCatalog(codestarts.values());
+    }
+
+    /**
+     * Creates a catalog using the extension codestarts of the target platform, like {@code create app} does.
+     * <p>
+     * The extension templates are loaded from the base codestarts artifact matching the Quarkus core version of the
+     * given catalog, so that the generated project matches the targeted stream even when these tools are older.
+     * If that artifact can't be resolved, the bundled base codestarts are used instead.
+     *
+     * @param catalog the extension catalog of the target platform
+     * @param log the message writer
+     * @return the extension codestart catalog
+     * @throws IOException if the codestarts can't be loaded
+     */
+    public static QuarkusExtensionCodestartCatalog fromExtensionsCatalog(ExtensionCatalog catalog, MessageWriter log)
+            throws IOException {
+        return fromExtensionsCatalog(catalog, QuarkusProjectHelper.artifactResolver(), log);
+    }
+
+    /**
+     * Creates a catalog using the extension codestarts of the target platform, like {@code create app} does.
+     *
+     * @param catalog the extension catalog of the target platform
+     * @param artifactResolver the artifact resolver used to resolve the codestart artifacts
+     * @param log the message writer
+     * @return the extension codestart catalog
+     * @throws IOException if the codestarts can't be loaded
+     * @see #fromExtensionsCatalog(ExtensionCatalog, MessageWriter)
+     */
+    public static QuarkusExtensionCodestartCatalog fromExtensionsCatalog(ExtensionCatalog catalog,
+            MavenArtifactResolver artifactResolver, MessageWriter log) throws IOException {
+        final String baseCodestartsArtifactCoords = selectBaseCodestartsArtifactCoords(
+                getDefaultBaseCodestartsArtifactCoords(),
+                catalog.getQuarkusCoreVersion(),
+                coords -> isResolvable(artifactResolver, coords),
+                log);
+        final List<ResourceLoader> loaders = codestartLoadersBuilder(log)
+                .artifactResolver(artifactResolver)
+                .baseCodestartsArtifactCoords(baseCodestartsArtifactCoords)
+                .addExtraCodestartsArtifactCoords(getCodestartArtifacts(catalog))
+                .build();
+        final Map<String, Codestart> codestarts = loadCodestartsFromResources(loaders, QUARKUS_EXTENSION_CODESTARTS_DIR);
+        return new QuarkusExtensionCodestartCatalog(codestarts.values());
+    }
+
+    /**
+     * Selects the base codestarts artifact providing the extension templates for the target Quarkus version.
+     *
+     * @param bundledCoords the coordinates of the base codestarts artifact bundled with these tools
+     * @param targetQuarkusVersion the Quarkus core version targeted by the new extension, may be null
+     * @param resolvable tests whether the given artifact coordinates can be resolved
+     * @param log the message writer
+     * @return the coordinates of the base codestarts artifact to use
+     */
+    static String selectBaseCodestartsArtifactCoords(String bundledCoords, String targetQuarkusVersion,
+            Predicate<String> resolvable, MessageWriter log) {
+        final Artifact bundled = DependencyUtils.toArtifact(bundledCoords);
+        if (targetQuarkusVersion == null || targetQuarkusVersion.isBlank()
+                || targetQuarkusVersion.equals(bundled.getVersion())) {
+            return bundledCoords;
+        }
+        final String targetCoords = bundled.getGroupId() + ":" + bundled.getArtifactId() + ":" + targetQuarkusVersion;
+        if (resolvable.test(targetCoords)) {
+            log.debug("Using the extension codestarts from %s", targetCoords);
+            return targetCoords;
+        }
+        final Integer targetMajor = getMajorVersion(targetQuarkusVersion);
+        final Integer bundledMajor = getMajorVersion(bundled.getVersion());
+        if (targetMajor != null && bundledMajor != null && targetMajor > bundledMajor) {
+            log.warn("Unable to resolve the extension codestarts for Quarkus %s (%s), falling back to the ones bundled "
+                    + "with these tools (Quarkus %s). The generated project may not build: please update your tools "
+                    + "to Quarkus %s or newer.",
+                    targetQuarkusVersion, targetCoords, bundled.getVersion(), targetMajor);
+        } else {
+            log.debug("Unable to resolve %s, falling back to the bundled extension codestarts from %s", targetCoords,
+                    bundledCoords);
+        }
+        return bundledCoords;
+    }
+
+    private static boolean isResolvable(MavenArtifactResolver artifactResolver, String coords) {
+        try {
+            artifactResolver.resolve(DependencyUtils.toArtifact(coords));
+            return true;
+        } catch (BootstrapMavenException e) {
+            return false;
+        }
+    }
+
+    private static Integer getMajorVersion(String version) {
+        int i = 0;
+        while (i < version.length() && Character.isDigit(version.charAt(i))) {
+            i++;
+        }
+        if (i == 0) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(version.substring(0, i));
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     @Override

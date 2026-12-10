@@ -61,6 +61,14 @@ public class DisableHttpPortTest {
                 .header("Location", is("https://localhost:8444/ssl"));
     }
 
+    @Test
+    public void testDisabledHttpPortForwardsRequestWithIpv6Host() {
+        given().config(newConfig().redirect(redirectConfig().followRedirects(false)))
+                .header("Host", "[::1]:8081")
+                .get("/ssl").then().statusCode(301)
+                .header("Location", is("https://[::1]:8444/ssl"));
+    }
+
     @ApplicationScoped
     static class MyBean {
 

@@ -152,7 +152,7 @@ public final class GraalVM {
             if (v.feature() >= 25 && vendorVersion != null && !vendorVersion.isBlank()) {
                 if (vendorVersion.startsWith(GRAALVM_VERS_PREFIX)) {
                     String versFromVendor = vendorVersion.substring(GRAALVM_VERS_PREFIX.length());
-                    versFromVendor = versFromVendor.substring(0, versFromVendor.indexOf("+")); // strip build number
+                    versFromVendor = stripBuildNumber(versFromVendor);
                     if (String.valueOf(v.feature()).equals(versFromVendor)) {
                         // GA version
                         versFromVendor = String.format("%d.0.0", v.feature());
@@ -168,7 +168,7 @@ public final class GraalVM {
                     // fall through to other logic
                 } else if (vendorVersion.startsWith(ORACLE_GRAALVM_VERS_PREFIX)) {
                     String versFromVendor = vendorVersion.substring(ORACLE_GRAALVM_VERS_PREFIX.length());
-                    versFromVendor = versFromVendor.substring(0, versFromVendor.indexOf("+"));
+                    versFromVendor = stripBuildNumber(versFromVendor);
                     if (String.valueOf(v.feature()).equals(versFromVendor)) {
                         versFromVendor = String.format("%d.0.0", v.feature());
                     }
@@ -200,6 +200,12 @@ public final class GraalVM {
                 String fullJDKVersion = String.format("%d.%d.%d", v.feature(), v.interim(), v.update());
                 return Version.GRAAL_MAPPING.getOrDefault(Integer.toString(v.feature()), fullJDKVersion);
             }
+        }
+
+        // Source builds may report a version without a "+<build>" suffix
+        private static String stripBuildNumber(String version) {
+            int idx = version.indexOf('+');
+            return idx < 0 ? version : version.substring(0, idx);
         }
 
         private static String buildVersion(String buildInfo, String buildPrefix) {

@@ -241,6 +241,15 @@ public class GraalVMTest {
     }
 
     @Test
+    public void testGraalVM25SourceBuildWithoutBuildNumber() {
+        final Version version = Version.of(Stream.of(("native-image 25 2025-09-16\n"
+                + "GraalVM Runtime Environment GraalVM CE 25.1.0-dev (build 25+37-jvmci-b06)\n"
+                + "Substrate VM GraalVM CE 25.1.0-dev (build 25+37, serial gc)").split("\\n")));
+        assertThat(version.getVersionAsString()).isEqualTo("25.1.0-dev");
+        assertThat(version.javaVersion.feature()).isEqualTo(25);
+    }
+
+    @Test
     public void testGraalVMVersionsOlderThan() {
         assertOlderThan("native-image 21 2023-09-19\n" +
                 "GraalVM Runtime Environment GraalVM CE 21+35.1 (build 21+35-jvmci-23.1-b15)\n" +

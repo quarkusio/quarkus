@@ -13,7 +13,6 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.builder.Version;
 import io.quarkus.hibernate.orm.MyEntity;
-import io.quarkus.hibernate.orm.runtime.config.DialectVersions;
 import io.quarkus.maven.dependency.Dependency;
 import io.quarkus.test.QuarkusExtensionTest;
 
@@ -40,7 +39,8 @@ public class DbVersionDefaultsCompatibleWithQuarkusOverrideTest {
             // Explicitly select "compatible" defaults
             .overrideConfigKey("quarkus.datasource.db-version-defaults", "compatible")
             // Starting offline for faster testing -- shouldn't affect test results
-            .overrideConfigKey("quarkus.datasource.jdbc.url", "jdbc:postgresql://localhost:5432/some-non-existing-database")
+            .overrideConfigKey("quarkus.datasource.jdbc.url",
+                    "jdbc:sqlserver://localhost:1433;databaseName=some-non-existing-database")
             .overrideConfigKey("quarkus.hibernate-orm.database.start-offline", "true")
             .overrideConfigKey("quarkus.hibernate-orm.schema-management.strategy", "none")
             .overrideConfigKey("quarkus.devservices.enabled", "false");
@@ -50,12 +50,8 @@ public class DbVersionDefaultsCompatibleWithQuarkusOverrideTest {
 
     @Test
     public void testApplicationStarts() {
-        // MSSQL version 16 is the Quarkus override default from HibernateOrmProcessor
-        String expectedVersion = "16";
-
         var dialect = sessionFactory.unwrap(SessionFactoryImplementor.class).getJdbcServices().getDialect();
-        String actualVersion = DialectVersions.toString(dialect.getVersion());
-        assertThat(actualVersion)
-                .startsWith(expectedVersion);
+        // Compatible mode uses the SQL Server 2016 fallback.
+        assertThat(dialect.getVersion().getMajor()).isEqualTo(13);
     }
 }

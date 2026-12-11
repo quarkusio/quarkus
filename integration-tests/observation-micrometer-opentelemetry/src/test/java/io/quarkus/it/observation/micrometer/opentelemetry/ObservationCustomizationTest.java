@@ -7,19 +7,30 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.is;
 
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import io.opentelemetry.sdk.metrics.data.HistogramPointData;
+import io.opentelemetry.sdk.metrics.data.MetricData;
+import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
-import io.restassured.common.mapper.TypeRef;
+import io.quarkus.test.opentelemetry.MetricExporterClient;
 
 @QuarkusTest
 @TestProfile(CustomizationProfile.class)
 public class ObservationCustomizationTest {
+
+    @TestHTTPResource
+    URI applicationUri;
+
+    MetricExporterClient metricExporter() {
+        return MetricExporterClient.at(applicationUri);
+    }
 
     @BeforeEach
     void reset() {
@@ -62,8 +73,7 @@ public class ObservationCustomizationTest {
             Thread.currentThread().interrupt();
         }
 
-        List<Map<String, Object>> metrics = getMetrics("ignored.operation");
-        assertThat(metrics).isEmpty();
+        assertThat(getMetrics("ignored.operation")).isEmpty();
 
         List<Map<String, Object>> allSpans = getAllSpans();
         Map<String, Object> ignoredSpan = findSpanByName(allSpans, "ignored.operation");
@@ -90,15 +100,11 @@ public class ObservationCustomizationTest {
         });
     }
 
-    @SuppressWarnings("unchecked")
     private long getTimerCount(String metricName) {
-        List<Map<String, Object>> metrics = getMetrics(metricName);
-        assertThat(metrics).isNotEmpty();
-        Map<String, Object> latest = metrics.get(metrics.size() - 1);
-        Map<String, Object> data = (Map<String, Object>) latest.get("data");
-        List<Map<String, Object>> points = (List<Map<String, Object>>) data.get("points");
+        List<HistogramPointData> points = getMetrics(metricName).stream()
+                .flatMap(metric -> metric.getHistogramData().getPoints().stream()).toList();
         assertThat(points).isNotEmpty();
-        return ((Number) points.get(0).get("count")).longValue();
+        return points.get(0).getCount();
     }
 
     @SuppressWarnings("unchecked")
@@ -115,12 +121,8 @@ public class ObservationCustomizationTest {
         return get("/export").as(List.class);
     }
 
-    private List<Map<String, Object>> getMetrics(String metricName) {
-        return given()
-                .queryParam("name", metricName)
-                .get("/export/metrics")
-                .body().as(new TypeRef<>() {
-                });
+    private List<MetricData> getMetrics(String metricName) {
+        return metricExporter().fetch().stream().filter(metric -> metric.getName().equals(metricName)).toList();
     }
 
     @SuppressWarnings("unchecked")

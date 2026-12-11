@@ -318,10 +318,10 @@ class SpringSecurityProcessor {
             String value = instance.value().asString().trim();
 
             String[] parts = { value };
-            if (value.toLowerCase().contains(" and ")) {
-                parts = value.split("(?i) and ");
-            } else if (value.toLowerCase().contains(" or ")) {
-                parts = value.split("(?i) or ");
+            if (SpringSecurityProcessorUtil.AND_OPERATOR_PATTERN.matcher(value).find()) {
+                parts = SpringSecurityProcessorUtil.AND_OPERATOR_PATTERN.split(value);
+            } else if (SpringSecurityProcessorUtil.OR_OPERATOR_PATTERN.matcher(value).find()) {
+                parts = SpringSecurityProcessorUtil.OR_OPERATOR_PATTERN.split(value);
             }
 
             /*
@@ -408,15 +408,9 @@ class SpringSecurityProcessor {
              * TODO: this serves fine for most purposes but a full-blown solution will need a proper parser
              */
 
-            boolean containsAnd = false;
-            boolean containsOr = false;
-            String lowercaseValue = value.toLowerCase();
-            if (lowercaseValue.contains(" or ")) {
-                containsOr = true;
-            }
-            if (lowercaseValue.contains(" and ")) {
-                containsAnd = true;
-            }
+            // the symbolic operators of SpEL ('&&' and '||') are synonyms of the 'and' / 'or' keywords
+            boolean containsAnd = SpringSecurityProcessorUtil.AND_OPERATOR_PATTERN.matcher(value).find();
+            boolean containsOr = SpringSecurityProcessorUtil.OR_OPERATOR_PATTERN.matcher(value).find();
 
             if (containsAnd && containsOr) {
                 throw new IllegalStateException(
@@ -427,9 +421,9 @@ class SpringSecurityProcessor {
 
             String[] parts = { value };
             if (containsAnd) {
-                parts = value.split("(?i) and ");
+                parts = SpringSecurityProcessorUtil.AND_OPERATOR_PATTERN.split(value);
             } else if (containsOr) {
-                parts = value.split("(?i) or ");
+                parts = SpringSecurityProcessorUtil.OR_OPERATOR_PATTERN.split(value);
             }
 
             List<SpringSecurityCheckSpec> securityChecks = new ArrayList<>(parts.length);
@@ -448,6 +442,8 @@ class SpringSecurityProcessor {
 
                 } else if (part.startsWith("hasRole(")) {
 
+                    validateSingleFunctionCall(methodInfo, part);
+
                     String hasRoleValue = part.replace("hasRole(", "").replace(")", "");
                     SpringSecurityCheckSpec.RoleSupplier hasRoleValueProducer = HasRoleValueUtil.getHasRoleValueProducer(
                             hasRoleValue, methodInfo, index.getIndex(), springBeansNameToDotName,
@@ -455,6 +451,8 @@ class SpringSecurityProcessor {
                     securityChecks.add(new SpringSecurityCheckSpec.HasAnyRole(List.of(hasRoleValueProducer)));
 
                 } else if (part.startsWith("hasAnyRole(")) {
+
+                    validateSingleFunctionCall(methodInfo, part);
 
                     String hasRoleValues = part.replace("hasAnyRole(", "").replace(")", "");
                     String[] hasRoleParts = hasRoleValues.split(",");
@@ -515,6 +513,7 @@ class SpringSecurityProcessor {
 
                     }
                 } else if (part.matches(SpringSecurityProcessorUtil.BASIC_BEAN_METHOD_INVOCATION_REGEX)) {
+                    validateSingleFunctionCall(methodInfo, part);
                     String generatedClassName = beanMethodInvocationGenerator.generateSecurityCheck(part, methodInfo);
                     securityChecks.add(new SpringSecurityCheckSpec.GeneratedClass(generatedClassName));
                 } else {
@@ -581,4 +580,13 @@ class SpringSecurityProcessor {
                 parameterName);
     }
 
+    /**
+     * Makes sure nothing follows the closing parenthesis of a function call: only the arguments of the call are taken
+     * into account, so anything else would be silently ignored.
+     */
+    private static void validateSingleFunctionCall(MethodInfo methodInfo, String part) {
+        if (part.indexOf(')') != part.length() - 1) {
+            throw SpringSecurityProcessorUtil.createGenericMalformedException(methodInfo, part);
+        }
+    }
 }

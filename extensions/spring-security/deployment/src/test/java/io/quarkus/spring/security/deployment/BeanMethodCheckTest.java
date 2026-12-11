@@ -65,6 +65,18 @@ public class BeanMethodCheckTest {
     }
 
     @Test
+    public void testWithParamsAndSymbolicAnd() {
+        assertFailureFor(() -> beanWithBeanMethodChecks.withParamsAndSymbolicAnd("geo", new Person("geo")),
+                UnauthorizedException.class, ANONYMOUS);
+        assertFailureFor(() -> beanWithBeanMethodChecks.withParamsAndSymbolicAnd("geo", new Person("geo")),
+                ForbiddenException.class, USER);
+        assertFailureFor(() -> beanWithBeanMethodChecks.withParamsAndSymbolicAnd("other", new Person("geo")),
+                ForbiddenException.class, ADMIN);
+        assertSuccess(() -> beanWithBeanMethodChecks.withParamsAndSymbolicAnd("geo", new Person("geo")),
+                "withParamsAndSymbolicAnd", ADMIN);
+    }
+
+    @Test
     public void testWithParams() {
         assertFailureFor(() -> beanWithBeanMethodChecks.withParams("other", new Person("geo")), UnauthorizedException.class,
                 ANONYMOUS);

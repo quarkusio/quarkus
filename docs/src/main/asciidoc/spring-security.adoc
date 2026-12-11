@@ -398,6 +398,7 @@ Note that for the `check` method the parameter types must match what is specifie
 
 The `@PreAuthorize` annotations allows for the combination of expressions using logical `AND` / `OR`. Currently, there is a limitation where only a single
 logical operation can be used (meaning mixing `AND` and `OR` isn't allowed).
+The `&&` and `||` operators can be used in place of `AND` and `OR`. The `!` operator isn't supported.
 
 Some examples of allowed expressions are:
 

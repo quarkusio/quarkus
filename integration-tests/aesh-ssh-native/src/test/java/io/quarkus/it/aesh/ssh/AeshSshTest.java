@@ -22,7 +22,7 @@ public class AeshSshTest {
 
             try (ClientSession session = client.connect("test", "localhost", 12240)
                     .verify(10_000).getClientSession()) {
-                session.addPasswordIdentity("any");
+                session.addPasswordIdentity("it-test-secret");
                 session.auth().verify(10_000);
 
                 try (ChannelShell channel = session.createShellChannel()) {
@@ -60,7 +60,7 @@ public class AeshSshTest {
 
             try (ClientSession session = client.connect("test", "localhost", 12240)
                     .verify(10_000).getClientSession()) {
-                session.addPasswordIdentity("any");
+                session.addPasswordIdentity("it-test-secret");
                 session.auth().verify(10_000);
 
                 try (ChannelShell channel = session.createShellChannel()) {

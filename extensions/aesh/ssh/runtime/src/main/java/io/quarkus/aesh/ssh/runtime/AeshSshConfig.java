@@ -36,12 +36,15 @@ public interface AeshSshConfig {
 
     /**
      * Password for SSH authentication.
-     * If not set, any password is accepted (suitable for development only).
      * <p>
-     * For production, use public key authentication via {@code authorized-keys-file}
-     * instead. If password authentication is needed, avoid storing the password
-     * in plaintext in {@code application.properties}. Instead, reference an
-     * environment variable:
+     * When set together with {@code authorized-keys-file}, clients can authenticate
+     * with either method. When only {@code authorized-keys-file} is set, password
+     * authentication is rejected. When neither is set, any password is accepted in
+     * development and test mode (with a startup warning); in production the SSH
+     * terminal refuses to start.
+     * <p>
+     * Avoid storing the password in plaintext in {@code application.properties}.
+     * Instead, reference an environment variable:
      *
      * <pre>
      * quarkus.aesh.ssh.password=${SSH_PASSWORD}
@@ -53,7 +56,9 @@ public interface AeshSshConfig {
      * Path to an OpenSSH-format authorized_keys file for public key authentication.
      * This is the recommended authentication method for production environments.
      * When set, clients can authenticate with a private key whose public key
-     * is listed in this file. Can be used alongside password authentication.
+     * is listed in this file — and password authentication is rejected unless
+     * {@code password} is also configured. Can be used alongside password
+     * authentication.
      */
     Optional<String> authorizedKeysFile();
 

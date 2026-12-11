@@ -95,6 +95,17 @@ class AeshSshProcessor {
                 new RuntimeInitializedClassBuildItem(
                         "org.apache.sshd.common.kex.MontgomeryCurve"));
 
+        // JceRandom's global instance (held by the nested Cache class since
+        // sshd 2.20.0) embeds a SecureRandom created in its static initializer;
+        // with Quarkus's build-time-default initialization that lands a Random
+        // in the image heap and aborts the native build. Defer to runtime.
+        runtimeInitializedClasses.produce(
+                new RuntimeInitializedClassBuildItem(
+                        "org.apache.sshd.common.random.JceRandom"));
+        runtimeInitializedClasses.produce(
+                new RuntimeInitializedClassBuildItem(
+                        "org.apache.sshd.common.random.JceRandom$Cache"));
+
         // SSHD loads security provider registrars via Class.forName() at runtime.
         // Register them and the providers they instantiate for reflection.
         reflectiveClasses.produce(ReflectiveClassBuildItem.builder(
@@ -141,10 +152,11 @@ class AeshSshProcessor {
     void warnIfInsecureInProduction(AeshSshBuildTimeConfig config, LaunchModeBuildItem launchMode) {
         if (config.enabled() && launchMode.getLaunchMode() == LaunchMode.NORMAL) {
             LOG.warn("Aesh SSH extension is included in a production build. " +
-                    "Ensure authentication is configured via 'quarkus.aesh.ssh.password' or " +
-                    "'quarkus.aesh.ssh.authorized-keys-file', or disable with " +
-                    "'quarkus.aesh.ssh.enabled=false'. Without authentication, " +
-                    "any password will be accepted.");
+                    "The SSH terminal only starts when authentication is configured via " +
+                    "'quarkus.aesh.ssh.password' or 'quarkus.aesh.ssh.authorized-keys-file'; " +
+                    "without either, the SSH transport is skipped with an error. " +
+                    "Disable the extension with 'quarkus.aesh.ssh.enabled=false' if the " +
+                    "terminal is not used.");
         }
     }
 

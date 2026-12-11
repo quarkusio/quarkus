@@ -137,10 +137,15 @@ class AeshWebSocketProcessor {
             return;
         }
         if (!capabilities.isPresent(Capability.SECURITY)) {
-            LOG.warn("Aesh WebSocket security configuration requires a Quarkus Security extension " +
-                    "(e.g. quarkus-elytron-security-properties-file) but none was found. " +
-                    "Authentication will not be enforced.");
-            return;
+            // The user explicitly asked for authentication: starting the
+            // terminal without it would silently expose the application CLI.
+            // Fail the build instead of degrading to a warning.
+            throw new IllegalStateException(
+                    "Aesh WebSocket security is configured (quarkus.aesh.websocket.roles-allowed or "
+                            + "quarkus.aesh.websocket.authenticated) but no Quarkus Security extension is present. "
+                            + "The WebSocket terminal would otherwise start without authentication. "
+                            + "Add a security extension (e.g. quarkus-elytron-security-properties-file) "
+                            + "or remove the security configuration.");
         }
 
         List<String> rolesAllowed = hasRolesAllowed ? List.copyOf(config.rolesAllowed().get()) : null;

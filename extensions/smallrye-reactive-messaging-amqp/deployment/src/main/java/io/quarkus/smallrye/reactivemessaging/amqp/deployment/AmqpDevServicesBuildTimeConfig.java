@@ -28,10 +28,10 @@ public interface AmqpDevServicesBuildTimeConfig {
 
     /**
      * The image to use.
-     * Note that only ActiveMQ Artemis images are supported.
-     * Specifically, the image repository must end with {@code artemiscloud/activemq-artemis-broker}.
+     * Note that only Apache Artemis images are supported.
+     * Specifically, the image repository must end with {@code arkmq-org/arkmq-org-broker}.
      * <p>
-     * Check the <a href="https://quay.io/repository/artemiscloud/activemq-artemis-broker">activemq-artemis-broker on Quay
+     * Check the <a href="https://quay.io/repository/arkmq-org/arkmq-org-broker">arkmq-org-broker on Quay
      * page</a>
      * to find the available versions.
      */
@@ -40,7 +40,7 @@ public interface AmqpDevServicesBuildTimeConfig {
 
     /**
      * The value of the {@code AMQ_EXTRA_ARGS} environment variable to pass to the container.
-     * For ActiveMQ Artemis Broker <= 1.0.21, set this property to
+     * For Apache Artemis Broker <= 1.0.21, set this property to
      * {@code --no-autotune --mapped --no-fsync --relax-jolokia --http-host 0.0.0.0}
      */
     @WithDefault("--no-autotune --mapped --no-fsync --relax-jolokia")

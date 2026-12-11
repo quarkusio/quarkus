@@ -5,13 +5,13 @@ https://github.com/quarkusio/quarkus/tree/main/docs/src/main/asciidoc
 ////
 = Using JMS
 include::_attributes.adoc[]
-:summary: This guide demonstrates how your Quarkus application can use JMS messaging with AMQP 1.0 using Apache Qpid JMS, or using Apache ActiveMQ Artemis JMS.
+:summary: This guide demonstrates how your Quarkus application can use JMS messaging with AMQP 1.0 using Apache Qpid JMS, or using Apache Artemis JMS.
 :extension-status: preview
 :topics: messaging,jms,artemis,qpid,activemq
 :extensions: org.amqphub.quarkus:quarkus-qpid-jms,io.quarkiverse.artemis:quarkus-artemis-jms
 
 This guide demonstrates how your Quarkus application can use JMS messaging via the
-Apache Qpid JMS AMQP client, or alternatively the Apache ActiveMQ Artemis JMS client.
+Apache Qpid JMS AMQP client, or alternatively the Apache Artemis JMS client.
 
 include::{includes}/extension-status.adoc[]
 
@@ -29,7 +29,7 @@ The data can be fetched from a browser using a fetch button from a Jakarta REST 
 
 
 The guide can be used either via the Apache Qpid JMS AMQP client as detailed immediately below, or
-alternatively with the Apache ActiveMQ Artemis JMS client given some different configuration
+alternatively with the Apache Artemis JMS client given some different configuration
 as <<artemis-jms,detailed later>>.
 
 [[qpid-jms-amqp]]
@@ -38,7 +38,7 @@ as <<artemis-jms,detailed later>>.
 In the detailed steps below we will use the https://qpid.apache.org/components/jms/[Apache Qpid JMS]
 client via the https://github.com/amqphub/quarkus-qpid-jms/[Quarkus Qpid JMS extension]. Qpid JMS
 uses the AMQP 1.0 ISO standard as its wire protocol, allowing it to be used with a variety of
-AMQP 1.0 servers and services such as ActiveMQ Artemis, ActiveMQ 5, Qpid Broker-J, Qpid Dispatch router,
+AMQP 1.0 servers and services such as Apache Artemis, ActiveMQ 5, Qpid Broker-J, Qpid Dispatch router,
 Azure Service Bus, and more.
 
 === Solution
@@ -77,8 +77,8 @@ implementation("org.amqphub.quarkus:quarkus-qpid-jms")
 [[starting-the-broker]]
 === Starting the broker
 
-Then, we need an AMQP broker. In this case we will use an Apache ActiveMQ Artemis server.
-You can follow the instructions from the https://activemq.apache.org/components/artemis/[Apache Artemis website] or start a broker via docker using the https://github.com/artemiscloud/activemq-artemis-broker-image[ArtemisCloud] container image:
+Then, we need an AMQP broker. In this case we will use an Apache Artemis server.
+You can follow the instructions from the https://artemis.apache.org/[Apache Artemis website] or start a broker via docker using the https://github.com/arkmq-org/arkmq-org-broker-image[ArtemisCloud] container image:
 
 [source,bash,subs=attributes+]
 ----

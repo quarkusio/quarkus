@@ -126,11 +126,19 @@ public abstract class QuarkusBuildTask extends QuarkusTaskWithExtensionView {
     }
 
     boolean jarEnabled() {
-        return getJarEnabled().get();
+        return getJarEnabled().get() && !nativeBuildTask();
     }
 
     boolean nativeEnabled() {
-        return getNativeEnabled().get();
+        return getNativeEnabled().get() || nativeBuildTask();
+    }
+
+    /**
+     * Whether buildNative or testNative runs, which enable native once the task graph is known, after the configuration
+     * that {@link #getNativeEnabled()} and {@link #getJarEnabled()} come from.
+     */
+    private boolean nativeBuildTask() {
+        return getExtensionView().getNativeBuild().getOrElse(false);
     }
 
     boolean nativeSourcesOnly() {

@@ -211,6 +211,11 @@
                         <groupId>org.slf4j</groupId>
                         <artifactId>slf4j-api</artifactId>
                     </exclusion>
+                    <exclusion>
+                        <!-- Maven 3.10.3 replaced jcl-over-slf4j with commons-logging, which is banned -->
+                        <groupId>commons-logging</groupId>
+                        <artifactId>commons-logging</artifactId>
+                    </exclusion>
                 </exclusions>
             </dependency>
             <dependency>
@@ -248,7 +253,7 @@
             </dependency>
             <dependency>
                 <groupId>org.apache.maven.resolver</groupId>
-                <artifactId>maven-resolver-transport-http</artifactId>
+                <artifactId>maven-resolver-transport-apache</artifactId>
                 <version>${maven-resolver.version}</version>
                 <exclusions>
                     <exclusion>

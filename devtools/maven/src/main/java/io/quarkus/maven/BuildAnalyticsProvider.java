@@ -3,10 +3,11 @@ package io.quarkus.maven;
 import static io.quarkus.analytics.dto.segment.ContextBuilder.CommonSystemProperties.MAVEN_VERSION;
 
 import java.io.File;
+import java.io.InputStream;
+import java.io.PrintStream;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Function;
 
 import javax.inject.Inject;
 import javax.inject.Named;
@@ -57,8 +58,8 @@ public class BuildAnalyticsProvider {
         return TimeUnit.MILLISECONDS.convert(end - start, TimeUnit.NANOSECONDS);
     }
 
-    public void buildAnalyticsUserInput(Function<String, String> analyticsEnabledSupplier) {
-        analyticsService.buildAnalyticsUserInput(analyticsEnabledSupplier);
+    public void buildAnalyticsUserInput(InputStream input, PrintStream output) {
+        analyticsService.buildAnalyticsUserInput(input, output);
     }
 
     public void close() {

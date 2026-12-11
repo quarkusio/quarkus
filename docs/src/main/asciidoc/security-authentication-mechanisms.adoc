@@ -246,6 +246,24 @@ public class FormConfiguration {
 ----
 <1> Observe the `io.quarkus.vertx.http.security.HttpSecurity` CDI event and configure Form authentication mechanism programmatically.
 
+[[form-based-auth-extension-service]]
+==== Access the Form-based authentication mechanism from an extension
+
+The `io.quarkus.vertx.http.runtime.security.FormAuthenticationMechanism` service is present when form-based authentication is enabled with the `quarkus.http.auth.form.enabled` configuration property or with the `HttpSecurity` API.
+Extensions can use it to read the login page, error page, landing page and post location, to save and clear the session cookie with `getLoginManager()`, or to delegate to the mechanism.
+
+[source,java]
+----
+@BuildStep
+void configureLoginView(ServiceRegistrar serviceRegistrar) {
+    serviceRegistrar.forService("org.acme.login-view")
+            .request(FormAuthenticationMechanism.class)
+            .onStart((ctx, mechanism) -> mechanism
+                    .flatMap(FormAuthenticationMechanism::getLoginPage)
+                    .ifPresent(AcmeNavigation::setLoginView));
+}
+----
+
 [[mutual-tls]]
 === Mutual TLS authentication
 

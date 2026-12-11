@@ -10,6 +10,7 @@ public class GracefulShutdownFilterUnitTest {
     public void testUserAgentForJDK8335181IsAffected() {
         assertTrue(GracefulShutdownFilter.isAffectedByJDK8335181("Java-http-client/21.0.7"));
         assertTrue(GracefulShutdownFilter.isAffectedByJDK8335181("Java-http-client/17.0.16"));
+        assertTrue(GracefulShutdownFilter.isAffectedByJDK8335181("Java-http-client/21"));
     }
 
     @Test
@@ -17,6 +18,8 @@ public class GracefulShutdownFilterUnitTest {
         assertFalse(GracefulShutdownFilter.isAffectedByJDK8335181("Java-http-client/21.0.8"));
         assertFalse(GracefulShutdownFilter.isAffectedByJDK8335181("Java-http-client/17.0.17"));
         assertFalse(GracefulShutdownFilter.isAffectedByJDK8335181("Java-http-client/25.0.0"));
+        assertFalse(GracefulShutdownFilter.isAffectedByJDK8335181("Java-http-client/25"));
+        assertFalse(GracefulShutdownFilter.isAffectedByJDK8335181("Java-http-client/26"));
         assertFalse(GracefulShutdownFilter.isAffectedByJDK8335181(""));
         assertFalse(GracefulShutdownFilter.isAffectedByJDK8335181("Mozilla"));
         assertFalse(GracefulShutdownFilter.isAffectedByJDK8335181(null));

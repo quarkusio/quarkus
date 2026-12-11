@@ -476,11 +476,9 @@ public abstract class EndpointIndexer<T extends EndpointIndexer<T, PARAM, METHOD
                     if (!hasProperModifiers(info)) {
                         continue;
                     }
-                    String descriptor = methodDescriptor(info);
-                    if (seenMethods.contains(descriptor)) {
+                    if (!seenMethods.add(methodSignature(info))) {
                         continue;
                     }
-                    seenMethods.add(descriptor);
                     ret.add(new FoundEndpoint(currentClassInfo, classNameBindings, info, httpMethod));
                 }
             }
@@ -494,11 +492,9 @@ public abstract class EndpointIndexer<T extends EndpointIndexer<T, PARAM, METHOD
                 if (!hasProperModifiers(info)) {
                     continue;
                 }
-                String descriptor = methodDescriptor(info);
-                if (seenMethods.contains(descriptor)) {
+                if (!seenMethods.add(methodSignature(info))) {
                     continue;
                 }
-                seenMethods.add(descriptor);
                 ret.add(new FoundEndpoint(currentClassInfo, classNameBindings, info, null));
             }
         }
@@ -1094,8 +1090,10 @@ public abstract class EndpointIndexer<T extends EndpointIndexer<T, PARAM, METHOD
         return annotation != null ? new AbstractMap.SimpleEntry<>(target, annotation) : null;
     }
 
-    private static String methodDescriptor(MethodInfo info) {
-        return info.name() + ":" + info.descriptor();
+    private static String methodSignature(MethodInfo info) {
+        String descriptor = info.descriptor();
+        // A covariant return type does not distinguish an override from the inherited method.
+        return info.name() + descriptor.substring(0, descriptor.indexOf(')') + 1);
     }
 
     private static boolean moreThanOne(AnnotationInstance... annotations) {

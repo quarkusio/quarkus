@@ -947,8 +947,14 @@ public class VertxHttpRecorder {
                 address = SocketAddress.inetSocketAddress(httpManagementServerConfig.getTcpPort(),
                         httpManagementServerConfig.getTcpHost());
             }
-            createHttpServer(vertx, httpManagementServerConfig, httpManagementSslOptions, httpManagementSslEngineOptions)
-                    .requestHandler(managementRouter)
+            HttpServer managementServer = createHttpServer(vertx, httpManagementServerConfig, httpManagementSslOptions,
+                    httpManagementSslEngineOptions);
+            if (managementConfig.limits().maxConnections().isPresent()
+                    && managementConfig.limits().maxConnections().getAsInt() > 0) {
+                limitConnections(managementServer, managementConfig.limits().maxConnections().getAsInt(), new AtomicInteger(),
+                        ExtendedQuarkusVertxHttpMetrics.NOOP_CONNECTION_TRACKER);
+            }
+            managementServer.requestHandler(managementRouter)
                     .listen(address).onComplete(ar -> {
                         if (ar.failed()) {
                             managementInterfaceFuture.completeExceptionally(
@@ -1396,6 +1402,34 @@ public class VertxHttpRecorder {
         return vertx.createHttpServer(config, sslOptions);
     }
 
+    private static void limitConnections(HttpServer httpServer, int maxConnections, AtomicInteger currentConnectionCount,
+            ExtendedQuarkusVertxHttpMetrics.ConnectionTracker tracker) {
+        httpServer.connectionHandler(new Handler<HttpConnection>() {
+
+            @Override
+            public void handle(HttpConnection event) {
+                int current;
+                do {
+                    current = currentConnectionCount.get();
+                    if (current == maxConnections) {
+                        //just close the connection
+                        LOGGER.debug("Rejecting connection as there are too many active connections");
+                        tracker.onConnectionRejected();
+                        event.close();
+                        return;
+                    }
+                } while (!currentConnectionCount.compareAndSet(current, current + 1));
+                event.closeHandler(new Handler<Void>() {
+                    @Override
+                    public void handle(Void event) {
+                        LOGGER.debug("Connection closed");
+                        currentConnectionCount.decrementAndGet();
+                    }
+                });
+            }
+        });
+    }
+
     private static class WebDeploymentVerticle extends AbstractVerticle implements Resource {
         private final TlsConfigurationRegistry registry;
         private HttpServer httpServer;
@@ -1578,30 +1612,7 @@ public class VertxHttpRecorder {
 
                 final int maxConnections = httpConfig.limits().maxConnections().getAsInt();
                 tracker.initialize(maxConnections, currentConnectionCount);
-                httpServer.connectionHandler(new Handler<HttpConnection>() {
-
-                    @Override
-                    public void handle(HttpConnection event) {
-                        int current;
-                        do {
-                            current = currentConnectionCount.get();
-                            if (current == maxConnections) {
-                                //just close the connection
-                                LOGGER.debug("Rejecting connection as there are too many active connections");
-                                tracker.onConnectionRejected();
-                                event.close();
-                                return;
-                            }
-                        } while (!currentConnectionCount.compareAndSet(current, current + 1));
-                        event.closeHandler(new Handler<Void>() {
-                            @Override
-                            public void handle(Void event) {
-                                LOGGER.debug("Connection closed");
-                                currentConnectionCount.decrementAndGet();
-                            }
-                        });
-                    }
-                });
+                limitConnections(httpServer, maxConnections, currentConnectionCount, tracker);
             }
             SocketAddress address = config.getTcpPort() <= 0 ? SocketAddress.sharedRandomPort(
                     https ? HttpServerOptionsUtils.RANDOM_PORT_MAIN_TLS : HttpServerOptionsUtils.RANDOM_PORT_MAIN_HTTP,

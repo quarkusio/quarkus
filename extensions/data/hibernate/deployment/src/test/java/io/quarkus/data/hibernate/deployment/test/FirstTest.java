@@ -17,6 +17,8 @@ public class FirstTest {
     @RegisterExtension
     static QuarkusExtensionTest runner = new QuarkusExtensionTest()
             .withApplicationRoot((jar) -> jar
+                    // the marker written by quarkus-data-processor, checked at build time
+                    .addAsResource("META-INF/quarkus-data-processor.marker")
                     .addAsResource("application-test.properties", "application.properties")
                     .addClasses(MyEntity.class, MyEntity_.class, _MyEntity.class,
                             _MyEntity._ManagedBlockingQueries.class,

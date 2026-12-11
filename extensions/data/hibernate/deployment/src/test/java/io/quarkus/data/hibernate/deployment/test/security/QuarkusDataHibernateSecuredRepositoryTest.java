@@ -53,6 +53,8 @@ class QuarkusDataHibernateSecuredRepositoryTest {
     @RegisterExtension
     static final QuarkusExtensionTest runner = new QuarkusExtensionTest()
             .withApplicationRoot((jar) -> jar
+                    // the marker written by quarkus-data-processor, checked at build time
+                    .addAsResource("META-INF/quarkus-data-processor.marker")
                     .addAsResource("application-test.properties", "application.properties")
                     .addPackage(HibernateAnnotationFindEntity.class.getPackage()))
             .setForcedDependencies(List.of(Dependency.of("io.quarkus", "quarkus-security-deployment", Version.getVersion())));

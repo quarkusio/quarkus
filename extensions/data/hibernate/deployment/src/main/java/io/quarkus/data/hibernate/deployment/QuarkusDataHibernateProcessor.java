@@ -41,6 +41,7 @@ import io.quarkus.data.hibernate.managed.reactive.ReactiveManagedEntity;
 import io.quarkus.data.hibernate.record.blocking.BlockingRecordEntity;
 import io.quarkus.data.hibernate.record.reactive.ReactiveRecordEntity;
 import io.quarkus.data.hibernate.runtime.PanacheHibernateRecorder;
+import io.quarkus.deployment.ApplicationArchive;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.Feature;
@@ -49,6 +50,7 @@ import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.Consume;
 import io.quarkus.deployment.annotations.ExecutionTime;
 import io.quarkus.deployment.annotations.Record;
+import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
 import io.quarkus.deployment.builditem.BytecodeTransformerBuildItem;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
@@ -114,6 +116,14 @@ public final class QuarkusDataHibernateProcessor {
             Capability.HIBERNATE_REACTIVE_PANACHE, "quarkus-hibernate-reactive-panache",
             Capability.HIBERNATE_REACTIVE_PANACHE_KOTLIN, "quarkus-hibernate-reactive-panache-kotlin");
 
+    /**
+     * Marker resource written by {@code quarkus-data-processor} in every module it is run on. Must be kept in sync with
+     * {@code QuarkusDataHibernateExtension#PROCESSOR_MARKER}.
+     */
+    static final String PROCESSOR_MARKER = "META-INF/quarkus-data-processor.marker";
+
+    private static final DotName DOTNAME_JAKARTA_DATA_REPOSITORY = DotName.createSimple("jakarta.data.repository.Repository");
+
     @BuildStep
     FeatureBuildItem featureBuildItem() {
         return new FeatureBuildItem(Feature.QUARKUS_DATA_HIBERNATE);
@@ -137,6 +147,56 @@ public final class QuarkusDataHibernateProcessor {
                 return;
             }
         }
+    }
+
+    /**
+     * Repositories are implemented by classes generated at compile time. The plain {@code hibernate-processor} generates
+     * code that is not suitable for Quarkus (for example it breaks the lifecycle of stateless sessions), so every archive
+     * that contains repositories must have been compiled with {@code quarkus-data-processor}, which leaves a marker
+     * resource behind.
+     */
+    @BuildStep
+    void validateQuarkusDataProcessorUsed(ApplicationArchivesBuildItem archives,
+            BuildProducer<ValidationPhaseBuildItem.ValidationErrorBuildItem> validationErrors) {
+        for (ApplicationArchive archive : archives.getAllArchives()) {
+            // extensions are built by Quarkus, with their own set up
+            if (archive.getResolvedDependency() != null && archive.getResolvedDependency().isRuntimeExtensionArtifact()) {
+                continue;
+            }
+            ClassInfo repository = findRepository(archive.getIndex());
+            if (repository == null || archive.apply(tree -> tree.contains(PROCESSOR_MARKER))) {
+                continue;
+            }
+            validationErrors.produce(new ValidationPhaseBuildItem.ValidationErrorBuildItem(new ConfigurationException(
+                    "Repository '" + repository.name() + "' found in " + describe(archive)
+                            + " but it was not compiled with the Quarkus Data annotation processor.\n"
+                            + "The generated repository implementations from the plain 'org.hibernate.orm:hibernate-processor'"
+                            + " are not compatible with Quarkus and can fail at run time.\n"
+                            + "Please configure 'io.quarkus:quarkus-data-processor' as the annotation processor"
+                            + " (for example in the 'annotationProcessorPaths' of the maven-compiler-plugin,"
+                            + " or in the 'annotationProcessor' configuration in Gradle) instead of 'hibernate-processor',"
+                            + " and rebuild that module.")));
+        }
+    }
+
+    private static String describe(ApplicationArchive archive) {
+        return archive.getKey() != null ? "'" + archive.getKey() + "'" : "the application";
+    }
+
+    private static ClassInfo findRepository(IndexView index) {
+        for (AnnotationInstance annotation : index.getAnnotations(DOTNAME_JAKARTA_DATA_REPOSITORY)) {
+            if (annotation.target() != null && annotation.target().kind() == AnnotationTarget.Kind.CLASS) {
+                return annotation.target().asClass();
+            }
+        }
+        for (String methodAnnotation : ALL_REPOSITORY_METHOD_ANNOTATIONS) {
+            for (AnnotationInstance annotation : index.getAnnotations(DotName.createSimple(methodAnnotation))) {
+                if (annotation.target() != null && annotation.target().kind() == AnnotationTarget.Kind.METHOD) {
+                    return annotation.target().asMethod().declaringClass();
+                }
+            }
+        }
+        return null;
     }
 
     @BuildStep

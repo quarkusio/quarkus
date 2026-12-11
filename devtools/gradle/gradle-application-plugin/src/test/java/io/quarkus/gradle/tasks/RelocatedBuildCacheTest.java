@@ -121,6 +121,28 @@ public class RelocatedBuildCacheTest extends BaseGradleTest {
                 .isNotEqualTo(Files.readString(modelFile(first, "quarkus-app-model-build" + KEY)));
     }
 
+    @ParameterizedTest(name = "configuration cache: {0}")
+    @ValueSource(booleans = { true, false })
+    void quarkusBuildIsReusedFromACheckoutThatRebuiltIt(boolean configurationCache) throws Exception {
+        Path cache = testProjectDir.resolve("cache");
+        Path first = prepareCheckout("first");
+        Path second = prepareCheckout("second");
+        build(first, cache, configurationCache);
+        addMethodToTheApplication(first);
+        BuildResult firstBuild = build(first, cache, configurationCache);
+        soft.assertThat(taskOutcomes(firstBuild))
+                .describedAs("first checkout, rebuilt after a change: %s", firstBuild.getOutput())
+                .containsEntry(":app:quarkusBuild", TaskOutcome.SUCCESS);
+        addMethodToTheApplication(second);
+
+        BuildResult secondBuild = build(second, cache, configurationCache);
+
+        soft.assertThat(taskOutcomes(secondBuild))
+                .describedAs("second checkout, with the same change: %s", secondBuild.getOutput())
+                .containsEntry(":app:quarkusAppPartsBuild", TaskOutcome.FROM_CACHE)
+                .containsEntry(":app:quarkusBuild", TaskOutcome.FROM_CACHE);
+    }
+
     @Test
     void siblingModuleIsRecordedOnceWithoutTheConfigurationCache() throws Exception {
         Path checkout = prepareCheckout("checkout");
@@ -451,6 +473,11 @@ public class RelocatedBuildCacheTest extends BaseGradleTest {
         FileUtils.copyDirectory(new File(url.toURI()), checkout.toFile());
         FileUtils.copyFile(new File("../gradle.properties"), checkout.resolve("gradle.properties").toFile());
         return checkout;
+    }
+
+    private static void addMethodToTheApplication(Path checkout) throws IOException {
+        replaceIn(checkout.resolve("app/src/main/java/org/acme/App.java"), "    public String greet() {",
+                "    public String name() {\n        return \"app\";\n    }\n\n    public String greet() {");
     }
 
     private static void addDependency(Path checkout, String coordinates) throws IOException {

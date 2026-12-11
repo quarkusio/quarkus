@@ -3,7 +3,6 @@ package io.quarkus.resteasy.reactive.server.runtime;
 import static org.jboss.resteasy.reactive.common.providers.serialisers.FileBodyHandler.PREFIX;
 import static org.jboss.resteasy.reactive.common.providers.serialisers.FileBodyHandler.SUFFIX;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -47,7 +46,7 @@ public class QuarkusServerPathBodyHandler implements ServerMessageBodyReader<Pat
 
     @Override
     public boolean isReadable(Class<?> type, Type genericType, Annotation[] annotations, MediaType mediaType) {
-        return File.class.equals(type);
+        return Path.class.equals(type);
     }
 
     @Override

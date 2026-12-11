@@ -18,7 +18,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItemTestHelper;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
-import io.quarkus.arc.processor.DotNames;
 import io.quarkus.deployment.recording.BytecodeRecorderImpl.ReturnedProxy;
 import io.quarkus.hibernate.orm.deployment.ClassNames;
 import io.quarkus.hibernate.orm.deployment.ProcessorTestStubs;
@@ -65,13 +64,9 @@ class HibernateOrmCdiProcessorMultitenancyTest {
 
         assertThat(bean.runtimeInit()).isTrue();
 
-        var namedQualifiers = qualifiersWithName(bean, DotNames.NAMED);
-        assertThat(namedQualifiers).hasSize(1);
-        assertThat(namedQualifiers.getFirst().value().asString()).isEqualTo("inventory");
-
-        var persistenceUnitQualifiers = qualifiersWithName(bean, ClassNames.QUARKUS_PERSISTENCE_UNIT);
-        assertThat(persistenceUnitQualifiers).hasSize(1);
-        assertThat(persistenceUnitQualifiers.getFirst().value().asString()).isEqualTo("inventory");
+        var persistenceUnitExtensionQualifiers = qualifiersWithName(bean, ClassNames.PERSISTENCE_UNIT_EXTENSION);
+        assertThat(persistenceUnitExtensionQualifiers).hasSize(1);
+        assertThat(persistenceUnitExtensionQualifiers.getFirst().value().asString()).isEqualTo("inventory");
     }
 
     private static @NonNull List<AnnotationInstance> qualifiersWithName(

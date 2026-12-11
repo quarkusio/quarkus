@@ -19,7 +19,6 @@
         <module>schema</module>
         <module>schema-mariadb</module>
         <module>discriminator</module>
-        <module>connection-resolver-legacy-qualifiers</module>
     </modules>
 
 </project>

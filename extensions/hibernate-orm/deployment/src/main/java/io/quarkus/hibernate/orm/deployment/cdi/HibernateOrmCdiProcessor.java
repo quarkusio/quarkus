@@ -67,6 +67,7 @@ import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.gizmo.ClassTransformer;
 import io.quarkus.gizmo.MethodDescriptor;
 import io.quarkus.hibernate.orm.PersistenceUnit;
+import io.quarkus.hibernate.orm.PersistenceUnitExtension;
 import io.quarkus.hibernate.orm.deployment.ClassNames;
 import io.quarkus.hibernate.orm.deployment.HibernateOrmEnabled;
 import io.quarkus.hibernate.orm.deployment.JpaModelBuildItem;
@@ -537,14 +538,8 @@ public class HibernateOrmCdiProcessor {
                                     persistenceUnitDescriptor.getConfig().getDataSource(),
                                     persistenceUnitDescriptor.getConfig().getMultiTenancyStrategy()));
 
-                    if (PersistenceUnitUtil.isDefaultPersistenceUnit(persistenceUnitDescriptor.getPersistenceUnitName())) {
-                        configurator.addQualifier(Default.class);
-                    } else {
-                        configurator.addQualifier().annotation(DotNames.NAMED)
-                                .addValue("value", persistenceUnitDescriptor.getPersistenceUnitName()).done();
-                        configurator.addQualifier().annotation(PersistenceUnit.class)
-                                .addValue("value", persistenceUnitDescriptor.getPersistenceUnitName()).done();
-                    }
+                    configurator.addQualifier().annotation(PersistenceUnitExtension.class)
+                            .addValue("value", persistenceUnitDescriptor.getPersistenceUnitName()).done();
 
                     syntheticBeans.produce(configurator.done());
                 }

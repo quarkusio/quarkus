@@ -1131,7 +1131,7 @@ In that case, either use `client_secret_post` or encode them, so that a secret s
 ----
 quarkus.oidc-client.auth-server-url=http://localhost:8180/auth/realms/quarkus/
 quarkus.oidc-client.client-id=quarkus-app
-quarkus.oidc-client.credentials.client-secret.value=mysecret
+quarkus.oidc-client.credentials.client-secret.value=ab+c
 quarkus.oidc-client.credentials.client-secret.method=basic-url-encoded
 ----
 

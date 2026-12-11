@@ -63,6 +63,7 @@ import io.quarkus.devtools.messagewriter.MessageWriter;
 import io.quarkus.devtools.project.JavaVersion;
 import io.quarkus.devtools.project.SourceType;
 import io.quarkus.maven.utilities.MojoUtils;
+import io.quarkus.registry.catalog.ExtensionCatalog;
 
 /**
  * Instances of this class are not thread-safe. They are created per invocation.
@@ -108,6 +109,7 @@ public class CreateExtension {
     private boolean withCodestart;
     private String javaVersion;
     private boolean hasIntegrationTestsModule;
+    private ExtensionCatalog extensionCatalog;
 
     public CreateExtension(final Path baseDir) {
         this.baseDir = requireNonNull(baseDir, "extensionDirPath is required");
@@ -247,6 +249,18 @@ public class CreateExtension {
         return this;
     }
 
+    /**
+     * Sets the catalog of the target platform. When set, the extension codestarts matching the Quarkus version of the
+     * catalog are used to generate standalone and Quarkiverse extensions, instead of the ones bundled with these tools.
+     *
+     * @param extensionCatalog the catalog of the target platform
+     * @return this instance
+     */
+    public CreateExtension extensionCatalog(ExtensionCatalog extensionCatalog) {
+        this.extensionCatalog = extensionCatalog;
+        return this;
+    }
+
     public CreateExtension messageWriter(MessageWriter log) {
         this.log = log;
         return this;
@@ -381,7 +395,7 @@ public class CreateExtension {
                     itTestDir, bomDir);
         }
         return new CreateExtensionCommandHandler(groupId, runtimeArtifactId, builder.build(),
-                workingDir.resolve(extensionDirName));
+                workingDir.resolve(extensionDirName), null, null, null, extensionCatalog);
     }
 
     public QuarkusCommandOutcome execute() throws QuarkusCommandException {

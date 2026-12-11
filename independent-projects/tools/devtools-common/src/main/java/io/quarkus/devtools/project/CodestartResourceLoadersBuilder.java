@@ -62,6 +62,15 @@ public final class CodestartResourceLoadersBuilder {
         return new CodestartResourceLoadersBuilder(log);
     }
 
+    /**
+     * Returns the coordinates of the base codestarts artifact bundled with these tools.
+     *
+     * @return the coordinates of the bundled base codestarts artifact
+     */
+    public static String getDefaultBaseCodestartsArtifactCoords() {
+        return BASE_CODESTARTS_ARTIFACT_COORDS;
+    }
+
     public static List<ResourceLoader> getCodestartResourceLoaders(MessageWriter log) {
         return codestartLoadersBuilder(log).build();
     }

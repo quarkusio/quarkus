@@ -131,6 +131,7 @@ public class CreateExtension extends BaseCreateCommand {
                     .namespaceName(nameGeneration.getNamespaceName())
                     .packageName(nameGeneration.getPackageName())
                     .quarkusVersion(catalog.getQuarkusCoreVersion())
+                    .extensionCatalog(catalog)
                     .quarkusBomGroupId(quarkusBom.getGroupId())
                     .quarkusBomArtifactId(quarkusBom.getArtifactId())
                     .quarkusBomVersion(quarkusBom.getVersion())

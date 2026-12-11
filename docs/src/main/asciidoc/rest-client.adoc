@@ -2142,7 +2142,12 @@ For example:
 [source,properties]
 ----
 quarkus.rest-client."org.acme.SomeClient".enable-local-proxy=true
+quarkus.rest-client."org.acme.SomeClient".url=https://api.example.com
 ----
+
+The proxy forwards to the base URI of the client: the `uri` or `url` configuration property, or else the `baseUri`
+attribute of `@RegisterRestClient`. The client sends its requests to the proxy, so a base URI set programmatically
+with `QuarkusRestClientBuilder#baseUri` is ignored, and without one of these the requests fail.
 
 The port the proxy is listening can be found in startup logs. An example entry is:
 

@@ -1,5 +1,6 @@
 package io.quarkus.deployment.runnerjar;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.file.Files;
@@ -35,6 +36,9 @@ public class FastJarManifestEntryTest extends BootstrapFromOriginalJarTestBase {
         try (JarFile jar = new JarFile(runnerJar.toFile())) {
             final Attributes mainAttrs = jar.getManifest().getMainAttributes();
             assertEquals("java.base/java.lang", mainAttrs.getValue("Add-Opens"));
+            // core always requires an export from org.graalvm.nativeimage.builder, a module that only exists inside
+            // native-image, so it must not reach the manifest
+            assertThat(mainAttrs.getValue("Add-Exports")).isNull();
         }
     }
 

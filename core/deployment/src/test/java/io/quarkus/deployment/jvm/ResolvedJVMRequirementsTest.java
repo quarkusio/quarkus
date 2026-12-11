@@ -3,6 +3,7 @@ package io.quarkus.deployment.jvm;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.jar.Attributes;
 
 import org.junit.jupiter.api.Test;
 
@@ -50,6 +51,39 @@ public class ResolvedJVMRequirementsTest {
                 List.of());
 
         assertThat(requirements.renderAsJvmArguments()).containsExactly("--add-exports=java.base/java.nio=ALL-UNNAMED");
+    }
+
+    @Test
+    public void modulesOutsideTheJdkAreNotRenderedToTheJarManifest() throws BuildException {
+        ResolvedJVMRequirements requirements = new ResolvedJVMRequirements(
+                List.of(new ModuleOpenBuildItem("io.vertx.core", "io.quarkus.vertx.utils", "io.vertx.core.impl"),
+                        new ModuleOpenBuildItem("java.base", "org.jboss.threads", "java.lang")),
+                List.of(new ModuleExportBuildItem("org.graalvm.nativeimage.builder", "app", "com.oracle.svm.hosted"),
+                        new ModuleExportBuildItem("io.vertx.core", "io.quarkus.vertx.utils", "io.vertx.core.impl.buffer"),
+                        new ModuleExportBuildItem("java.base", "jcc", "sun.security.action")),
+                List.of());
+        Attributes attributes = new Attributes();
+
+        requirements.renderAddOpensElementToJarManifest(attributes);
+
+        assertThat(attributes.getValue("Add-Opens")).isEqualTo("java.base/java.lang");
+        assertThat(attributes.getValue("Add-Exports")).isEqualTo("java.base/sun.security.action");
+    }
+
+    @Test
+    public void configuredManifestEntriesAreKeptWhenNoJdkModuleIsRequired() throws BuildException {
+        ResolvedJVMRequirements requirements = new ResolvedJVMRequirements(
+                List.of(new ModuleOpenBuildItem("io.vertx.core", "io.quarkus.vertx.utils", "io.vertx.core.impl")),
+                List.of(new ModuleExportBuildItem("org.graalvm.nativeimage.builder", "app", "com.oracle.svm.hosted")),
+                List.of());
+        Attributes attributes = new Attributes();
+        attributes.putValue("Add-Opens", "java.base/java.util");
+        attributes.putValue("Add-Exports", "java.base/sun.nio.ch");
+
+        requirements.renderAddOpensElementToJarManifest(attributes);
+
+        assertThat(attributes.getValue("Add-Opens")).isEqualTo("java.base/java.util");
+        assertThat(attributes.getValue("Add-Exports")).isEqualTo("java.base/sun.nio.ch");
     }
 
     @Test

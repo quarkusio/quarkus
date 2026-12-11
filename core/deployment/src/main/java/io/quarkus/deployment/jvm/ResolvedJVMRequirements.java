@@ -52,7 +52,7 @@ public final class ResolvedJVMRequirements extends SimpleBuildItem {
         //we're ignoring the ModuleOpenBuildItem#openingModuleName in this context.
         //N.B.2: if the app is a module, this Manifest attribute will apparently be ignored!
         // See: https://docs.oracle.com/en/java/javase/25/docs/specs/jar/jar.html#main-attributes
-        final Collection<String> modulesToAddOpens = modulePackagesToOpen();
+        final Collection<String> modulesToAddOpens = classPathModulePackagesToOpen();
         if (!modulesToAddOpens.isEmpty()) {
             if (attributes.getValue(ADD_OPENS_JARATTRIBUTENAME) != null) {
                 Logger.getLogger(ResolvedJVMRequirements.class)
@@ -61,7 +61,7 @@ public final class ResolvedJVMRequirements extends SimpleBuildItem {
             }
             attributes.put(ADD_OPENS_JARATTRIBUTENAME, String.join(" ", modulesToAddOpens));
         }
-        final Collection<String> modulesToAddExports = modulePackagesToExport();
+        final Collection<String> modulesToAddExports = classPathModulePackagesToExport();
         if (!modulesToAddExports.isEmpty()) {
             if (attributes.getValue(ADD_EXPORTS_JARATTRIBUTENAME) != null) {
                 Logger.getLogger(ResolvedJVMRequirements.class)
@@ -80,21 +80,18 @@ public final class ResolvedJVMRequirements extends SimpleBuildItem {
      * class directly rather than through the manifest of a packaged jar. As with the manifest, modules are
      * opened to the unnamed module; the {@link ModuleOpenBuildItem#openingModuleName()} is ignored.
      *
-     * @return the {@code --add-opens} and {@code --enable-native-access} arguments, in a stable order
+     * @return the {@code --add-opens}, {@code --add-exports} and {@code --enable-native-access} arguments, in a stable
+     *         order
      */
     public List<String> renderAsJvmArguments() {
-        final Collection<String> toOpen = modulePackagesToOpen();
-        final Collection<String> toExport = modulePackagesToExport();
+        final Collection<String> toOpen = classPathModulePackagesToOpen();
+        final Collection<String> toExport = classPathModulePackagesToExport();
         final List<String> arguments = new ArrayList<>(toOpen.size() + toExport.size() + 1);
         for (String modulePackage : toOpen) {
-            if (isSystemModule(modulePackage)) {
-                arguments.add("--add-opens=" + modulePackage + "=ALL-UNNAMED");
-            }
+            arguments.add("--add-opens=" + modulePackage + "=ALL-UNNAMED");
         }
         for (String modulePackage : toExport) {
-            if (isSystemModule(modulePackage)) {
-                arguments.add("--add-exports=" + modulePackage + "=ALL-UNNAMED");
-            }
+            arguments.add("--add-exports=" + modulePackage + "=ALL-UNNAMED");
         }
         if (!enableNativeAccesses.isEmpty()) {
             arguments.add("--enable-native-access=ALL-UNNAMED");
@@ -103,14 +100,20 @@ public final class ResolvedJVMRequirements extends SimpleBuildItem {
     }
 
     // on the class path only the JDK's own modules are named, and the JVM warns about any other module
-    private static boolean isSystemModule(String modulePackage) {
-        return ModuleFinder.ofSystem().find(modulePackage.substring(0, modulePackage.indexOf('/'))).isPresent();
+    // java -jar silently ignores an unknown module in the manifest, but launchers that turn the manifest entries
+    // into command line options, such as JBang, make the JVM print the warning on every start;
+    // this check leaves out library modules and the GraalVM builder module, which only exists inside native-image
+    private static boolean isSystemModule(String moduleName) {
+        return ModuleFinder.ofSystem().find(moduleName).isPresent();
     }
 
-    private List<String> modulePackagesToOpen() {
+    private List<String> classPathModulePackagesToOpen() {
         // a list but we keep it sorted
         final List<String> modulesToAddOpens = new ArrayList<>(addOpens.size() * 3);
         for (ModuleOpenBuildItem moduleOpenBuildItem : addOpens) {
+            if (!isSystemModule(moduleOpenBuildItem.openedModuleName())) {
+                continue;
+            }
             for (String packageName : moduleOpenBuildItem.packageNames()) {
                 //When there are multiple packages to be opened within the same module, the whole definition needs to be repeated; e.g.:
                 //Add-Opens: java.base/java.lang java.base/java.util
@@ -124,10 +127,13 @@ public final class ResolvedJVMRequirements extends SimpleBuildItem {
         return modulesToAddOpens;
     }
 
-    private List<String> modulePackagesToExport() {
+    private List<String> classPathModulePackagesToExport() {
         // a list but we keep it sorted
         final List<String> modulesToAddExports = new ArrayList<>(addExports.size() * 3);
         for (ModuleExportBuildItem moduleExportBuildItem : addExports) {
+            if (!isSystemModule(moduleExportBuildItem.exportedModuleName())) {
+                continue;
+            }
             for (String packageName : moduleExportBuildItem.packageNames()) {
                 //When there are multiple packages to be exported within the same module, the whole definition needs to be repeated; e.g.:
                 //Add-Exports: java.base/java.lang java.base/java.util

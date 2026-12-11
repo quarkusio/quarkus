@@ -62,7 +62,8 @@ public interface DevUIConfig {
     Cors cors();
 
     /**
-     * Enable/Disable the ability to add and remove extensions from Dev UI
+     * Enable/Disable the ability to add and remove extensions from Dev UI, and to preview and apply Quarkus updates to
+     * the project.
      */
     @WithDefault("true")
     boolean allowExtensionManagement();

@@ -1,9 +1,6 @@
 package io.quarkus.devtools.commands.handlers;
 
 import static io.quarkus.devtools.messagewriter.MessageIcons.UP_TO_DATE_ICON;
-import static io.quarkus.devtools.project.state.ProjectStates.resolveProjectState;
-import static io.quarkus.devtools.project.update.ProjectUpdateInfos.resolvePlatformUpdateInfo;
-import static io.quarkus.devtools.project.update.ProjectUpdateInfos.resolveRecommendedState;
 
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -33,18 +30,16 @@ import io.quarkus.devtools.project.BuildTool;
 import io.quarkus.devtools.project.JavaVersion;
 import io.quarkus.devtools.project.QuarkusProject;
 import io.quarkus.devtools.project.QuarkusProjectHelper;
-import io.quarkus.devtools.project.state.ProjectState;
 import io.quarkus.devtools.project.update.ExtensionUpdateInfo;
 import io.quarkus.devtools.project.update.PlatformInfo;
 import io.quarkus.devtools.project.update.ProjectExtensionsUpdateInfo;
 import io.quarkus.devtools.project.update.ProjectPlatformUpdateInfo;
-import io.quarkus.devtools.project.update.ProjectUpdateInfos;
+import io.quarkus.devtools.project.update.ProjectUpdateCheck;
 import io.quarkus.devtools.project.update.rewrite.QuarkusUpdateCommand;
 import io.quarkus.devtools.project.update.rewrite.QuarkusUpdates;
 import io.quarkus.devtools.project.update.rewrite.QuarkusUpdatesRepository;
 import io.quarkus.devtools.project.update.rewrite.QuarkusUpdatesRepository.FetchResult;
 import io.quarkus.maven.dependency.ArtifactCoords;
-import io.quarkus.platform.tools.ToolsConstants;
 import io.quarkus.registry.catalog.ExtensionCatalog;
 
 public class UpdateProjectCommandHandler implements QuarkusCommandHandler {
@@ -53,6 +48,12 @@ public class UpdateProjectCommandHandler implements QuarkusCommandHandler {
 
     @Override
     public QuarkusCommandOutcome execute(QuarkusCommandInvocation invocation) throws QuarkusCommandException {
+        final ApplicationModel appModel = invocation.getValue(UpdateProject.APP_MODEL);
+        final ExtensionCatalog targetCatalog = invocation.getValue(UpdateProject.TARGET_CATALOG);
+        if (invocation.getValue(UpdateProject.CHECK_ONLY, false)) {
+            return QuarkusCommandOutcome.success(ProjectUpdateCheck.resolve(appModel,
+                    invocation.getQuarkusProject().getExtensionsCatalog(), targetCatalog, invocation.log()));
+        }
         final JavaVersion projectJavaVersion = invocation.getQuarkusProject().getJavaVersion();
         if (projectJavaVersion.isEmpty()) {
             String instruction = invocation.getQuarkusProject().getBuildTool().isAnyGradle() ? "java>targetCompatibility"
@@ -65,31 +66,18 @@ public class UpdateProjectCommandHandler implements QuarkusCommandHandler {
         } else {
             invocation.log().info("Detected project Java version: %s", projectJavaVersion);
         }
-        final ApplicationModel appModel = invocation.getValue(UpdateProject.APP_MODEL);
-        final ExtensionCatalog targetCatalog = invocation.getValue(UpdateProject.TARGET_CATALOG);
-        final ProjectState currentState = resolveProjectState(appModel,
-                invocation.getQuarkusProject().getExtensionsCatalog());
-        final ArtifactCoords currentQuarkusPlatformBom = getProjectQuarkusPlatformBOM(currentState);
-        var failure = ensureQuarkusBomVersionIsNotNull(currentQuarkusPlatformBom, invocation.log());
-        if (failure != null) {
-            return failure;
+        final ProjectUpdateCheck check = ProjectUpdateCheck.resolve(appModel,
+                invocation.getQuarkusProject().getExtensionsCatalog(), targetCatalog, invocation.log());
+        if (check.getStatus() == ProjectUpdateCheck.Status.MISSING_QUARKUS_PLATFORM_BOM) {
+            String error = "The project state is missing the Quarkus platform BOM";
+            invocation.log().error(error);
+            return QuarkusCommandOutcome.failure(error);
         }
-        final ProjectState recommendedState = resolveRecommendedState(currentState, targetCatalog,
-                invocation.log());
-        final ArtifactCoords recommendedQuarkusPlatformBom = getProjectQuarkusPlatformBOM(recommendedState);
-        failure = ensureQuarkusBomVersionIsNotNull(recommendedQuarkusPlatformBom, invocation.log());
-        if (failure != null) {
-            return failure;
-        }
-
-        final ProjectPlatformUpdateInfo platformUpdateInfo = resolvePlatformUpdateInfo(currentState,
-                recommendedState);
-        final ProjectExtensionsUpdateInfo extensionsUpdateInfo = ProjectUpdateInfos.resolveExtensionsUpdateInfo(
-                currentState,
-                recommendedState);
-        boolean shouldUpdate = logUpdates(invocation.getQuarkusProject(), currentState, recommendedState, platformUpdateInfo,
-                extensionsUpdateInfo,
-                invocation.log());
+        final ArtifactCoords currentQuarkusPlatformBom = check.getCurrentQuarkusPlatformBom();
+        final ArtifactCoords recommendedQuarkusPlatformBom = check.getRecommendedQuarkusPlatformBom();
+        final ProjectPlatformUpdateInfo platformUpdateInfo = check.getPlatformUpdateInfo();
+        final ProjectExtensionsUpdateInfo extensionsUpdateInfo = check.getExtensionsUpdateInfo();
+        boolean shouldUpdate = logUpdates(invocation.getQuarkusProject(), check, invocation.log());
         Boolean rewrite = invocation.getValue(UpdateProject.REWRITE, null);
         boolean rewriteDryRun = invocation.getValue(UpdateProject.REWRITE_DRY_RUN, false);
         if (shouldUpdate) {
@@ -180,7 +168,8 @@ public class UpdateProjectCommandHandler implements QuarkusCommandHandler {
                             recipe,
                             logFile,
                             rewriteDryRun);
-                    final Path patchFile = rewriteDir.resolve("rewrite.patch");
+                    final Path patchFile = QuarkusUpdateCommand.getDryRunPatchFile(buildTool,
+                            quarkusProject.getProjectDirPath());
                     if (rewriteDryRun && Files.isRegularFile(patchFile)) {
                         quarkusProject.log().info("Patch file available:");
                         quarkusProject.log().info(MessageFormatter.underline(projectDir.relativize(patchFile).toString()));
@@ -233,41 +222,21 @@ public class UpdateProjectCommandHandler implements QuarkusCommandHandler {
         return updateJavaVersion;
     }
 
-    private static ArtifactCoords getProjectQuarkusPlatformBOM(ProjectState currentState) {
-        for (ArtifactCoords c : currentState.getPlatformBoms()) {
-            if (c.getArtifactId().equals(ToolsConstants.DEFAULT_PLATFORM_BOM_ARTIFACT_ID)
-                    || c.getArtifactId().equals(ToolsConstants.UNIVERSE_PLATFORM_BOM_ARTIFACT_ID)) {
-                return c;
-            }
-        }
-        return null;
-    }
-
-    private static QuarkusCommandOutcome<Void> ensureQuarkusBomVersionIsNotNull(ArtifactCoords bomCoords, MessageWriter log) {
-        if (bomCoords == null) {
-            String error = "The project state is missing the Quarkus platform BOM";
-            log.error(error);
-            return QuarkusCommandOutcome.failure(error);
-        }
-        return null;
-    }
-
-    private static boolean logUpdates(QuarkusProject project, ProjectState currentState, ProjectState recommendedState,
-            ProjectPlatformUpdateInfo platformUpdateInfo,
-            ProjectExtensionsUpdateInfo extensionsUpdateInfo,
-            MessageWriter log) {
+    private static boolean logUpdates(QuarkusProject project, ProjectUpdateCheck check, MessageWriter log) {
+        final ProjectPlatformUpdateInfo platformUpdateInfo = check.getPlatformUpdateInfo();
+        final ProjectExtensionsUpdateInfo extensionsUpdateInfo = check.getExtensionsUpdateInfo();
         printSeparator(log);
-        if (currentState.getPlatformBoms().isEmpty()) {
+        if (check.getCurrentState().getPlatformBoms().isEmpty()) {
             log.info(MessageFormatter.red("The project does not import any Quarkus platform BOM"));
             printSeparator(log);
             return false;
         }
-        if (currentState.getExtensions().isEmpty()) {
+        if (check.getStatus() == ProjectUpdateCheck.Status.NO_EXTENSIONS) {
             log.info("No Quarkus extensions were found among the project dependencies");
             printSeparator(log);
             return false;
         }
-        if (currentState == recommendedState) {
+        if (check.getCurrentState() == check.getRecommendedState()) {
             log.info(MessageFormatter.green("The project is up-to-date)"));
             printSeparator(log);
             return false;

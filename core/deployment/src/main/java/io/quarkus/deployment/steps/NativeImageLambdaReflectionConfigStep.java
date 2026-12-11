@@ -86,13 +86,16 @@ public class NativeImageLambdaReflectionConfigStep {
                 final JsonObjectBuilder lambdaObj = Json.object();
                 final JsonObjectBuilder lambdaDescriptor = Json.object();
                 lambdaDescriptor.put("declaringClass", lambda.getDeclaringClass());
-                // declaringMethod is guaranteed to be not blank by LambdaReflectionBuildItem validation
-                final JsonObjectBuilder declaringMethodObj = Json.object();
-                declaringMethodObj.put("name", lambda.getDeclaringMethod());
-                final JsonArrayBuilder paramTypesArray = Json.array();
-                paramTypesArray.addAll(Arrays.asList(lambda.getParameterTypes()));
-                declaringMethodObj.put("parameterTypes", paramTypesArray);
-                lambdaDescriptor.put("declaringMethod", declaringMethodObj);
+                if (lambda.getDeclaringMethod() != null) {
+                    // When present, declaringMethod is guaranteed to be not blank
+                    final JsonObjectBuilder declaringMethodObj = Json.object();
+                    declaringMethodObj.put("name", lambda.getDeclaringMethod());
+                    final JsonArrayBuilder paramTypesArray = Json.array();
+                    paramTypesArray.addAll(Arrays.asList(lambda.getParameterTypes()));
+                    declaringMethodObj.put("parameterTypes", paramTypesArray);
+                    lambdaDescriptor.put("declaringMethod", declaringMethodObj);
+                }
+
                 final Set<String> interfaces = new HashSet<>(Arrays.asList(lambda.getInterfaces()));
                 interfaces.add(JAVA_IO_SERIALIZABLE);
                 final JsonArrayBuilder interfacesArray = Json.sortedArray();

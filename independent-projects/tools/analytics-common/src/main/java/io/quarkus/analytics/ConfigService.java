@@ -2,7 +2,11 @@ package io.quarkus.analytics;
 
 import static io.quarkus.analytics.util.PropertyUtils.getProperty;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.PrintStream;
+import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -70,14 +74,25 @@ public class ConfigService {
     }
 
     public void userAcceptance(Function<String, String> analyticsEnabledSupplier) {
+        promptForAcceptance(timeout -> CompletableFuture.supplyAsync(() -> analyticsEnabledSupplier.apply(ACCEPTANCE_PROMPT))
+                .get(timeout, TimeUnit.SECONDS));
+    }
+
+    void userAcceptance(InputStream input, PrintStream output) {
+        promptForAcceptance(timeout -> {
+            output.print(ACCEPTANCE_PROMPT);
+            output.flush();
+            return readAnswer(input, timeout);
+        });
+    }
+
+    private void promptForAcceptance(Prompt prompt) {
         final int timeout = getProperty(QUARKUS_ANALYTICS_PROMPT_TIMEOUT, 10);
         if (Files.exists(localConfigFile) || getProperty(QUARKUS_ANALYTICS_DISABLED_LOCAL_PROP, false)) {
             return; // ask nothing
         } else {
             try {
-                CompletableFuture<String> userInputFuture = CompletableFuture
-                        .supplyAsync(() -> analyticsEnabledSupplier.apply(ACCEPTANCE_PROMPT));
-                final String userInput = userInputFuture.get(timeout, TimeUnit.SECONDS).toLowerCase().trim();
+                final String userInput = prompt.read(timeout).toLowerCase().trim();
                 if (!validInput(userInput)) {
                     log.info("[Quarkus build analytics] Didn't receive a valid user's answer: `y` or `n`. " +
                             "The question will be asked again next time." + NEW_LINE);
@@ -92,11 +107,37 @@ public class ConfigService {
             } catch (TimeoutException e) {
                 log.info("[Quarkus build analytics] Didn't receive the user's answer after " + timeout + " seconds. " +
                         "The question will be asked again next time." + NEW_LINE);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             } catch (Exception e) {
                 log.info("[Quarkus build analytics] Analytics config file was not written successfully. " +
                         e.getClass().getName() + ": " + (e.getMessage() == null ? "(no message)" : e.getMessage()));
             }
         }
+    }
+
+    private static String readAnswer(InputStream input, int timeout)
+            throws IOException, InterruptedException, TimeoutException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeout);
+        ByteArrayOutputStream answer = new ByteArrayOutputStream();
+        for (long remaining = deadline - System.nanoTime(); remaining > 0; remaining = deadline - System.nanoTime()) {
+            if (input.available() == 0) {
+                TimeUnit.NANOSECONDS.sleep(Math.min(remaining, TimeUnit.MILLISECONDS.toNanos(25)));
+                continue;
+            }
+            // Read only through the answer's newline so dev mode can read subsequent input.
+            int next = input.read();
+            if (next == '\n' || next == -1) {
+                return answer.toString(Charset.defaultCharset());
+            }
+            answer.write(next);
+        }
+        throw new TimeoutException();
+    }
+
+    @FunctionalInterface
+    private interface Prompt {
+        String read(int timeout) throws Exception;
     }
 
     /**

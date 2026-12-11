@@ -41,18 +41,20 @@ public class MetricsIT extends MetricsTest {
                         "Number of processors available to the Java virtual machine.", "{cpu}", LONG_SUM),
                 // 0 on native
                 //                new MetricToAssert("jvm.cpu.limit", "", "1", LONG_SUM),
-                //jvm.system.cpu.utilization instead of jvm.cpu.time
-                new MetricToAssert("jvm.system.cpu.utilization", "CPU time used by the process as reported by the JVM.", "s",
-                        DOUBLE_SUM),
+                // Only with quarkus.otel.instrument.jvm-jfr-metrics=true, then instead of jvm.cpu.time
+                //                new MetricToAssert("jvm.system.cpu.utilization",
+                //                        "Recent CPU utilization for the whole system as reported by the JVM.", "1", DOUBLE_GAUGE),
                 // 0 on native
                 //                new MetricToAssert("jvm.cpu.recent_utilization",
                 //                        "Recent CPU utilization for the process as reported by the JVM.", "1", DOUBLE_GAUGE),
-                new MetricToAssert("jvm.cpu.longlock", "Long lock times", "s", HISTOGRAM),
+                // Only with quarkus.otel.instrument.jvm-jfr-metrics=true
+                //                new MetricToAssert("jvm.cpu.longlock", "Long lock times", "s", HISTOGRAM),
                 // 0 on native
                 //                new MetricToAssert("jvm.cpu.context_switch", "", "Hz", DOUBLE_SUM),
                 // not on native
                 //                new MetricToAssert("jvm.network.io", "Network read/write bytes.", "By", HISTOGRAM), //
                 //                new MetricToAssert("jvm.network.time", "Network read/write duration.", "s", HISTOGRAM), //
+                // From JMX, or from JFR with quarkus.otel.instrument.jvm-jfr-metrics=true
                 new MetricToAssert("jvm.thread.count", "Number of executing platform threads.", "{thread}",
                         LONG_SUM));
     }

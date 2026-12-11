@@ -16,18 +16,18 @@ import jakarta.ws.rs.core.Response;
 
 import org.awaitility.Awaitility;
 import org.jboss.shrinkwrap.api.ShrinkWrap;
-import org.jboss.shrinkwrap.api.asset.StringAsset;
 import org.jboss.shrinkwrap.api.spec.JavaArchive;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import io.opentelemetry.sdk.autoconfigure.spi.metrics.ConfigurableMetricExporterProvider;
+import io.opentelemetry.sdk.autoconfigure.spi.traces.ConfigurableSpanExporterProvider;
 import io.opentelemetry.sdk.metrics.data.MetricData;
 import io.quarkus.opentelemetry.deployment.common.exporter.InMemoryMetricExporter;
 import io.quarkus.opentelemetry.deployment.common.exporter.InMemoryMetricExporterProvider;
 import io.quarkus.opentelemetry.deployment.common.exporter.TestSpanExporter;
 import io.quarkus.opentelemetry.deployment.common.exporter.TestSpanExporterProvider;
 import io.quarkus.test.QuarkusExtensionTest;
-import io.quarkus.test.junit.common.JdkUtil;
 import io.restassured.RestAssured;
 
 /**
@@ -40,20 +40,18 @@ public class JvmMetricsTest extends BaseJvmMetricsTest {
                     () -> ShrinkWrap.create(JavaArchive.class)
                             .addClasses(InMemoryMetricExporter.class, InMemoryMetricExporterProvider.class,
                                     TestSpanExporter.class, TestSpanExporterProvider.class)
-                            .addAsResource(new StringAsset(InMemoryMetricExporterProvider.class.getCanonicalName()),
-                                    "META-INF/services/io.opentelemetry.sdk.autoconfigure.spi.metrics.ConfigurableMetricExporterProvider")
-                            .addAsResource(new StringAsset(TestSpanExporterProvider.class.getCanonicalName()),
-                                    "META-INF/services/io.opentelemetry.sdk.autoconfigure.spi.traces.ConfigurableSpanExporterProvider")
-                            // A span exporter is required: since OTel SDK 1.67.0 a tracer provider with no span
-                            // processor hands out no-op tracers, so otel.sdk.span.* would never be recorded.
-                            .add(new StringAsset(
-                                    "quarkus.otel.traces.exporter=test-span-exporter\n" +
-                                            "quarkus.otel.logs.exporter=none\n" +
-                                            "quarkus.otel.metrics.exporter=in-memory\n" +
-                                            "quarkus.otel.metric.export.interval=300ms\n" +
-                                            "quarkus.otel.bsp.schedule.delay=50ms\n" +
-                                            "quarkus.datasource.devservices.enabled=false\n"),
-                                    "application.properties"));
+                            .addAsServiceProvider(ConfigurableMetricExporterProvider.class,
+                                    InMemoryMetricExporterProvider.class)
+                            .addAsServiceProvider(ConfigurableSpanExporterProvider.class, TestSpanExporterProvider.class))
+            // A span exporter is required: since OTel SDK 1.67.0 a tracer provider with no span
+            // processor hands out no-op tracers, so otel.sdk.span.* would never be recorded.
+            .overrideConfigKey("quarkus.otel.traces.exporter", "test-span-exporter")
+            .overrideConfigKey("quarkus.otel.logs.exporter", "none")
+            .overrideConfigKey("quarkus.otel.metrics.exporter", "in-memory")
+            .overrideConfigKey("quarkus.datasource.devservices.enabled", "false")
+            .overrideRuntimeConfigKey("quarkus.otel.metric.export.interval", "300ms")
+            .overrideRuntimeConfigKey("quarkus.otel.bsp.schedule.delay", "50ms")
+            .addBuildChainCustomizer(assertJfrNativeImageOutputs(false));
 
     @Test
     void allMetrics() throws InterruptedException {
@@ -83,16 +81,6 @@ public class JvmMetricsTest extends BaseJvmMetricsTest {
                 "Recent CPU utilization for the process as reported by the JVM.", "1", DOUBLE_GAUGE));
         allMetrics.add(new MetricToAssert("jvm.thread.count", "Number of executing platform threads.", "{thread}", LONG_SUM));
 
-        // not supported on Semeru
-        if (!JdkUtil.isSemeru()) {
-            allMetrics.add(new MetricToAssert("jvm.cpu.limit", "", "1", LONG_SUM));
-            allMetrics.add(new MetricToAssert("jvm.cpu.longlock", "Long lock times", "s", HISTOGRAM));
-            allMetrics.add(new MetricToAssert("jvm.cpu.context_switch", "", "Hz", DOUBLE_SUM));
-
-            // not on native
-            allMetrics.add(new MetricToAssert("jvm.network.io", "Network read/write bytes.", "By", HISTOGRAM));
-            allMetrics.add(new MetricToAssert("jvm.network.time", "Network read/write duration.", "s", HISTOGRAM));
-        }
         // SDK self-diagnostics metrics
         allMetrics.add(new MetricToAssert("otel.sdk.span.live",
                 "The number of created spans with `recording=true` for which the end operation has not been called yet.",
@@ -143,6 +131,16 @@ public class JvmMetricsTest extends BaseJvmMetricsTest {
         allMetrics.forEach(metric -> {
             assertMetric(metric);
         });
+    }
+
+    @Test
+    void noJfrRecordingStream() {
+        // The JFR based JVM metrics are disabled by default, so no JFR recording stream is started.
+        // Wait, because the stream of a test that enables them may still be stopping in this JVM.
+        Awaitility.await().atMost(10, SECONDS)
+                .untilAsserted(() -> assertThat(Thread.getAllStackTraces().keySet())
+                        .extracting(Thread::getName)
+                        .doesNotContain(JFR_METRICS_RUNNER_THREAD));
     }
 
     @Path("/")

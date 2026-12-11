@@ -140,6 +140,12 @@ This will cause all rest endpoints to be resolve relative to `/api`, so the endp
 be accessible at `/api/rest/`. You can also set the <<quarkus-rest-common_quarkus-rest-path,`quarkus.rest.path`>> build time property to set the root path if you
 don't want to use an annotation.
 
+==== Sub-resource locators
+
+A method annotated with `@Path` without an HTTP method annotation can return a sub-resource that handles the remaining request path.
+If a child interface overrides a locator, narrows its return type, and redeclares `@Path`, Quarkus REST registers the overriding
+declaration once and uses its path.
+
 ==== Duplicate endpoint detection
 
 Quarkus detects duplicate REST endpoints at build time. If two methods resolve to the same effective path pattern,

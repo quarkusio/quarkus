@@ -1,8 +1,14 @@
 package io.quarkus.resteasy.reactive.server.test.resource.basic;
 
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.is;
+
 import java.net.URI;
 import java.util.function.Supplier;
 
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PUT;
+import jakarta.ws.rs.Path;
 import jakarta.ws.rs.client.Client;
 import jakarta.ws.rs.client.ClientBuilder;
 import jakarta.ws.rs.core.Response;
@@ -41,6 +47,8 @@ public class CovariantReturnSubresourceLocatorsTest {
                             CovariantReturnSubresourceLocatorsSubProxy.class);
                     war.addClasses(CovariantReturnSubresourceLocatorsSubProxyRootImpl.class,
                             CovariantReturnSubresourceLocatorsSubProxySubImpl.class);
+                    war.addClasses(ReadApi.class, ReadWriteApi.class, ReadSubresource.class,
+                            ReadWriteSubresource.class, RootResource.class, Subresource.class);
                     return war;
                 }
             });
@@ -61,5 +69,55 @@ public class CovariantReturnSubresourceLocatorsTest {
         Assertions.assertEquals("Boo! - xyz", response.readEntity(String.class), "Wrong content of response");
         response.close();
         client.close();
+    }
+
+    @Test
+    void redeclaredCovariantLocator() {
+        given().get("/covariant/sub/child").then().statusCode(200).body(is("child"));
+        given().contentType("text/plain").body("updated")
+                .put("/covariant/sub/child").then().statusCode(200).body(is("updated"));
+    }
+
+    public interface ReadApi {
+        @Path("sub")
+        ReadSubresource sub();
+    }
+
+    public interface ReadWriteApi extends ReadApi {
+        @Override
+        @Path("sub")
+        ReadWriteSubresource sub();
+    }
+
+    public interface ReadSubresource {
+        @GET
+        @Path("child")
+        String child();
+    }
+
+    public interface ReadWriteSubresource extends ReadSubresource {
+        @PUT
+        @Path("child")
+        String update(String value);
+    }
+
+    @Path("covariant")
+    public static class RootResource implements ReadWriteApi {
+        @Override
+        public ReadWriteSubresource sub() {
+            return new Subresource();
+        }
+    }
+
+    public static class Subresource implements ReadWriteSubresource {
+        @Override
+        public String child() {
+            return "child";
+        }
+
+        @Override
+        public String update(String value) {
+            return value;
+        }
     }
 }

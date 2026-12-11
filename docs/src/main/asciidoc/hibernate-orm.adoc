@@ -5,41 +5,29 @@ https://github.com/quarkusio/quarkus/tree/main/docs/src/main/asciidoc
 ////
 = Hibernate ORM and Jakarta Persistence Advanced Reference Guide
 include::_attributes.adoc[]
-:summary: Hibernate ORM is the de facto Jakarta Persistence implementation and offers you the full breadth of an Object Relational Mapper. It works beautifully in Quarkus.
+:summary: Configure Hibernate ORM and Jakarta Persistence in Quarkus, including persistence units, schema management, caching, and multitenancy.
 :config-file: application.properties
 :topics: data,hibernate-orm,sql,jdbc
 :extensions: io.quarkus:quarkus-hibernate-orm
 
-Hibernate ORM is the de facto standard Jakarta Persistence (formerly known as JPA) implementation and offers you the full breadth of an Object Relational Mapper.
-It works beautifully in Quarkus.
+Hibernate ORM implements Jakarta Persistence (formerly JPA) for mapping Java entities to relational databases.
+This reference covers how Quarkus integrates Hibernate ORM and how to configure persistence units, schema management, caching, and multitenancy.
 
-For common tasks such as persisting entities and querying them through repositories, start with the
-xref:quarkus-data-hibernate.adoc[Quarkus Data Hibernate reference guide].
+For common tasks such as persisting entities and querying them through repositories, start with the xref:quarkus-data-hibernate.adoc[Quarkus Data Hibernate reference guide].
 
 == Solution
 
-We recommend that you follow the instructions in the next sections and create the application step by step.
-However, you can go right to the completed example.
-
-Clone the Git repository: `git clone {quickstarts-clone-url}`, or download an {quickstarts-archive-url}[archive].
-
-The solution is located in the `hibernate-orm-quickstart` link:{quickstarts-tree-url}/hibernate-orm-quickstart[directory].
+The link:{quickstarts-tree-url}/hibernate-orm-quickstart[Hibernate ORM quickstart] contains the completed application for the basic setup example.
+To use the application locally, clone the link:{quickstarts-clone-url}[Quarkus quickstarts repository] or download the link:{quickstarts-archive-url}[quickstarts archive].
+Open the `hibernate-orm-quickstart` directory.
 
 == Setting up and configuring Hibernate ORM
 
-When using Hibernate ORM in Quarkus, you don't need to have a `persistence.xml` resource to configure it.
+Configure Hibernate ORM in `{config-file}` and map your entity classes with `@Entity` and any other mapping annotations they require.
+Quarkus supplies default settings based on the data source and application configuration.
+If you are migrating an application that uses `persistence.xml`, see <<persistence-xml>>.
 
-Using such a classic configuration file is an option, but unnecessary unless you have specific advanced needs;
-so we'll see first how Hibernate ORM can be configured without a `persistence.xml` resource.
-
-In Quarkus, you only need to:
-
-* add your configuration settings in `{config-file}`
-* annotate your entities with `@Entity` and any other mapping annotation as usual
-
-Other configuration needs have been automated: Quarkus will make some opinionated choices and educated guesses.
-
-Add the following dependencies to your project:
+Add the Hibernate ORM extension and the JDBC driver extension for your database:
 
 * the Hibernate ORM extension: `io.quarkus:quarkus-hibernate-orm`
 * your JDBC driver extension; the following options are available:
@@ -51,7 +39,7 @@ Add the following dependencies to your project:
   - `quarkus-jdbc-oracle` for link:https://www.oracle.com/database/[Oracle Database]
   - `quarkus-jdbc-postgresql` for link:https://www.postgresql.org/[PostgreSQL]
 
-For instance:
+The following example adds the Hibernate ORM and PostgreSQL JDBC driver extensions:
 
 [source,xml,role="primary asciidoc-tabs-target-sync-cli asciidoc-tabs-target-sync-maven"]
 .pom.xml
@@ -79,8 +67,7 @@ implementation("io.quarkus:quarkus-hibernate-orm")
 implementation("io.quarkus:quarkus-jdbc-postgresql")
 ----
 
-Annotate your persistent objects with `@Entity`,
-then add the relevant configuration properties in `{config-file}`.
+Add the data source and schema management settings to `{config-file}`.
 
 [source,properties]
 .Example `{config-file}`
@@ -90,29 +77,21 @@ then add the relevant configuration properties in `{config-file}`.
 %prod.quarkus.datasource.jdbc.url = jdbc:postgresql://localhost:5432/hibernate_db
 %prod.quarkus.hibernate-orm.schema-management.strategy=create <2>
 ----
-<1> xref:datasource.adoc[Configure the datasource] for production, relying on xref:datasource#dev-services[Dev Services] for connection information in tests / dev mode. Setting `db-kind` is only required if there is more than one database extension on the classpath.
-<2> Configure Hibernate ORM to create the schema on startup in production, which is useful for experimentation, but rely on <<dev-mode,convenient defaults in tests / dev mode>>.
+<1> xref:datasource.adoc[Configure the data source] for production.
+In development mode and tests, xref:datasource.adoc#dev-services[Dev Services] can provide the connection settings.
+Set `db-kind` explicitly if more than one database extension is on the classpath.
+<2> The example uses `create` to generate the schema at startup for experimentation.
+For production guidance, see <<hibernate-orm-in-production-mode>>.
+For development mode and tests, see <<dev-mode>>.
 
-Note that configuration properties for the Hibernate ORM Quarkus extension are not the same ones as in your typical Hibernate ORM configuration file.
-They will often map to Hibernate ORM configuration properties but could have different names and don't necessarily map 1:1 to each other.
+Quarkus configuration properties can differ from Hibernate ORM properties in name, scope, and defaults.
+See <<configuration-reference>> for the settings available in `{config-file}`.
 
-Also, Quarkus will set many Hibernate ORM configuration settings automatically, and will often use more modern defaults.
+Quarkus creates a persistence unit and its `SessionFactory` when the application meets one of the <<persistence-unit-detection,conditions for persistence unit configuration>>.
+Quarkus uses the configured data source to <<hibernate-dialect,select the Hibernate ORM dialect>> when it can infer it.
+See xref:datasource.adoc#datasource-detection[data source detection] for how Quarkus detects data sources.
 
-For a list of the items that you can set in `{config-file}`, see <<configuration-reference>>.
-
-A persistence unit (and its `SessionFactory`) will be created when Quarkus detects that one is needed.
-This happens when any of the following conditions is met:
-
-* JPA entities are detected in the application (the default persistence unit is created automatically).
-* Hibernate ORM configuration properties are set (e.g. `quarkus.hibernate-orm.schema-management.strategy`).
-
-Similarly, the datasource that the persistence unit points to is created automatically when it is referenced.
-See xref:datasource.adoc#datasource-detection[Datasource detection] for details.
-
-The dialect will be selected and configured automatically based on your datasource;
-you may want to <<hibernate-dialect,configure it to more precisely match your database>>.
-
-You can then happily inject your `Session`:
+Inject a `Session` into a Contexts and Dependency Injection (CDI) bean to persist an entity:
 
 [source,java]
 .Example application bean using Hibernate
@@ -130,10 +109,10 @@ public class SantaClausService {
     }
 }
 ----
-<1> Inject your Hibernate ORM session and have fun
-<2> Mark your CDI bean method as `@Transactional` and the `Session` will enlist and flush at commit.
+<1> Inject the Hibernate ORM `Session` used to persist the entity.
+<2> Mark the CDI bean method with `@Transactional` so that the session joins the transaction and flushes changes at commit.
 
-TIP: If you prefer to stick to the Jakarta Persistence API, you can <<injecting-entry-points,inject an `EntityManager` instead of a `Session`>>.
+TIP: To use the Jakarta Persistence API, <<injecting-entry-points,inject an `EntityManager`>>.
 
 [source,java]
 .Example Entity
@@ -163,71 +142,57 @@ public class Gift {
 }
 ----
 
-WARNING: Make sure to wrap methods modifying your database (e.g. `session.persist(entity)`) within a transaction. Marking a
-CDI bean method `@Transactional` will do that for you and make that method a transaction boundary. We recommend doing
-so at your application entry point boundaries like your REST endpoint controllers.
+WARNING: Run database writes, such as `session.persist(entity)`, inside a transaction.
+Annotate a CDI bean method with `@Transactional` to define the transaction boundary.
+Prefer a boundary at an application entry point, such as a REST endpoint.
 
 [[sql-init-scripts]]
 === SQL init scripts
 
-To execute SQL statements when Hibernate ORM starts, add SQL scripts to the root of your `resources` directory:
+Add SQL initialization scripts to the root of your resources directory, typically `src/main/resources`.
 
 `schema.sql`::
-Completes the schema generated by Hibernate ORM with database objects it cannot generate
-(constraints, views, functions, ...).
+Adds objects that Hibernate ORM cannot generate, such as constraints, views, and functions.
 +
-This script is only executed when Hibernate ORM creates the schema,
-i.e. when `quarkus.hibernate-orm.schema-management.strategy` is `create` or `drop-and-create`;
-it is executed before `data.sql`.
+Hibernate ORM runs this script before `data.sql` when it creates the schema with `quarkus.hibernate-orm.schema-management.strategy=create` or `drop-and-create`.
 +
-Use `quarkus.hibernate-orm.schema-management.init-script` to use other files.
+To specify other script files, set `quarkus.hibernate-orm.schema-management.init-script`.
 
 `data.sql`::
-Loads data (reference data, test data, ...).
+Loads data, such as reference or test data.
 +
-By default, the script is executed in dev and test modes only.
-Set `quarkus.hibernate-orm.data-management.strategy` to `none` to disable its execution
-or to `create` to execute it in production as well,
-and `quarkus.hibernate-orm.data-management.init-script` to use other files.
+By default, Quarkus runs the script during development mode and tests.
+Set `quarkus.hibernate-orm.data-management.strategy` to `none` to disable it or to `create` to run it in production as well.
+To specify other script files, set `quarkus.hibernate-orm.data-management.init-script`.
 +
-This script is executed regardless of how the database schema is managed:
-if Hibernate ORM creates the schema (see `quarkus.hibernate-orm.schema-management.strategy`),
-the script is executed right after the schema has been created;
-otherwise, for example when the schema is managed by xref:flyway.adoc[Flyway] or xref:liquibase.adoc[Liquibase],
-the script is executed once Hibernate ORM has started.
+When data initialization is enabled, Hibernate ORM runs the script immediately after creating the schema, or after Hibernate ORM starts if it does not create the schema.
+For example, you can use the script with a schema managed by xref:flyway.adoc[Flyway] or xref:liquibase.adoc[Liquibase].
 +
 [WARNING]
 ====
-When the schema is not created by Hibernate ORM, the script is executed against a database that may already
-contain its data, on every start: in dev mode, that means on every live reload.
-Make the script idempotent (`MERGE`, `INSERT ... ON CONFLICT`, ...) if you do not want constraint violations
-to be reported on each restart, or set `quarkus.hibernate-orm.data-management.strategy` to `none`.
+If Hibernate ORM does not create the schema, the database might already contain the data when the script runs at startup or on live reload.
+To avoid constraint violations on each restart, make the script idempotent, for example by using `MERGE` or `INSERT ... ON CONFLICT`, or set `quarkus.hibernate-orm.data-management.strategy` to `none`.
 ====
 
-These scripts can contain any SQL statements.
-Make sure to terminate each statement with a semicolon.
-
-This is useful to have a data set ready for your tests or demos.
+Terminate each SQL statement in these scripts with a semicolon.
 
 [NOTE]
 ====
-An `import.sql` file, which Quarkus used to pick up by default, enables a deprecated behavior instead,
-in dev and test modes only:
-the file is executed whenever Hibernate ORM creates the schema,
-and it cannot be combined with `schema.sql`, `data.sql`, the properties above set to a script,
-or `quarkus.hibernate-orm.data-management.strategy`.
-Move its statements to `data.sql` if they load data and/or to `schema.sql` if they complete the schema,
-then delete it.
+In development mode and tests, an `import.sql` file on the classpath enables deprecated behavior.
+Hibernate ORM runs the file when it creates the schema.
+You cannot combine it with `schema.sql`, `data.sql`, either custom initialization script, or `quarkus.hibernate-orm.data-management.strategy`.
+Move data-loading statements to `data.sql` and schema statements to `schema.sql`, then delete `import.sql`.
 ====
 
 [NOTE]
 ====
-With <<multiple-persistence-units,multiple persistence units>>, the default files (`schema.sql`/`data.sql`)
-are picked up by each of them, which suits persistence units mapping the same entities to different databases.
-If your persistence units map different entities, either (preferably) don't include SQL files with the default names in your app,
-or (if you need to) set `quarkus.hibernate-orm."<name>".data-management.init-script`
-and `quarkus.hibernate-orm."<name>".schema-management.init-script` explicitly for each persistence unit
-(to `no-file` where no script applies).
+With <<multiple-persistence-units,multiple persistence units>>, each unit picks up the default files `schema.sql` and `data.sql`.
+These files can serve multiple units that map the same entities to different databases.
+If the units map different entities, prefer filenames other than `schema.sql` and `data.sql` so other units do not pick them up automatically.
+For a persistence unit that uses custom scripts, set `quarkus.hibernate-orm."<name>".schema-management.init-script` for the schema script or `quarkus.hibernate-orm."<name>".data-management.init-script` for the data script.
+If a default-named file is present in the application and a persistence unit must skip it, set the corresponding property for that unit to `no-file`.
+For example, set `quarkus.hibernate-orm."inventory".data-management.init-script=no-file` to skip `data.sql` for the `inventory` persistence unit.
+If no default script applies to the persistence unit and it needs no custom script, leave the property unset.
 ====
 
 [[hibernate-dialect]]
@@ -236,12 +201,9 @@ and `quarkus.hibernate-orm."<name>".schema-management.init-script` explicitly fo
 [[hibernate-dialect-supported-databases]]
 ==== Supported databases
 
-For xref:datasource.adoc#extensions-and-database-drivers-reference[supported databases],
-the link:{hibernate-orm-docs-url}#database-dialect[Hibernate ORM dialect]
-does not need to be set explicitly:
-it is selected automatically based on the datasource.
+For xref:datasource.adoc#extensions-and-database-drivers-reference[supported databases], Quarkus selects the link:{hibernate-orm-docs-url}#database-dialect[Hibernate ORM dialect] from the data source.
 
-Quarkus defaults to the latest, or close to latest, database version:
+Quarkus uses the following default database versions:
 
 * IBM Db2 {db2-default-version}
 * MariaDB {mariadb-default-version}
@@ -250,10 +212,9 @@ Quarkus defaults to the latest, or close to latest, database version:
 * Oracle Database {oracle-default-version}
 * PostgreSQL {postgres-default-version}
 
-These defaults enable all available features and best performance when using these versions.
-They also match the xref:databases-dev-services.adoc[Dev Services] container versions.
+These defaults match the database versions that xref:databases-dev-services.adoc[Dev Services] uses.
 
-If you intend to connect to an older database version, you must set the `db-version` explicitly to be lower than or equal to your actual database version:
+To connect to an older supported database, set `db-version` to a version less than or equal to the database version:
 
 [source,properties]
 .`{config-file}` with an explicit (older) `db-version`
@@ -265,32 +226,24 @@ quarkus.datasource.db-version = 17.0 <1>
 %prod.quarkus.datasource.password = hibernate
 %prod.quarkus.datasource.jdbc.url = jdbc:postgresql://localhost:5432/hibernate_db
 ----
-<1> Set the database version. The Hibernate ORM dialect will target that version.
+<1> Set the database version.
+The Hibernate ORM dialect targets that version.
 
 [NOTE]
 ====
-As described above, the version can either be set explicitly via a `quarkus.datasource.db-version` configuration property,
-or defaulted to the latest stable version.
-Quarkus will check the configured version against the actual database version on startup,
-leading to a startup failure when the actual version is lower than the configured version.
+At startup, Quarkus compares the database version with the target version set by `quarkus.datasource.db-version` or the default for the driver.
+If the database version is lower, startup fails because Hibernate ORM might generate SQL that the database does not support.
 
-This is a safeguard: for databases older than what is configured,
-Hibernate ORM may generate SQL that is invalid which would lead to runtime exceptions.
+If Quarkus cannot reach the database for the version check, it logs a warning and continues startup.
+If the database is expected to be unavailable, use <<offline,offline startup>> to skip the check and warning.
 
-If the database cannot be reached, a warning will be logged but startup will proceed.
-If you know the database won't be reachable on startup, consider configuring <<offline,offline startup>>,
-which will automatically disable the check and warning.
-
-As a last resort, you can disable the version check completely
-using <<quarkus-hibernate-orm_quarkus-hibernate-orm-database-version-check-enabled,`quarkus.hibernate-orm.database.version-check.enabled=false`>>.
+As a last resort, you can disable the version check completely using <<quarkus-hibernate-orm_quarkus-hibernate-orm-database-version-check-enabled,`quarkus.hibernate-orm.database.version-check.enabled=false`>>.
 ====
 
 [[hibernate-dialect-other-databases]]
 ==== Other databases
 
-If xref:datasource.adoc#other-databases[your database does not have a corresponding Quarkus extension],
-or if the defaults do not match your needs for some reason,
-you will need to set the link:{hibernate-orm-docs-url}#database-dialect[Hibernate ORM dialect] explicitly:
+If you use a xref:datasource.adoc#other-databases[database without a corresponding Quarkus extension] or need to override the default dialect, set the link:{hibernate-orm-docs-url}#database-dialect[Hibernate ORM dialect] explicitly:
 
 [source,properties]
 .`{config-file}` with an explicit `dialect`
@@ -305,21 +258,16 @@ quarkus.hibernate-orm.dialect=Cockroach <1>
 ----
 <1> Set the Hibernate ORM dialect.
 +
-For built-in dialects, the expected value is one of the names
-in the link:{hibernate-orm-dialect-docs-url}[official list of dialects], *without* the `Dialect` suffix,
-for example `Cockroach` for `CockroachDialect`.
+For built-in dialects, the expected value is one of the names in the link:{hibernate-orm-dialect-docs-url}[official list of dialects], *without* the `Dialect` suffix, for example `Cockroach` for `CockroachDialect`.
 +
-For third-party dialects, the expected value is the fully-qualified class name,
-for example `com.acme.hibernate.AcmeDbDialect`.
+For third-party dialects, the expected value is the fully-qualified class name, for example `com.acme.hibernate.AcmeDbDialect`.
 
 [WARNING]
 ====
-In that case, keep in mind that the JDBC driver or Hibernate ORM dialect
-may not work properly in GraalVM native executables.
+In that case, keep in mind that the JDBC driver or Hibernate ORM dialect might not work correctly in GraalVM native executables.
 ====
 
-As with <<hibernate-dialect-supported-databases,supported databases>>,
-you can configure the DB version explicitly to get the most out of Hibernate ORM:
+As with <<hibernate-dialect-supported-databases,supported databases>>, you can configure the DB version explicitly to get the most out of Hibernate ORM:
 
 [source,properties]
 .`{config-file}` with an explicit `dialect` and `db-version`
@@ -333,47 +281,33 @@ quarkus.hibernate-orm.dialect=Cockroach <2>
 %prod.quarkus.datasource.password = hibernate
 %prod.quarkus.datasource.jdbc.url = jdbc:postgresql://localhost:26257/hibernate_db
 ----
-<1> Set the database version. The Hibernate ORM dialect will target that version.
-Since we're targeting CockroachDB here, we're passing the CockroachDB version, not the PostgreSQL version.
+<1> Set the database version.
+The Hibernate ORM dialect targets that version.
+Because CockroachDB is the target here, pass the CockroachDB version, not the PostgreSQL version.
 <2> Set the Hibernate ORM dialect.
 
 [[hibernate-dialect-varying-database]]
 ==== Varying database
 
-When enabling <<database-approach,database multi-tenancy>>,
-Hibernate ORM will use multiple datasources at runtime for the same persistence unit,
-and by default Quarkus cannot tell which datasource is going to be used,
-so it will not be able to detect a dialect to use in Hibernate ORM.
+With <<database-approach,database multitenancy>>, Hibernate ORM uses multiple data sources at runtime for the same persistence unit.
+Quarkus does not use tenant-specific data source selection at runtime to infer the dialect at build time.
 
-For that reason, when enabling <<database-approach,database multi-tenancy>>,
-it is recommended to explicitly point the Hibernate ORM configuration to one datasource
-among those that will be used at runtime, e.g. with `quarkus.hibernate-orm.datasource=base`
-(`base` being the name of a datasource).
-
-When doing so, Quarkus will infer the database version and (if possible) dialect from that datasource.
-For unsupported databases, you may still need to set the Hibernate ORM dialect explicitly,
-as explained in <<hibernate-dialect-other-databases,this section>>.
+To let Quarkus infer the database version and, when possible, the dialect, configure the persistence unit to use one of the runtime data sources as its reference.
+For example, set `quarkus.hibernate-orm.datasource=base` to use the data source named `base`.
+For unsupported databases, you might still need to set the Hibernate ORM dialect explicitly, as explained in <<hibernate-dialect-other-databases,this section>>.
 
 [[hibernate-configuration-properties]]
 === Hibernate ORM configuration properties
 
-There are various optional properties useful to refine your `SessionFactory` or guide guesses of Quarkus.
-
-There are no required properties, as long as a default datasource is configured.
-
-When no property is set, Quarkus can typically infer everything it needs to set up Hibernate ORM
-and will have it use the default datasource.
-
-The configuration properties listed in <<configuration-reference>> allow you to override such defaults, and customize and tune various aspects.
+When a default data source is configured, Quarkus can usually set up Hibernate ORM using that data source and the default settings.
+Use the properties in <<configuration-reference>> to override the defaults.
 
 [NOTE]
 ====
-Do not mix <<persistence-xml,`persistence.xml`>> and `quarkus.hibernate-orm.*` properties in `{config-file}`.
-Quarkus will raise an exception.
-Make up your mind on which approach you want to use.
+Choose either <<persistence-xml,`persistence.xml`>> or the `quarkus.hibernate-orm.*` properties in `{config-file}`.
+Quarkus raises an exception if both are configured.
 
-If your classpath contains a `persistence.xml` that you want to ignore,
-set the following configuration property:
+If your classpath contains a `persistence.xml` that you want to ignore, set the following configuration property:
 
 [source,properties]
 ----
@@ -396,7 +330,7 @@ For instance, the following snippet configures the `schema-management.strategy` 
 quarkus.hibernate-orm.schema-management.strategy=create
 ----
 
-Using a map based approach, it is possible to define named persistence units:
+To define a named persistence unit, use its name in the `quarkus.hibernate-orm."<name>".*` properties:
 
 [source,properties]
 ----
@@ -413,25 +347,25 @@ quarkus.hibernate-orm."users".packages=org.acme.model.user <4>
 quarkus.hibernate-orm."inventory".datasource=inventory <5>
 quarkus.hibernate-orm."inventory".packages=org.acme.model.inventory
 ----
-<1> Define a datasource named `users`.
-<2> Define a datasource named `inventory`.
-<3> Define a persistence unit called `users` pointing to the `users` datasource.
-<4> This configuration property is important, but we will discuss it a bit later.
-<5> Define a persistence unit called `inventory` pointing to the `inventory` datasource.
+<1> Define a data source named `users`.
+<2> Define a data source named `inventory`.
+<3> Assign the `users` data source to the `users` persistence unit.
+<4> Attach the model package to the `users` persistence unit.
+See <<multiple-persistence-units-attaching-model-classes,attaching model classes to persistence units>>.
+<5> Assign the `inventory` data source to the `inventory` persistence unit.
 
 [NOTE]
 ====
-You can mix the default datasource and named datasources or only have one or the other.
+You can mix the default data source and named data sources or only have one or the other.
 ====
 
 [NOTE]
 ====
-The default persistence unit points to the default datasource by default.
+Without an explicit data source, the default persistence unit uses the default data source.
 For named persistence units, the `datasource` property is mandatory.
-You can point your persistence unit to the default datasource by setting it to `<default>`
-(which is the internal name of the default datasource).
+You can point your persistence unit to the default data source by setting it to `<default>` (which is the internal name of the default data source).
 
-It is perfectly valid to have several persistence units pointing to the same datasource.
+Several persistence units can use the same data source.
 ====
 
 [[multiple-persistence-units-attaching-model-classes]]
@@ -443,12 +377,9 @@ There are three ways to attach model classes to persistence units:
 * Via the `@io.quarkus.hibernate.orm.PersistenceUnit` package-level annotation;
 * Via the `@io.quarkus.hibernate.orm.PersistenceUnit` class-level annotation.
 
-The `packages` configuration property and the annotations (package-level or class-level) should not be mixed:
-if the `packages` configuration property is used for at least one persistence unit, all `@PersistenceUnit` annotations are ignored
-and only the `packages` configuration properties are taken into account.
+The `packages` configuration property and the annotations (package-level or class-level) should not be mixed: if the `packages` configuration property is used for at least one persistence unit, all `@PersistenceUnit` annotations are ignored and only the `packages` configuration properties are taken into account.
 
-The package-level and class-level annotations, on the other hand, can be combined:
-a class-level `@PersistenceUnit` annotation always takes precedence over a package-level one for that particular class.
+The package-level and class-level annotations, on the other hand, can be combined: a class-level `@PersistenceUnit` annotation always takes precedence over a package-level one for that particular class.
 
 Using the `packages` configuration property is simple:
 
@@ -460,10 +391,10 @@ quarkus.hibernate-orm."users".datasource=users
 quarkus.hibernate-orm."users".packages=org.acme.model.user
 ----
 
-This configuration snippet will create two persistence units:
+This configuration creates two persistence units:
 
-* The default one which will contain all the model classes under the `org.acme.model.defaultpu` package, subpackages included.
-* A named `users` persistence unit which will contain all the model classes under the `org.acme.model.user` package, subpackages included.
+* The default persistence unit contains the model classes in `org.acme.model.defaultpu` and its subpackages.
+* The `users` persistence unit contains the model classes in `org.acme.model.user` and its subpackages.
 
 You can attach several packages to a persistence unit:
 
@@ -472,32 +403,28 @@ You can attach several packages to a persistence unit:
 quarkus.hibernate-orm."users".packages=org.acme.model.shared,org.acme.model.user
 ----
 
-All the model classes under the `org.acme.model.shared` and `org.acme.model.user` packages will be attached to the `users` persistence unit.
+Quarkus attaches the model classes in `org.acme.model.shared` and `org.acme.model.user` and their subpackages to the `users` persistence unit.
 
 It is also supported to attach a given model class to several persistence units.
 
 [NOTE]
 ====
-Model classes need to be consistently added to a given persistence unit.
-That meant that all dependent model classes of a given entity (mapped super classes, embeddables...) are required to be attached to the persistence unit.
-As we are dealing with the persistence unit at the package level, it should be simple enough.
+Attach an entity and all model classes it depends on, including mapped superclasses and embeddables, to the same persistence unit.
 ====
 
 [WARNING]
 ====
-Panache entities can be attached to only one persistence unit.
+Attach each Panache entity to only one persistence unit.
+If an entity must belong to several persistence units, use a regular Hibernate ORM entity for it.
+Other entities in the application can still use Panache.
 
-For entities attached to several persistence units, you cannot use Panache.
-You can mix the two approaches though and mix Panache entities and traditional entities where multiple persistence units are required.
-
-If you have a use case for that and clever ideas about how to implement it without cluttering the simplified Panache approach,
-contact us on the link:{quarkus-mailing-list-index}[quarkus-dev mailing list].
+To discuss support for Panache entities across multiple persistence units, start a thread on the link:{quarkus-mailing-list-index}[quarkus-dev mailing list].
 ====
 
 The second approach to attach model classes to a persistence unit is to use package-level `@io.quarkus.hibernate.orm.PersistenceUnit` annotations.
 This approach cannot be mixed with the `packages` configuration property.
 
-To obtain a configuration similar to the one above with the `packages` configuration property, create a `package-info.java` file with the following content:
+To attach a package through annotations, declare the persistence unit in `package-info.java`:
 
 [source,java]
 ----
@@ -508,7 +435,7 @@ import io.quarkus.hibernate.orm.PersistenceUnit;
 ----
 <1> Be careful, use the `@io.quarkus.hibernate.orm.PersistenceUnit` annotation, not the Jakarta Persistence one.
 
-Note that, similarly to what we do with the configuration property, we take into account the annotated package but also all its subpackages.
+As with the configuration property, the annotated package and all its subpackages are taken into account.
 
 The third approach is to annotate the model class itself with `@io.quarkus.hibernate.orm.PersistenceUnit`.
 This approach also cannot be mixed with the `packages` configuration property.
@@ -523,7 +450,7 @@ public class User {
 ----
 <1> Be careful, use the `@io.quarkus.hibernate.orm.PersistenceUnit` annotation, not the Jakarta Persistence one.
 
-A model class can be attached to several persistence units by repeating the annotation:
+Repeat the annotation to attach a model class to several persistence units:
 
 [source,java]
 ----
@@ -535,7 +462,7 @@ public class SharedEntity {
 }
 ----
 
-As mentioned above, a class-level annotation takes precedence over a package-level one.
+A class-level annotation takes precedence over a package-level annotation for that class.
 
 The following table summarizes how the three approaches interact when combined:
 
@@ -575,25 +502,23 @@ The following table summarizes how the three approaches interact when combined:
 [[persistence-unit-detection]]
 === Conditions for persistence unit configuration
 
-Quarkus creates a persistence unit when it detects that one is needed, i.e. when any of the following conditions is met:
+Quarkus creates a persistence unit when any of the following conditions applies:
 
-* It is requested by another extension (e.g. Hibernate Search, Envers).
-* OR at least one build-time property is set for it (e.g. `quarkus.hibernate-orm."users".schema-management.strategy`).
-* OR at least one entity is attached to it (see <<multiple-persistence-units-attaching-model-classes,below>>).
-* OR no persistence unit is defined at all, and the default datasource exists: then the default persistence unit is created.
+* Another extension, such as Hibernate Search or Envers, requests it.
+* Its configuration has at least one build-time property, such as `quarkus.hibernate-orm."users".schema-management.strategy`.
+* At least one <<multiple-persistence-units-attaching-model-classes,entity is attached to it>>.
 
-This applies equally to the default persistence unit and to named persistence units.
-You can mix the default persistence unit and named persistence units, or only have a default persistence unit, or only have named persistence units.
+If no persistence unit is defined and the default data source exists, Quarkus creates the default persistence unit.
+An application can use the default persistence unit, named persistence units, or both.
 
-xref:datasource.adoc#datasource-detection[Datasources follow similar rules], making most configuration optional <<dev-mode,while developing>>:
-for each persistence unit, you mainly need to select a datasource and attach entities.
+xref:datasource.adoc#datasource-detection[Data sources follow similar rules], making most configuration optional <<dev-mode,while developing>>: for each persistence unit, you mainly need to select a data source and attach entities.
 
 === CDI integration
 
 [[injecting-entry-points]]
 ==== Injecting entry points
 
-If you are familiar with using Hibernate ORM in Quarkus, you probably already have injected the `Session` using CDI:
+Inject a `Session` without a persistence unit qualifier to use the default persistence unit:
 
 [source,java]
 ----
@@ -601,9 +526,7 @@ If you are familiar with using Hibernate ORM in Quarkus, you probably already ha
 Session session;
 ----
 
-This will inject the `Session` of the default persistence unit.
-
-Injecting the `Session` of a named persistence unit (`users` in our example) is as simple as:
+To inject a `Session` for a named persistence unit, specify its name with the `@PersistenceUnit` qualifier:
 
 [source,java]
 ----
@@ -611,9 +534,9 @@ Injecting the `Session` of a named persistence unit (`users` in our example) is 
 @PersistenceUnit("users") <1>
 Session session;
 ----
-<1> Here again, we use the same `@io.quarkus.hibernate.orm.PersistenceUnit` annotation.
+<1> Use the Quarkus qualifier `@io.quarkus.hibernate.orm.PersistenceUnit`.
 
-If you prefer to stick to the Jakarta Persistence API, you can inject an `EntityManager` instead, using the exact same mechanism:
+To use the Jakarta Persistence API, inject an `EntityManager` with the same qualifier:
 
 [source,java]
 ----
@@ -627,12 +550,13 @@ EntityManager entityManagerForUsers;
 
 [NOTE]
 ====
-The injected `Session` or `EntityManager` instance is a proxy that requires an active transaction for interaction.
-
-By default it is also possible to use it for read-only operations without a transaction when in a request scope, but this can be disabled by setting `quarkus.hibernate-orm.request-scoped.enabled` to `false`.
+The injected `Session` or `EntityManager` is a proxy.
+Use it within an active transaction for writes.
+By default, the proxy also allows read-only operations outside a transaction while the CDI request context is active.
+Set `quarkus.hibernate-orm.request-scoped.enabled` to `false` to disable that behavior.
 ====
 
-You can inject the `SessionFactory` (or its Jakarta Persistence equivalent, `EntityManagerFactory`) of a named persistence unit using the exact same mechanism:
+Use the same qualifier to inject the `SessionFactory` or `EntityManagerFactory` of a named persistence unit:
 
 [source,java]
 ----
@@ -655,19 +579,19 @@ HibernateCriteriaBuilder hibernateCriteriaBuilder;
 Metamodel metamodel;
 
 @Inject
-jakarta.persistence.Cache cache;
+jakarta.persistence.Cache jpaCache;
 
 @Inject
-org.hibernate.Cache cache;
+org.hibernate.Cache hibernateCache;
 
 @Inject
 jakarta.persistence.PersistenceUnitUtil persistenceUnitUtil;
 
 @Inject
-jakarta.persistence.SchemaManager schemaManager;
+jakarta.persistence.SchemaManager jpaSchemaManager;
 
 @Inject
-org.hibernate.relational.SchemaManager schemaManager;
+org.hibernate.relational.SchemaManager hibernateSchemaManager;
 ----
 
 These components can also be injected with a specific persistence unit qualifier:
@@ -682,7 +606,7 @@ CriteriaBuilder criteriaBuilder;
 [[stateless-session]]
 ==== Using `StatelessSession`
 
-In addition to the regular `Session` (or `EntityManager`), Quarkus supports injecting Hibernate's link:{hibernate-orm-docs-url}#stateless-sessions[`StatelessSession`].
+In addition to the regular `Session` (or `EntityManager`), Quarkus supports injecting Hibernate's link:{hibernate-orm-docs-url}#batch-stateless[`StatelessSession`].
 
 A stateless session does not maintain a first-level cache and does not perform automatic dirty checking.
 Entity changes are not persisted automatically: you must call `insert()`, `update()`, or `delete()` explicitly.
@@ -712,8 +636,7 @@ EntityAgent entityAgent;
 EntityAgent usersEntityAgent;
 ----
 
-This also supports Jakarta Data repositories generated by Hibernate's `hibernate-processor`,
-which use `@PersistenceAgent` to obtain their `EntityAgent`.
+This also supports Jakarta Data repositories generated by Hibernate's `hibernate-processor`, which use `@PersistenceAgent` to obtain their `EntityAgent`.
 
 Wrap methods that modify the database in `@Transactional`, as you would with a regular `Session`:
 
@@ -750,21 +673,19 @@ For more details on stateless sessions with Panache, see xref:quarkus-data-hiber
 
 The Quarkus extension for Hibernate ORM supports injecting link:{hibernate-orm-docs-url}#basic-jpa-convert[attribute converters] and link:{hibernate-orm-docs-url}#events-jpa-callbacks[entity listeners] into Hibernate ORM.
 
-Just use them as you would in vanilla Hibernate ORM (see documentation linked above), and rely on CDI features (`@Inject`, `@PostConstruct`, `@PreDestroy`, ...) in the converter/listener implementation as needed.
+Converters and listeners can use CDI features such as `@Inject`, `@PostConstruct`, and `@PreDestroy`.
 
-When no CDI scope is specified, the converter/listener will behave as if it was `@Dependent` and will be instantiated once per persistence unit it's used in.
+Without an explicit CDI scope, Quarkus treats the class as `@Dependent` and creates one instance per persistence unit that uses it.
+To select another CDI scope, annotate the class, for example with `@ApplicationScoped`.
 
-You can force a CDI scope by annotating the converter/listener class with for example `@ApplicationScoped`.
-
-In very exotic scenarios, if you need to prevent usage of CDI in a converter/listener even though it uses CDI annotations (`@Inject`, ...), annotate it with `@Vetoed`. The class will then be instantiated by Hibernate ORM through its default constructor.
+To exclude the class from CDI, annotate it with `@Vetoed`.
+Hibernate ORM then instantiates the class through its default constructor.
 
 [[plugging-in-other-custom-components]]
 ==== Plugging in other custom components
 
-The Quarkus extension for Hibernate ORM will automatically
-inject components annotated with `@PersistenceUnitExtension` into Hibernate Search.
-
-The annotation can optionally target a specific persistence unit with `@PersistenceUnitExtension(name = "nameOfYourPU")`.
+Quarkus registers components annotated with `@PersistenceUnitExtension` with Hibernate ORM.
+Specify a named persistence unit with `@PersistenceUnitExtension("nameOfYourPU")`.
 
 This feature is available for the following component types:
 
@@ -784,9 +705,9 @@ See <<custom-functions-and-types>>.
 See <<custom-functions-and-types>>.
 
 [[persistence-unit-active]]
-=== Activate/deactivate persistence units
+=== Activate or deactivate persistence units
 
-When a persistence unit is configured at build time, and it is assigned entity types or an xref:datasource.adoc#datasource-active[active datasource], the persistence unit is active by default.
+When a persistence unit is configured at build time, and it is assigned entity types or an xref:datasource.adoc#datasource-active[active data source], the persistence unit is active by default.
 Quarkus starts the corresponding Hibernate ORM `SessionFactory` when the application starts.
 
 To deactivate a persistence unit at runtime, set `quarkus.hibernate-orm[.optional name].active` to `false`.
@@ -795,22 +716,20 @@ If a persistence unit is not active:
 
 * The `SessionFactory` does not start during application startup.
 * Static CDI injection points involving the persistence unit, such as `@Inject SessionFactory sf` or `@Inject Session session`, cause application startup to fail.
-* Dynamic retrieval of the persistence unit, such as through `CDI.getBeanContainer()`, `Arc.instance()`, or an injected `Instance<Session>`, causes an exception to be thrown.
-* Other Quarkus extensions that consume the persistence unit may cause application startup to fail.
+* Retrieving the persistence unit dynamically, such as through `CDI.getBeanContainer()`, `Arc.instance()`, or an injected `Instance<Session>`, throws an exception.
+* Other Quarkus extensions that consume the persistence unit can cause application startup to fail.
 +
 In this case, you must also deactivate those other extensions.
 
-This is in particular useful when you want an application to be able
-to xref:datasource.adoc#datasource-active[use one of a pre-determined set of datasources at runtime].
-
-For example, with the following configuration:
+Use this setup to let an application xref:datasource.adoc#datasource-active[select from a set of data sources at runtime].
+The following example configures PostgreSQL and Oracle as alternatives:
 
 [source,properties]
 ----
 quarkus.hibernate-orm."pg".packages=org.acme.model.shared
 quarkus.hibernate-orm."pg".datasource=pg
 quarkus.hibernate-orm."pg".active=false
-quarkus.datasource."pg".db-kind=h2
+quarkus.datasource."pg".db-kind=postgresql
 quarkus.datasource."pg".active=false
 %prod.quarkus.datasource."pg".jdbc.url=jdbc:postgresql:///your_database
 
@@ -822,18 +741,13 @@ quarkus.datasource."oracle".active=false
 %prod.quarkus.datasource."oracle".jdbc.url=jdbc:oracle:///your_database
 ----
 
-xref:config-reference.adoc#configuration-sources[Setting] `quarkus.hibernate-orm."pg".active=true` and `quarkus.datasource."pg".active=true` at runtime
-will make only the PostgreSQL persistence unit and datasource available,
-and setting `quarkus.hibernate-orm."oracle".active=true` and `quarkus.datasource."oracle".active=true` at runtime
-will make only the Oracle persistence unit and datasource available.
+To activate PostgreSQL, xref:config-reference.adoc#configuration-sources[set the runtime properties] `quarkus.hibernate-orm."pg".active=true` and `quarkus.datasource."pg".active=true`.
+To activate Oracle instead, set `quarkus.hibernate-orm."oracle".active=true` and `quarkus.datasource."oracle".active=true`.
 
 [TIP]
 ====
-xref:config-reference.adoc#custom-profiles[Custom configuration profiles] can help simplify such a setup.
-By appending the following profile-specific configuration to the one above,
-you can select a persistence unit/datasource at runtime simply by
-xref:config-reference.adoc#multiple-profiles[setting `quarkus.profile`]:
-`quarkus.profile=prod,pg` or `quarkus.profile=prod,oracle`.
+Use xref:config-reference.adoc#custom-profiles[custom configuration profiles] to select a persistence unit and data source together.
+Add the following properties to the preceding configuration, then xref:config-reference.adoc#multiple-profiles[select the profiles] with `quarkus.profile=prod,pg` or `quarkus.profile=prod,oracle`.
 
 [source,properties]
 ----
@@ -868,7 +782,7 @@ public class MyConsumer {
 
 Alternatively, you can define a xref:cdi.adoc#ok-you-said-that-there-are-several-kinds-of-beans[CDI bean producer] for the beans of the default persistence unit.
 This bean producer redirects to the currently active named persistence unit.
-This allows beans to be injected directly, as shown below:
+The following CDI producer lets application beans inject the active session:
 
 [source,java,indent=0]
 ----
@@ -915,32 +829,23 @@ It selects either PostgreSQL or Oracle, depending on which persistence unit is a
 [[persistence-xml]]
 == Setting up and configuring Hibernate ORM with a `persistence.xml`
 
-To set up and configure Hibernate ORM, <<hibernate-configuration-properties,using `application.properties`>> is recommended,
-but you can alternatively use a `META-INF/persistence.xml` file.
+To set up and configure Hibernate ORM, <<hibernate-configuration-properties,using `application.properties`>> is preferred, but you can alternatively use a `META-INF/persistence.xml` file.
 This is mainly useful for migrating existing code to Quarkus.
 
 [WARNING]
 ====
 Using a `persistence.xml` file implies a few constraints:
 
-* Persistence units defined in `persistence.xml` always use the xref:datasource.adoc#configure-a-single-datasource[default datasource].
-* Persistence units defined in `persistence.xml` must be configured explicitly:
-Quarkus will keep injection of environment-related configuration to a minimum.
+* Persistence units defined in `persistence.xml` always use the xref:datasource.adoc#configure-a-single-datasource[default data source].
+* Persistence units defined in `persistence.xml` must be configured explicitly: Quarkus will keep injection of environment-related configuration to a minimum.
 +
-In particular, Quarkus will not configure the dialect or database version automatically based on the datasource,
-so if the default configuration of Hibernate ORM doesn't suit your needs,
-you will need to include in `persistence.xml` configuration such as
-link:{hibernate-orm-docs-url}#settings-hibernate.dialect[`hibernate.dialect`]/link:{hibernate-orm-docs-url}#settings-jakarta.persistence.database-product-name[`jakarta.persistence.database-product-name`]
-and possibly link:{hibernate-orm-docs-url}#settings-jakarta.persistence.database-product-version[`jakarta.persistence.database-product-version`].
-* Using `persistence.xml` is incompatible with using `quarkus.hibernate-orm.*` properties  in `{config-file}`:
-if you mix them, Quarkus will raise an exception.
-* Developer experience may be impacted negatively when using `persistence.xml`
-compared to when <<hibernate-configuration-properties,using `application.properties`>>,
-due to unavailable features, limited guidance in the Quarkus documentation,
-and error messages providing resolution hints that cannot be applied (e.g. using `quarkus.hibernate-orm.*` properties).
+Quarkus does not infer the dialect or database version from the data source for a persistence unit defined in `persistence.xml`.
+If you need to override Hibernate ORM defaults, set link:{hibernate-orm-docs-url}#settings-hibernate.dialect[`hibernate.dialect`] or link:{hibernate-orm-docs-url}#settings-jakarta.persistence.database-product-name[`jakarta.persistence.database-product-name`].
+Set link:{hibernate-orm-docs-url}#settings-jakarta.persistence.database-product-version[`jakarta.persistence.database-product-version`] if you also need to specify a database version.
+* Using `persistence.xml` is incompatible with using `quarkus.hibernate-orm.*` properties in `{config-file}`: if you mix them, Quarkus will raise an exception.
+* Some features and guidance for <<hibernate-configuration-properties,`application.properties`>> do not apply to `persistence.xml`. For example, an error message might suggest a `quarkus.hibernate-orm.*` property that you cannot use with `persistence.xml`.
 
-If your classpath contains a `persistence.xml` that you want to ignore,
-set the following configuration property:
+If your classpath contains a `persistence.xml` that you want to ignore, set the following configuration property:
 
 [source,properties]
 ----
@@ -948,8 +853,8 @@ quarkus.hibernate-orm.persistence-xml.ignore=true
 ----
 ====
 
-Your `pom.xml` dependencies as well as your Java code would be identical to the precedent example. The only
-difference is that you would specify your Hibernate ORM configuration in `META-INF/persistence.xml`:
+Use the same Maven dependencies and Java code as in the basic setup example.
+Specify the Hibernate ORM configuration in `META-INF/persistence.xml`:
 
 [source,xml]
 .Example persistence.xml resource
@@ -981,22 +886,18 @@ difference is that you would specify your Hibernate ORM configuration in `META-I
 </persistence>
 ----
 
-When using the `persistence.xml` configuration you are configuring Hibernate ORM directly,
-so in this case the appropriate reference is the link:{hibernate-orm-docs-url}#configurations[documentation on hibernate.org].
-
-Please remember these are not the same property names as the ones used in the Quarkus `{config-file}`, nor will
-the same defaults be applied.
+In `persistence.xml`, use the link:{hibernate-orm-docs-url}#settings[Hibernate ORM configuration properties].
+They can have different names and defaults than the Quarkus properties in `{config-file}`.
 
 [[xml-mapping]]
 == XML mapping
 
-Hibernate ORM in Quarkus supports XML mapping.
-You can add mapping files following
-the https://jakarta.ee/specifications/persistence/3.0/jakarta-persistence-spec-3.0.html#a16944[`orm.xml` format (Jakarta Persistence)]
-or the http://hibernate.org/dtd/hibernate-mapping-3.0.dtd[`hbm.xml` format (specific to Hibernate ORM, deprecated)]:
+Quarkus supports mapping files in the https://jakarta.ee/specifications/persistence/3.0/jakarta-persistence-spec-3.0.html#a16944[`orm.xml` format (Jakarta Persistence)] or the link:https://hibernate.org/dtd/hibernate-mapping-3.0.dtd[Deprecated Hibernate ORM `hbm.xml` format].
 
-* in `application.properties` through the (build-time) link:#quarkus-hibernate-orm_quarkus-hibernate-orm-mapping-files[`quarkus.hibernate-orm.mapping-files`] property.
-* in <<persistence-xml,`persistence.xml`>> through the `<mapping-file>` element.
+Specify the mapping files in one of these locations:
+
+* In `application.properties`, set the build-time link:#quarkus-hibernate-orm_quarkus-hibernate-orm-mapping-files[`quarkus.hibernate-orm.mapping-files`] property.
+* In <<persistence-xml,`persistence.xml`>>, use the `<mapping-file>` element.
 
 XML mapping files are parsed at build time.
 
@@ -1009,75 +910,51 @@ If that is not what you want, use `quarkus.hibernate-orm.mapping-files = no-file
 
 == Defining entities in external projects or jars
 
-Hibernate ORM in Quarkus relies on compile-time bytecode enhancements to your entities. If you define your entities in the
-same project where you build your Quarkus application, everything will work fine.
+Hibernate ORM in Quarkus relies on build-time bytecode enhancement of entity classes.
+Quarkus indexes and enhances entities defined in your application project automatically.
 
-If the entities come from external projects
-or jars, you can make sure that your jar is treated like a Quarkus application library by adding an empty `META-INF/beans.xml` file.
-
-This will allow Quarkus to index and enhance your entities as if they were inside the current project.
+If you define entities in an external project or JAR, you can add an empty `META-INF/beans.xml` file to that JAR so Quarkus treats it as an application library.
+Quarkus then indexes and enhances those entities as if they were part of the application project.
 
 [[dev-mode]]
 == Hibernate ORM in development mode
 
-During tests and in xref:dev-mode-differences.adoc[development mode], Hibernate ORM benefits from xref:datasource.adoc#dev-services[datasource Dev Services],
-making configuration of database connections unnecessary.
+In xref:dev-mode-differences.adoc[development mode] and tests, xref:datasource.adoc#dev-services[data source Dev Services] can provide the database connection.
+Choose a schema management strategy based on whether you need to retain existing data.
 
-The main remaining question is how to initialize that database.
-
-1. The first choice is to use `quarkus.hibernate-orm.schema-management.strategy=drop-and-create` in conjunction with `data.sql`.
+* To start from a known dataset, use `quarkus.hibernate-orm.schema-management.strategy=drop-and-create` with `data.sql`.
 +
-That way for every change to your app and in particular to your entities, the database schema will be properly recreated
-and your data fixture (stored in `data.sql`) will be used to repopulate it from scratch.
-+
-This is best to perfectly control your environment and works magic with Quarkus live reload mode:
-your entity changes or any change to your `data.sql` is immediately picked up and the schema updated without restarting the application!
-In fact, this is the default when using xref:dev-services.adoc[Dev Services].
+On startup and live reload, Hibernate ORM recreates the schema and reloads the data from `data.sql`.
+When xref:dev-services.adoc[Dev Services] manages the database, `drop-and-create` is the default schema management strategy.
 +
 [TIP]
 ====
 You can use a file with a different name than `data.sql` by setting the property `quarkus.hibernate-orm.data-management.init-script` in `application.properties`.
 You can also provide a `.zip` file in the same way which should contain only the files containing the SQL statements to be executed.
 
-If the schema generated by Hibernate ORM needs to be completed with database objects it cannot generate
-(constraints, views, functions, ...), put the corresponding SQL statements in `schema.sql`
-(see <<sql-init-scripts>>).
+If the schema generated by Hibernate ORM needs to be completed with database objects it cannot generate (constraints, views, functions, ...), put the corresponding SQL statements in `schema.sql` (see <<sql-init-scripts>>).
 ====
 
-2. The second approach is to use `quarkus.hibernate-orm.schema-management.strategy=update`.
+* To let Hibernate ORM attempt to adapt a development schema while retaining existing data, use `quarkus.hibernate-orm.schema-management.strategy=update`.
 +
-This approach is best when you do many entity changes but
-still need to work on a copy of the production data
-or if you want to reproduce a bug that is based on specific database entries.
-`update` is a best effort from Hibernate ORM and will fail in specific situations
-including altering your database structure which could lead to data loss.
-For example if you change structures which violate a foreign key constraint, Hibernate ORM might have to bail out.
-But for development, these limitations are acceptable.
-+
-Note that `data.sql` is still executed on every startup with this approach:
-set `quarkus.hibernate-orm.data-management.strategy=none` if that is not what you want.
+Schema updates can fail, for example if a change violates an existing foreign key constraint.
+An update can also cause data loss.
+With the default development data management settings, Hibernate ORM runs `data.sql` on each startup.
+Set `quarkus.hibernate-orm.data-management.strategy=none` to disable data initialization.
 
-3. The third approach is to use `quarkus.hibernate-orm.schema-management.strategy=none`.
+* To manage schema changes yourself or through xref:flyway.adoc[Flyway] or xref:liquibase.adoc[Liquibase], use `quarkus.hibernate-orm.schema-management.strategy=none`.
 +
-This approach is best when you are working on a copy of the production data but want to fully control the schema evolution.
-Or if you use a database schema migration tool like xref:flyway.adoc[Flyway] or xref:liquibase.adoc[Liquibase].
+Update the schema when the entity mapping changes.
+Use the `validate` strategy if you want Hibernate ORM to check that the existing schema matches the mapping.
 +
-With this approach when making changes to an entity, make sure to adapt the database schema accordingly;
-you could also use `validate` to have Hibernate verify the schema matches its expectations.
-+
-Note that `data.sql` is still executed on every startup with this approach, once the schema has been migrated:
-set `quarkus.hibernate-orm.data-management.strategy=none` if that is not what you want.
-Resetting the database from the Dev UI executes it again once Flyway or Liquibase have reset the schema,
-whatever the data management strategy
-(set `%dev.quarkus.hibernate-orm.data-management.init-script=no-file` to keep it away from the dev database).
+With the default development data management settings, Hibernate ORM runs `data.sql` on each startup after migrations.
+Set `quarkus.hibernate-orm.data-management.strategy=none` to disable data initialization on startup.
+A reset from the Dev UI runs the script after Flyway or Liquibase resets the schema, regardless of the data management strategy.
+To exclude the script from the development database, set `%dev.quarkus.hibernate-orm.data-management.init-script=no-file`.
 
 WARNING: Do not set `quarkus.hibernate-orm.schema-management.strategy` to `drop-and-create` or `update` in your production environment.
 
-
-These approaches become really powerful when combined with Quarkus configuration profiles.
-You can define different xref:config-reference.adoc#profiles[configuration profiles]
-to select different behaviors depending on your environment.
-This is great because you can define different combinations of Hibernate ORM properties matching the development style you currently need.
+Use xref:config-reference.adoc#profiles[configuration profiles] to select schema and data management settings for each environment.
 
 [source,properties]
 .application.properties
@@ -1100,22 +977,16 @@ include::{includes}/devtools/dev.adoc[]
 
 == Hibernate ORM in production mode
 
-Quarkus comes with default profiles (`dev`, `test` and `prod`).
-And you can add your own custom profiles to describe various environments (`staging`, `prod-us`, etc).
+Quarkus provides the `dev`, `test`, and `prod` profiles and supports custom profiles such as `staging` or `prod-us`.
 
-The Hibernate ORM Quarkus extension sets some default configurations differently in dev and test modes than in other environments.
+The following defaults apply outside development mode and tests:
 
-* `quarkus.hibernate-orm.schema-management.strategy` is set to `none` for all profiles except the `dev` and `test` ones,
-  so neither Hibernate ORM's schema generation nor the schema init script (`schema.sql`) is executed.
-* `quarkus.hibernate-orm.data-management.strategy` is set to `none` for all profiles except the `dev` and `test` ones,
-  so the data init script (`data.sql`) is not executed, even if it is configured explicitly.
+* `quarkus.hibernate-orm.schema-management.strategy` is set to `none` for all profiles except the `dev` and `test` ones, so neither Hibernate ORM's schema generation nor the schema init script (`schema.sql`) is executed.
+* `quarkus.hibernate-orm.data-management.strategy` is set to `none` for all profiles except the `dev` and `test` ones, so the data init script (`data.sql`) is not executed, even if it is configured explicitly.
 
-You can override them in your `application.properties` explicitly
-(e.g. `%prod.quarkus.hibernate-orm.data-management.strategy = create`)
-but we wanted you to avoid overriding your database by accident in prod :)
-
-Speaking of, make sure to not drop your database schema in production!
-Add the following in your properties file.
+To override a default, set the property in `application.properties`, for example `%prod.quarkus.hibernate-orm.data-management.strategy=create`.
+These defaults disable automatic schema management and SQL initialization scripts in production.
+To make that choice explicit in the production profile, add the following settings:
 
 [source,properties]
 .application.properties
@@ -1128,57 +999,55 @@ Add the following in your properties file.
 == Flyway integration
 
 [[flyway-transition-from-entities]]
-=== Automatically transitioning to Flyway to Manage Schemas
+=== Create an initial Flyway migration from entity mappings
 
-If you have the xref:flyway.adoc[Flyway extension] installed when running in development mode,
-Quarkus provides a simple way to initialize your Flyway configuration
-using the schema generated automatically by Hibernate ORM.
-This is intended to ease the move from
-the early development phase, where Hibernate can be used to quickly set up the schema, to the production phase, where
-Flyway is used to manage schema changes.
+In development mode, use the xref:flyway.adoc[Flyway extension] to start managing a schema that Hibernate ORM generates.
 
-To use this feature simply open the Dev UI when the `quarkus-flyway` extension is installed and click in the `Datasources`
-link in the Flyway pane. Hit the `Create Initial Migration` button and the following will happen:
+Choose a data source for which Hibernate ORM can generate schema SQL and that has no existing Flyway migrations.
 
-- A `db/migration/V1.0.0__\{appname\}.sql` file will be created, containing the SQL Hibernate is running to generate the schema
-- `quarkus.flyway.baseline-on-migrate` will be set, telling Flyway to automatically create its baseline tables
-- `quarkus.flyway.migrate-at-start` will be set, telling Flyway to automatically apply migrations on application startup
-- `%dev.quarkus.flyway.clean-at-start` and `%test.quarkus.flyway.clean-at-start` will be set, to clean the DB after reload in dev/test mode
+. In the Dev UI, open *Datasources* on the Flyway card.
+. In the row for the selected data source, click *Create Initial Migration File*.
+. In the confirmation dialog, click *Create*.
 
-WARNING: This button is simply a convenience to quickly get you started with Flyway, it is up to you to determine how you want to
-manage your database schemas in production. In particular the `migrate-at-start` setting may not be right for all environments.
+Quarkus writes the schema SQL to a file named `V1.0.0__<artifact-id>.sql` in the migration location configured for that data source.
+The default location is `db/migration`.
+
+For the selected data source, Quarkus sets each of these Flyway properties to `true` if it is unset:
+
+* `baseline-on-migrate` to create a baseline on migration.
+* `migrate-at-start` to apply migrations at startup.
+* `clean-at-start` in the `dev` and `test` profiles to clean the database at startup.
+
+For example, the dev profile key for the default data source is `%dev.quarkus.flyway.clean-at-start`.
+For a data source named `inventory`, the corresponding key is `%dev.quarkus.flyway."inventory".clean-at-start`.
+
+WARNING: Review the generated migration and settings before using them in production.
+Decide whether each environment should apply migrations on application startup.
 
 [[flyway-incremental-from-entities]]
 === Incremental migrations from entity changes
 
-After the first migration is created, Quarkus can derive a draft migration from your updated entity model, so you don’t need to hand‑write a baseline for each change.
-To create a new migration, click the `Generate Migration File` button in the Dev UI Flyway pane.
+After creating the first migration, generate a draft migration from the updated entity model by clicking *Generate Migration File* in the Dev UI Flyway pane.
 
-WARNING: Always review the suggested script. While Quarkus infers schema changes from your entities, domain‑specific data movements, concurrency considerations, and advanced index strategies still require human judgment.
+WARNING: Review the generated script before applying it.
+Check any data migration, concurrency, or indexing requirements that the entity mappings do not capture.
 
-Generated migration files follow the following pattern:
-
-- Major version is extracted from the last existing migration in your project.
-- Minor version is the current timestamp at generation time.
+Quarkus names the migration file `V<major>.<timestamp>__<artifact-id>.sql`.
+It takes the major version from Flyway's current migration if it is versioned and uses `1` otherwise.
+The timestamp uses `yyyy.MM.dd.HHmmss`.
 
 [[offline]]
 == Offline startup
 
-By default, Hibernate attempts to connect to the database at startup to fetch metadata. This is useful, for example, to validate the schema or create some temporary tables, making the startup process smoother and more user-friendly.
+By default, Hibernate ORM connects to the database at startup to fetch metadata.
+It can use that connection for tasks such as schema validation and creating temporary tables.
 
-However, in certain environments, such as when running a Quarkus application in a container within a Kubernetes
-cluster, this connection might not be possible. For example, if the application runs in one pod and the database
-in another, the database may not be reachable at startup time.
-To address this, Quarkus provides an _offline startup_ mode, which allows Hibernate to skip connecting to the database
-during application startup.
+If the database might be unavailable when the application starts, use _offline startup_ to have Hibernate ORM skip its startup connection.
+Prepare the required schema before starting the application.
 
-When using offline startup, it's important to ensure that the database schema has already been created correctly before
-the application starts.
-
-You can rely on xref:flyway.adoc[Flyway], xref:liquibase.adoc[Liquibase] or custom setups to create/migrate your database schema,
-though obviously at a time where the database _is_ accessible --
-Flyway's `migrate-at-start` option in particular will just fail at application startup
-if the database is not reachable.
+Run the migrations with xref:flyway.adoc[Flyway], xref:liquibase.adoc[Liquibase], or your own migration process while the database is available.
+Hibernate ORM offline startup does not prevent other extensions from connecting.
+For example, Flyway still fails at startup if `migrate-at-start` is enabled and the database is unreachable.
 
 To enable offline startup, set the following configuration property:
 
@@ -1187,7 +1056,6 @@ To enable offline startup, set the following configuration property:
 ----
 quarkus.hibernate-orm.database.start-offline=true
 ----
-
 
 You can also fine-tune dialect behavior for specific databases using additional properties, such as:
 
@@ -1204,11 +1072,10 @@ quarkus.hibernate-orm."inventory".dialect.mysql.storage-engine=MyISAM <2>
 
 Refer to the <<configuration-reference>> section for more details on the available properties.
 
-
 [[caching]]
 == Caching
 
-Applications that frequently read the same entities can see their performance improved when the Hibernate ORM second-level cache is enabled.
+The Hibernate ORM second-level cache can reduce database queries when an application reads the same entities repeatedly.
 
 === Caching of entities
 
@@ -1226,7 +1093,8 @@ public class Country {
 
 When an entity is annotated with `@Cacheable`, all its field values are cached except for collections and relations to other entities.
 
-This means the entity can be loaded without querying the database, but be careful as it implies the loaded entity might not reflect recent changes in the database.
+Hibernate ORM can load the entity without querying the database.
+The cached entity might not reflect recent database changes.
 
 === Caching of collections and relations
 
@@ -1251,9 +1119,9 @@ public class Country {
 
 === Caching of queries
 
-Queries can also benefit from second-level caching. Cached query results can be returned immediately to the caller, avoiding to run the query on the database.
-
-Be careful as this implies the results might not reflect recent changes.
+Queries can also benefit from second-level caching.
+Hibernate ORM can return cached results without running the query again.
+The results might not reflect recent database changes.
 
 To cache a query, mark it as cacheable on the `Query` instance:
 
@@ -1263,7 +1131,7 @@ Query query = ...
 query.setHint("org.hibernate.cacheable", Boolean.TRUE);
 ----
 
-If you have a `NamedQuery` then you can enable caching directly on its definition, which will usually be on an entity:
+To cache a named query, set the hint on its `@NamedQuery` declaration:
 
 [source,java]
 ----
@@ -1275,27 +1143,30 @@ public class Fruit {
    ...
 ----
 
-That's all! Caching technology is already integrated and enabled by default in Quarkus, so it's enough to set which ones are safe to be cached.
+Quarkus enables the second-level cache by default.
+Mark the entities, associations, and queries that you want to cache.
 
-=== Tuning of Cache Regions
+=== Tuning of cache regions
 
-Caches store the data in separate regions to isolate different portions of data; such regions are assigned a name, which is useful for configuring each region independently, or to monitor their statistics.
+Hibernate ORM stores cached data in named regions.
+You can configure each region and monitor its statistics independently.
 
-By default, entities are cached in regions named after their fully qualified name, e.g. `org.acme.Country`.
+By default, the type of cached data determines its region:
 
-Collections are cached in regions named after the fully qualified name of their owner entity and collection field name, separated by `#` character, e.g. `org.acme.Country#cities`.
+* Entities use the fully qualified entity class name, such as `org.acme.Country`.
+* Collections use the fully qualified owner class name, a `#`, and the collection field name, such as `org.acme.Country#cities`.
+* Query results use `default-query-results-region`.
 
-All cached queries are by default kept in a single region dedicated to them called `default-query-results-region`.
+By default, each region holds up to 10,000 entries, with a maximum idle time of 100 seconds.
 
-All regions are bounded by size and time by default. The defaults are `10000` max entries, and `100` seconds as maximum idle time.
-
-The size of each region can be customized via the `quarkus.hibernate-orm.cache."<region_name>".memory.object-count` property (Replace _<region_name>_ with the actual region name).
-
-To set the maximum idle time, provide the duration (see note on duration's format below) via the `quarkus.hibernate-orm.cache."<region_name>".expiration.max-idle` property (Replace _<region_name>_ with the actual region name).
+To change the entry limit, set `quarkus.hibernate-orm.cache."<region_name>".memory.object-count`.
+To change the maximum idle time, set `quarkus.hibernate-orm.cache."<region_name>".expiration.max-idle`.
+Replace `<region_name>` with the actual region name in either property.
 
 [NOTE]
 ====
-The double quotes are mandatory if your region name contains a dot. For instance:
+The double quotes are mandatory if your region name contains a dot.
+For instance:
 
 [source,properties]
 ----
@@ -1305,9 +1176,8 @@ quarkus.hibernate-orm.cache."org.acme.MyEntity".memory.object-count=1000
 
 ==== Weight-based eviction
 
-For entities with highly variable sizes (e.g., storing JSON data that ranges from a few bytes to
-megabytes), count-based eviction cannot reliably bound memory usage. In these cases, use weight-based
-eviction instead:
+Count-based eviction cannot reliably bound memory usage for entities with widely varying sizes, such as entities that store JSON documents.
+In these cases, use weight-based eviction instead:
 
 [source,properties]
 ----
@@ -1315,9 +1185,8 @@ quarkus.hibernate-orm.cache."org.acme.MyEntity".memory.maximum-weight=104857600
 quarkus.hibernate-orm.cache."org.acme.MyEntity".memory.weigher-class=org.acme.MyEntityWeigher
 ----
 
-The `maximum-weight` property sets the total weight limit for the cache region. The `weigher-class`
-property specifies a `com.github.benmanes.caffeine.cache.Weigher` implementation that assigns a
-weight to each cache entry:
+The `maximum-weight` property sets the total weight limit for the cache region.
+The `weigher-class` property specifies a `com.github.benmanes.caffeine.cache.Weigher` implementation that assigns a weight to each cache entry:
 
 [source,java]
 ----
@@ -1332,44 +1201,39 @@ public class MyEntityWeigher implements Weigher<Object, Object> {
 }
 ----
 
-NOTE: `object-count` and `maximum-weight` are mutually exclusive per cache region.
-`maximum-weight` and `weigher-class` must be set together.
+NOTE: `object-count` and `maximum-weight` are mutually exclusive per cache region. `maximum-weight` and `weigher-class` must be set together.
 
 include::{includes}/duration-format-note.adoc[]
 
-=== Limitations of Caching
-
-The caching technology provided within Quarkus is currently quite rudimentary and limited.
-
-The team thought it was better to have _some_ caching capability to start with, than having nothing; you can expect better caching solution to be integrated in future releases, and any help and feedback in this area is very welcome.
+=== Limitations of caching
 
 [NOTE]
 ====
-These caches are kept locally, so they are not invalidated or updated when changes are made to the persistent store by other applications.
-
-Also, when running multiple copies of the same application (in a cluster, for example on Kubernetes/OpenShift), caches in separate copies of the application aren't synchronized.
-
-For these reasons, enabling caching is only suitable when certain assumptions can be made: we strongly recommend that only entities, collections and queries which never change are cached. Or at most, that when indeed such an entity is mutated and allowed to be read out of date (stale) this has no impact on the expectations of the application.
-
-Following this advice guarantees applications get the best performance out of the second-level cache and yet avoid unexpected behaviour.
-
-On top of immutable data, in certain contexts it might be acceptable to enable caching also on mutable data; this could be a necessary tradeoff on selected
- entities which are read frequently and for which some degree of staleness is acceptable; this " acceptable degree of staleness" can be tuned by setting eviction properties.
- This is however not recommended and should be done with extreme care, as it might
- produce unexpected and unforeseen effects on the data.
-
-Rather than enabling caching on mutable data, ideally a better solution would be to use a clustered cache; however at this time Quarkus doesn't provide any such implementation: feel free to get in touch and let this need known so that the team can take this into account.
+Each application instance has a local cache.
+Changes made by other applications do not update or invalidate its entries, and caches in different instances do not synchronize.
+Quarkus does not provide a clustered implementation of the Hibernate ORM second-level cache.
 ====
 
-Finally, the second-level cache can be disabled globally by setting `hibernate.cache.use_second_level_cache` to `false`; this is a setting that needs to be specified in the `persistence.xml` configuration file.
+Prefer caching immutable entities, collections, and query results.
+
+[WARNING]
+====
+Avoid caching mutable data unless the application can tolerate stale results.
+For example, consider this trade-off for frequently read entities only when out-of-date values cannot lead to incorrect application behavior.
+You can tune eviction for those entries, but eviction does not synchronize caches.
+====
+
+Finally, the second-level cache can be disabled globally by setting `quarkus.hibernate-orm.second-level-caching-enabled` to `false`.
+This also disables the query cache.
+If you configure Hibernate ORM with a `persistence.xml` file, set `hibernate.cache.use_second_level_cache` to `false` in that file instead.
 
 When second-level cache is disabled, all cache annotations are ignored and all queries are run ignoring caches; this is generally useful only to diagnose issues.
 
 [[envers]]
 == Hibernate Envers
-The Envers extension to Hibernate ORM aims to provide an easy auditing / versioning solution for entity classes.
 
-In Quarkus, Envers has a dedicated Quarkus Extension `io.quarkus:quarkus-hibernate-envers`; you just need to add this to your project to start using it.
+Hibernate Envers records revisions of audited entities.
+To use it in Quarkus, add the `io.quarkus:quarkus-hibernate-envers` extension.
 
 [source,xml]
 .Additional dependency to enable Hibernate Envers
@@ -1381,15 +1245,17 @@ In Quarkus, Envers has a dedicated Quarkus Extension `io.quarkus:quarkus-hiberna
     </dependency>
 ----
 
-At this point the extension does not expose additional configuration properties.
+The extension exposes build-time configuration properties under the `quarkus.hibernate-envers` prefix, for example `quarkus.hibernate-envers.audit-table-suffix` and `quarkus.hibernate-envers.store-data-at-delete`.
+See the xref:all-config.adoc[list of all configuration options] for the complete list.
 
-For more information about Hibernate Envers, see link:https://hibernate.org/orm/envers/[hibernate.org/orm/envers/].
+See the link:https://hibernate.org/orm/envers/[Hibernate Envers documentation] for information about auditing entities.
 
 [[spatial]]
 == Hibernate Spatial
+
 The Spatial extension to Hibernate ORM provides a standardized, cross-database interface to geographic data storage and query functions.
 
-To use Hibernate Spatial, you simply need to add the dependency to your project:
+To use Hibernate Spatial, add the dependency to your project:
 [source,xml]
 .Additional dependency to enable Hibernate Spatial
 ----
@@ -1400,12 +1266,13 @@ To use Hibernate Spatial, you simply need to add the dependency to your project:
     </dependency>
 ----
 
-The dependency version is managed by Quarkus, so you don't need to specify it explicitly.
+The dependency version is managed by Quarkus, so you do not need to specify it explicitly.
 
-You can find all information about Spatial in the Hibernate user guide: link:{hibernate-orm-docs-url}#spatial[Hibernate ORM Spatial].
+See link:{hibernate-orm-docs-url}#spatial[Hibernate ORM Spatial] for spatial types and functions.
 
 [[vector]]
 == Hibernate Vector
+
 The Vector extension to Hibernate ORM provides support for mathematical vector types, functions, and vector similarity search.
 It enables storage and querying of vector embeddings (arrays of bytes, floats, or doubles) in databases that support native vector types or arrays.
 This is commonly used in AI/ML applications to persist and query embeddings generated by machine learning models.
@@ -1421,7 +1288,7 @@ To use Hibernate Vector, add the dependency to your project:
     </dependency>
 ----
 
-The dependency version is managed by Quarkus, so you don't need to specify it explicitly.
+The dependency version is managed by Quarkus, so you do not need to specify it explicitly.
 
 To map a vector column, annotate a persistent attribute with one of the various vector `@JdbcTypeCode`s (for example, `SqlTypes.VECTOR` for a `float[]` embedding) and specify the vector length with `@Array(length = …​)`.
 
@@ -1441,16 +1308,15 @@ public class Document {
 }
 ----
 
-You can find all information about Vector in the Hibernate user guide: link:{hibernate-orm-docs-url}#vector[Hibernate ORM Vector].
+See link:{hibernate-orm-docs-url}#vector-module[Hibernate ORM Vector] for supported types and functions.
 
 [[metrics]]
 == Metrics
-xref:telemetry-micrometer.adoc[Micrometer] is
-capable of exposing metrics that Hibernate ORM collects at runtime. To enable exposure of Hibernate metrics
-on the `/q/metrics` endpoint, make sure your project depends on a metrics extension and set the configuration
-property `quarkus.hibernate-orm.metrics.enabled` to `true`.
 
-Without Micrometer, to simply log session-level metrics for each Hibernate session, enable statistics (`quarkus.hibernate-orm.statistics`) and enable `DEBUG` logging for the `org.hibernate.session.metrics` category:
+xref:telemetry-micrometer.adoc[Micrometer] can expose the metrics that Hibernate ORM collects at runtime.
+To enable exposure of Hibernate metrics on the `/q/metrics` endpoint, make sure your project depends on a metrics extension and set the configuration property `quarkus.hibernate-orm.metrics.enabled` to `true`.
+
+To log session metrics without Micrometer, enable `quarkus.hibernate-orm.statistics` and set `DEBUG` logging for the `org.hibernate.session.metrics` category:
 
 [source,properties]
 ----
@@ -1459,44 +1325,36 @@ quarkus.log.category."org.hibernate.session.metrics".level=DEBUG
 ----
 == Limitations and other things you should know
 
-Quarkus does not modify the libraries it uses; this rule applies to Hibernate ORM as well: when using
-this extension you will mostly have the same experience as using the original library.
+Quarkus uses Hibernate ORM and configures parts of its integration at build time.
+The following sections describe that integration and its limits.
 
-But while they share the same code, Quarkus does configure some components automatically and injects custom implementations
-for some extension points; this should be transparent and useful but if you're an expert of Hibernate you might want to
-know what is being done.
+[[automatic-build-time-enhancement]]
+=== Automatic build-time enhancement
 
-=== Automatic build time enhancement
-
-Hibernate ORM can use build time enhanced entities; normally this is not mandatory, but it's useful and will have your
-applications perform better.
-
-Typically, you would need to adapt your build scripts to include the Hibernate Enhancement plugins; in Quarkus this is
-not necessary as the enhancement step is integrated in the build and analysis of the Quarkus application.
+Quarkus runs Hibernate ORM bytecode enhancement as part of the application build.
+You do not need to configure a separate Hibernate enhancement plug-in.
 
 [WARNING]
 ====
-Due to the usage of enhancement, using the `clone()` method on entities is currently not supported
-as it will also clone some enhancement-specific fields that are specific to the entity.
-
-This limitation might be removed in the future.
+Do not use `clone()` on enhanced entities.
+Cloning copies the fields that Hibernate ORM adds during enhancement.
 ====
 
 [[automatic-integration]]
 === Automatic integration
 
 Transaction Manager integration::
-You don't need to set this up, Quarkus automatically injects the reference to the Narayana Transaction Manager.
+You do not need to set this up.
+Quarkus automatically injects the reference to the Narayana Transaction Manager.
 The dependency is included automatically as a transitive dependency of the Hibernate ORM extension.
 All configuration is optional; for more details see xref:transaction.adoc[Using transactions].
 
 Connection pool::
-Don't need to choose one either. Quarkus automatically includes the Agroal connection pool;
-configure your datasource as in the above examples and it will set up Hibernate ORM to use Agroal.
-More details about this connection pool can be found in xref:datasource.adoc[Quarkus - Datasources].
+Quarkus includes Agroal and configures Hibernate ORM to use it for the data source.
+For connection pool settings, see xref:datasource.adoc[Configure data sources].
 
 Second Level Cache::
-As explained earlier in the <<caching,Caching section>>, you don't need to pick an implementation.
+As explained earlier in the <<caching,Caching section>>, you do not need to pick an implementation.
 A suitable implementation based on link:https://jcp.org/en/jsr/detail?id=107[JCache] and link:https://github.com/ben-manes/caffeine[Caffeine] is included as a transitive dependency of the Hibernate ORM extension, and automatically integrated during the build.
 
 === Limitations
@@ -1504,64 +1362,60 @@ A suitable implementation based on link:https://jcp.org/en/jsr/detail?id=107[JCa
 XML mapping with duplicate files in the classpath::
 <<xml-mapping,XML mapping>> files are expected to have a unique path.
 +
-In practice, it's only possible to have duplicate XML mapping files in the classpath in very specific scenarios.
-For example, if two JARs include a `META-INF/orm.xml` file (with the exact same path but in different JARs),
-then the mapping file path `META-INF/orm.xml` can only be referenced from a `persistence.xml`
-**in the same JAR as the `META-INF/orm.xml` file**.
+In practice, it is only possible to have duplicate XML mapping files in the classpath in very specific scenarios.
+For example, if two JARs include a `META-INF/orm.xml` file (with the exact same path but in different JARs), then the mapping file path `META-INF/orm.xml` can only be referenced from a `persistence.xml` **in the same JAR as the `META-INF/orm.xml` file**.
 
 JMX::
-Management beans are not working in GraalVM native images;
-therefore, Hibernate's capability to register statistics and management operations with the JMX bean is disabled when compiling into a native image.
-This limitation is likely permanent, as it's not a goal for native images
-to implement support for JMX. All such metrics can be accessed in other ways.
+Management beans are not working in GraalVM native images; therefore, Hibernate's capability to register statistics and management operations with the JMX bean is disabled when compiling into a native image.
+This limitation is likely permanent, as it is not a goal for native images to implement support for JMX.
+All such metrics can be accessed in other ways.
 
 JACC Integration::
-Hibernate ORM's capability to integrate with JACC is disabled when building GraalVM native images,
-as JACC is not available - nor useful - in native mode.
+Hibernate ORM's capability to integrate with JACC is disabled when building GraalVM native images, as JACC is not available - nor useful - in native mode.
 
 Binding the Session to ThreadLocal context::
-It is impossible to use the `ThreadLocalSessionContext` helper of Hibernate ORM as support for it is not implemented.
-Since Quarkus provides out-of-the-box CDI support, injection or programmatic CDI lookup is a better approach.
-This feature also didn't integrate well with reactive components and more modern context propagation techniques, making us believe this legacy feature has no future.
-If you badly need to bind it to a ThreadLocal, it should be trivial to implement in your own code.
+Quarkus does not support the Hibernate ORM `ThreadLocalSessionContext` helper.
+Use CDI injection or programmatic CDI lookup to obtain a session.
 
 JNDI::
 The JNDI technology is commonly used in other runtimes to integrate different components.
-A common use case is Java Enterprise servers to bind the TransactionManager and the Datasource components to a name and then have Hibernate ORM configured to look these components up by name.
-But in Quarkus, this use case doesn't apply as components are injected directly, making JNDI support an unnecessary legacy.
+A common use case is Java Enterprise servers to bind the TransactionManager and the data source components to a name and then have Hibernate ORM configured to look these components up by name.
+But in Quarkus, this use case does not apply as components are injected directly, making JNDI support an unnecessary legacy.
 To avoid unexpected use of JNDI, full support for JNDI has been disabled in the Hibernate ORM extension for Quarkus.
 This is both a security precaution and an optimization.
 
 === Other notable differences
 
 Format of SQL init scripts::
-When importing a `data.sql` or `schema.sql` script to set up your database, keep in mind that Quarkus reconfigures Hibernate ORM so to require a semicolon (`;`) to terminate each statement.
-The default in Hibernate is to have a statement per line, without requiring a terminator other than newline: remember to convert your scripts to use the `;` terminator character if you're reusing existing scripts.
-This is useful so to allow multi-line statements and human friendly formatting.
+Quarkus configures Hibernate ORM to accept multiline statements in `data.sql` and `schema.sql`.
+Terminate each SQL statement with a semicolon (`;`).
+If you reuse a script that separates statements by line breaks, add the terminator to each statement.
 
 == Simplifying Hibernate ORM with Panache
 
-The xref:hibernate-orm-panache.adoc[Hibernate ORM with Panache] extension facilitates the usage of Hibernate ORM by providing active record style entities (and repositories) and focuses on making your entities trivial and fun to write in Quarkus.
+The xref:hibernate-orm-panache.adoc[Hibernate ORM with Panache] extension provides active record and repository APIs for Hibernate ORM.
 
-== Configure your datasource
+[[configure-your-datasource]]
+== Configure your data source
 
-Datasource configuration is extremely simple, but is covered in a different guide as technically
-it's implemented by the Agroal connection pool extension for Quarkus.
-
-Jump over to xref:datasource.adoc[Quarkus - Datasources] for all details.
+For JDBC connection settings, pool configuration, and multiple data sources, see xref:datasource.adoc[Configure data sources].
 
 [[multitenancy]]
 == Multitenancy
 
-"The term multitenancy, in general, is applied to software development to indicate an architecture in which a single running instance of an application simultaneously serves multiple clients (tenants). This is highly common in SaaS solutions. Isolating information (data, customizations, etc.) pertaining to the various tenants is a particular challenge in these systems. This includes the data owned by each tenant stored in the database" (link:{hibernate-orm-docs-url}#multitenacy[Hibernate User Guide]).
+Multitenancy lets a single application instance serve multiple tenants while keeping their data separate.
 
-Quarkus currently supports the link:{hibernate-orm-docs-url}#multitenacy-separate-database[separate database] approach, the link:{hibernate-orm-docs-url}#multitenacy-separate-schema[separate schema] approach and the link:{hibernate-orm-docs-url}#multitenacy-discriminator[discriminator] approach.
+Quarkus supports these Hibernate ORM approaches:
 
-To see multitenancy in action, you can check out the link:{quickstarts-tree-url}/hibernate-orm-multi-tenancy-schema-quickstart[hibernate-orm-multi-tenancy-schema-quickstart] or link:{quickstarts-tree-url}/hibernate-orm-multi-tenancy-database-quickstart[hibernate-orm-multi-tenancy-database-quickstart].
+* link:{hibernate-orm-docs-url}#multitenacy-separate-database[Database per tenant]
+* link:{hibernate-orm-docs-url}#multitenacy-separate-schema[Schema per tenant]
+* link:{hibernate-orm-docs-url}#multitenacy-discriminator[Discriminator column]
+
+For complete examples, see the link:{quickstarts-tree-url}/hibernate-orm-multi-tenancy-schema-quickstart[schema-per-tenant quickstart] and the link:{quickstarts-tree-url}/hibernate-orm-multi-tenancy-database-quickstart[database-per-tenant quickstart].
 
 === Writing the application
 
-Let's start by implementing the `/{tenant}` endpoint. As you can see from the source code below it is just a regular Jakarta REST resource:
+Implement a Jakarta REST resource that reads the fruits for the tenant identified in the request path:
 
 [source,java]
 ----
@@ -1589,12 +1443,14 @@ public class FruitResource {
 }
 ----
 
-In order to resolve the tenant from incoming requests and map it to a specific tenant configuration, you need to create an implementation for the `io.quarkus.hibernate.orm.runtime.tenant.TenantResolver` interface.
+Implement `io.quarkus.hibernate.orm.runtime.tenant.TenantResolver` to resolve the tenant from each request.
 
 [source,java]
 ----
-import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.RequestScoped;
+import jakarta.inject.Inject;
 
+import io.quarkus.hibernate.orm.PersistenceUnitExtension;
 import io.quarkus.hibernate.orm.runtime.tenant.TenantResolver;
 import io.vertx.ext.web.RoutingContext;
 
@@ -1625,18 +1481,16 @@ public class CustomTenantResolver implements TenantResolver {
 
 }
 ----
-<1> Annotate the TenantResolver implementation with the `@PersistenceUnitExtension` qualifier
-to tell Quarkus it should be used in the default persistence unit.
+<1> Use `@PersistenceUnitExtension` to register the resolver with the default persistence unit.
 +
 For <<multiple-persistence-units,named persistence units>>, use `@PersistenceUnitExtension("nameOfYourPU")`.
-<2> The bean is made `@RequestScoped` as the tenant resolution depends on the incoming request.
+<2> Use `@RequestScoped` because the resolver uses the incoming request.
 
-From the implementation above, tenants are resolved from the request path so that in case no tenant could be inferred, the default tenant identifier is returned.
+The resolver uses the tenant identifier from the request path and falls back to the default tenant when the path provides none.
 
 [NOTE]
 ====
-If you also use xref:security-openid-connect-multitenancy.adoc[OIDC multitenancy] and both OIDC and Hibernate ORM tenant IDs are the same,
-you can get the OIDC tenant id from a `RoutingContext` attribute like in the example below:
+If xref:security-openid-connect-multitenancy.adoc[OpenID Connect (OIDC) multitenancy] and Hibernate ORM use the same tenant IDs, read the OIDC tenant ID from the `RoutingContext`:
 
 [source,java]
 ----
@@ -1658,34 +1512,32 @@ public class CustomTenantResolver implements TenantResolver {
     }
 }
 ----
-<1> If the Hibernate `TenantResolver` also resolves tenants when there is no active HTTP request,
-for example when you query database from a scheduler, the `RoutingContext` CDI bean will not be available.
-Please inject the `io.quarkus.vertx.http.runtime.CurrentVertxRequest` CDI bean instead and get the `RoutingContext` from this bean.
+<1> The `RoutingContext` CDI bean is unavailable without an active HTTP request, for example when a scheduled job queries the database.
+Inject the `io.quarkus.vertx.http.runtime.CurrentVertxRequest` CDI bean instead and get the `RoutingContext` from this bean.
 
 ====
 
 === Configuring the application
 
-In general, it is not possible to use the Hibernate ORM database generation feature in conjunction with a multitenancy setup.
-Therefore, you have to disable it, and you need to make sure that the tables are created per schema.
-The following setup will use the xref:flyway.adoc[Flyway] extension to achieve this goal.
+For the schema-per-tenant and database-per-tenant approaches, disable Hibernate ORM schema generation and create the schema for each tenant separately.
+The following examples use the xref:flyway.adoc[Flyway] extension to initialize these schemas.
 
 [[schema-approach]]
 ==== SCHEMA approach
 
-The same data source will be used for all tenants and a schema has to be created for every tenant inside that data source.
+Use a single data source for all tenants.
+Create a separate schema for each tenant.
 
-CAUTION: Some databases like MariaDB/MySQL do not support database schemas by default. In these cases you can either:
-1. Configure the JDBC driver to support schemas.
-Use `quarkus.datasource.jdbc.additional-jdbc-properties."databaseTerm"=SCHEMA`
-or `quarkus.datasource."datasource-name".jdbc.additional-jdbc-properties."databaseTerm"=SCHEMA`
-for https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-connection.html#cj-conn-prop_databaseTerm[MySQL Connector/J].
-Use `quarkus.datasource.jdbc.additional-jdbc-properties."useCatalogTerm"=SCHEMA`
-or `quarkus.datasource."datasource-name".jdbc.additional-jdbc-properties."useCatalogTerm"=SCHEMA`
-for https://mariadb.com/docs/connectors/mariadb-connector-j/about-mariadb-connector-j[MariaDB Connector/J].
+[CAUTION]
+====
+MySQL and MariaDB JDBC drivers treat databases as catalogs by default.
+To use the schema approach, configure the driver to expose databases as schemas:
 
-and
-2. Fall back to the <<database-approach,database approach>>.
+* For https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-connection.html#cj-conn-prop_databaseTerm[MySQL Connector/J], set `quarkus.datasource.jdbc.additional-jdbc-properties."databaseTerm"=SCHEMA` or `quarkus.datasource."datasource-name".jdbc.additional-jdbc-properties."databaseTerm"=SCHEMA`.
+* For https://mariadb.com/docs/connectors/mariadb-connector-j/about-mariadb-connector-j[MariaDB Connector/J], set `quarkus.datasource.jdbc.additional-jdbc-properties."useCatalogTerm"=SCHEMA` or `quarkus.datasource."datasource-name".jdbc.additional-jdbc-properties."useCatalogTerm"=SCHEMA`.
+
+Alternatively, use the <<database-approach,database-per-tenant approach>>.
+====
 
 [source,properties]
 ----
@@ -1704,16 +1556,15 @@ quarkus.flyway.migrate-at-start=true
 %prod.quarkus.datasource.jdbc.url=jdbc:postgresql://localhost:5432/quarkus_test
 ----
 <1> Disable schema generation, because it is not supported by Hibernate ORM for schema multi-tenancy.
-We'll use Flyway instead, see further down.
-<2> Enable schema multi-tenancy.
+Use Flyway to initialize the schemas.
+<2> Enable schema multitenancy.
 +
-We use the default datasource here, but could use a named datasource if we wanted to,
-by following instructions <<multiple-persistence-units,there>>.
-<3> xref:datasource.adoc[Configure the datasource].
-<4> Configure xref:flyway.adoc[Flyway] for database initialization,
-because schema generation by Hibernate ORM is not supported in this case.
+This example uses the default data source.
+To use a named data source, see <<multiple-persistence-units>>.
+<3> xref:datasource.adoc[Configure the data source].
+<4> Configure xref:flyway.adoc[Flyway] for database initialization, because schema generation by Hibernate ORM is not supported in this case.
 
-Here is an example of the Flyway SQL (`V1.0.0__create_fruits.sql`) to be created in the configured folder `src/main/resources/schema`.
+Create the Flyway migration `V1.0.0__create_fruits.sql` in the configured directory `src/main/resources/schema`.
 
 [source,sql]
 ----
@@ -1743,17 +1594,16 @@ ALTER SEQUENCE mycompany.fruit_seq RESTART WITH 4;
 [[database-approach]]
 ==== DATABASE approach
 
-For every tenant you need to create a named data source with the same identifier that is returned by the `TenantResolver`.
+For each tenant, create a named data source that matches the identifier returned by `TenantResolver`.
 
 [CAUTION]
 ====
 // Related to https://github.com/quarkusio/quarkus/issues/11861
-With this approach, all datasources used by the same persistence unit
-are assumed to point to a database of the same vendor (same `db-kind`) and version.
+With this approach, all data sources used by the same persistence unit are assumed to point to a database of the same vendor (same `db-kind`) and version.
 
-Mismatches will not be detected, and may result in unpredictable behavior.
+Mismatches will not be detected, and might result in unpredictable behavior.
 
-The list of datasources is defined at build time, so with this approach the **list** of tenants is **fixed at build time**.
+The list of data sources is defined at build time, so with this approach the **list** of tenants is **fixed at build time**.
 If the list of tenants needs to change at runtime, you must <<programmatically-resolving-tenants-connections,resolve the tenant connections programmatically>>.
 ====
 
@@ -1781,20 +1631,17 @@ quarkus.flyway.mycompany.migrate-at-start=true
 %prod.quarkus.datasource.mycompany.jdbc.url=jdbc:postgresql://localhost:5433/mycompany
 ----
 <1> Disable schema generation, because it is not supported by Hibernate ORM for database multi-tenancy.
-We'll use Flyway instead, see further down.
-<2> Enable database multi-tenancy.
-<3> Select a datasource for the persistence unit.
+Use Flyway to initialize the tenant databases.
+<2> Enable database multitenancy.
+<3> Select a data source for the persistence unit.
 +
-This is only to allow Quarkus to determine the Hibernate ORM dialect to use;
-see <<hibernate-dialect-varying-database,this section>> for details.
-<4> xref:datasource.adoc[Configure the datasource] for one tenant, `base`.
-<5> Configure xref:flyway.adoc[Flyway] for database initialization for tenant `base`,
-because schema generation by Hibernate ORM is not supported in this case.
-<6> xref:datasource.adoc[Configure the datasource] for another tenant.
+This is only to allow Quarkus to determine the Hibernate ORM dialect to use; see <<hibernate-dialect-varying-database,this section>> for details.
+<4> xref:datasource.adoc[Configure the data source] for one tenant, `base`.
+<5> Configure xref:flyway.adoc[Flyway] for database initialization for tenant `base`, because schema generation by Hibernate ORM is not supported in this case.
+<6> xref:datasource.adoc[Configure the data source] for another tenant.
 +
-There could be more tenants, but here we're stopping at two.
-<7> Configure xref:flyway.adoc[Flyway] for database initialization for tenant `mycompany`,
-because schema generation by Hibernate ORM is not supported in this case.
+This example configures two tenants.
+<7> Configure xref:flyway.adoc[Flyway] for database initialization for tenant `mycompany`, because schema generation by Hibernate ORM is not supported in this case.
 
 Following are examples of the Flyway SQL files to be created in the configured folder `src/main/resources/database`.
 
@@ -1833,8 +1680,9 @@ ALTER SEQUENCE fruit_seq RESTART WITH 4;
 [[discriminator-approach]]
 ==== DISCRIMINATOR approach
 
-The default data source will be used for all tenants. All entities defining a field annotated with `@TenantId` will have that field populated automatically, and will get filtered automatically in queries.
-
+All tenants share the default data source.
+When Hibernate ORM first persists an entity with an `@TenantId` field, it sets the field to the current tenant identifier.
+Hibernate ORM uses the tenant identifier to restrict operations on these entities, including loads by identifier and HQL queries.
 
 [source,properties]
 ----
@@ -1847,25 +1695,22 @@ quarkus.datasource.db-kind=postgresql <2>
 %prod.quarkus.datasource.jdbc.url=jdbc:postgresql://localhost:5432/quarkus_test
 ----
 <1> Enable discriminator multi-tenancy.
-<2> xref:datasource.adoc[Configure the datasource].
+<2> xref:datasource.adoc[Configure the data source].
 
 [[programmatically-resolving-tenants-connections]]
-=== Programmatically Resolving Tenants Connections
+=== Resolve tenant connections programmatically
 
-If you need a more dynamic configuration for the different tenants you want to support and don't want to end up with multiple entries in your configuration file,
-you can use the `io.quarkus.hibernate.orm.runtime.tenant.TenantConnectionResolver` interface to implement your own logic for retrieving a connection.
-Creating an application-scoped bean that implements this interface
-and annotating it with `@PersistenceUnitExtension` (or `@PersistenceUnitExtension("nameOfYourPU")` for a <<multiple-persistence-units,named persistence unit>>)
-will replace the current Quarkus default implementation `io.quarkus.hibernate.orm.runtime.tenant.DataSourceTenantConnectionResolver`.
+If you need a more dynamic configuration for the different tenants you want to support and do not want to end up with multiple entries in your configuration file, you can use the `io.quarkus.hibernate.orm.runtime.tenant.TenantConnectionResolver` interface to implement your own logic for retrieving a connection.
+Creating an application-scoped bean that implements this interface and annotating it with `@PersistenceUnitExtension` (or `@PersistenceUnitExtension("nameOfYourPU")` for a <<multiple-persistence-units,named persistence unit>>) will replace the current Quarkus default implementation `io.quarkus.hibernate.orm.runtime.tenant.DataSourceTenantConnectionResolver`.
 Your custom connection resolver would allow for example to read tenant information from a database and create a connection per tenant at runtime based on it.
 
 [CAUTION]
 ====
 <<automatic-integration,Automatic integrations>> will **not** work with programmatically-created `ConnectionProvider`.
-This implies all these integrations, including those from other Quarkus modules (e.g. xref:smallrye-health.adoc[SmallRye Health]) must be done manually.
+Configure those integrations manually, including integrations with other Quarkus extensions such as xref:smallrye-health.adoc[SmallRye Health].
 ====
 
-Here is an implementation example of a `TenantConnectionResolver` implementation using standard Quarkus technologies – Agroal for pooling and Narayana for transactions:
+The following `TenantConnectionResolver` uses Agroal for connection pooling and Narayana for transactions:
 
 [source,java]
 ----
@@ -1915,16 +1760,14 @@ public class ExampleTenantConnectionResolver implements TenantConnectionResolver
 ----
 
 [[custom-functions-and-types]]
-=== Custom functions, types and mappings
+=== Custom functions, types, and mappings
 
 To register custom SQL functions or types, in Hibernate ORM, you can implement the standard Hibernate interfaces:
 
 * `org.hibernate.boot.model.FunctionContributor`
 * `org.hibernate.boot.model.TypeContributor`
 
-Creating an application-scoped bean that implements one of these interfaces and annotating it with `@PersistenceUnitExtension`
-(or `@PersistenceUnitExtension("nameOfYourPU")` for a <<multiple-persistence-units,named persistence unit>>)
-will automatically register it with the corresponding persistence unit.
+Creating an application-scoped bean that implements one of these interfaces and annotating it with `@PersistenceUnitExtension` (or `@PersistenceUnitExtension("nameOfYourPU")` for a <<multiple-persistence-units,named persistence unit>>) will automatically register it with the corresponding persistence unit.
 
 Here is an example of a custom function contributor:
 
@@ -1934,14 +1777,15 @@ import java.util.List;
 import org.hibernate.boot.model.FunctionContributions;
 import org.hibernate.boot.model.FunctionContributor;
 import org.hibernate.query.sqm.function.AbstractSqmSelfRenderingFunctionDescriptor;
+import org.hibernate.query.sqm.produce.function.FunctionParameterType;
 import org.hibernate.query.sqm.produce.function.StandardArgumentsValidators;
 import org.hibernate.query.sqm.produce.function.StandardFunctionArgumentTypeResolvers;
 import org.hibernate.query.sqm.produce.function.StandardFunctionReturnTypeResolvers;
-import org.hibernate.sql.ast.SqlAstTranslator;
-import org.hibernate.sql.ast.spi.SqlAppender;
-import org.hibernate.sql.ast.tree.SqlAstNode;
-import org.hibernate.sql.ast.tree.expression.ReturnableType;
-import org.hibernate.sql.ast.tree.expression.SqlAstNodeRenderingMode;
+import org.hibernate.metamodel.model.domain.ReturnableType;
+import org.hibernate.sql.ast.spi.SqlAstNode;
+import org.hibernate.sql.ast.spi.translation.SqlAstNodeRenderingMode;
+import org.hibernate.sql.ast.spi.translation.SqlAstTranslator;
+import org.hibernate.sql.spi.SqlAppender;
 import org.hibernate.type.StandardBasicTypes;
 import org.hibernate.type.spi.TypeConfiguration;
 import io.quarkus.hibernate.orm.PersistenceUnitExtension;
@@ -1967,7 +1811,7 @@ public class CustomFunctionContributor implements FunctionContributor {
                     StandardArgumentsValidators.exactly(1),
                     StandardFunctionReturnTypeResolvers.invariant(
                             typeConfiguration.getBasicTypeRegistry().resolve(StandardBasicTypes.STRING)),
-                    StandardFunctionArgumentTypeResolvers.impliedOrInvariant(typeConfiguration, StandardBasicTypes.STRING)
+                    StandardFunctionArgumentTypeResolvers.impliedOrInvariant(typeConfiguration, FunctionParameterType.STRING)
             );
             this.suffix = suffix;
         }
@@ -1984,7 +1828,7 @@ public class CustomFunctionContributor implements FunctionContributor {
 
 ----
 
-And here is an example of a custom type contributor that registers a custom `UserType` (e.g. mapping a Boolean to "Y"/"N"):
+The following type contributor registers a `UserType` that maps a boolean value to `Y` or `N`:
 
 [source,java]
 ----
@@ -1993,7 +1837,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import org.hibernate.boot.model.TypeContributions;
 import org.hibernate.boot.model.TypeContributor;
-import org.hibernate.engine.spi.SharedSessionContractImplementor;
 import org.hibernate.service.ServiceRegistry;
 import org.hibernate.type.SqlTypes;
 import org.hibernate.type.descriptor.WrapperOptions;
@@ -2060,8 +1903,7 @@ public class CustomTypeContributor implements TypeContributor {
 [[interceptors]]
 == Interceptors
 
-You can assign an link:{hibernate-orm-docs-url}#events-interceptors[`org.hibernate.Interceptor`]
-to your `SessionFactory` by simply defining a CDI bean with the appropriate qualifier:
+To register an link:{hibernate-orm-docs-url}#events-interceptors[`org.hibernate.Interceptor`] with a `SessionFactory`, define a CDI bean with the `@PersistenceUnitExtension` qualifier:
 
 [source,java]
 ----
@@ -2075,36 +1917,31 @@ public static class MyInterceptor implements Interceptor, Serializable { // <2>
     }
 }
 ----
-<1> Annotate the interceptor implementation with the `@PersistenceUnitExtension` qualifier
-to tell Quarkus it should be used in the default persistence unit.
+<1> Annotate the interceptor implementation with the `@PersistenceUnitExtension` qualifier to tell Quarkus it should be used in the default persistence unit.
 +
 For <<multiple-persistence-units,named persistence units>>, use `@PersistenceUnitExtension("nameOfYourPU")`
-<2> Implement `org.hibernate.Interceptor`. All its methods have default implementations, so you only need to override the ones you use.
+<2> Implement `org.hibernate.Interceptor`.
+All its methods have default implementations, so you only need to override the ones you use.
 <3> For example, override `onLoad`, which Hibernate ORM calls just before it initializes an entity instance.
 
 [TIP]
 ====
-By default, interceptor beans annotated with `@PersistenceUnitExtension` are application-scoped,
-which means only one interceptor instance will be created per application
-and reused across all sessions.
+By default, CDI treats interceptor beans annotated with `@PersistenceUnitExtension` as application-scoped and reuses the same instance across sessions that use that interceptor.
 For this reason, the interceptor implementation must be thread-safe.
 
-In order to create one interceptor instance per session instead,
-annotate your bean with `@Dependent`.
-In that case, the interceptor implementation doesn't need to be thread-safe.
+For one interceptor instance per session, annotate the bean with `@Dependent`.
+In that case, the interceptor implementation does not need to be thread-safe.
 ====
 
 [NOTE]
 ====
-Due to a limitation in Hibernate ORM itself,
-`@PreDestroy` methods on `@Dependent`-scoped interceptors will never get called.
+Due to a limitation in Hibernate ORM itself, `@PreDestroy` methods on `@Dependent`-scoped interceptors will never get called.
 ====
 
-
 [[statement_inspectors]]
-== Statement Inspectors
+== Statement inspectors
 
-You can assign a `org.hibernate.engine.jdbc.spi.StatementInspector` to your `SessionFactory` by simply defining a CDI bean with the appropriate qualifier:
+To register an `org.hibernate.resource.jdbc.spi.StatementInspector` with a `SessionFactory`, define a CDI bean with the `@PersistenceUnitExtension` qualifier:
 
 [source,java]
 ----
@@ -2117,19 +1954,17 @@ public class MyStatementInspector implements StatementInspector { // <2>
     }
 }
 ----
-<1> Annotate the statement inspector implementation with the `@PersistenceUnitExtension` qualifier
-to tell Quarkus it should be used in the default persistence unit.
+<1> Annotate the statement inspector implementation with the `@PersistenceUnitExtension` qualifier to tell Quarkus it should be used in the default persistence unit.
 +
 For <<multiple-persistence-units,named persistence units>>, use `@PersistenceUnitExtension("nameOfYourPU")`
-<2> Implement `org.hibernate.engine.jdbc.spi.StatementInspector`.
+<2> Implement `org.hibernate.resource.jdbc.spi.StatementInspector`.
 
 [[json_xml_serialization_deserialization]]
-== Customizing JSON/XML serialization/deserialization
+== Customize JSON and XML serialization and deserialization
 
-By default, Quarkus will delegate to Hibernate ORM for configuring the appropriate format mappers.
+By default, Hibernate ORM configures the JSON and XML format mappers.
 
-JSON and XML serialization/deserialization in Hibernate ORM can be customized by implementing a `org.hibernate.type.format.FormatMapper`
-and annotating the implementation with the appropriate qualifiers:
+JSON and XML serialization/deserialization in Hibernate ORM can be customized by implementing a `org.hibernate.type.format.FormatMapper` and annotating the implementation with the appropriate qualifiers:
 
 [source,java]
 ----
@@ -2150,19 +1985,16 @@ public class MyJsonFormatMapper implements FormatMapper { // <3>
     }
 }
 ----
-<1> Annotate the format mapper implementation with the `@JsonFormat` qualifier
-to tell Quarkus that this mapper is specific to JSON serialization/deserialization.
+<1> Annotate the format mapper implementation with the `@JsonFormat` qualifier to tell Quarkus that this mapper is specific to JSON serialization/deserialization.
 +
-WARNING: Make sure the Quarkus-specific `@io.quarkus.hibernate.orm.JsonFormat` annotation is used
-and not the one from Jackson.
+WARNING: Make sure the Quarkus-specific `@io.quarkus.hibernate.orm.JsonFormat` annotation is used and not the one from Jackson.
 +
-<2> Annotate the format mapper implementation with the `@PersistenceUnitExtension` qualifier
-to tell Quarkus it should be used in the default persistence unit.
+<2> Annotate the format mapper implementation with the `@PersistenceUnitExtension` qualifier to tell Quarkus it should be used in the default persistence unit.
 +
 For <<multiple-persistence-units,named persistence units>>, use `@PersistenceUnitExtension("nameOfYourPU")`
 <3> Implement `org.hibernate.type.format.FormatMapper`.
 
-In case of a custom XML format mapper, a different CDI qualifier must be applied:
+For a custom XML format mapper, use the `@XmlFormat` qualifier:
 
 [source,java]
 ----
@@ -2171,7 +2003,7 @@ import org.hibernate.type.format.FormatMapper;
 
 @XmlFormat // <1>
 @PersistenceUnitExtension // <2>
-public class MyJsonFormatMapper implements FormatMapper { // <3>
+public class MyXmlFormatMapper implements FormatMapper { // <3>
     @Override
     public <T> T fromString(CharSequence charSequence, JavaType<T> javaType, WrapperOptions wrapperOptions) {
         // ...
@@ -2183,11 +2015,9 @@ public class MyJsonFormatMapper implements FormatMapper { // <3>
     }
 }
 ----
-<1> Annotate the format mapper implementation with the `@XmlFormat` qualifier
-to tell Quarkus that this mapper is specific to XML serialization/deserialization.
+<1> Annotate the format mapper implementation with the `@XmlFormat` qualifier to tell Quarkus that this mapper is specific to XML serialization/deserialization.
 +
-<2> Annotate the format mapper implementation with the `@PersistenceUnitExtension` qualifier
-to tell Quarkus it should be used in the default persistence unit.
+<2> Annotate the format mapper implementation with the `@PersistenceUnitExtension` qualifier to tell Quarkus it should be used in the default persistence unit.
 +
 For <<multiple-persistence-units,named persistence units>>, use `@PersistenceUnitExtension("nameOfYourPU")`
 <3> Implement `org.hibernate.type.format.FormatMapper`.
@@ -2202,27 +2032,27 @@ Having multiple JSON (or XML) format mappers registered for the same persistence
 [[validator_integration]]
 == Validation modes and Hibernate Validator integration
 
-Hibernate Validator integration into Hibernate ORM opens up two independent capabilities:
+Hibernate Validator integrates with Hibernate ORM in two ways:
 
-- performing entity validation on lifecycle events
-- applying constraint information from entities to DDL
+* It validates entities during lifecycle events.
+* It can use validation constraints to influence generated data definition language (DDL).
 
-These two concerns are controlled independently:
+Configure these behaviors independently.
 
 === Entity lifecycle validation
 
-The <<quarkus-hibernate-orm_quarkus-hibernate-orm-validation-mode,`quarkus.hibernate-orm.validation.mode` configuration property>>
-controls whether Bean Validation runs on entity lifecycle events (e.g. pre-insert, pre-update).
+The <<quarkus-hibernate-orm_quarkus-hibernate-orm-validation-mode,`quarkus.hibernate-orm.validation.mode` property>> controls whether Jakarta Validation runs on entity lifecycle events, such as pre-insert and pre-update.
 The available validation modes are:
 
-- `auto` -- the default option; enables lifecycle validation when the application uses `quarkus-hibernate-validator`, and disables lifecycle validation when the extension is absent.
-- `callback` -- Hibernate Validator will perform the lifecycle event validation.
-- `ddl` -- Hibernate Validator constraints will be considered for the DDL operations
-- `none` -- lifecycle validation will be disabled.
+- `auto` (default) runs lifecycle validation when the application uses `quarkus-hibernate-validator`.
+- `callback` runs lifecycle validation.
+- `ddl` applies supported constraints to DDL generation.
+- `none` disables lifecycle validation.
 
 [NOTE]
 ====
-The `ddl` value is deprecated. To migrate, replace `quarkus.hibernate-orm.validation.mode=ddl` with both:
+The `ddl` value is deprecated.
+To migrate, replace `quarkus.hibernate-orm.validation.mode=ddl` with both:
 
 * `quarkus.hibernate-orm.validation.mode=none`
 * `quarkus.hibernate-orm.validation.ddl-influence=required`
@@ -2235,24 +2065,21 @@ Similarly, replace `quarkus.hibernate-orm.validation.mode=callback,ddl` with:
 
 === Validation-derived DDL influence
 
-The `quarkus.hibernate-orm.validation.ddl-influence` property controls whether Jakarta Validation constraints
-(such as `@NotNull`, `@Size`, `@Digits`) influence the generated DDL schema.
+The `quarkus.hibernate-orm.validation.ddl-influence` property controls whether Jakarta Validation constraints (such as `@NotNull`, `@Size`, `@Digits`) influence the generated DDL schema.
 The available values are:
 
 - `auto` -- apply constraints when the application uses quarkus-hibernate-validator; silently skip otherwise.
 - `required` -- apply constraints and fail if no Jakarta Validation provider is available.
 - `disabled` -- do not apply validation constraints to the DDL schema.
 
-When not set, the default depends on the validation mode:
-if the validation mode is `auto` (the default), DDL influence defaults to `auto`;
-for other validation modes (`callback`, `none`), it defaults to `disabled`, preserving backward compatibility.
+When not set, the default depends on the validation mode: if the validation mode is `auto` (the default), DDL influence defaults to `auto`; for other validation modes (`callback`, `none`), it defaults to `disabled`, preserving backward compatibility.
 
 Only a subset of constraints is used to influence the DDL.
 In the Hibernate Validator documentation, you can find link:{hibernate-validator-docs-url}#section-builtin-constraints[the list of available constraints] and their impact on the DDL generation.
 
 === Example
 
-Let's consider having a simple entity with some constraints applied to its properties:
+Consider the following entity with constraints applied to its properties:
 
 [source,java]
 ----
@@ -2275,30 +2102,27 @@ public class MyEntity {
 }
 ----
 
-With DDL influence enabled (e.g. `quarkus.hibernate-orm.validation.ddl-influence=auto` or `required`),
-the resulting schema would be expected to have the following constraints:
+With DDL influence enabled, the generated schema has the following constraints:
 [source,sql]
 ----
 create table myentity
 (
     id    bigint      not null  primary key,
     name  varchar(50) not null, // <1>
-    value varchar(255),         // <2>
+    value varchar(255)          // <2>
 );
 ----
-<1> The `name` column has a `not null` constraint because of the `@NotNull` constraint,
-and the length of the values is limited to `50` because of the `@Size(max=50)` constraint.
+<1> The `name` column has a `not null` constraint because of the `@NotNull` constraint, and the length of the values is limited to `50` because of the `@Size(max=50)` constraint.
 +
-<2> Since the `value` property in the entity has no constraints, there are no additional constraints in the DDL,
-and the `255` length limit comes from the default `jakarta.persistence.Column#length()`.
+<2> Since the `value` property in the entity has no constraints, there are no additional constraints in the DDL, and the `255` length limit comes from the default `jakarta.persistence.Column#length()`.
 
-With the `callback` mode, expect getting a `jakarta.validation.ConstraintViolationException` thrown:
+With `callback` validation, a constraint violation triggers a `jakarta.validation.ConstraintViolationException`:
 
 [source,java]
 ----
 try {
     MyEntity entity = new MyEntity();
-    entity.setName(veryLongName);
+    entity.name = veryLongName;
     em.persist(entity);
     em.flush();
 } catch (ConstraintViolationException exception) {
@@ -2306,16 +2130,14 @@ try {
 }
 ----
 
-Since Quarkus has built-in exception mappers for `jakarta.validation.ConstraintViolationException`,
-explicitly handling these exceptions might be redundant. See the xref:validation.adoc#rest-end-point-validation[REST end point validation]
-section of the Hibernate Validator guide for more details.
+Since Quarkus has built-in exception mappers for `jakarta.validation.ConstraintViolationException`, explicitly handling these exceptions might be redundant.
+See the xref:validation.adoc#rest-end-point-validation[REST end point validation] section of the Hibernate Validator guide for more details.
 
 [[jakarta-data]]
 == Static metamodel and Jakarta Data
 
-Both static metamodel and Jakarta Data capabilities of Hibernate ORM are available in Quarkus
-through the `quarkus-data-processor` annotation processor. Since it is an annotation processor,
-you must configure it accordingly in your build tool:
+Both static metamodel and Jakarta Data capabilities of Hibernate ORM are available in Quarkus through the `quarkus-data-processor` annotation processor.
+Configure the annotation processor in Maven or Gradle:
 
 [source,xml,role="primary asciidoc-tabs-target-sync-cli asciidoc-tabs-target-sync-maven"]
 .pom.xml
@@ -2352,7 +2174,7 @@ annotationProcessor 'io.quarkus:quarkus-data-processor'
 === Static metamodel
 
 The generated static metamodel allows for building queries in a type-safe manner.
-Let's consider having a simple entity:
+Consider the following entity:
 
 [source,java]
 ----
@@ -2367,23 +2189,23 @@ public class MyEntity {
 }
 ----
 
-A query created with the help of static metamodel may look as:
+A query created with the help of the static metamodel can look as follows:
 
 [source,java]
 ----
 var builder = session.getCriteriaBuilder();
 var criteria = builder.createQuery(MyEntity.class);
-var e = criteria.from(MyEntity_.class);
+var e = criteria.from(MyEntity.class);
 criteria.where(e.get(MyEntity_.name).equalTo(name));
 var query = session.createQuery(criteria);
 var result = query.list();
 ----
 
-For a more detailed overview of static metamodel, please refer to the link:{jakarta-persistence-spec-url}#a6072[Jakarta Persistence specification].
+For a more detailed overview of static metamodel, refer to the link:{jakarta-persistence-spec-url}#a6072[Jakarta Persistence specification].
 
 === Jakarta Data
 
-Jakarta Data requires, besides having the `quarkus-data-processor` annotation processor in place, one extra dependency to be added:
+To use Jakarta Data, add its API dependency alongside the `quarkus-data-processor` annotation processor:
 
 [source,xml,role="primary asciidoc-tabs-target-sync-cli asciidoc-tabs-target-sync-maven"]
 .pom.xml
@@ -2400,7 +2222,7 @@ Jakarta Data requires, besides having the `quarkus-data-processor` annotation pr
 implementation 'jakarta.data:jakarta.data-api'
 ----
 
-With this dependency, and the annotation processor in place you could simply create your repositories as follows:
+After adding the dependency and configuring the annotation processor, define a repository interface:
 
 [source,java]
 ----
@@ -2415,13 +2237,12 @@ public interface MyRepository extends CrudRepository<MyEntity, Integer> { // <1>
 
 }
 ----
-<1> To skip the boilerplate definition of CRUD operations,
-we can use one of the available interfaces (e.g. `CrudRepository` or `BasicRepository`).
-<2> Adding custom queries with parameters is as easy as providing your query string to the `@Query` annotation.
-<3> If the basic CRUD operations from the Jakarta Data interfaces are not enough,
-we can always add a custom one, in this case a delete operation that removes `MyEntity`s by name.
+<1> Extend an interface such as `CrudRepository` or `BasicRepository` to inherit common create, read, update, and delete (CRUD) operations.
+<2> Put a query string in `@Query` to define a custom parameterized query.
+<3> Declare additional operations on the repository interface.
+This example deletes `MyEntity` records by name.
 
-And then the repository can be used as any other bean:
+Inject the repository as a CDI bean:
 
 [source,java]
 ----
@@ -2443,8 +2264,7 @@ public class MyEntityResource {
 
 [NOTE]
 ====
-When working with non-default persistence units, remember to specify the persistence unit name the repository is targeting
-in the `dataStore` attribute of the repository annotation:
+When working with non-default persistence units, remember to specify the persistence unit name the repository is targeting in the `dataStore` attribute of the repository annotation:
 
 [source,java]
 ----
@@ -2455,17 +2275,14 @@ public interface MyNonDefaultPURepository {
 ----
 <1> Pass the name of the non-default persistence unit to the repository annotation (`other` in this example).
 
-Review the https://jakarta.ee/specifications/data/1.0/apidocs/jakarta.data/jakarta/data/repository/Repository.html#dataStore()[Javadoc of the `@Repository` annotation]
-to learn more about the `dataStore` attribute.
+Review the https://jakarta.ee/specifications/data/1.0/apidocs/jakarta.data/jakarta/data/repository/Repository.html#dataStore()[Javadoc of the `@Repository` annotation] to learn more about the `dataStore` attribute.
 ====
 
-Please refer to the corresponding https://hibernate.org/repositories/[Hibernate Data Repositories]
-and https://jakarta.ee/specifications/data/1.0/jakarta-data-1.0.html[Jakarta Data]
-guides to learn what else they have to offer.
+Refer to the corresponding https://hibernate.org/repositories/[Hibernate Data Repositories] and https://jakarta.ee/specifications/data/1.0/jakarta-data-1.0.html[Jakarta Data] guides to learn what else they have to offer.
 
 ==== Secure Jakarta Data repositories
 
-Quarkus Security provides an initial support for securing Jakarta Data Repositories with security annotations.
+Use Quarkus Security annotations to restrict access to Jakarta Data repositories.
 
 .Example Jakarta Data repository with method-level security annotation
 [source,java]
@@ -2495,14 +2312,14 @@ public interface MyRepository extends CrudRepository<MyEntity, Integer> {
 
 [WARNING]
 ====
-In the example above, only methods directly declared on the `MyRepository` interface are secured.
-Methods inherited from `CrudRepository`, such as `insert`, are not secured because type-level annotations only affect the type they annotate.
+The class-level annotation secures only the methods that `MyRepository` declares.
+It does not secure methods inherited from `CrudRepository`, such as `insert`.
 ====
 
 [IMPORTANT]
 ====
-Currently, generic interface methods using type variables or wildcards cannot be secured reliably with standard security annotations.
-Therefore, you must not attempt to secure such methods and instead use two alternatives described below.
+Standard security annotations cannot reliably secure generic interface methods that use type variables or wildcards.
+Apply the annotation to the calling REST method or replace the type variable with a concrete type in the repository interface.
 
 .Example repository with a generic method using a type variable
 [source,java]
@@ -2555,14 +2372,13 @@ public interface MyRepository {
 
 [NOTE]
 ====
-By default, Quarkus generates bytecode at build time to allow Hibernate libraries
-to access application classes efficiently, with a fallback to reflection.
+By default, Quarkus generates bytecode accessors at build time so Hibernate libraries can access application classes.
+Hibernate libraries fall back to reflection when a generated accessor is unavailable.
 
-To solve errors related to missing generated bytecode ("accessors") or fine-tune for
-performance, see xref:hibernate-accessor.adoc[Hibernate Accessor in Quarkus].
+To diagnose missing accessors or configure the access strategy, see xref:hibernate-accessor.adoc[Hibernate Accessor in Quarkus].
 ====
 
 [[configuration-reference]]
-== Configuration Reference for Hibernate ORM
+== Configuration reference for Hibernate ORM
 
 include::{generated-dir}/config/quarkus-hibernate-orm.adoc[opts=optional, leveloffset=+2]

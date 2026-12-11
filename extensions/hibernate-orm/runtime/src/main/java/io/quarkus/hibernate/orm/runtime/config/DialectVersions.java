@@ -25,13 +25,9 @@ public final class DialectVersions {
      */
     public static final class Defaults {
         /**
-         * Default MariaDB version. See build-parent/pom.xml.
+         * Compatibility fallback for Microsoft SQL Server 2016.
          */
-        public static final String MARIADB = "12.1";
-        /**
-         * Default Microsoft SQL Server version. See build-parent/pom.xml.
-         */
-        public static final String MSSQL = "16";
+        public static final String MSSQL = "13";
 
         private Defaults() {
         }

@@ -122,10 +122,9 @@ final class PersistenceUnitProcessor {
         // See https://github.com/quarkusio/quarkus/issues/1886
         producer.produce(DatabaseKindDialectBuildItem.forCoreDialect(DatabaseKind.H2, "H2",
                 Set.of("org.hibernate.dialect.H2Dialect")));
-        // MariaDB: Use version from build-parent/pom.xml
         producer.produce(DatabaseKindDialectBuildItem.forCoreDialect(DatabaseKind.MARIADB, "MariaDB",
-                Set.of("org.hibernate.dialect.MariaDBDialect"), DialectVersions.Defaults.MARIADB));
-        // MSSQL: Use version from build-parent/pom.xml
+                Set.of("org.hibernate.dialect.MariaDBDialect")));
+        // SQL Server: Use the compatibility fallback when the datasource does not provide a version.
         producer.produce(DatabaseKindDialectBuildItem.forCoreDialect(DatabaseKind.MSSQL, "Microsoft SQL Server",
                 Set.of("org.hibernate.dialect.SQLServerDialect"), DialectVersions.Defaults.MSSQL));
         producer.produce(DatabaseKindDialectBuildItem.forCoreDialect(DatabaseKind.MYSQL, "MySQL",

@@ -1,5 +1,6 @@
 package io.quarkus.qute;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -95,6 +96,21 @@ public class WhenSectionTest {
     }
 
     @Test
+    public void testEnumWithToString() {
+        Engine engine = Engine.builder().addDefaults().build();
+        Template switchTemplate = engine.parse("{#switch color}{#case RED}r{#case GREEN}g{#else}none{/switch}");
+        assertThat(switchTemplate.data("color", Color.RED).render()).isEqualTo("r");
+        assertThat(switchTemplate.data("color", Color.GREEN).render()).isEqualTo("g");
+        assertThat(switchTemplate.data("color", Color.BLUE).render()).isEqualTo("none");
+        Template whenTemplate = engine.parse("{#when color}{#is in RED GREEN}warm{#is BLUE}cold{/when}");
+        assertThat(whenTemplate.data("color", Color.GREEN).render()).isEqualTo("warm");
+        assertThat(whenTemplate.data("color", Color.BLUE).render()).isEqualTo("cold");
+        Template notTemplate = engine.parse("{#when color}{#is not RED}other{#else}red{/when}");
+        assertThat(notTemplate.data("color", Color.RED).render()).isEqualTo("red");
+        assertThat(notTemplate.data("color", Color.BLUE).render()).isEqualTo("other");
+    }
+
+    @Test
     public void testWhenNot() {
         Engine engine = Engine.builder().addDefaults().build();
         Template template = engine.parse("{#when testVal}"
@@ -147,6 +163,25 @@ public class WhenSectionTest {
                     "Rendering error: Key \"testMe\" not found in the template data map with keys [] in expression {testMe}",
                     expected.getMessage());
         }
+    }
+
+    enum Color {
+
+        RED("Red"),
+        GREEN("Green"),
+        BLUE("Blue");
+
+        private final String label;
+
+        Color(String label) {
+            this.label = label;
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+
     }
 
 }

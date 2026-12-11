@@ -365,7 +365,7 @@ public class WhenSectionHelper implements SectionHelper {
             if (params.isEmpty()) {
                 return true;
             }
-            String enumValue = value.toString();
+            String enumValue = ((Enum<?>) value).name();
             if (params.size() == 1) {
                 // case enum value with the current value
                 return caseOperator.evaluate(enumValue, Collections.singletonList(params.get(0).toOriginalString()));

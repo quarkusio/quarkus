@@ -66,7 +66,7 @@ jobs:
           echo "GE_TAGS=jdk-${{ steps.base-jdk.outputs.base-jdk-version }},reproducibility-check" >> "$GITHUB_ENV"
           echo "GE_CUSTOM_VALUES=gh-job-name=${{ matrix.name }}" >> "$GITHUB_ENV"
       - name: Setup Develocity Build Scan capture
-        uses: gradle/develocity-actions/setup-maven@b8f7a85ff7bd4e08e804f3e5331e5c48b2e6eb17 # v2.6
+        uses: gradle/develocity-actions/setup-maven@943a479a212bba581c53489a13a2dfe02973ece0 # v2.7
         with:
           capture-strategy: ON_DEMAND
           job-name: ${{ matrix.name }}

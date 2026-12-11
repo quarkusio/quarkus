@@ -4,8 +4,6 @@ import static io.quarkus.jsonp.JsonProviderHolder.jsonProvider;
 
 import java.io.IOException;
 import java.io.StringReader;
-import java.io.UnsupportedEncodingException;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -133,16 +131,12 @@ public class SmallRyeGraphQLExecutionHandler extends SmallRyeGraphQLAbstractHand
 
     private void handleGet(HttpServerResponse response, RoutingContext ctx, String requestedCharset) {
         if (allowGet) {
-            try {
-                JsonObject input = getJsonObjectFromQueryParameters(ctx);
+            JsonObject input = getJsonObjectFromQueryParameters(ctx);
 
-                if (input.containsKey(QUERY)) {
-                    doRequest(input, response, ctx, requestedCharset);
-                } else {
-                    response.setStatusCode(400).end(MISSING_OPERATION);
-                }
-            } catch (UnsupportedEncodingException uee) {
-                throw new RuntimeException(uee);
+            if (input.containsKey(QUERY)) {
+                doRequest(input, response, ctx, requestedCharset);
+            } else {
+                response.setStatusCode(400).end(MISSING_OPERATION);
             }
         } else {
             response.setStatusCode(405).end();
@@ -153,30 +147,30 @@ public class SmallRyeGraphQLExecutionHandler extends SmallRyeGraphQLAbstractHand
         response.setStatusCode(406).end();
     }
 
-    private JsonObject getJsonObjectFromQueryParameters(RoutingContext ctx) throws UnsupportedEncodingException {
+    private JsonObject getJsonObjectFromQueryParameters(RoutingContext ctx) {
         JsonObjectBuilder input = jsonProvider().createObjectBuilder();
-        // Query
+        // Query parameters are already decoded by Vert.x.
         String query = stripNewlinesAndTabs(readQueryParameter(ctx, QUERY));
         if (query != null && !query.isEmpty()) {
-            input.add(QUERY, URLDecoder.decode(query, StandardCharsets.UTF_8.name()));
+            input.add(QUERY, query);
         }
         // OperationName
         String operationName = readQueryParameter(ctx, OPERATION_NAME);
         if (operationName != null && !operationName.isEmpty()) {
-            input.add(OPERATION_NAME, URLDecoder.decode(query, StandardCharsets.UTF_8.name()));
+            input.add(OPERATION_NAME, operationName);
         }
 
         // Variables
         String variables = stripNewlinesAndTabs(readQueryParameter(ctx, VARIABLES));
         if (variables != null && !variables.isEmpty()) {
-            JsonObject jsonObject = toJsonObject(URLDecoder.decode(variables, StandardCharsets.UTF_8.name()));
+            JsonObject jsonObject = toJsonObject(variables);
             input.add(VARIABLES, jsonObject);
         }
 
         // Extensions
         String extensions = stripNewlinesAndTabs(readQueryParameter(ctx, EXTENSIONS));
         if (extensions != null && !extensions.isEmpty()) {
-            JsonObject jsonObject = toJsonObject(URLDecoder.decode(extensions, StandardCharsets.UTF_8.name()));
+            JsonObject jsonObject = toJsonObject(extensions);
             input.add(EXTENSIONS, jsonObject);
         }
 

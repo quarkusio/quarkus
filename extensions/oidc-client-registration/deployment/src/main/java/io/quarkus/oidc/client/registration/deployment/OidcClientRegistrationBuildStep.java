@@ -14,6 +14,7 @@ import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.BuildSteps;
 import io.quarkus.deployment.builditem.ExtensionSslNativeSupportBuildItem;
+import io.quarkus.deployment.builditem.OpenTelemetrySdkBuildItem;
 import io.quarkus.oidc.client.registration.OidcClientRegistration;
 import io.quarkus.oidc.client.registration.OidcClientRegistrations;
 import io.quarkus.oidc.client.registration.runtime.DefaultOidcClientRegistrationActiveCheck;
@@ -32,7 +33,7 @@ public class OidcClientRegistrationBuildStep {
     }
 
     @BuildStep
-    void setup(ServiceRegistrar serviceRegistrar, BuildProducer<SyntheticBeanBuildItem> syntheticBean) {
+    void setup(ServiceRegistrar serviceRegistrar) {
         serviceRegistrar
                 .forService(OidcClientRegistrations.class)
                 .atPhase(Phase.DATA)
@@ -40,6 +41,7 @@ public class OidcClientRegistrationBuildStep {
                 .require(TlsConfigurationRegistry.class)
                 .require(Vertx.class)
                 .require(OidcClientRegistrationsConfig.class)
+                .after(OpenTelemetrySdkBuildItem.VERTX_TRACER_SERVICE)
                 .onStart((ctx, proxyConfigurationRegistry, tlsConfigurationRegistry, vertx, runtimeConfig) -> {
                     OidcClientRegistrations oidcClientRegistrations = OidcClientRegistrationRecorder.setup(vertx,
                             tlsConfigurationRegistry, proxyConfigurationRegistry, runtimeConfig);
@@ -60,7 +62,13 @@ public class OidcClientRegistrationBuildStep {
                 .optional()
                 .onStart((ctx, oidcClientRegistrations) -> Optional
                         .ofNullable(oidcClientRegistrations.getClientRegistration()));
+    }
 
+    // Kept separate from setup to avoid a cycle in the service graph. The runtime init of the synthetic beans runs after
+    // the services of the build step that produces them. The services of setup run after the OpenTelemetry Vert.x tracer
+    // setup, which runs after the runtime init of the synthetic beans.
+    @BuildStep
+    void registerSyntheticBeans(BuildProducer<SyntheticBeanBuildItem> syntheticBean) {
         // this bean is inactive when the default client registration is not configured
         syntheticBean.produce(SyntheticBeanBuildItem.configure(OidcClientRegistration.class).unremovable()
                 .types(OidcClientRegistration.class)

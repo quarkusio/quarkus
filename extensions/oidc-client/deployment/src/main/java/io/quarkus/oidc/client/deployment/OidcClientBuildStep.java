@@ -33,6 +33,7 @@ import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.BuildSteps;
 import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
 import io.quarkus.deployment.builditem.ExtensionSslNativeSupportBuildItem;
+import io.quarkus.deployment.builditem.OpenTelemetrySdkBuildItem;
 import io.quarkus.deployment.builditem.RunTimeConfigBuilderBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildItem;
 import io.quarkus.gizmo2.Const;
@@ -103,6 +104,7 @@ public class OidcClientBuildStep {
                 // OIDC clients are created with synthetic beans initialized during RUNTIME_INIT, like the Vert.x instance,
                 // the TLS registry or a CredentialsProvider recorded at runtime, therefore ensure that init has run first
                 .afterBuildItem(SyntheticBeansRuntimeInitBuildItem.class)
+                .after(OpenTelemetrySdkBuildItem.VERTX_TRACER_SERVICE)
                 .onStart((ctx, beanContainer) -> OidcClientRecorder.initOidcClients(beanContainer));
     }
 

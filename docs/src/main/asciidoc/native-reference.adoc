@@ -591,7 +591,7 @@ For example:
 ----
 $ ./mvnw verify -DskipITs=false -Dquarkus.test.integration-test-profile=test-with-native-agent
 ...
-[INFO] --- failsafe:3.5.4:integration-test (default) @ new-project ---
+[INFO] --- failsafe:{surefire-version}:integration-test (default) @ new-project ---
 ...
 [INFO] -------------------------------------------------------
 [INFO]  T E S T S

@@ -16,6 +16,7 @@ endif::[]
 :graalvm-flavor: ${graal-community.image-tag-for-documentation}
 :mandrel-flavor: ${mandrel.image-tag-for-documentation}
 :surefire-version: ${version.surefire.plugin}
+:compiler-version: ${version.compiler.plugin}
 :gradle-version: ${gradle-wrapper.version}
 :db2-default-version: ${db2.default.version}
 :db2-image: ${db2.image}

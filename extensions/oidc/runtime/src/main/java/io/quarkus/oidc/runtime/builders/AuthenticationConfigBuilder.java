@@ -59,6 +59,7 @@ public final class AuthenticationConfigBuilder {
     private Optional<Duration> internalIdTokenLifespan;
     private Optional<Boolean> pkceRequired;
     private Optional<String> stateSecret;
+    private boolean stateCookieEncryptionRequired;
     private PushedAuthorizationRequest par;
     private Optional<RichAuthorizationRequests> rar;
 
@@ -108,6 +109,7 @@ public final class AuthenticationConfigBuilder {
         this.internalIdTokenLifespan = authentication.internalIdTokenLifespan();
         this.pkceRequired = authentication.pkceRequired();
         this.stateSecret = authentication.stateSecret();
+        this.stateCookieEncryptionRequired = authentication.stateCookieEncryptionRequired();
         this.par = authentication.par();
         this.rar = authentication.rar();
     }
@@ -576,6 +578,15 @@ public final class AuthenticationConfigBuilder {
     }
 
     /**
+     * @param stateCookieEncryptionRequired {@link Authentication#stateCookieEncryptionRequired()}
+     * @return this builder
+     */
+    public AuthenticationConfigBuilder stateCookieEncryptionRequired(boolean stateCookieEncryptionRequired) {
+        this.stateCookieEncryptionRequired = stateCookieEncryptionRequired;
+        return this;
+    }
+
+    /**
      * Enables the pushed authorization request ({@link Authentication#par()}).
      *
      * @return this builder
@@ -682,6 +693,7 @@ public final class AuthenticationConfigBuilder {
                 .with(Authentication::internalIdTokenLifespan, internalIdTokenLifespan)
                 .with(Authentication::pkceRequired, pkceRequired)
                 .with(Authentication::stateSecret, stateSecret)
+                .with(Authentication::stateCookieEncryptionRequired, stateCookieEncryptionRequired)
                 .with(Authentication::par, par)
                 .with(Authentication::rar, rar)
                 .build();

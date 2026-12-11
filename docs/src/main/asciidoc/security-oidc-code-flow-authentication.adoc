@@ -1314,6 +1314,24 @@ When the user is redirected back to Quarkus to complete the authorization code f
 
 The default state cookie age is 5 minutes, and you can change it with a `quarkus.oidc.authentication.state-cookie-age` Duration property.
 
+Besides the state value, the state cookie can contain the original request path and query that must be restored after the authentication is complete, the Proof Key for Code Exchange (PKCE) code verifier, and the nonce.
+This state cookie content is encrypted by default.
+
+Configure the `quarkus.oidc.authentication.state-secret` property to set the state cookie encryption secret, which should be at least 32 characters long.
+If this secret is not configured, the client secret is used, provided that it is at least 32 characters long.
+Otherwise, a random key is generated.
+Be aware that generating an encryption secret can cause authentication failures in a multi-pod container deployment where one pod may not be able to decrypt a state cookie encrypted by the secret known to another pod only.
+
+You can disable the state cookie content encryption by setting `quarkus.oidc.authentication.state-cookie-encryption-required=false`.
+
+[NOTE]
+====
+Setting `quarkus.oidc.authentication.state-cookie-encryption-required=false` has no impact if either `quarkus.oidc.authentication.pkce-required=true` or `quarkus.oidc.authentication.nonce-required=true` is configured.
+The state cookie content is always encrypted in such cases because the PKCE code verifier and nonce must be encrypted.
+====
+
+Also consider a design where the user is redirected to a central callback endpoint configured with `quarkus.oidc.authentication.redirect-path`, representing a user account or dashboard, from where the user is redirected to other parts of the application, instead of expecting the original request path or query to be restored, thus also avoiding the state cookie encryption.
+
 Quarkus creates a unique state cookie name every time a new authorization code flow is started to support multi-tab authentication.
 Many concurrent authentication requests on behalf of the same user can cause multiple state cookies to be created.
 

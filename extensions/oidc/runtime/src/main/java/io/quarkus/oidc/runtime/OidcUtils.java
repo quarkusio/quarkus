@@ -259,6 +259,14 @@ public final class OidcUtils {
         return ApplicationType.SERVICE.equals(oidcConfig.applicationType().orElse(ApplicationType.SERVICE));
     }
 
+    public static boolean isStateCookieEncryptionRequired(OidcTenantConfig oidcConfig) {
+        var authentication = oidcConfig.authentication();
+        // PKCE code verifier and nonce must always be encrypted,
+        // 'quarkus.oidc.authentication.state-cookie-encryption-required=false' has no impact if either of them is required
+        return authentication.pkceRequired().orElse(false) || authentication.nonceRequired()
+                || authentication.stateCookieEncryptionRequired();
+    }
+
     public static boolean isWebApp(OidcTenantConfig oidcConfig) {
         return ApplicationType.WEB_APP.equals(oidcConfig.applicationType().orElse(ApplicationType.SERVICE));
     }

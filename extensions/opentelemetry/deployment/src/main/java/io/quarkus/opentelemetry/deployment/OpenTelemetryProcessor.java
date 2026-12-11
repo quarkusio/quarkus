@@ -53,6 +53,7 @@ import io.quarkus.arc.deployment.InterceptorBindingRegistrarBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeansRuntimeInitBuildItem;
 import io.quarkus.arc.deployment.ValidationPhaseBuildItem.ValidationErrorBuildItem;
+import io.quarkus.arc.deployment.spi.ArcServiceNames;
 import io.quarkus.arc.processor.InterceptorBindingRegistrar;
 import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.builder.Version;
@@ -105,7 +106,6 @@ import io.smallrye.config.Config;
 public class OpenTelemetryProcessor {
 
     private static final String OPEN_TELEMETRY_DRIVER = "io.opentelemetry.instrumentation.jdbc.OpenTelemetryDriver";
-    private static final String STARTUP_EVENT_SERVICE_NAME = "io.quarkus.arc.startup-event";
 
     private static final DotName WITH_SPAN = DotName.createSimple(WithSpan.class.getName());
     private static final DotName ADD_SPAN_ATTRIBUTES = DotName.createSimple(AddingSpanAttributes.class.getName());
@@ -476,7 +476,7 @@ public class OpenTelemetryProcessor {
                 .afterBuildItem(SyntheticBeansRuntimeInitBuildItem.class)
                 // before the startup event, declared as a service edge; ServiceStartBuildItem is declared only to come
                 // before the socket opening, which is still a recorder step
-                .before(STARTUP_EVENT_SERVICE_NAME)
+                .before(ArcServiceNames.STARTUP_EVENT)
                 .onStart((ctx, beanContainer, runtimeConfig, vertx) -> OpenTelemetryVertxInstrumentation.setupVertxTracer(
                         beanContainer, buildConfig, runtimeConfig, sqlClientAvailable, redisClientAvailable,
                         grpcAvailable));

@@ -30,6 +30,7 @@ import io.quarkus.reactive.mysql.client.runtime.MySQLPoolRecorder;
 import io.quarkus.reactive.mysql.client.runtime.MySQLServiceBindingConverter;
 import io.quarkus.runtime.util.ProgrammingParadigm;
 import io.quarkus.tls.TlsConfigurationRegistry;
+import io.quarkus.vertx.deployment.spi.VertxServiceNames;
 import io.vertx.core.Vertx;
 import io.vertx.mysqlclient.spi.MySQLDriver;
 import io.vertx.sqlclient.Pool;
@@ -62,7 +63,7 @@ class ReactiveMySQLClientProcessor {
                     .require(DataSourcesReactiveRuntimeConfig.class)
                     .require(DataSourcesReactiveMySQLConfig.class)
                     .require(Vertx.class)
-                    .require(IntSupplier.class, "io.quarkus.vertx.event-loop-count")
+                    .require(IntSupplier.class, VertxServiceNames.EVENT_LOOP_COUNT)
                     .require(BeanContainer.class)
                     .request(TlsConfigurationRegistry.class)
                     .optional()

@@ -20,6 +20,7 @@ import io.quarkus.arc.deployment.GeneratedBeanBuildItem;
 import io.quarkus.arc.deployment.GeneratedBeanGizmo2Adaptor;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeansRuntimeInitBuildItem;
+import io.quarkus.arc.deployment.spi.ArcServiceNames;
 import io.quarkus.arc.processor.DotNames;
 import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.core.Phase;
@@ -99,7 +100,7 @@ public class OidcClientBuildStep {
                 .forService("io.quarkus.oidc-client.init-clients")
                 .atPhase(Phase.DATA)
                 .require(BeanContainer.class)
-                .before("io.quarkus.arc.startup-event")
+                .before(ArcServiceNames.STARTUP_EVENT)
                 // OIDC clients are created with synthetic beans initialized during RUNTIME_INIT, like the Vert.x instance,
                 // the TLS registry or a CredentialsProvider recorded at runtime, therefore ensure that init has run first
                 .afterBuildItem(SyntheticBeansRuntimeInitBuildItem.class)

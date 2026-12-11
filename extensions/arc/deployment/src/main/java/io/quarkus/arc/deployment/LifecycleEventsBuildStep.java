@@ -2,6 +2,7 @@ package io.quarkus.arc.deployment;
 
 import java.util.List;
 
+import io.quarkus.arc.deployment.spi.ArcServiceNames;
 import io.quarkus.arc.runtime.ArcRecorder;
 import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.core.deployment.service.ServiceRegistrar;
@@ -24,7 +25,7 @@ public class LifecycleEventsBuildStep {
         boolean disableObservers = config.test().disableApplicationLifecycleObservers();
 
         var builder = reg
-                .forService("io.quarkus.arc.startup-event")
+                .forService(ArcServiceNames.STARTUP_EVENT)
                 .after("io.quarkus.arc.executor")
                 // the ShutdownEvent is fired from this service's stop handler, so it must be delivered while
                 // the beans are all still alive — that is, before bean destruction begins

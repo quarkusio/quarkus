@@ -17,9 +17,11 @@ import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
@@ -33,10 +35,12 @@ import io.agroal.api.AgroalDataSource;
 import io.agroal.api.configuration.AgroalDataSourceConfiguration;
 import io.quarkus.agroal.runtime.AgroalDataSourceSupport;
 import io.quarkus.agroal.runtime.AgroalDataSourceUtil;
+import io.quarkus.agroal.runtime.DataSourcesJdbcRuntimeConfig;
 import io.quarkus.arc.InactiveBeanException;
 import io.quarkus.arc.InjectableInstance;
 import io.quarkus.assistant.runtime.dev.Assistant;
 import io.quarkus.datasource.common.runtime.DataSourceUtil;
+import io.quarkus.datasource.common.runtime.DatabaseKind;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.annotations.DevMCPEnableByDefault;
 import io.quarkus.runtime.annotations.JsonRpcDescription;
@@ -51,6 +55,9 @@ public final class DatabaseInspector {
 
     @Inject
     Optional<Assistant> assistant;
+
+    @Inject
+    DataSourcesJdbcRuntimeConfig jdbcRuntimeConfig;
 
     private final Map<String, AgroalDataSource> checkedDataSources = new HashMap<>();
 
@@ -335,6 +342,7 @@ public final class DatabaseInspector {
                     try (Connection connection = ads.getConnection();
                             StringWriter writer = new StringWriter()) {
                         DatabaseMetaData metaData = connection.getMetaData();
+                        Set<String> includedTables = includedTables(datasource, connection);
                         try (ResultSet tables = metaData.getTables(null, null, "%", new String[] { "TABLE" })) {
                             while (tables.next()) {
                                 String tableName = tables.getString("TABLE_NAME");
@@ -342,8 +350,9 @@ public final class DatabaseInspector {
                                 if (tableSchema == null) {
                                     tableSchema = tables.getString("TABLE_CAT"); // fallback for MySQL
                                 }
-                                if ("INFORMATION_SCHEMA".equalsIgnoreCase(tableSchema)) {
-                                    // System tables (listed as TABLE by H2) are not application data
+                                if ("INFORMATION_SCHEMA".equalsIgnoreCase(tableSchema)
+                                        || !isIncludedTable(includedTables, tableSchema, tableName)) {
+                                    // System tables, or tables not selected by quarkus.datasource.jdbc.dev-ui-tables-sql
                                     continue;
                                 }
                                 exportTable(connection, writer,
@@ -391,6 +400,74 @@ public final class DatabaseInspector {
 
         }
         return CompletableFuture.failedStage(new RuntimeException("Assistant is not available"));
+    }
+
+    private Set<String> includedTables(String datasource, Connection conn) throws SQLException {
+        Optional<String> sql = tablesSql(datasource);
+        if (sql.isEmpty()) {
+            sql = defaultTablesSql(datasource);
+        }
+        if (sql.isEmpty()) {
+            return null;
+        }
+        return tablesFromQuery(conn, sql.get());
+    }
+
+    private Optional<String> tablesSql(String datasource) {
+        if (jdbcRuntimeConfig == null) {
+            return Optional.empty();
+        }
+        var named = jdbcRuntimeConfig.dataSources().get(datasource);
+        if (named == null) {
+            return Optional.empty();
+        }
+        Optional<String> sql = named.jdbc().devUiTablesSql();
+        if (sql.isEmpty() || sql.get().isBlank()) {
+            return Optional.empty();
+        }
+        return sql;
+    }
+
+    private Optional<String> defaultTablesSql(String datasource) {
+        AgroalDataSourceSupport.Entry entry = agroalDataSourceSupports.get().entries.get(datasource);
+        if (entry == null) {
+            return Optional.empty();
+        }
+        String dbKind = DatabaseKind.normalize(entry.resolvedDbKind);
+        if (dbKind == null) {
+            return Optional.empty();
+        }
+        String sql = DevUiTablesSqlDefaults.get(dbKind);
+        if (sql == null || sql.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(sql);
+    }
+
+    private Set<String> tablesFromQuery(Connection conn, String sql) throws SQLException {
+        Set<String> tables = new HashSet<>();
+        try (Statement stmt = conn.createStatement();
+                ResultSet rs = stmt.executeQuery(sql)) {
+            int columnCount = rs.getMetaData().getColumnCount();
+            while (rs.next()) {
+                if (columnCount >= 2) {
+                    String schema = rs.getString(1);
+                    String name = rs.getString(2);
+                    tables.add(schema == null || schema.isBlank() ? name : schema + "." + name);
+                } else {
+                    tables.add(rs.getString(1));
+                }
+            }
+        }
+        return tables;
+    }
+
+    private boolean isIncludedTable(Set<String> includedTables, String tableSchema, String tableName) {
+        if (includedTables == null) {
+            return true;
+        }
+        String qualified = tableSchema == null ? tableName : tableSchema + "." + tableName;
+        return includedTables.contains(qualified) || includedTables.contains(tableName);
     }
 
     private void exportTable(Connection conn, StringWriter writer, String tableName) throws SQLException, IOException {

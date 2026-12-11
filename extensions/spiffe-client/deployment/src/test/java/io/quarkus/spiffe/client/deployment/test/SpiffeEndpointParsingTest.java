@@ -25,7 +25,8 @@ class SpiffeEndpointParsingTest {
 
     @RegisterExtension
     static final QuarkusExtensionTest CONFIG = new QuarkusExtensionTest()
-            .overrideConfigKey("quarkus.spiffe-client.devservices.enabled", "false");
+            // these tests parse the configuration themselves, the application needs no client and no Dev Service
+            .overrideConfigKey("quarkus.spiffe-client.enabled", "false");
 
     @Test
     @DisabledOnOs(OS.WINDOWS)

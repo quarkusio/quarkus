@@ -164,7 +164,7 @@ class ForwardedParser {
                 if (!rejected && forwardingProxyOptions.strictForwardedControl) {
                     log.debug(
                             "Strict forwarded control is enabled, checking if common Forwarded and X-Forwarded properties match");
-                    if (!xForwardedHeaders.modifiedPropertiesMatch(forwardedHeaders)) {
+                    if (!xForwardedHeaders.modifiedPropertiesMatch(forwardedHeaders, scheme)) {
                         log.debug("Rejecting request: Forwarded and X-Forwarded header values do not match");
                         rejected = true;
                         return;
@@ -545,12 +545,18 @@ class ForwardedParser {
             forwarded.put(PREFIX, prefix);
         }
 
-        public boolean modifiedPropertiesMatch(Forwarded fw) {
+        public boolean modifiedPropertiesMatch(Forwarded fw, String scheme) {
             Set<String> keys = new HashSet<>(forwarded.keySet());
             keys.retainAll(fw.forwarded.keySet());
 
             for (String key : keys) {
-                if (!forwarded.get(key).equals(fw.forwarded.get(key))) {
+                Object value = forwarded.get(key);
+                Object otherValue = fw.forwarded.get(key);
+                if (PORT.equals(key)) {
+                    value = effectivePort((Integer) value, scheme);
+                    otherValue = effectivePort((Integer) otherValue, scheme);
+                }
+                if (!value.equals(otherValue)) {
                     log.debugf("Forwarded and X-Forwarded %s values do not match.", key);
                     return false;
                 }
@@ -558,6 +564,18 @@ class ForwardedParser {
 
             return true;
 
+        }
+
+        private static int effectivePort(int port, String scheme) {
+            if (port < 0) {
+                if (HTTP_SCHEME.equals(scheme)) {
+                    return 80;
+                }
+                if (HTTPS_SCHEME.equals(scheme)) {
+                    return 443;
+                }
+            }
+            return port;
         }
 
         @Override

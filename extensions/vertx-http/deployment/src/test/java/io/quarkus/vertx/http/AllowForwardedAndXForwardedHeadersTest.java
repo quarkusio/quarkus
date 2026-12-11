@@ -130,6 +130,38 @@ public class AllowForwardedAndXForwardedHeadersTest {
                 .statusCode(400);
     }
 
+    @Test
+    public void testDefaultPortMatchesXForwardedPort() {
+        RestAssured.given()
+                .header("Forwarded", "proto=https;for=backend2:5555;host=somehost2")
+                .header("X-Forwarded-Proto", "https")
+                .header("X-Forwarded-Port", "443")
+                .get("/path")
+                .then()
+                .statusCode(200)
+                .body(Matchers.equalTo("https|somehost2|backend2:5555|/path|https://somehost2/path"));
+
+        RestAssured.given()
+                .header("Forwarded", "proto=http;for=backend2:5555;host=somehost2")
+                .header("X-Forwarded-Proto", "http")
+                .header("X-Forwarded-Port", "80")
+                .get("/path")
+                .then()
+                .statusCode(200)
+                .body(Matchers.equalTo("http|somehost2|backend2:5555|/path|http://somehost2/path"));
+    }
+
+    @Test
+    public void testDefaultPortDoesNotMatchXForwardedPort() {
+        RestAssured.given()
+                .header("Forwarded", "proto=https;for=backend2:5555;host=somehost2")
+                .header("X-Forwarded-Proto", "https")
+                .header("X-Forwarded-Port", "8443")
+                .get("/path")
+                .then()
+                .statusCode(400);
+    }
+
     /**
      * Reproducer for <a href="https://github.com/quarkusio/quarkus/issues/46078">GitHub issue #46078</a>.
      * Verifies that the behavior for "Forwarded" host and "X-Forwarded-Host" host without port is same, as the equality

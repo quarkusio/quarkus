@@ -83,7 +83,6 @@
         <module>bom</module>
         <module>bom-test</module>
         <module>app-model</module>
-        <module>maven4-resolver</module>
         <module>maven-resolver</module>
         <module>value-registry</module>
         <module>json</module>

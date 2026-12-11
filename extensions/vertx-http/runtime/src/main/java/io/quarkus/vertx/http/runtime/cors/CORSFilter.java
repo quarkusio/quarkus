@@ -4,10 +4,12 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.jboss.logging.Logger;
 
@@ -55,7 +57,8 @@ public class CORSFilter implements Handler<RoutingContext> {
         this.configuredHttpMethods = createConfiguredHttpMethods(this.corsConfig.methods());
         this.exposedHeaders = createHeaderString(this.corsConfig.exposedHeaders());
         this.allowedHeaders = createHeaderString(this.corsConfig.headers());
-        this.allowedMethods = createHeaderString(this.corsConfig.methods());
+        this.allowedMethods = this.wildcardMethod ? null
+                : configuredHttpMethods.stream().map(HttpMethod::name).collect(Collectors.joining(","));
     }
 
     private String createHeaderString(Optional<List<String>> headers) {
@@ -78,7 +81,8 @@ public class CORSFilter implements Handler<RoutingContext> {
         List<String> corsConfigMethods = methods.get();
         LinkedHashSet<HttpMethod> result = new LinkedHashSet<>(corsConfigMethods.size());
         for (String value : corsConfigMethods) {
-            result.add(HttpMethod.valueOf(value));
+            HttpMethod method = HttpMethod.valueOf(value.toUpperCase(Locale.ROOT));
+            result.add(HttpMethod.values().contains(method) ? method : HttpMethod.valueOf(value));
         }
         return result;
     }

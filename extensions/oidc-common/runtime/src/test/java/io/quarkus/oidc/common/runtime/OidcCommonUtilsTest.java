@@ -15,6 +15,8 @@ import java.util.StringTokenizer;
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.oidc.common.runtime.config.OidcClientCommonConfig;
+import io.quarkus.oidc.common.runtime.config.OidcClientCommonConfig.Credentials.Secret.Method;
+import io.quarkus.oidc.common.runtime.config.OidcClientCommonConfigBuilder.CredentialsBuilder;
 import io.quarkus.runtime.configuration.ConfigurationException;
 import io.smallrye.config.SmallRyeConfigBuilder;
 import io.vertx.core.MultiMap;
@@ -558,6 +560,48 @@ public class OidcCommonUtilsTest {
         } catch (IllegalArgumentException ex) {
             return null;
         }
+    }
+
+    @Test
+    public void testBasicSchemeUrlEncodedValueEncodesClientIdAndSecret() {
+        String value = OidcCommonUtils.basicSchemeUrlEncodedValue("my client", "ab+c/d=%:&");
+
+        assertEquals("Basic " + base64Encode("my+client:ab%2Bc%2Fd%3D%25%3A%26"), value);
+    }
+
+    @Test
+    public void testBasicSchemeUrlEncodedValueLeavesUnreservedCharacters() {
+        String value = OidcCommonUtils.basicSchemeUrlEncodedValue("quarkus-app", "s3cret_value.1");
+
+        assertEquals("Basic " + base64Encode("quarkus-app:s3cret_value.1"), value);
+    }
+
+    @Test
+    public void testBasicSchemeValueIsNotEncoded() {
+        String value = OidcCommonUtils.basicSchemeValue("user", "ab+c");
+
+        assertEquals("Basic " + base64Encode("user:ab+c"), value);
+    }
+
+    @Test
+    public void testClientSecretBasicAuthSendsSecretAsConfiguredByDefault() {
+        OidcClientCommonConfig.Credentials creds = new CredentialsBuilder<>().clientSecret("ab+c").build();
+
+        assertTrue(OidcCommonUtils.isClientSecretBasicAuthRequired(creds));
+        assertEquals("Basic " + base64Encode("app:ab+c"), OidcCommonUtils.clientSecretBasicAuth(creds, "app", "ab+c"));
+    }
+
+    @Test
+    public void testClientSecretBasicUrlEncodedEncodesClientIdAndSecret() {
+        OidcClientCommonConfig.Credentials creds = new CredentialsBuilder<>()
+                .clientSecret("ab+c", Method.BASIC_URL_ENCODED).build();
+
+        assertTrue(OidcCommonUtils.isClientSecretBasicAuthRequired(creds));
+        assertEquals("Basic " + base64Encode("app:ab%2Bc"), OidcCommonUtils.clientSecretBasicAuth(creds, "app", "ab+c"));
+    }
+
+    private static String base64Encode(String content) {
+        return Base64.getEncoder().encodeToString(content.getBytes(StandardCharsets.UTF_8));
     }
 
     private static String base64UrlDecode(String encodedContent) {

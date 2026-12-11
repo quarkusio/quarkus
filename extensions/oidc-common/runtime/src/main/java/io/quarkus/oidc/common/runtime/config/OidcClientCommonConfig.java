@@ -106,9 +106,18 @@ public interface OidcClientCommonConfig extends OidcCommonConfig {
             enum Method {
                 /**
                  * `client_secret_basic` (default): The client id and secret are submitted with the HTTP Authorization Basic
-                 * scheme.
+                 * scheme, as configured.
                  */
                 BASIC,
+
+                /**
+                 * `client_secret_basic` with the RFC 6749 encoding: The client id and secret are submitted with the HTTP
+                 * Authorization Basic scheme, and both are encoded with the `application/x-www-form-urlencoded` algorithm
+                 * before they are joined and Base64-encoded, as RFC 6749, section 2.3.1 requires. Use it when the client id
+                 * or secret contains characters that this encoding changes, such as `+`, `%` or `&`, and the OpenID Connect
+                 * provider decodes them, for example, Keycloak 20.0.0 and later.
+                 */
+                BASIC_URL_ENCODED,
 
                 /**
                  * `client_secret_post`: The client id and secret are submitted as the `client_id` and `client_secret`

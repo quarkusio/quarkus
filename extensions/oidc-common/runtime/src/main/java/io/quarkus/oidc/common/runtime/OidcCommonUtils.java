@@ -469,7 +469,11 @@ public class OidcCommonUtils {
     public static boolean isClientSecretBasicAuthRequired(Credentials creds) {
         return creds.secret().isPresent() ||
                 ((creds.clientSecret().value().isPresent() || creds.clientSecret().provider().key().isPresent())
-                        && clientSecretMethod(creds) == Secret.Method.BASIC);
+                        && isClientSecretBasicMethod(clientSecretMethod(creds)));
+    }
+
+    private static boolean isClientSecretBasicMethod(Secret.Method method) {
+        return method == Secret.Method.BASIC || method == Secret.Method.BASIC_URL_ENCODED;
     }
 
     public static boolean isClientJwtAuthRequired(Credentials creds) {
@@ -649,9 +653,23 @@ public class OidcCommonUtils {
 
     public static String initClientSecretBasicAuth(OidcClientCommonConfig oidcConfig, String clientSecret) {
         if (clientSecret != null && isClientSecretBasicAuthRequired(oidcConfig.credentials())) {
-            return basicSchemeValue(oidcConfig.clientId().get(), clientSecret);
+            return clientSecretBasicAuth(oidcConfig.credentials(), oidcConfig.clientId().get(), clientSecret);
         }
         return null;
+    }
+
+    static String clientSecretBasicAuth(Credentials creds, String clientId, String clientSecret) {
+        return clientSecretMethod(creds) == Secret.Method.BASIC_URL_ENCODED
+                ? basicSchemeUrlEncodedValue(clientId, clientSecret)
+                : basicSchemeValue(clientId, clientSecret);
+    }
+
+    /**
+     * The `Authorization` header value for the `basic-url-encoded` client secret method. The client id and secret are
+     * encoded with the `application/x-www-form-urlencoded` algorithm first, as RFC 6749, section 2.3.1 requires.
+     */
+    public static String basicSchemeUrlEncodedValue(String clientId, String clientSecret) {
+        return basicSchemeValue(urlEncode(clientId), urlEncode(clientSecret));
     }
 
     public static String basicSchemeValue(String name, String secret) {

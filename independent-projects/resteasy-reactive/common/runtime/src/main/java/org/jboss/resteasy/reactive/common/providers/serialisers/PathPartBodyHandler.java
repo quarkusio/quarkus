@@ -40,7 +40,7 @@ public class PathPartBodyHandler implements MessageBodyWriter<PathPart> {
             long remaining = count;
             byte[] buf = new byte[BUFFER_SIZE];
             int n;
-            while ((n = in.read(buf, 0, Math.min(BUFFER_SIZE, (int) remaining))) > 0) {
+            while (remaining > 0 && (n = in.read(buf, 0, (int) Math.min(BUFFER_SIZE, remaining))) > 0) {
                 out.write(buf, 0, n);
                 remaining -= n;
             }

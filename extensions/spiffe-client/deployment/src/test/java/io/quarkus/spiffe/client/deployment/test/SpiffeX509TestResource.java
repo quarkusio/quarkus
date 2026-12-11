@@ -7,20 +7,40 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyFactory;
+import java.security.KeyPair;
 import java.security.PrivateKey;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x509.BasicConstraints;
+import org.bouncycastle.asn1.x509.ExtendedKeyUsage;
+import org.bouncycastle.asn1.x509.Extension;
+import org.bouncycastle.asn1.x509.GeneralName;
+import org.bouncycastle.asn1.x509.GeneralNames;
+import org.bouncycastle.asn1.x509.KeyPurposeId;
+import org.bouncycastle.asn1.x509.KeyUsage;
+import org.bouncycastle.cert.X509v3CertificateBuilder;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.operator.ContentSigner;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 
 import com.google.protobuf.ByteString;
 import com.google.protobuf.InvalidProtocolBufferException;
@@ -29,13 +49,12 @@ import io.quarkus.spiffe.client.runtime.internal.proto.X509SVID;
 import io.quarkus.spiffe.client.runtime.internal.proto.X509SVIDRequest;
 import io.quarkus.spiffe.client.runtime.internal.proto.X509SVIDResponse;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
-import io.smallrye.certs.CertificateRequest;
-import io.smallrye.certs.CertificateUtils;
 import io.smallrye.certs.KeyAlgorithm;
 import io.smallrye.certs.chain.CertificateChainGenerator;
 import io.vertx.core.Vertx;
 import io.vertx.core.VertxOptions;
 import io.vertx.core.buffer.Buffer;
+import io.vertx.core.http.Http2Settings;
 import io.vertx.core.http.HttpServer;
 import io.vertx.core.http.HttpServerOptions;
 import io.vertx.core.http.HttpServerRequest;
@@ -51,6 +70,12 @@ public final class SpiffeX509TestResource implements QuarkusTestResourceLifecycl
     static final String DEFAULT_SPIFFE_ID = TEST_TRUST_DOMAIN + "/test-workload";
     static final String SECONDARY_SPIFFE_ID = TEST_TRUST_DOMAIN + "/secondary-workload";
     static final String MODE_PATH = "/api/mode";
+    static final String X509_SVID_TTL_PATH = "/api/x509-svid-ttl";
+    static final String X509_SVID_REQUESTS_PATH = "/api/x509-svid-requests";
+    static final String STALLED_REQUESTS_PATH = "/api/stalled-requests";
+    // the number of requests that a connection to the fake Workload API serves at the same time
+    static final int MAX_CONCURRENT_STREAMS = 100;
+    private static final Duration DEFAULT_X509_SVID_TTL = Duration.ofDays(1);
 
     private static final ServiceName SERVICE_NAME = ServiceName.create("SpiffeWorkloadAPI");
     private static final String FETCH_X509_SVID_METHOD = "FetchX509SVID";
@@ -62,6 +87,11 @@ public final class SpiffeX509TestResource implements QuarkusTestResourceLifecycl
     private volatile HttpServer httpServer;
     private volatile SocketAddress grpcAddress;
     private volatile X509Mode mode = X509Mode.HEALTHY;
+    private volatile Duration x509SvidTtl = DEFAULT_X509_SVID_TTL;
+    // the X.509-SVID requests that arrived, whatever the answer was
+    private final AtomicInteger x509SvidRequests = new AtomicInteger();
+    // the requests that the STALLED mode left without an answer and that the client has not cancelled yet
+    private final AtomicInteger stalledRequests = new AtomicInteger();
 
     private enum X509Mode {
         HEALTHY,
@@ -73,6 +103,7 @@ public final class SpiffeX509TestResource implements QuarkusTestResourceLifecycl
         CORRUPTED_CERT,
         PERMISSION_DENIED,
         UNAVAILABLE,
+        STALLED,
         GRPC_DOWN
     }
 
@@ -145,7 +176,7 @@ public final class SpiffeX509TestResource implements QuarkusTestResourceLifecycl
     }
 
     private void startGrpcServer() {
-        grpcServer = vertx.createHttpServer(new HttpServerOptions());
+        grpcServer = vertx.createHttpServer(grpcServerOptions());
         try {
             grpcServer.requestHandler(createGrpcServer())
                     .listen(grpcAddress)
@@ -155,6 +186,14 @@ public final class SpiffeX509TestResource implements QuarkusTestResourceLifecycl
         } catch (Exception e) {
             throw new RuntimeException("Failed to start X509 test gRPC server", e);
         }
+    }
+
+    private static HttpServerOptions grpcServerOptions() {
+        return new HttpServerOptions()
+                .setInitialSettings(new Http2Settings().setMaxConcurrentStreams(MAX_CONCURRENT_STREAMS))
+                // The tests cancel hundreds of requests within seconds. By default, the server takes more than 200
+                // cancelled requests in 30 seconds for an attack and closes the connection.
+                .setHttp2RstFloodMaxRstFramePerWindow(0);
     }
 
     private GrpcServer createGrpcServer() {
@@ -172,6 +211,9 @@ public final class SpiffeX509TestResource implements QuarkusTestResourceLifecycl
                         .end();
                 return;
             }
+            if (FETCH_X509_SVID_METHOD.equals(request.methodName())) {
+                x509SvidRequests.incrementAndGet();
+            }
             if (mode == X509Mode.UNAVAILABLE) {
                 request.response()
                         .status(GrpcStatus.UNAVAILABLE)
@@ -184,6 +226,19 @@ public final class SpiffeX509TestResource implements QuarkusTestResourceLifecycl
                         .status(GrpcStatus.PERMISSION_DENIED)
                         .statusMessage("no identity issued")
                         .end();
+                return;
+            }
+            if (mode == X509Mode.STALLED) {
+                // the stream stays open without an answer, until the client cancels it
+                stalledRequests.incrementAndGet();
+                AtomicBoolean over = new AtomicBoolean();
+                Runnable requestIsOver = () -> {
+                    if (over.compareAndSet(false, true)) {
+                        stalledRequests.decrementAndGet();
+                    }
+                };
+                request.errorHandler(error -> requestIsOver.run());
+                request.exceptionHandler(failure -> requestIsOver.run());
                 return;
             }
             if (FETCH_X509_SVID_METHOD.equals(request.methodName())) {
@@ -211,17 +266,17 @@ public final class SpiffeX509TestResource implements QuarkusTestResourceLifecycl
         try {
             switch (mode) {
                 case EC_P384:
-                    responseBuilder.addSvids(buildProtoSvid(certMaterial.p384Svid()));
+                    responseBuilder.addSvids(buildProtoSvid(certMaterial.p384Svid(x509SvidTtl)));
                     break;
                 case RSA_2048:
-                    responseBuilder.addSvids(buildProtoSvid(certMaterial.rsaSvid()));
+                    responseBuilder.addSvids(buildProtoSvid(certMaterial.rsaSvid(x509SvidTtl)));
                     break;
                 case CHAIN_DEPTH_2:
                     responseBuilder.addSvids(buildProtoSvid(certMaterial.chainDepth2Svid()));
                     break;
                 case MULTI_SVID:
-                    responseBuilder.addSvids(buildProtoSvid(certMaterial.defaultSvid()));
-                    responseBuilder.addSvids(buildProtoSvid(certMaterial.secondarySvid()));
+                    responseBuilder.addSvids(buildProtoSvid(certMaterial.defaultSvid(x509SvidTtl)));
+                    responseBuilder.addSvids(buildProtoSvid(certMaterial.secondarySvid(x509SvidTtl)));
                     break;
                 case EMPTY_SVIDS:
                     break;
@@ -234,7 +289,7 @@ public final class SpiffeX509TestResource implements QuarkusTestResourceLifecycl
                             .build());
                     break;
                 default:
-                    responseBuilder.addSvids(buildProtoSvid(certMaterial.defaultSvid()));
+                    responseBuilder.addSvids(buildProtoSvid(certMaterial.defaultSvid(x509SvidTtl)));
                     break;
             }
         } catch (Exception e) {
@@ -278,8 +333,33 @@ public final class SpiffeX509TestResource implements QuarkusTestResourceLifecycl
     private void handleHttpRequest(HttpServerRequest request) {
         if (MODE_PATH.equals(request.path())) {
             handleModeRequest(request);
+        } else if (X509_SVID_TTL_PATH.equals(request.path())) {
+            handleX509SvidTtlRequest(request);
+        } else if (X509_SVID_REQUESTS_PATH.equals(request.path()) && GET.equals(request.method())) {
+            request.response().putHeader("content-type", "text/plain").end(Integer.toString(x509SvidRequests.get()));
+        } else if (STALLED_REQUESTS_PATH.equals(request.path()) && GET.equals(request.method())) {
+            request.response().putHeader("content-type", "text/plain").end(Integer.toString(stalledRequests.get()));
         } else {
             request.response().setStatusCode(404).end();
+        }
+    }
+
+    // ISO-8601 duration of the leaf certificates issued from now on, e.g. PT3S; GET returns the current value
+    private void handleX509SvidTtlRequest(HttpServerRequest request) {
+        if (GET.equals(request.method())) {
+            request.response().putHeader("content-type", "text/plain").end(x509SvidTtl.toString());
+        } else if (POST.equals(request.method())) {
+            request.body().onSuccess(body -> {
+                try {
+                    x509SvidTtl = Duration.parse(body.toString().trim());
+                } catch (Exception e) {
+                    request.response().setStatusCode(400).end("Invalid duration: " + body);
+                    return;
+                }
+                request.response().setStatusCode(200).end(x509SvidTtl.toString());
+            });
+        } else {
+            request.response().setStatusCode(405).end();
         }
     }
 
@@ -309,7 +389,7 @@ public final class SpiffeX509TestResource implements QuarkusTestResourceLifecycl
                         request.response().setStatusCode(200).end(mode.name());
                     });
                 } else if (oldMode == X509Mode.GRPC_DOWN && newMode != X509Mode.GRPC_DOWN) {
-                    grpcServer = vertx.createHttpServer(new HttpServerOptions());
+                    grpcServer = vertx.createHttpServer(grpcServerOptions());
                     grpcServer.requestHandler(createGrpcServer())
                             .listen(grpcAddress)
                             .onComplete(ar -> {
@@ -353,24 +433,24 @@ public final class SpiffeX509TestResource implements QuarkusTestResourceLifecycl
             }
         }
 
-        WorkloadSvid defaultSvid() {
-            return createLeafSvid(DEFAULT_SPIFFE_ID, defaultCa, KeyAlgorithm.EC_P256);
+        WorkloadSvid defaultSvid(Duration ttl) {
+            return createLeafSvid(DEFAULT_SPIFFE_ID, defaultCa, KeyAlgorithm.EC_P256, ttl);
         }
 
-        WorkloadSvid p384Svid() {
-            return createLeafSvid(DEFAULT_SPIFFE_ID, p384Ca, KeyAlgorithm.EC_P384);
+        WorkloadSvid p384Svid(Duration ttl) {
+            return createLeafSvid(DEFAULT_SPIFFE_ID, p384Ca, KeyAlgorithm.EC_P384, ttl);
         }
 
-        WorkloadSvid rsaSvid() {
-            return createLeafSvid(DEFAULT_SPIFFE_ID, rsaCa, KeyAlgorithm.RSA_2048);
+        WorkloadSvid rsaSvid(Duration ttl) {
+            return createLeafSvid(DEFAULT_SPIFFE_ID, rsaCa, KeyAlgorithm.RSA_2048, ttl);
         }
 
         WorkloadSvid chainDepth2Svid() {
             return chainDepth2Svid;
         }
 
-        WorkloadSvid secondarySvid() {
-            return createLeafSvid(SECONDARY_SPIFFE_ID, defaultCa, KeyAlgorithm.EC_P256);
+        WorkloadSvid secondarySvid(Duration ttl) {
+            return createLeafSvid(SECONDARY_SPIFFE_ID, defaultCa, KeyAlgorithm.EC_P256, ttl);
         }
 
         void cleanup() {
@@ -409,15 +489,25 @@ public final class SpiffeX509TestResource implements QuarkusTestResourceLifecycl
             return new WorkloadSvid(DEFAULT_SPIFFE_ID, chain, leafKey, List.of(rootCert));
         }
 
-        private static WorkloadSvid createLeafSvid(String spiffeId, CertAuthority ca, KeyAlgorithm keyAlgorithm) {
+        // we need second precision, but SmallRye Certificate Generator currently works in days and backdates by two days
+        private static WorkloadSvid createLeafSvid(String spiffeId, CertAuthority ca, KeyAlgorithm keyAlgorithm,
+                Duration ttl) {
             try {
-                var leafKeyPair = keyAlgorithm.generateKeyPair();
-                X509Certificate leafCert = CertificateUtils.generateSignedCertificate(
-                        leafKeyPair, "SPIFFE Workload",
-                        List.of("URI:" + spiffeId),
-                        Duration.ofDays(1),
-                        new CertificateRequest.Issuer(ca.certificate(), ca.privateKey()),
-                        keyAlgorithm);
+                KeyPair leafKeyPair = keyAlgorithm.generateKeyPair();
+                Instant now = Instant.now();
+                X509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(ca.certificate(),
+                        BigInteger.valueOf(System.nanoTime()), Date.from(now), Date.from(now.plus(ttl)),
+                        new X500Name("CN=SPIFFE Workload"), leafKeyPair.getPublic())
+                        .addExtension(Extension.basicConstraints, true, new BasicConstraints(false))
+                        .addExtension(Extension.keyUsage, true, new KeyUsage(
+                                KeyUsage.digitalSignature | KeyUsage.keyEncipherment | KeyUsage.keyAgreement))
+                        .addExtension(Extension.extendedKeyUsage, false, new ExtendedKeyUsage(
+                                new KeyPurposeId[] { KeyPurposeId.id_kp_serverAuth, KeyPurposeId.id_kp_clientAuth }))
+                        .addExtension(Extension.subjectAlternativeName, false, new GeneralNames(
+                                new GeneralName(GeneralName.uniformResourceIdentifier, spiffeId)));
+                ContentSigner signer = new JcaContentSignerBuilder(keyAlgorithm.signatureAlgorithm())
+                        .build(ca.privateKey());
+                X509Certificate leafCert = new JcaX509CertificateConverter().getCertificate(builder.build(signer));
                 return new WorkloadSvid(spiffeId, List.of(leafCert), leafKeyPair.getPrivate(),
                         List.of(ca.certificate()));
             } catch (Exception e) {

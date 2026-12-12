@@ -219,6 +219,7 @@ public abstract class QuarkusConsole {
                     try {
                         wait();
                     } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
                         throw new InterruptedIOException();
                     }
                 }
@@ -238,6 +239,7 @@ public abstract class QuarkusConsole {
                         try {
                             wait();
                         } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
                             throw new InterruptedIOException();
                         }
                     }

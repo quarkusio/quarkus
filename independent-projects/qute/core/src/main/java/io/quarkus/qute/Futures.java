@@ -22,6 +22,9 @@ public final class Futures {
                 try {
                     return fu.get();
                 } catch (InterruptedException | ExecutionException e) {
+                    if (e instanceof InterruptedException) {
+                        Thread.currentThread().interrupt();
+                    }
                     throw new TemplateException(e);
                 }
             }
@@ -56,6 +59,9 @@ public final class Futures {
                     try {
                         return singleValueMap(parameters, asyncResults.entrySet().iterator().next());
                     } catch (InterruptedException | ExecutionException e1) {
+                        if (e1 instanceof InterruptedException) {
+                            Thread.currentThread().interrupt();
+                        }
                         throw new CompletionException(e1);
                     }
                 });

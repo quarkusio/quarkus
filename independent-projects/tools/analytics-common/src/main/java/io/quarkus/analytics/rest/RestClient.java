@@ -110,6 +110,9 @@ public class RestClient implements ConfigClient, SegmentClient {
             }
             return Optional.empty();
         } catch (InterruptedException | ExecutionException | TimeoutException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             if (log.isDebugEnabled()) {
                 log.debug("[Quarkus build analytics] Analytics remote config not received. " +
                         e.getClass().getName() + ": " +

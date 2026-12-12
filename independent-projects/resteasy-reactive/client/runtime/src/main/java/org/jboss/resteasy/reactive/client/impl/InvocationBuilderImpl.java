@@ -201,6 +201,7 @@ public class InvocationBuilderImpl implements Invocation.Builder {
         try {
             return c.get();
         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             throw new ProcessingException(e);
         } catch (ExecutionException e) {
             if (e.getCause() instanceof ProcessingException) {

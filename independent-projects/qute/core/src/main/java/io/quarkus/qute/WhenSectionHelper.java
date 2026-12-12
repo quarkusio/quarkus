@@ -340,6 +340,9 @@ public class WhenSectionHelper implements SectionHelper {
                                 try {
                                     return t1.get();
                                 } catch (InterruptedException | ExecutionException e) {
+                                    if (e instanceof InterruptedException) {
+                                        Thread.currentThread().interrupt();
+                                    }
                                     throw new IllegalStateException(e);
                                 }
                             }).collect(Collectors.toList())));
@@ -353,6 +356,9 @@ public class WhenSectionHelper implements SectionHelper {
                                             try {
                                                 return t1.get();
                                             } catch (InterruptedException | ExecutionException e) {
+                                                if (e instanceof InterruptedException) {
+                                                    Thread.currentThread().interrupt();
+                                                }
                                                 throw new IllegalStateException(e);
                                             }
                                         }).collect(Collectors.toList()));

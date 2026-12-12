@@ -12,6 +12,8 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.MultivaluedHashMap;
+import jakarta.ws.rs.core.MultivaluedMap;
 
 import org.junit.jupiter.api.Test;
 
@@ -25,13 +27,16 @@ import io.restassured.RestAssured;
  *
  * The generated reflection-free deserializers used to bind the values of a field annotated with
  * {@code @JsonAnySetter} as {@code Object}, so a {@code Map<String, Item>} filled with maps instead of items and the
- * first read of a value threw a {@link ClassCastException}. An any-setter method was unaffected because it has a
- * parameter type to read the value type from. The subclasses run these tests with and without the generated
- * deserializers, since the two have to agree.
+ * first read of a value threw a {@link ClassCastException}. An any-setter method lost the generics of its value
+ * parameter the same way. A value type the generator cannot name at build time, or a map whose values are not its
+ * second type argument, has to leave the bean to Jackson. The subclasses run these tests with and without the
+ * generated deserializers, since the two have to agree.
  */
 public abstract class AbstractAnySetterFieldValueTypeTest {
 
     private static final String ITEMS = "{\"a\":{\"name\":\"x\",\"count\":1},\"b\":{\"name\":\"y\",\"count\":2}}";
+    private static final String GROUPED_ITEMS = "{\"a\":[{\"name\":\"x\",\"count\":1}],\"b\":[{\"name\":\"y\",\"count\":2}]}";
+    private static final String NESTED_ITEMS = "{\"a\":[[{\"name\":\"x\",\"count\":1}]],\"b\":[[{\"name\":\"y\",\"count\":2}]]}";
 
     @Test
     public void anySetterField() {
@@ -46,13 +51,32 @@ public abstract class AbstractAnySetterFieldValueTypeTest {
 
     @Test
     public void anySetterFieldWithGenericValueType() {
-        postItems("/any-setter/grouped",
-                "{\"a\":[{\"name\":\"x\",\"count\":1}],\"b\":[{\"name\":\"y\",\"count\":2}]}");
+        postItems("/any-setter/grouped", GROUPED_ITEMS);
+    }
+
+    @Test
+    public void anySetterFieldOfAMapWhoseValuesAreNotItsSecondTypeArgument() {
+        postItems("/any-setter/multivalued", GROUPED_ITEMS);
+    }
+
+    @Test
+    public void anySetterFieldWithAValueTypeTheGeneratorCannotName() {
+        postItems("/any-setter/nested", NESTED_ITEMS);
+    }
+
+    @Test
+    public void anySetterFieldWithAValueTypeTheGeneratorCannotNameDeserializedFromATree() {
+        postItems("/any-setter/owned-nested", "{\"owner\":\"someone\"," + NESTED_ITEMS.substring(1));
     }
 
     @Test
     public void anySetterMethod() {
         postItems("/any-setter/method", ITEMS);
+    }
+
+    @Test
+    public void anySetterMethodWithGenericValueType() {
+        postItems("/any-setter/grouped-method", GROUPED_ITEMS);
     }
 
     @Test
@@ -109,6 +133,52 @@ public abstract class AbstractAnySetterFieldValueTypeTest {
         }
     }
 
+    public static class MultivaluedItems {
+        @JsonAnySetter
+        private final MultivaluedMap<String, Item> groups = new MultivaluedHashMap<>();
+
+        public MultivaluedMap<String, Item> getGroups() {
+            return groups;
+        }
+    }
+
+    public static class NestedItems {
+        @JsonAnySetter
+        private final Map<String, List<Item[]>> groups = new LinkedHashMap<>();
+
+        public Map<String, List<Item[]>> getGroups() {
+            return groups;
+        }
+    }
+
+    /**
+     * Like {@link OwnedItems}, the tree based counterpart of {@link NestedItems}.
+     */
+    public static class OwnedNestedItems {
+        @JsonUnwrapped
+        public Owner owner;
+
+        @JsonAnySetter
+        private final Map<String, List<Item[]>> groups = new LinkedHashMap<>();
+
+        public Map<String, List<Item[]>> getGroups() {
+            return groups;
+        }
+    }
+
+    public static class GroupedItemsViaMethod {
+        private final Map<String, List<Item>> groups = new LinkedHashMap<>();
+
+        @JsonAnySetter
+        public void add(String name, List<Item> group) {
+            groups.put(name, group);
+        }
+
+        public Map<String, List<Item>> getGroups() {
+            return groups;
+        }
+    }
+
     public static class ItemsViaMethod {
         private final Map<String, Item> items = new LinkedHashMap<>();
 
@@ -146,11 +216,39 @@ public abstract class AbstractAnySetterFieldValueTypeTest {
         @Consumes(MediaType.APPLICATION_JSON)
         @Produces(MediaType.TEXT_PLAIN)
         public String grouped(GroupedItems items) {
-            List<Item> flattened = new ArrayList<>();
-            for (List<Item> group : items.getGroups().values()) {
-                flattened.addAll(group);
-            }
-            return describe(flattened);
+            return describe(flatten(items.getGroups()));
+        }
+
+        @POST
+        @Path("/multivalued")
+        @Consumes(MediaType.APPLICATION_JSON)
+        @Produces(MediaType.TEXT_PLAIN)
+        public String multivalued(MultivaluedItems items) {
+            return describe(flatten(items.getGroups()));
+        }
+
+        @POST
+        @Path("/nested")
+        @Consumes(MediaType.APPLICATION_JSON)
+        @Produces(MediaType.TEXT_PLAIN)
+        public String nested(NestedItems items) {
+            return describe(flattenArrays(items.getGroups()));
+        }
+
+        @POST
+        @Path("/owned-nested")
+        @Consumes(MediaType.APPLICATION_JSON)
+        @Produces(MediaType.TEXT_PLAIN)
+        public String ownedNested(OwnedNestedItems items) {
+            return describe(flattenArrays(items.getGroups()));
+        }
+
+        @POST
+        @Path("/grouped-method")
+        @Consumes(MediaType.APPLICATION_JSON)
+        @Produces(MediaType.TEXT_PLAIN)
+        public String groupedMethod(GroupedItemsViaMethod items) {
+            return describe(flatten(items.getGroups()));
         }
 
         @POST
@@ -159,6 +257,24 @@ public abstract class AbstractAnySetterFieldValueTypeTest {
         @Produces(MediaType.TEXT_PLAIN)
         public String method(ItemsViaMethod items) {
             return describe(items.getItems().values());
+        }
+
+        private static List<Item> flatten(Map<String, List<Item>> groups) {
+            List<Item> flattened = new ArrayList<>();
+            for (List<Item> group : groups.values()) {
+                flattened.addAll(group);
+            }
+            return flattened;
+        }
+
+        private static List<Item> flattenArrays(Map<String, List<Item[]>> groups) {
+            List<Item> flattened = new ArrayList<>();
+            for (List<Item[]> group : groups.values()) {
+                for (Item[] items : group) {
+                    flattened.addAll(List.of(items));
+                }
+            }
+            return flattened;
         }
 
         private static String describe(Iterable<Item> items) {

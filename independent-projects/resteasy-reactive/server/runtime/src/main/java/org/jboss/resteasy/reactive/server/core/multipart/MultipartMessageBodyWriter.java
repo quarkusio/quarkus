@@ -207,34 +207,38 @@ public class MultipartMessageBodyWriter implements ServerMessageBodyWriter<Objec
             ResteasyReactiveRequestContext requestContext) throws IOException {
 
         MediaType partType = part.getMediaType();
+        Object entity = partValue;
         if (partValue instanceof FileDownload) {
             FileDownload fileDownload = (FileDownload) partValue;
-            partValue = fileDownload.filePath().toFile();
+            entity = fileDownload.filePath().toFile();
             // overwrite properties if set
             partName = isNotEmpty(fileDownload.name()) ? fileDownload.name() : partName;
             partType = isNotEmpty(fileDownload.contentType()) ? MediaType.valueOf(fileDownload.contentType()) : partType;
-            charset = isNotEmpty(fileDownload.charSet()) ? Charset.forName(fileDownload.charSet()) : charset;
+            if (isNotEmpty(fileDownload.charSet()) && partType != null
+                    && !partType.getParameters().containsKey(MediaType.CHARSET_PARAMETER)) {
+                partType = partType.withCharset(fileDownload.charSet());
+            }
         }
 
         // write boundary: --...
         writeLine(outputStream, boundaryLine, charset);
         // write headers
-        writeHeaders(partName, partValue, part, charset, outputStream);
+        writeHeaders(partName, partValue, partType, part, charset, outputStream);
 
         // extra line
         writeLine(outputStream, charset);
 
         // write content
-        writeEntity(outputStream, partValue, partType, requestContext);
+        writeEntity(outputStream, entity, partType, requestContext);
         // extra line
         writeLine(outputStream, charset);
     }
 
-    private void writeHeaders(String partName, Object partValue, PartItem part, Charset charset, OutputStream outputStream)
-            throws IOException {
+    private void writeHeaders(String partName, Object partValue, MediaType partType, PartItem part, Charset charset,
+            OutputStream outputStream) throws IOException {
         part.getHeaders().put(HttpHeaders.CONTENT_DISPOSITION, List.of("form-data; name=\"" + partName + "\""
                 + getFileNameIfFile(partValue, part.getFilename())));
-        part.getHeaders().put(CONTENT_TYPE, List.of(part.getMediaType()));
+        part.getHeaders().put(CONTENT_TYPE, List.of(partType));
         for (Map.Entry<String, List<Object>> entry : part.getHeaders().entrySet()) {
             writeLine(outputStream, entry.getKey() + ": " + entry.getValue().stream().map(String::valueOf)
                     .collect(Collectors.joining("; ")), charset);
@@ -245,7 +249,10 @@ public class MultipartMessageBodyWriter implements ServerMessageBodyWriter<Objec
         if (value instanceof File) {
             return "; filename=\"" + ((File) value).getName() + "\"";
         } else if (value instanceof FileDownload) {
-            return "; filename=\"" + ((FileDownload) value).fileName() + "\"";
+            FileDownload fileDownload = (FileDownload) value;
+            String fileName = isNotEmpty(fileDownload.fileName()) ? fileDownload.fileName()
+                    : fileDownload.filePath().getFileName().toString();
+            return "; filename=\"" + fileName + "\"";
         } else if (partFileName != null) {
             return "; filename=\"" + partFileName + "\"";
         }

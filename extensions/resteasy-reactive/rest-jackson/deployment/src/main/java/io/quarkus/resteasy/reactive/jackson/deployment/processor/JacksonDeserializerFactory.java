@@ -15,14 +15,22 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jboss.jandex.ClassInfo;
+import org.jboss.jandex.ClassType;
+import org.jboss.jandex.DotName;
 import org.jboss.jandex.FieldInfo;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.MethodInfo;
@@ -598,8 +606,10 @@ public class JacksonDeserializerFactory extends JacksonCodeGenerator {
 
         MethodInfo anySetterMethod = findAnySetterMethod(deserData.classInfo);
         FieldInfo anySetterField = anySetterMethod == null ? findAnySetterField(deserData.classInfo) : null;
-        handleUnknownFields(deserData, ignoredProperties, ctorFields, strSwitch, deserializationContext, fieldName,
-                fieldValue, objHandle, anySetterMethod, anySetterField);
+        if (!handleUnknownFields(deserData, ignoredProperties, ctorFields, strSwitch, deserializationContext, fieldName,
+                fieldValue, objHandle, anySetterMethod, anySetterField)) {
+            return false;
+        }
         return result;
     }
 
@@ -736,7 +746,11 @@ public class JacksonDeserializerFactory extends JacksonCodeGenerator {
         }
     }
 
-    private void handleUnknownFields(DeserializationData deserData, Set<String> ignoredProperties,
+    /**
+     * @return {@code false} when the value type of the any-setter cannot be resolved at build time, so the generated
+     *         deserializer has to be abandoned
+     */
+    private boolean handleUnknownFields(DeserializationData deserData, Set<String> ignoredProperties,
             Set<String> ctorFields, Switch.StringSwitch strSwitch, ResultHandle deserializationContext,
             ResultHandle fieldName, ResultHandle fieldValue, ResultHandle objHandle, MethodInfo anySetterMethod,
             FieldInfo anySetterField) {
@@ -748,38 +762,28 @@ public class JacksonDeserializerFactory extends JacksonCodeGenerator {
             }
         }
 
-        if (anySetterMethod != null) {
+        if (anySetterMethod != null || anySetterField != null) {
+            Type valueType = anySetterValueType(anySetterMethod, anySetterField);
+            if (valueType == null) {
+                return false;
+            }
+            AtomicBoolean resolved = new AtomicBoolean(true);
             strSwitch.defaultCase(bytecode -> {
-                ResultHandle deserializedValue = bytecode.invokeVirtualMethod(
-                        ofMethod(DeserializationContext.class, "readTreeAsValue", Object.class, JsonNode.class, Class.class),
-                        deserializationContext, fieldValue,
-                        bytecode.loadClass(anySetterMethod.parameterType(1).name().toString()));
-                ResultHandle castedFieldName = bytecode.checkCast(fieldName, String.class);
-                if (anySetterMethod.declaringClass().isInterface()) {
-                    bytecode.invokeInterfaceMethod(anySetterMethod, objHandle, castedFieldName, deserializedValue);
-                } else {
-                    bytecode.invokeVirtualMethod(anySetterMethod, objHandle, castedFieldName, deserializedValue);
+                AnySetterValueType value = resolveAnySetterValueType(deserData.classCreator, bytecode,
+                        deserializationContext, valueType, deserData.typeParametersIndex);
+                if (value == null) {
+                    resolved.set(false);
+                    return;
                 }
-            });
-        } else if (anySetterField != null) {
-            ClassInfo classInfo = deserData.classInfo;
-            strSwitch.defaultCase(bytecode -> {
                 ResultHandle deserializedValue = bytecode.invokeVirtualMethod(
-                        ofMethod(DeserializationContext.class, "readTreeAsValue", Object.class, JsonNode.class, Class.class),
-                        deserializationContext, fieldValue,
-                        bytecode.loadClass(Object.class));
+                        ofMethod(DeserializationContext.class, "readTreeAsValue", Object.class, JsonNode.class,
+                                value.descriptorType()),
+                        deserializationContext, fieldValue, value.handle());
                 ResultHandle castedFieldName = bytecode.checkCast(fieldName, String.class);
-                MethodInfo getter = findMethod(classInfo, "get" + ucFirst(anySetterField.name()));
-                ResultHandle map;
-                if (getter != null) {
-                    map = bytecode.invokeVirtualMethod(MethodDescriptor.of(getter), objHandle);
-                } else {
-                    map = bytecode.readInstanceField(FieldDescriptor.of(anySetterField), objHandle);
-                }
-                bytecode.invokeInterfaceMethod(
-                        ofMethod(Map.class, "put", Object.class, Object.class, Object.class),
-                        map, castedFieldName, deserializedValue);
+                putAnySetterValue(deserData.classInfo, bytecode, objHandle, anySetterMethod, anySetterField,
+                        castedFieldName, deserializedValue);
             });
+            return resolved.get();
         } else if (shouldIgnoreUnknownProperties(deserData.classInfo)) {
             strSwitch.defaultCase(bytecode -> {
             });
@@ -802,6 +806,7 @@ public class JacksonDeserializerFactory extends JacksonCodeGenerator {
                 trueBranch.throwException(exception);
             });
         }
+        return true;
     }
 
     /**
@@ -1058,6 +1063,90 @@ public class JacksonDeserializerFactory extends JacksonCodeGenerator {
             }
         }
         return null;
+    }
+
+    /**
+     * The map types whose second type argument is the type of their values. A subtype can bind its parameters
+     * differently, {@code MultivaluedMap<K, V>} holds {@code List<V>} values for instance, so for any other map type
+     * the value type is left to Jackson.
+     */
+    private static final Set<DotName> MAPS_WITH_VALUE_TYPE_ARGUMENT = Set.of(DotName.createSimple(Map.class),
+            DotName.createSimple(HashMap.class), DotName.createSimple(LinkedHashMap.class),
+            DotName.createSimple(SortedMap.class), DotName.createSimple(NavigableMap.class),
+            DotName.createSimple(TreeMap.class), DotName.createSimple(ConcurrentMap.class),
+            DotName.createSimple(ConcurrentHashMap.class));
+
+    /**
+     * The type the generated code deserializes the values of an any-setter into, and the parameter type of the
+     * Jackson read call it is passed to.
+     */
+    private record AnySetterValueType(ResultHandle handle, boolean generic) {
+
+        Class<?> descriptorType() {
+            return generic ? JavaType.class : Class.class;
+        }
+    }
+
+    /**
+     * Returns the declared type of the values an any-setter receives: the type of the second parameter of an
+     * any-setter method, or the value type of the map held by an any-setter field. Returns {@code null} when the
+     * value type of that map cannot be told from its declaration, in which case no deserializer is generated.
+     */
+    private static Type anySetterValueType(MethodInfo anySetterMethod, FieldInfo anySetterField) {
+        if (anySetterMethod != null) {
+            return anySetterMethod.parameterType(1);
+        }
+        Type mapType = anySetterField.type();
+        if (!MAPS_WITH_VALUE_TYPE_ARGUMENT.contains(mapType.name())) {
+            return null;
+        }
+        if (mapType.kind() == Type.Kind.PARAMETERIZED_TYPE) {
+            return mapType.asParameterizedType().arguments().get(1);
+        }
+        return ClassType.OBJECT_TYPE;
+    }
+
+    /**
+     * Emits the type the values of an any-setter have to be deserialized into, as a {@code Class} for a plain type
+     * and as a {@code JavaType} for a type that carries generics. Returns {@code null}, like
+     * {@link #buildJavaType}, when the type cannot be resolved at build time, and the caller then abandons the
+     * generated deserializer so that Jackson falls back to reflection.
+     */
+    private static AnySetterValueType resolveAnySetterValueType(ClassCreator classCreator, BytecodeCreator bytecode,
+            ResultHandle deserializationContext, Type valueType, Map<String, Integer> typeParametersIndex) {
+        return switch (valueType.kind()) {
+            case PARAMETERIZED_TYPE, TYPE_VARIABLE, WILDCARD_TYPE -> {
+                ResultHandle typeFactory = bytecode.invokeVirtualMethod(
+                        ofMethod(DeserializationContext.class, "getTypeFactory", TypeFactory.class),
+                        deserializationContext);
+                ResultHandle javaType = buildJavaType(classCreator, bytecode, typeFactory, valueType,
+                        typeParametersIndex);
+                yield javaType == null ? null : new AnySetterValueType(javaType, true);
+            }
+            default -> new AnySetterValueType(bytecode.loadClass(valueType.name().toString()), false);
+        };
+    }
+
+    /**
+     * Emits the call that hands a deserialized value to the any-setter method, or puts it in the map of the
+     * any-setter field.
+     */
+    private void putAnySetterValue(ClassInfo classInfo, BytecodeCreator bytecode, ResultHandle objHandle,
+            MethodInfo anySetterMethod, FieldInfo anySetterField, ResultHandle name, ResultHandle value) {
+        if (anySetterMethod != null) {
+            if (anySetterMethod.declaringClass().isInterface()) {
+                bytecode.invokeInterfaceMethod(anySetterMethod, objHandle, name, value);
+            } else {
+                bytecode.invokeVirtualMethod(anySetterMethod, objHandle, name, value);
+            }
+            return;
+        }
+        MethodInfo getter = findMethod(classInfo, "get" + ucFirst(anySetterField.name()));
+        ResultHandle map = getter != null
+                ? bytecode.invokeVirtualMethod(MethodDescriptor.of(getter), objHandle)
+                : bytecode.readInstanceField(FieldDescriptor.of(anySetterField), objHandle);
+        bytecode.invokeInterfaceMethod(ofMethod(Map.class, "put", Object.class, Object.class, Object.class),
+                map, name, value);
     }
 
     private FieldSpecs fieldSpecsFromMethod(MethodInfo methodInfo, PropertyNamingStrategy namingStrategy) {
@@ -1513,7 +1602,10 @@ public class JacksonDeserializerFactory extends JacksonCodeGenerator {
             matchBranch.breakScope(dispatch);
         }
 
-        generateStreamingUnknownFieldHandler(classInfo, dispatch, parser, ctxt, objHandle);
+        if (!generateStreamingUnknownFieldHandler(classInfo, classCreator, dispatch, parser, ctxt, objHandle,
+                typeParametersIndex)) {
+            valid.set(false);
+        }
     }
 
     private boolean deserializeFieldStreaming(ClassInfo classInfo, ClassCreator classCreator,
@@ -1648,38 +1740,31 @@ public class JacksonDeserializerFactory extends JacksonCodeGenerator {
         return result;
     }
 
-    private void generateStreamingUnknownFieldHandler(ClassInfo classInfo, BytecodeCreator bytecode,
-            ResultHandle parser, ResultHandle ctxt, ResultHandle objHandle) {
+    /**
+     * @return {@code false} when the value type of the any-setter cannot be resolved at build time, so the generated
+     *         deserializer has to be abandoned
+     */
+    private boolean generateStreamingUnknownFieldHandler(ClassInfo classInfo, ClassCreator classCreator,
+            BytecodeCreator bytecode, ResultHandle parser, ResultHandle ctxt, ResultHandle objHandle,
+            Map<String, Integer> typeParametersIndex) {
         MethodInfo anySetterMethod = findAnySetterMethod(classInfo);
         FieldInfo anySetterField = anySetterMethod == null ? findAnySetterField(classInfo) : null;
 
-        if (anySetterMethod != null) {
+        if (anySetterMethod != null || anySetterField != null) {
+            Type valueType = anySetterValueType(anySetterMethod, anySetterField);
+            AnySetterValueType value = valueType == null ? null
+                    : resolveAnySetterValueType(classCreator, bytecode, ctxt, valueType, typeParametersIndex);
+            if (value == null) {
+                return false;
+            }
             ResultHandle name = bytecode.invokeVirtualMethod(
                     ofMethod(JsonParser.class, "currentName", String.class), parser);
-            ResultHandle value = bytecode.invokeVirtualMethod(
-                    ofMethod(DeserializationContext.class, "readValue", Object.class, JsonParser.class, Class.class),
-                    ctxt, parser, bytecode.loadClass(anySetterMethod.parameterType(1).name().toString()));
-            if (anySetterMethod.declaringClass().isInterface()) {
-                bytecode.invokeInterfaceMethod(anySetterMethod, objHandle, name, value);
-            } else {
-                bytecode.invokeVirtualMethod(anySetterMethod, objHandle, name, value);
-            }
-        } else if (anySetterField != null) {
-            ResultHandle name = bytecode.invokeVirtualMethod(
-                    ofMethod(JsonParser.class, "currentName", String.class), parser);
-            ResultHandle value = bytecode.invokeVirtualMethod(
-                    ofMethod(DeserializationContext.class, "readValue", Object.class, JsonParser.class, Class.class),
-                    ctxt, parser, bytecode.loadClass(Object.class));
-            MethodInfo getter = findMethod(classInfo, "get" + ucFirst(anySetterField.name()));
-            ResultHandle map;
-            if (getter != null) {
-                map = bytecode.invokeVirtualMethod(MethodDescriptor.of(getter), objHandle);
-            } else {
-                map = bytecode.readInstanceField(FieldDescriptor.of(anySetterField), objHandle);
-            }
-            bytecode.invokeInterfaceMethod(
-                    ofMethod(Map.class, "put", Object.class, Object.class, Object.class),
-                    map, name, value);
+            ResultHandle deserializedValue = bytecode.invokeVirtualMethod(
+                    ofMethod(DeserializationContext.class, "readValue", Object.class, JsonParser.class,
+                            value.descriptorType()),
+                    ctxt, parser, value.handle());
+            putAnySetterValue(classInfo, bytecode, objHandle, anySetterMethod, anySetterField, name,
+                    deserializedValue);
         } else if (shouldIgnoreUnknownProperties(classInfo)) {
             bytecode.invokeVirtualMethod(
                     ofMethod(JsonParser.class, "skipChildren", JsonParser.class), parser);
@@ -1702,6 +1787,7 @@ public class JacksonDeserializerFactory extends JacksonCodeGenerator {
             bytecode.invokeVirtualMethod(
                     ofMethod(JsonParser.class, "skipChildren", JsonParser.class), parser);
         }
+        return true;
     }
 
     // ── Tree-based deserialization (fallback) ───────────────────────────────────

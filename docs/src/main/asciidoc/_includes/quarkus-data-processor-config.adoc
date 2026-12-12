@@ -21,3 +21,11 @@
 annotationProcessor enforcedPlatform("${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
 annotationProcessor 'io.quarkus:quarkus-data-processor'
 ----
+
+[IMPORTANT]
+====
+Use `quarkus-data-processor` _instead of_ the `org.hibernate.orm:hibernate-processor` annotation processor, not in addition to it.
+The plain Hibernate processor generates repository implementations that are not compatible with Quarkus Data, and the problems it causes can only be seen at run time (for example, closed connections in `@Transactional` methods).
+
+Quarkus checks this for you: the Maven and Gradle plugins fail the build before compiling a module that uses `quarkus-data-hibernate` with `hibernate-processor` (for Maven, the `quarkus-maven-plugin` must be declared with `<extensions>true</extensions>`), and the application build fails if a module containing repositories was not compiled with `quarkus-data-processor`.
+====

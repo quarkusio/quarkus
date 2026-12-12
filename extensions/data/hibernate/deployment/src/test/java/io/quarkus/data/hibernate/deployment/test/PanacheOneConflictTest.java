@@ -34,6 +34,8 @@ public class PanacheOneConflictTest {
                         .contains("hibernate-orm-panache");
             })
             .withApplicationRoot((jar) -> jar
+                    // the marker written by quarkus-data-processor, checked at build time
+                    .addAsResource("META-INF/quarkus-data-processor.marker")
                     .addAsResource("application-test.properties", "application.properties")
                     .addClasses(MyEntity.class));
 

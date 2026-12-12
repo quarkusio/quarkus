@@ -23,6 +23,8 @@ public class ReactivePagingTest {
     @RegisterExtension
     static QuarkusExtensionTest runner = new QuarkusExtensionTest()
             .withApplicationRoot((jar) -> jar
+                    // the marker written by quarkus-data-processor, checked at build time
+                    .addAsResource("META-INF/quarkus-data-processor.marker")
                     .addAsResource("application-test.properties", "application.properties")
                     .addClasses(MyReactiveEntity.class, MyReactiveEntity_.class, _MyReactiveEntity.class,
                             _MyReactiveEntity._ManagedReactiveQueries.class));

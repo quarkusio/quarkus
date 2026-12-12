@@ -61,6 +61,19 @@ public class BootstrapSessionListener extends AbstractMavenLifecycleParticipant 
         // bear in mind that this is just a convenience: we can't rely on Maven
         // extensions to be enabled - but when they are, we can make it more useful.
         injectSurefireTuning(session);
+
+        // Validate the annotation processors right before the Java compiler runs
+        registerCompilerProcessorCheck(session);
+    }
+
+    private void registerCompilerProcessorCheck(MavenSession session) {
+        for (MavenProject project : session.getProjects()) {
+            if (isQuarkusPluginConfigured(project)) {
+                final var request = session.getRequest();
+                request.setExecutionListener(new CompilerProcessorCheckListener(request.getExecutionListener(), logger));
+                return;
+            }
+        }
     }
 
     private void injectSurefireTuning(MavenSession session) {

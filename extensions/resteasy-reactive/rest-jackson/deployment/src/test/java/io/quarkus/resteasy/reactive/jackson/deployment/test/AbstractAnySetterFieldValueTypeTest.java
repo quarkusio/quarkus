@@ -18,6 +18,8 @@ import jakarta.ws.rs.core.MultivaluedMap;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
 import io.restassured.RestAssured;
@@ -152,11 +154,21 @@ public abstract class AbstractAnySetterFieldValueTypeTest {
     }
 
     /**
-     * Like {@link OwnedItems}, the tree based counterpart of {@link NestedItems}.
+     * The tree based counterpart of {@link NestedItems}: the constructor parameter rules out the streaming
+     * deserializer. It does not use {@code @JsonUnwrapped} like {@link OwnedItems}, because the generated
+     * deserializer of {@link Owner} cannot unwrap, and Jackson would use it when it binds this bean itself.
      */
     public static class OwnedNestedItems {
-        @JsonUnwrapped
-        public Owner owner;
+        private final String owner;
+
+        @JsonCreator
+        public OwnedNestedItems(@JsonProperty("owner") String owner) {
+            this.owner = owner;
+        }
+
+        public String getOwner() {
+            return owner;
+        }
 
         @JsonAnySetter
         private final Map<String, List<Item[]>> groups = new LinkedHashMap<>();
@@ -240,6 +252,9 @@ public abstract class AbstractAnySetterFieldValueTypeTest {
         @Consumes(MediaType.APPLICATION_JSON)
         @Produces(MediaType.TEXT_PLAIN)
         public String ownedNested(OwnedNestedItems items) {
+            if (!"someone".equals(items.getOwner())) {
+                return "owner not bound: " + items.getOwner();
+            }
             return describe(flattenArrays(items.getGroups()));
         }
 

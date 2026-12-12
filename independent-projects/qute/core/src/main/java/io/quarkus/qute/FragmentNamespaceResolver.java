@@ -88,6 +88,9 @@ public class FragmentNamespaceResolver implements NamespaceResolver, EngineListe
                                         break;
                                     }
                                 } catch (InterruptedException | ExecutionException e) {
+                                    if (e instanceof InterruptedException) {
+                                        Thread.currentThread().interrupt();
+                                    }
                                     ret.completeExceptionally(e);
                                 }
                             }

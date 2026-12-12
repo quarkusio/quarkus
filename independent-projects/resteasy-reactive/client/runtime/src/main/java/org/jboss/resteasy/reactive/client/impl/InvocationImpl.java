@@ -34,6 +34,7 @@ public class InvocationImpl implements Invocation {
         try {
             return invoker.method(method, entity).get();
         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             throw new ProcessingException(e);
         } catch (ExecutionException e) {
             if (e.getCause() instanceof ProcessingException) {
@@ -48,6 +49,7 @@ public class InvocationImpl implements Invocation {
         try {
             return invoker.method(method, entity, responseType).get();
         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             throw new ProcessingException(e);
         } catch (ExecutionException e) {
             if (e.getCause() instanceof ProcessingException) {
@@ -65,6 +67,7 @@ public class InvocationImpl implements Invocation {
         try {
             return invoker.method(method, entity, responseType).get();
         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             throw new ProcessingException(e);
         } catch (ExecutionException e) {
             if (e.getCause() instanceof ProcessingException) {

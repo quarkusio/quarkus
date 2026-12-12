@@ -51,6 +51,7 @@ public class ApplicationStateNotification {
             try {
                 ApplicationStateNotification.class.wait();
             } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
                 //ignore
             }
         }
@@ -69,6 +70,7 @@ public class ApplicationStateNotification {
             try {
                 ApplicationStateNotification.class.wait();
             } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
                 //ignore
             }
         }

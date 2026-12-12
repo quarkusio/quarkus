@@ -203,6 +203,7 @@ public class VertxCoreRecorder {
             try {
                 latch.await();
             } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
                 throw new RuntimeException(e);
             } finally {
                 synchronized (devModeThreads) {
@@ -651,6 +652,7 @@ public class VertxCoreRecorder {
                     try {
                         latch.await();
                     } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
                         LOGGER.error("Failed waiting for verticle undeploy", e);
                     }
                 }

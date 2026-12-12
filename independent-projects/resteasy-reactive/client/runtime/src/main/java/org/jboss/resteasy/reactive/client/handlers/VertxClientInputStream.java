@@ -183,6 +183,7 @@ public class VertxClientInputStream extends InputStream {
                         waiting = true;
                         VertxBlockingInput.this.wait(rem);
                     } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
                         throw new InterruptedIOException(e.getMessage());
                     } finally {
                         waiting = false;

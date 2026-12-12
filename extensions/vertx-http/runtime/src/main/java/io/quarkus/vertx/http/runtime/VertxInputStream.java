@@ -270,6 +270,7 @@ public class VertxInputStream extends InputStream {
                         waiting = true;
                         dataAvailable.await(rem, TimeUnit.NANOSECONDS); // Park and release lock; resumes when data, EOF, or error arrives.
                     } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
                         throw new InterruptedIOException(e.getMessage());
                     } finally {
                         waiting = false;

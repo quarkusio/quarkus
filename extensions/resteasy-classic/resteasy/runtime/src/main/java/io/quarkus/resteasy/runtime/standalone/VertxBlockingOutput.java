@@ -184,6 +184,7 @@ public class VertxBlockingOutput implements VertxOutput {
                     throw new IOException("Connection has been closed");
                 }
             } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
                 throw new InterruptedIOException(e.getMessage());
             } finally {
                 waitingForDrain = false;

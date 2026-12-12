@@ -151,6 +151,7 @@ public class VertxOutputStream extends OutputStream {
                     }
                 }
             } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
                 throw new InterruptedIOException(e.getMessage());
             } finally {
                 waitingForDrain = false;

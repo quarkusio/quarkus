@@ -24,7 +24,7 @@ include::{includes}/prerequisites.adoc[]
 == Architecture
 
 In this guide, we are going to develop two applications communicating with an AMQP broker.
-We will use https://activemq.apache.org/components/artemis/[Artemis], but you can use any AMQP 1.0 broker.
+We will use https://artemis.apache.org/[Artemis], but you can use any AMQP 1.0 broker.
 The first application sends a _quote request_ to an AMQP queue and consumes messages from the _quote_ queue.
 The second application receives the _quote request_ and sends a _quote_ back.
 
@@ -363,7 +363,7 @@ Open `http://localhost:8080/quotes.html` in your browser and request some quotes
 == Running in JVM or Native mode
 
 When not running in dev or test mode, you will need to start your AMQP broker.
-You can follow the instructions from the https://activemq.apache.org/components/artemis/documentation/latest/using-server.html[Apache ActiveMQ Artemis website] or create a `docker-compose.yaml` file with the following content:
+You can follow the instructions from the https://artemis.apache.org/components/artemis/documentation/latest/using-server.html[Apache Artemis website] or create a `docker-compose.yaml` file with the following content:
 
 [source, yaml ,subs=attributes+]
 ----

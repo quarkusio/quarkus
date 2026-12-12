@@ -460,10 +460,10 @@ For more configuration information, see the *Narayana JTA - Transaction manager*
 
 * Create the transaction log table during the initial setup by setting the `create-table` property to `true`.
 
-* JDBC datasources and ActiveMQ Artemis allow the enlistment and automatically register the `XAResourceRecovery`.
+* JDBC datasources and Apache Artemis allow the enlistment and automatically register the `XAResourceRecovery`.
 
 ** JDBC datasources is part of `quarkus-agroal`, and it needs to use `quarkus.datasource.jdbc.transactions=XA`.
-** ActiveMQ Artemis is part of `quarkus-pooled-jms`, and it needs to use `quarkus.pooled-jms.transaction=XA`.
+** Apache Artemis is part of `quarkus-pooled-jms`, and it needs to use `quarkus.pooled-jms.transaction=XA`.
 
 * The transaction recovery service is automatically enabled when XA JDBC datasources are detected (i.e. `quarkus.datasource.jdbc.transactions=XA`).
 For other XA resource providers such as `quarkus-pooled-jms`, set <<quarkus-narayana-jta_quarkus-transaction-manager-enable-recovery,`quarkus.transaction-manager.enable-recovery=true`>> to enable recovery.

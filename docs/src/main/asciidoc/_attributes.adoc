@@ -42,6 +42,7 @@ endif::[]
 :apicurio-registry-image: ${apicurio-registry.image}
 :narayana-lra-image: ${narayana-lra.image}
 :mongo-image: ${mongo.image}
+:mqtt-image: ${mqtt.image}
 :rabbitmq-image: ${rabbitmq.image}
 :pulsar-image: ${pulsar.image}
 :redis-image: ${redis.image}

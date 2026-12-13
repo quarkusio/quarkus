@@ -413,6 +413,9 @@ public class HeaderUtil {
         if (pos == -1) {
             return null;
         }
+        if (pos >= header.length()) {
+            return "";
+        }
 
         int end;
         int start = pos;

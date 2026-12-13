@@ -127,13 +127,13 @@ public class GracefulShutdownFilter implements ShutdownListener, Handler<HttpSer
         }
         String version = splitAgent[1];
         String[] splitVersion = version.split("\\.");
-        if (splitVersion.length < 3) {
-            return true;
-        }
         try {
             int major = Integer.parseInt(splitVersion[0]);
             if (major >= 25) {
                 return false;
+            }
+            if (splitVersion.length < 3) {
+                return true;
             }
             int minor = Integer.parseInt(splitVersion[1]);
             int patch = Integer.parseInt(splitVersion[2]);

@@ -6906,6 +6906,18 @@
                                 <!-- OpenTelemetry Instrumentation Java Agent -->
                                 <key>io.opentelemetry.javaagent:*</key>
                                 <key>io.opentelemetry.javaagent.instrumentation:*</key>
+
+                                <!-- managed by vertx-dependencies but not published for Vert.x 5 -->
+                                <key>io.vertx:vertx-rx-java</key>
+                                <key>io.vertx:vertx-junit5-rx-java</key>
+                                <key>io.vertx:vertx-auth-webauthn</key>
+                                <key>io.vertx:vertx-web-api-contract</key>
+
+                                <!-- managed by kubernetes-client-bom but not published by fabric8 -->
+                                <key>io.fabric8:kubernetes-client-init-bc-fips</key>
+                                <key>io.fabric8:kubernetes-client-httpclient-jpms</key>
+                                <key>io.fabric8:kubernetes-client-jpms-split-packages</key>
+                                <key>io.fabric8:openapi-model-generator-maven-plugin</key>
                             </excludeArtifactKeys>
                         </configuration>
                     </execution>

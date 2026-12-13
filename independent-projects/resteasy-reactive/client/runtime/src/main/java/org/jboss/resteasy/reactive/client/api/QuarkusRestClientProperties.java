@@ -10,7 +10,8 @@ public class QuarkusRestClientProperties {
     public static final String MAX_CHUNK_SIZE = "io.quarkus.rest.client.max-chunk-size";
 
     /**
-     * Configure the connect timeout in ms.
+     * Configure the connect timeout. The value is a {@link Number} of milliseconds or a {@link java.time.Duration}.
+     * Any other type causes {@link IllegalArgumentException} when the client is built.
      */
     public static final String CONNECT_TIMEOUT = "io.quarkus.rest.client.connect-timeout";
     /**
@@ -26,6 +27,10 @@ public class QuarkusRestClientProperties {
      */
     public static final String MAX_INITIAL_LINE_LENGTH = "io.quarkus.rest.client.max-initial-line-length";
 
+    /**
+     * Configure the read timeout. The value is a {@link Number} of milliseconds or a {@link java.time.Duration}.
+     * Any other type causes {@link IllegalArgumentException} when the client is built.
+     */
     public static final String READ_TIMEOUT = "io.quarkus.rest.client.read-timeout";
 
     /**

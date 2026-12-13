@@ -9,9 +9,11 @@ import static org.jboss.resteasy.reactive.client.api.QuarkusRestClientProperties
 import static org.jboss.resteasy.reactive.client.api.QuarkusRestClientProperties.MAX_INITIAL_LINE_LENGTH;
 import static org.jboss.resteasy.reactive.client.api.QuarkusRestClientProperties.MAX_REDIRECTS;
 import static org.jboss.resteasy.reactive.client.api.QuarkusRestClientProperties.NAME;
+import static org.jboss.resteasy.reactive.client.api.QuarkusRestClientProperties.READ_TIMEOUT;
 import static org.jboss.resteasy.reactive.client.api.QuarkusRestClientProperties.SHARED;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -93,6 +95,26 @@ public class ClientImpl implements Client {
     private static final int DEFAULT_CONNECT_TIMEOUT = 15000;
     private static final int DEFAULT_CONNECTION_POOL_SIZE = 50;
 
+    /**
+     * Converts the value of a timeout property to milliseconds.
+     *
+     * @param property the property name, used in the error message
+     * @param timeout a {@link Number} of milliseconds or a {@link Duration}
+     * @return the timeout in milliseconds
+     * @throws IllegalArgumentException if the value is neither a {@link Number} nor a {@link Duration}
+     */
+    public static long timeoutToMillis(String property, Object timeout) {
+        if (timeout instanceof Number number) {
+            return number.longValue();
+        }
+        if (timeout instanceof Duration duration) {
+            return duration.toMillis();
+        }
+        throw new IllegalArgumentException("Property '" + property
+                + "' must be a Number of milliseconds or a java.time.Duration, but was: "
+                + timeout.getClass().getName());
+    }
+
     final ClientContext clientContext;
     final boolean closeVertx;
     final HttpClient httpClient;
@@ -140,11 +162,15 @@ public class ClientImpl implements Client {
             });
             closeVertx = true;
         }
-        Object connectTimeoutMs = configuration.getProperty(CONNECT_TIMEOUT);
-        if (connectTimeoutMs == null) {
+        Object connectTimeout = configuration.getProperty(CONNECT_TIMEOUT);
+        if (connectTimeout == null) {
             options.setConnectTimeout(DEFAULT_CONNECT_TIMEOUT);
         } else {
-            options.setConnectTimeout((int) connectTimeoutMs);
+            options.setConnectTimeout(Math.toIntExact(timeoutToMillis(CONNECT_TIMEOUT, connectTimeout)));
+        }
+        Object readTimeout = configuration.getProperty(READ_TIMEOUT);
+        if (readTimeout != null) {
+            timeoutToMillis(READ_TIMEOUT, readTimeout);
         }
 
         Object maxRedirects = configuration.getProperty(MAX_REDIRECTS);

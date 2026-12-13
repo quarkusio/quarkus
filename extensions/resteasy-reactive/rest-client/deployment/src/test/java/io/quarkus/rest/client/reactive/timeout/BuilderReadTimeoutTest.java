@@ -1,9 +1,11 @@
 package io.quarkus.rest.client.reactive.timeout;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
@@ -15,6 +17,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
+import org.jboss.resteasy.reactive.client.api.QuarkusRestClientProperties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -51,6 +54,70 @@ public class BuilderReadTimeoutTest {
                 .build(Client.class);
 
         assertThat(client.fast()).isEqualTo("fast-response");
+    }
+
+    @Test
+    void shouldTimeoutIfIntegerReadTimeoutPropertySetShort() {
+        Client client = QuarkusRestClientBuilder.newBuilder()
+                .baseUri(uri)
+                .property(QuarkusRestClientProperties.READ_TIMEOUT, 1000)
+                .build(Client.class);
+
+        assertThatThrownBy(client::slow).hasCauseInstanceOf(TimeoutException.class);
+    }
+
+    @Test
+    void shouldAcceptLongConnectTimeoutProperty() {
+        Client client = QuarkusRestClientBuilder.newBuilder()
+                .baseUri(uri)
+                .property(QuarkusRestClientProperties.CONNECT_TIMEOUT, 1000L)
+                .build(Client.class);
+
+        assertThat(client.fast()).isEqualTo("fast-response");
+    }
+
+    @Test
+    void shouldTimeoutIfDurationReadTimeoutPropertySetShort() {
+        Client client = QuarkusRestClientBuilder.newBuilder()
+                .baseUri(uri)
+                .property(QuarkusRestClientProperties.READ_TIMEOUT, Duration.ofSeconds(1))
+                .build(Client.class);
+
+        assertThatThrownBy(client::slow).hasCauseInstanceOf(TimeoutException.class);
+    }
+
+    @Test
+    void shouldAcceptDurationConnectTimeoutProperty() {
+        Client client = QuarkusRestClientBuilder.newBuilder()
+                .baseUri(uri)
+                .property(QuarkusRestClientProperties.CONNECT_TIMEOUT, Duration.ofSeconds(1))
+                .build(Client.class);
+
+        assertThat(client.fast()).isEqualTo("fast-response");
+    }
+
+    @Test
+    void shouldRejectStringReadTimeoutProperty() {
+        QuarkusRestClientBuilder builder = QuarkusRestClientBuilder.newBuilder()
+                .baseUri(uri)
+                .property(QuarkusRestClientProperties.READ_TIMEOUT, "1000");
+
+        assertThatThrownBy(() -> builder.build(Client.class))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(QuarkusRestClientProperties.READ_TIMEOUT)
+                .hasMessageContaining(String.class.getName());
+    }
+
+    @Test
+    void shouldRejectStringConnectTimeoutProperty() {
+        QuarkusRestClientBuilder builder = QuarkusRestClientBuilder.newBuilder()
+                .baseUri(uri)
+                .property(QuarkusRestClientProperties.CONNECT_TIMEOUT, "1000");
+
+        assertThatThrownBy(() -> builder.build(Client.class))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(QuarkusRestClientProperties.CONNECT_TIMEOUT)
+                .hasMessageContaining(String.class.getName());
     }
 
     @Test

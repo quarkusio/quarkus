@@ -3,6 +3,7 @@ package io.quarkus.jacoco.runtime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import io.quarkus.runtime.annotations.ConfigDocDefault;
 import io.quarkus.runtime.annotations.ConfigDocMapKey;
@@ -49,19 +50,26 @@ public interface JacocoConfig {
     boolean report();
 
     /**
+     * Report formats to generate.
+     */
+    @WithDefault("html,xml,csv")
+    Set<ReportFormat> formats();
+
+    /**
      * Encoding of the generated reports.
      */
     @WithDefault("UTF-8")
     String outputEncoding();
 
     /**
-     * Name of the root node HTML report pages.
+     * Name of the report. Used as the root node title in HTML reports, the report name in XML reports, and the group name in
+     * CSV reports.
      */
     @WithDefault("${quarkus.application.name}")
     Optional<String> title();
 
     /**
-     * Footer text used in HTML report pages.
+     * Footer text used in HTML report pages. Only applies when {@code html} is included in {@code quarkus.jacoco.formats}.
      */
     Optional<String> footer();
 
@@ -121,6 +129,12 @@ public interface JacocoConfig {
      */
     @WithDefault("false")
     boolean aggregateReportData();
+
+    enum ReportFormat {
+        HTML,
+        XML,
+        CSV
+    }
 
     // Implementation note: we can't reuse the io.quarkus.deployment.index.IndexDependencyConfig
     // as it lives in the deployment module

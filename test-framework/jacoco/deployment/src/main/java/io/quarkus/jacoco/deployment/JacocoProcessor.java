@@ -184,7 +184,7 @@ public class JacocoProcessor {
             Files.deleteIfExists(dataFilePath);
         }
 
-        if (config.report()) {
+        if (config.report() && !config.formats().isEmpty()) {
             ReportInfo info = new ReportInfo(config.aggregateReportData());
             info.dataFile = dataFilePath;
 

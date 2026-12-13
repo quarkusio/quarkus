@@ -35,7 +35,6 @@
         <quarkus-http.version>6.0.0.Alpha4</quarkus-http.version>
         <micrometer.version>1.17.2</micrometer.version><!-- keep in sync with hdrhistogram: https://central.sonatype.com/artifact/io.micrometer/micrometer-core -->
         <hdrhistogram.version>2.2.2</hdrhistogram.version><!-- keep in sync with micrometer -->
-        <google-auth.version>0.22.0</google-auth.version>
         <graphql-java.version>26.0</graphql-java.version> <!-- keep in sync with smallrye-graphql -->
         <microprofile-config-api.version>3.1.3</microprofile-config-api.version> <!-- keep in sync with smallrye-config -->
         <microprofile-health-api.version>4.0.2</microprofile-health-api.version>
@@ -218,8 +217,6 @@
         <mutiny-zero.version>1.3.1</mutiny-zero.version>
         <pulsar-client.version>4.2.3</pulsar-client.version>
         <async-http-client.version>2.16.1</async-http-client.version>
-        <!-- keep in-sync, if possible, with Micrometer registry Prometheus -->
-        <prometheus.version>0.16.0</prometheus.version>
         <!-- Dev UI -->
         <importmap.version>2.0.0</importmap.version>
         <webauthn4j.version>0.31.11.RELEASE</webauthn4j.version>

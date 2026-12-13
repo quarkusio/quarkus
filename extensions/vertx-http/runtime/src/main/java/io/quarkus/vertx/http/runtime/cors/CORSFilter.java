@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -78,7 +79,7 @@ public class CORSFilter implements Handler<RoutingContext> {
         List<String> corsConfigMethods = methods.get();
         LinkedHashSet<HttpMethod> result = new LinkedHashSet<>(corsConfigMethods.size());
         for (String value : corsConfigMethods) {
-            result.add(HttpMethod.valueOf(value));
+            result.add(HttpMethod.valueOf(value.toUpperCase(Locale.ROOT)));
         }
         return result;
     }

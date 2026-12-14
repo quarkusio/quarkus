@@ -36,7 +36,10 @@ public class Http2ServerPushTestCase {
             .withApplicationRoot((jar) -> jar
                     .addClasses(ServerPushServlet.class, MessageServlet.class)
                     .addAsResource(new File("src/test/resources/ssl-jks.conf"), "application.properties")
-                    .addAsResource(new File("src/test/resources/server-keystore.jks"), "server-keystore.jks"));
+                    .addAsResource(new File("src/test/resources/server-keystore.jks"), "server-keystore.jks"))
+            // FIXME: the multiplex engine does not support server push, hence the legacy engine here.
+            // Remove once push is supported, or when another servlet engine is used in Quarkus.
+            .overrideConfigKey("quarkus.vertx.use-http2-multiplex-implementation", "false");
 
     @Test
     public void testServerPush() throws Exception {

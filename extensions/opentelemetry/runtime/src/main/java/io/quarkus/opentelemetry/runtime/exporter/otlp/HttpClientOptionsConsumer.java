@@ -27,17 +27,20 @@ class HttpClientOptionsConsumer implements Consumer<HttpClientOptions> {
     private final URI baseUri;
     private final Optional<TlsConfiguration> maybeTlsConfiguration;
     private final TlsConfigurationRegistry tlsConfigurationRegistry;
+    private final boolean useHttp2MultiplexImplementation;
 
     public HttpClientOptionsConsumer(OtlpExporterConfig config, URI baseUri,
-            TlsConfigurationRegistry tlsConfigurationRegistry) {
+            TlsConfigurationRegistry tlsConfigurationRegistry, boolean useHttp2MultiplexImplementation) {
         this.config = config;
         this.baseUri = baseUri;
         this.maybeTlsConfiguration = TlsConfiguration.from(tlsConfigurationRegistry, config.tlsConfigurationName());
         this.tlsConfigurationRegistry = tlsConfigurationRegistry;
+        this.useHttp2MultiplexImplementation = useHttp2MultiplexImplementation;
     }
 
     @Override
     public void accept(HttpClientOptions options) {
+        options.setHttp2MultiplexImplementation(useHttp2MultiplexImplementation);
         configureTLS(options);
         if (config.proxyOptions().enabled()) {
             configureProxyOptions(options);

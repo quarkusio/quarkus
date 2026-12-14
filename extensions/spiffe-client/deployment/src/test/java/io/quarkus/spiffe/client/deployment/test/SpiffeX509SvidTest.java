@@ -29,6 +29,7 @@ import io.quarkus.spiffe.client.SpiffeAuthorizationException;
 import io.quarkus.spiffe.client.SpiffeClient;
 import io.quarkus.spiffe.client.SpiffeConnectionException;
 import io.quarkus.spiffe.svid.x509.WorkloadCertificateDocument;
+import io.quarkus.spiffe.svid.x509.X509SvidClient;
 import io.quarkus.test.QuarkusExtensionTest;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.smallrye.config.Config;
@@ -45,7 +46,8 @@ class SpiffeX509SvidTest {
 
     @RegisterExtension
     static final QuarkusExtensionTest CONFIG = new QuarkusExtensionTest()
-            .overrideRuntimeConfigKey("quarkus.spiffe-client.endpoint-socket", "${x509.quarkus.spiffe-client.endpoint-socket}");
+            .overrideRuntimeConfigKey("quarkus.spiffe-client.endpoint-socket", "${x509.quarkus.spiffe-client.endpoint-socket}")
+            .overrideRuntimeConfigKey("quarkus.spiffe-client.request-timeout", "2s");
 
     @Inject
     Vertx vertx;
@@ -53,9 +55,17 @@ class SpiffeX509SvidTest {
     @Inject
     SpiffeClient spiffeClient;
 
+    @Inject
+    X509SvidClient x509SvidClient;
+
     @AfterEach
     void resetMode() {
         setMode("HEALTHY");
+    }
+
+    @Test
+    void x509SvidClientBeanFetchesTheWorkloadCertificate() {
+        assertThat(x509SvidClient.getWorkloadCertificate().await().atMost(TIMEOUT).subject()).isEqualTo(DEFAULT_SPIFFE_ID);
     }
 
     @Test
@@ -122,6 +132,13 @@ class SpiffeX509SvidTest {
     @Test
     void getWorkloadCertificateServerUnavailable() {
         setMode("UNAVAILABLE");
+        assertThatThrownBy(this::fetchCert).hasCauseInstanceOf(SpiffeConnectionException.class);
+    }
+
+    @Test
+    void getWorkloadCertificateStalledStream() {
+        // the agent accepts the stream and never answers, the request timeout ends the wait
+        setMode("STALLED");
         assertThatThrownBy(this::fetchCert).hasCauseInstanceOf(SpiffeConnectionException.class);
     }
 

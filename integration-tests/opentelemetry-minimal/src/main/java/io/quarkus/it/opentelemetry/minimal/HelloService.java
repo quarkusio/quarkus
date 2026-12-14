@@ -27,7 +27,7 @@ public class HelloService {
 
     public Uni<Integer> getMetricCount() {
         return Uni.createFrom().emitter(e -> {
-            vertx.setTimer(100, x -> e.complete(inMemoryMetricExporter.getFinishedMetricItems().size()));
+            vertx.setTimer(200, x -> e.complete(inMemoryMetricExporter.getFinishedMetricItems().size()));
         });
     }
 

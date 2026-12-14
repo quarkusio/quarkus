@@ -7,6 +7,7 @@ import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import io.quarkus.data.hibernate.deployment.QuarkusDataHibernateProcessor;
 import io.quarkus.test.QuarkusExtensionTest;
 import io.quarkus.test.vertx.RunOnVertxContext;
 import io.quarkus.test.vertx.UniAsserter;
@@ -17,6 +18,8 @@ public class NamedPersistenceUnitsTest {
     @RegisterExtension
     static QuarkusExtensionTest runner = new QuarkusExtensionTest()
             .withApplicationRoot((jar) -> jar
+                    // the marker written by quarkus-data-processor, checked at build time
+                    .addAsResource(QuarkusDataHibernateProcessor.PROCESSOR_MARKER)
                     .addAsResource("application-named-persistence-units.properties", "application.properties")
                     .addClasses(MyReactiveEntity.class, MyReactiveEntity_.class, _MyReactiveEntity.class,
                             _MyReactiveEntity._ManagedReactiveQueries.class));

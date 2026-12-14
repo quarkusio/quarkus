@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.builder.Version;
 import io.quarkus.data.hibernate.ManagedRepository;
+import io.quarkus.data.hibernate.deployment.QuarkusDataHibernateProcessor;
 import io.quarkus.data.hibernate.deployment.test.security.entities.GenericRepoEntity;
 import io.quarkus.data.hibernate.deployment.test.security.entities.HibernateAnnotationFindEntity;
 import io.quarkus.data.hibernate.deployment.test.security.entities.HibernateAnnotationHqlEntity;
@@ -53,6 +54,8 @@ class QuarkusDataHibernateSecuredRepositoryTest {
     @RegisterExtension
     static final QuarkusExtensionTest runner = new QuarkusExtensionTest()
             .withApplicationRoot((jar) -> jar
+                    // the marker written by quarkus-data-processor, checked at build time
+                    .addAsResource(QuarkusDataHibernateProcessor.PROCESSOR_MARKER)
                     .addAsResource("application-test.properties", "application.properties")
                     .addPackage(HibernateAnnotationFindEntity.class.getPackage()))
             .setForcedDependencies(List.of(Dependency.of("io.quarkus", "quarkus-security-deployment", Version.getVersion())));

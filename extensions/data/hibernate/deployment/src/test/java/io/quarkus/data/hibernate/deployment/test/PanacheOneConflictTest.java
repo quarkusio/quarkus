@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.builder.Version;
+import io.quarkus.data.hibernate.deployment.QuarkusDataHibernateProcessor;
 import io.quarkus.maven.dependency.Dependency;
 import io.quarkus.test.QuarkusExtensionTest;
 
@@ -34,6 +35,8 @@ public class PanacheOneConflictTest {
                         .contains("hibernate-orm-panache");
             })
             .withApplicationRoot((jar) -> jar
+                    // the marker written by quarkus-data-processor, checked at build time
+                    .addAsResource(QuarkusDataHibernateProcessor.PROCESSOR_MARKER)
                     .addAsResource("application-test.properties", "application.properties")
                     .addClasses(MyEntity.class));
 

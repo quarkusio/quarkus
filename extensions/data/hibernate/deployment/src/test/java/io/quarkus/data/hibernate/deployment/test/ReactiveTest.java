@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.arc.Arc;
+import io.quarkus.data.hibernate.deployment.QuarkusDataHibernateProcessor;
 import io.quarkus.data.hibernate.managed.reactive.ReactiveManagedRepositoryBase;
 import io.quarkus.data.hibernate.record.reactive.ReactiveRecordRepositoryBase;
 import io.quarkus.hibernate.reactive.panache.common.WithTransaction;
@@ -20,6 +21,8 @@ public class ReactiveTest {
     @RegisterExtension
     static QuarkusExtensionTest runner = new QuarkusExtensionTest()
             .withApplicationRoot((jar) -> jar
+                    // the marker written by quarkus-data-processor, checked at build time
+                    .addAsResource(QuarkusDataHibernateProcessor.PROCESSOR_MARKER)
                     .addAsResource("application-test.properties", "application.properties")
                     .addClasses(MyReactiveEntity.class, MyReactiveEntity_.class, _MyReactiveEntity.class,
                             _MyReactiveEntity._ManagedReactiveQueries.class));

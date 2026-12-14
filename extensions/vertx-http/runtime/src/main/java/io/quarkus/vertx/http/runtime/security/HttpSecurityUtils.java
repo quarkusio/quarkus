@@ -72,8 +72,17 @@ public final class HttpSecurityUtils {
      * <p>
      * Transformations applied in order:
      * <ol>
-     * <li>Fully decode percent-encoded characters (loop handles double/triple encoding)</li>
-     * <li>Strip matrix parameters — after decoding so that encoded semicolons ({@code %3B}) are caught</li>
+     * <li>Strip matrix parameters using literal semicolons: before decoding so that
+     * encoded characters inside matrix param values (e.g. {@code %2F}) are removed
+     * along with the parameter and cannot create fake path segments</li>
+     * <li>Decode percent-encoded characters, preserving {@code %2F} ({@code /}): an
+     * encoded slash is data, not a path separator (RFC 3986), and decoding it would
+     * create path segments that do not exist in the original request</li>
+     * <li>Strip matrix parameters again: catches encoded semicolons ({@code %3B})
+     * that were decoded to {@code ;} in the previous step. This is safe because
+     * {@code %2F} was not decoded, so no decoded slash can prematurely exit matrix
+     * mode and produce a traversal path. Handlers that decode {@code %2F} are covered
+     * by {@link #decodedSlashPath(String)}</li>
      * <li>Remove null bytes</li>
      * <li>Normalize backslashes to forward slashes</li>
      * <li>Resolve dot segments ({@code .} and {@code ..})</li>
@@ -83,6 +92,7 @@ public final class HttpSecurityUtils {
      * @return the fully normalized path
      */
     public static String normalizePath(String path) {
+        path = pathWithoutMatrixParams(path);
         while (path.indexOf('%') >= 0) {
             String decoded = decodePercent(path);
             if (decoded.equals(path)) {
@@ -102,29 +112,147 @@ public final class HttpSecurityUtils {
     }
 
     /**
+     * Returns the path that handlers which decode every percent-encoded character, including {@code %2F},
+     * resolve, for example a Vert.x {@code StaticHandler}. Unlike {@link #normalizePath(String)}, {@code %2F}
+     * is decoded before matrix parameters are removed, so that in {@code /public%3Bx%2F..%2Fsecret/f.txt}
+     * the decoded {@code %3B} does not remove {@code ..%2Fsecret} together with the matrix parameter.
+     *
+     * @param path the path from {@link RoutingContext#normalizedPath()}
+     * @return the normalized path with encoded slashes decoded, or null if the path contains no encoded slash
+     *         at any encoding depth
+     */
+    public static String decodedSlashPath(String path) {
+        if (!containsEncodedSlash(fullyDecode(path, true))) {
+            return null;
+        }
+        return normalizePath(fullyDecode(path, false));
+    }
+
+    /**
+     * Returns the request path without matrix parameters, with percent-encoded characters other than
+     * {@code %2F} decoded once. This is the path that the REST layers dispatch on, with the data
+     * characters that a resource receives: {@code /caf%C3%A9/x} becomes {@code /café/x} while
+     * {@code /pub2%3Bx/hello} becomes {@code /pub2;x/hello}, since matrix parameters are removed
+     * before the decoding.
+     *
+     * @param path the path from {@link RoutingContext#normalizedPath()}
+     * @return the request path without matrix parameters, decoded once
+     */
+    public static String decodedRouterPath(String path) {
+        return decodePercent(pathWithoutMatrixParams(path));
+    }
+
+    /**
      * RFC 3986 percent-decoding. Malformed sequences are left as-is.
+     * Encoded forward slash ({@code %2F}) is preserved because it carries
+     * structural meaning as a path separator, decoding it conflates data
+     * with path delimiters :-(.
      */
     private static String decodePercent(String path) {
-        byte[] buf = path.getBytes(StandardCharsets.UTF_8);
+        return decodePercent(path, true);
+    }
+
+    /**
+     * RFC 3986 percent-decoding over the UTF-8 bytes of the path, so that already decoded
+     * non-ASCII characters are copied as-is and never truncated to a single byte
+     * (e.g. U+012E must not become {@code .}). Malformed sequences are left as-is.
+     *
+     * @param preserveEncodedSlash whether {@code %2F} should be kept encoded
+     */
+    private static String decodePercent(String path, boolean preserveEncodedSlash) {
+        if (path.indexOf('%') < 0) {
+            return path;
+        }
+        byte[] in = path.getBytes(StandardCharsets.UTF_8);
+        byte[] buf = new byte[in.length];
         int pos = 0;
         int i = 0;
         boolean modified = false;
-        while (i < path.length()) {
-            char c = path.charAt(i);
-            if (c == '%' && i + 2 < path.length()) {
-                int hi = hexDigit(path.charAt(i + 1));
-                int lo = hexDigit(path.charAt(i + 2));
+        while (i < in.length) {
+            byte b = in[i];
+            if (b == '%' && i + 2 < in.length) {
+                int hi = hexDigit((char) in[i + 1]);
+                int lo = hexDigit((char) in[i + 2]);
                 if (hi >= 0 && lo >= 0) {
-                    buf[pos++] = (byte) ((hi << 4) | lo);
+                    int val = (hi << 4) | lo;
+                    if (val == '/' && preserveEncodedSlash) {
+                        buf[pos++] = in[i];
+                        buf[pos++] = in[i + 1];
+                        buf[pos++] = in[i + 2];
+                        i += 3;
+                        continue;
+                    }
+                    buf[pos++] = (byte) val;
                     i += 3;
                     modified = true;
                     continue;
                 }
             }
-            buf[pos++] = (byte) c;
+            buf[pos++] = b;
             i++;
         }
         return modified ? new String(buf, 0, pos, StandardCharsets.UTF_8) : path;
+    }
+
+    /**
+     * Checks whether the request path is ambiguous, meaning that matrix parameter stripping or percent-decoding
+     * (including double encoding and encoded slashes) produces a path that the security layer and the
+     * downstream handlers may interpret differently. A path is ambiguous when, after any of these
+     * transformations, it contains a {@code .} or {@code ..} segment, a backslash or a NUL character,
+     * or when it combines an encoded slash ({@code %2F}) with matrix parameters.
+     * <p>
+     * Legitimate clients never send such paths: dot segments are resolved by clients and by
+     * {@link RoutingContext#normalizedPath()} before this check.
+     *
+     * @param path the path from {@link RoutingContext#normalizedPath()}
+     * @return true if the path is ambiguous and should be rejected
+     */
+    public static boolean isAmbiguousPath(String path) {
+        if (path.indexOf('%') < 0 && path.indexOf(';') < 0 && path.indexOf('\\') < 0) {
+            return false;
+        }
+        if (path.indexOf(';') >= 0 && containsEncodedSlash(path)) {
+            // Quarkus REST decodes %2F in path segments when matrix parameters are present
+            return true;
+        }
+        // strip matrix parameters, then decode
+        if (hasUnsafeSegment(fullyDecode(pathWithoutMatrixParams(path), false))) {
+            return true;
+        }
+        // decode, then strip matrix parameters (catches %3B)
+        return hasUnsafeSegment(pathWithoutMatrixParams(fullyDecode(path, false)));
+    }
+
+    private static String fullyDecode(String path, boolean preserveEncodedSlash) {
+        while (path.indexOf('%') >= 0) {
+            String decoded = decodePercent(path, preserveEncodedSlash);
+            if (decoded.equals(path)) {
+                break;
+            }
+            path = decoded;
+        }
+        return path;
+    }
+
+    private static boolean hasUnsafeSegment(String path) {
+        if (path.indexOf('\0') >= 0 || path.indexOf('\\') >= 0) {
+            return true;
+        }
+        int start = 0;
+        int len = path.length();
+        while (start <= len) {
+            int end = path.indexOf('/', start);
+            if (end < 0) {
+                end = len;
+            }
+            int segLen = end - start;
+            if ((segLen == 1 && path.charAt(start) == '.')
+                    || (segLen == 2 && path.charAt(start) == '.' && path.charAt(start + 1) == '.')) {
+                return true;
+            }
+            start = end + 1;
+        }
+        return false;
     }
 
     private static int hexDigit(char c) {
@@ -136,6 +264,20 @@ public final class HttpSecurityUtils {
             return c - 'A' + 10;
         }
         return -1;
+    }
+
+    /**
+     * Checks whether the path contains a percent-encoded forward slash ({@code %2F} or {@code %2f}).
+     */
+    public static boolean containsEncodedSlash(String path) {
+        int idx = path.indexOf('%');
+        while (idx >= 0 && idx + 2 < path.length()) {
+            if (path.charAt(idx + 1) == '2' && (path.charAt(idx + 2) == 'F' || path.charAt(idx + 2) == 'f')) {
+                return true;
+            }
+            idx = path.indexOf('%', idx + 1);
+        }
+        return false;
     }
 
     /**

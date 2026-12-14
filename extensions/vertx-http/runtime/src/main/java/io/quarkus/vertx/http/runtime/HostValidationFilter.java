@@ -1,5 +1,6 @@
 package io.quarkus.vertx.http.runtime;
 
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -22,7 +23,7 @@ public final class HostValidationFilter implements Handler<RoutingContext> {
         if (allowedHosts.isEmpty()) {
             throw new IllegalStateException("A set of allowed hosts must not be empty");
         }
-        this.allowedHosts = Set.copyOf(allowedHosts.stream().map(String::toLowerCase).collect(Collectors.toSet()));
+        this.allowedHosts = Set.copyOf(allowedHosts.stream().map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toSet()));
     }
 
     @Override
@@ -34,7 +35,7 @@ public final class HostValidationFilter implements Handler<RoutingContext> {
             return;
         }
 
-        if (!allowedHosts.contains(authority.host().toLowerCase())) {
+        if (!allowedHosts.contains(authority.host().toLowerCase(Locale.ROOT))) {
             LOG.debugf("Request host %s rejected by the Host Validation filter", truncateHost(authority.host()));
             endResponse(context);
             return;

@@ -6,6 +6,7 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -187,7 +188,7 @@ public class VertxCertificateHolder implements TlsConfiguration {
     }
 
     boolean warnIfOldProtocols(Set<String> protocols, String name) {
-        var list = protocols.stream().map(String::toLowerCase).map(String::trim).toList();
+        var list = protocols.stream().map(s -> s.toLowerCase(Locale.ROOT)).map(String::trim).toList();
 
         // Quick check to skip the warning if only the default protocol is used.
         if (list.size() == 1 && list.get(0).equalsIgnoreCase(TlsBucketConfig.DEFAULT_TLS_PROTOCOLS)) {

@@ -43,16 +43,16 @@ public final class ConfigNamingUtil {
     }
 
     static String deriveConfigRootName(String simpleClassName, String prefix, ConfigPhase configPhase) {
-        String simpleNameInLowerCase = simpleClassName.toLowerCase();
+        String simpleNameInLowerCase = simpleClassName.toLowerCase(Locale.ROOT);
         int length = simpleNameInLowerCase.length();
 
-        if (simpleNameInLowerCase.endsWith(CONFIG.toLowerCase())) {
+        if (simpleNameInLowerCase.endsWith(CONFIG.toLowerCase(Locale.ROOT))) {
             String sanitized = simpleClassName.substring(0, length - CONFIG.length());
             return deriveConfigRootName(sanitized, prefix, configPhase);
-        } else if (simpleNameInLowerCase.endsWith(CONFIGURATION.toLowerCase())) {
+        } else if (simpleNameInLowerCase.endsWith(CONFIGURATION.toLowerCase(Locale.ROOT))) {
             String sanitized = simpleClassName.substring(0, length - CONFIGURATION.length());
             return deriveConfigRootName(sanitized, prefix, configPhase);
-        } else if (simpleNameInLowerCase.endsWith(configPhase.getConfigSuffix().toLowerCase())) {
+        } else if (simpleNameInLowerCase.endsWith(configPhase.getConfigSuffix().toLowerCase(Locale.ROOT))) {
             String sanitized = simpleClassName.substring(0, length - configPhase.getConfigSuffix().length());
             return deriveConfigRootName(sanitized, prefix, configPhase);
         }
@@ -210,7 +210,7 @@ public final class ConfigNamingUtil {
                 sb.append('_');
             }
         }
-        return sb.toString().toUpperCase();
+        return sb.toString().toUpperCase(Locale.ROOT);
     }
 
     public static String getMapKey(String mapKey) {

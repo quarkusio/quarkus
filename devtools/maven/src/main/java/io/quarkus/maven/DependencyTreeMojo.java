@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.OpenOption;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 
 import org.apache.maven.execution.MavenSession;
@@ -137,7 +138,7 @@ public class DependencyTreeMojo extends AbstractMojo {
     }
 
     private void logTree(final Consumer<String> log) throws MojoExecutionException {
-        log.accept("Quarkus application " + mode.toUpperCase() + " mode build dependency tree:");
+        log.accept("Quarkus application " + mode.toUpperCase(Locale.ROOT) + " mode build dependency tree:");
 
         final ArtifactCoords appArtifact = ArtifactCoords.pom(project.getGroupId(), project.getArtifactId(),
                 project.getVersion());

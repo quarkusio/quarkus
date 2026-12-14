@@ -27,6 +27,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -450,7 +451,7 @@ public class QuarkusRestClientBuilder implements RestClientBuilder {
                         aClass.getName() + "/mp-rest/queryParamStyle", String.class);
                 if (prop.isPresent()) {
                     queryParamStyle(QueryParamStyle.valueOf(
-                            prop.get().trim().toUpperCase()));
+                            prop.get().trim().toUpperCase(Locale.ROOT)));
 
                 } else {
                     RegisterRestClient registerRestClient = aClass.getAnnotation(RegisterRestClient.class);
@@ -463,7 +464,7 @@ public class QuarkusRestClientBuilder implements RestClientBuilder {
                                 + "/mp-rest/queryParamStyle", String.class);
                         if (prop.isPresent()) {
                             queryParamStyle(QueryParamStyle.valueOf(
-                                    prop.get().trim().toUpperCase()));
+                                    prop.get().trim().toUpperCase(Locale.ROOT)));
                         }
                     }
                 }

@@ -4,6 +4,7 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -46,7 +47,7 @@ public class Action<T, R> {
     }
 
     public String getId() {
-        String id = this.label.toLowerCase().replaceAll(SPACE, DASH);
+        String id = this.label.toLowerCase(Locale.ROOT).replaceAll(SPACE, DASH);
         try {
             id = URLEncoder.encode(id, StandardCharsets.UTF_8.toString());
         } catch (UnsupportedEncodingException ex) {
@@ -54,7 +55,7 @@ public class Action<T, R> {
         }
 
         if (this.namespace != null) {
-            id = this.namespace.toLowerCase() + SLASH + id;
+            id = this.namespace.toLowerCase(Locale.ROOT) + SLASH + id;
         }
         return id;
     }

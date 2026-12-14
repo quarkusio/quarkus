@@ -2,6 +2,7 @@ package org.jboss.resteasy.reactive.common.headers;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import jakarta.ws.rs.core.CacheControl;
 import jakarta.ws.rs.ext.RuntimeDelegate;
@@ -37,7 +38,7 @@ public class CacheControlDelegate implements RuntimeDelegate.HeaderDelegate<Cach
                 val = unquote(directive.substring(eq + 1).trim());
             }
 
-            String lowercase = name.toLowerCase();
+            String lowercase = name.toLowerCase(Locale.ROOT);
             if ("no-cache".equals(lowercase)) {
                 result.setNoCache(true);
                 addFieldNames(val, result.getNoCacheFields());

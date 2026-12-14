@@ -27,6 +27,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -532,7 +533,7 @@ public class JibProcessor {
             if ((artifactVersion == null) || artifactVersion.isEmpty()) {
                 continue;
             }
-            if (artifactVersion.toLowerCase().contains("snapshot")) {
+            if (artifactVersion.toLowerCase(Locale.ROOT).contains("snapshot")) {
                 fastChangingLibs.add(artifact);
             }
         }
@@ -896,7 +897,8 @@ public class JibProcessor {
         }
         Map<String, String> converted = new HashMap<>();
         for (Map.Entry<String, String> entry : original.entrySet()) {
-            converted.put(entry.getKey().toUpperCase().replace('-', '_').replace('.', '_').replace('/', '_'), entry.getValue());
+            converted.put(entry.getKey().toUpperCase(Locale.ROOT).replace('-', '_').replace('.', '_').replace('/', '_'),
+                    entry.getValue());
         }
         return converted;
     }

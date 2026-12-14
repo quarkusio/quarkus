@@ -15,6 +15,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
@@ -425,7 +426,7 @@ public class YamlMetadataGenerator {
                 return;
             }
             for (String c : source.toString().split("\\s*,\\s*")) {
-                String lower = c.toLowerCase();
+                String lower = c.toLowerCase(Locale.ROOT);
                 Optional<Category> match = Stream.of(Category.values())
                         .filter(cat -> cat.id.equals(lower))
                         .findFirst();
@@ -461,7 +462,7 @@ public class YamlMetadataGenerator {
 
         public static Type fromObject(Object diataxisType) {
             if (diataxisType != null) {
-                String type = diataxisType.toString().toLowerCase();
+                String type = diataxisType.toString().toLowerCase(Locale.ROOT);
                 for (Type value : Type.values()) {
                     if (value.id.equals(type) || value.suffix.equals(type)) {
                         return value;
@@ -488,7 +489,7 @@ public class YamlMetadataGenerator {
 
         public static Status fromObject(Object object, Path path) {
             if (object != null) {
-                String value = object.toString().toLowerCase();
+                String value = object.toString().toLowerCase(Locale.ROOT);
 
                 for (Status status : Status.values()) {
                     if (status.id.equals(value)) {

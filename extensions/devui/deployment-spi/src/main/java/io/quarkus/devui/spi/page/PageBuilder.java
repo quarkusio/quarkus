@@ -1,6 +1,7 @@
 package io.quarkus.devui.spi.page;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import org.jboss.logging.Logger;
@@ -136,7 +137,7 @@ public abstract class PageBuilder<T> {
 
     @SuppressWarnings("unchecked")
     public T extension(String extension) {
-        this.extensionId = extension.toLowerCase().replaceAll(SPACE, DASH);
+        this.extensionId = extension.toLowerCase(Locale.ROOT).replaceAll(SPACE, DASH);
         this.metadata.put("extensionName", extension);
         this.metadata.put("extensionId", extensionId); // TODO: Remove ?
         return (T) this;
@@ -153,7 +154,7 @@ public abstract class PageBuilder<T> {
             if (this.componentName != null) {
                 this.componentLink = this.componentName + DOT_JS;
             } else if (this.title != null) {
-                this.componentLink = QWC_DASH + this.title.toLowerCase().replaceAll(SPACE, DASH) + DOT_JS;
+                this.componentLink = QWC_DASH + this.title.toLowerCase(Locale.ROOT).replaceAll(SPACE, DASH) + DOT_JS;
             }
         }
 
@@ -167,7 +168,7 @@ public abstract class PageBuilder<T> {
             String n = this.componentName.replaceAll(QWC_DASH, EMPTY); // Remove the qwc-
             n = n.substring(n.indexOf(DASH) + 1); // Remove the namespace-
             n = n.replaceAll(DASH, SPACE);
-            this.title = n.substring(0, 1).toUpperCase() + n.substring(1); // Capitalize first letter
+            this.title = n.substring(0, 1).toUpperCase(Locale.ROOT) + n.substring(1); // Capitalize first letter
         }
 
         Page page = new Page(icon,

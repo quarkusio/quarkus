@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -160,7 +161,7 @@ public class OidcClientRecorder {
 
             if (oidcConfig.grantOptions() != null) {
                 Map<String, String> grantOptions = oidcConfig.grantOptions()
-                        .get(oidcConfig.grant().type().name().toLowerCase());
+                        .get(oidcConfig.grant().type().name().toLowerCase(Locale.ROOT));
                 if (grantOptions != null) {
                     if (oidcConfig.grant().type() == Grant.Type.PASSWORD) {
                         // Without this block `password` will be listed first, before `username`

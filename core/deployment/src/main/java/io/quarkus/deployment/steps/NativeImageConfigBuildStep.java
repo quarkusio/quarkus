@@ -1,6 +1,7 @@
 package io.quarkus.deployment.steps;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -64,7 +65,7 @@ class NativeImageConfigBuildStep {
 
         if (nativeConfig.monitoring().isPresent()) {
             nativeImage.produce(new NativeImageSystemPropertyBuildItem("quarkus.native.monitoring",
-                    nativeConfig.monitoring().get().stream().map(x -> x.toString().toLowerCase())
+                    nativeConfig.monitoring().get().stream().map(x -> x.toString().toLowerCase(Locale.ROOT))
                             .collect(Collectors.joining(","))));
         }
 

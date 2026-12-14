@@ -1,6 +1,7 @@
 package io.quarkus.kubernetes.deployment;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.TreeMap;
 
 import io.fabric8.knative.serving.v1.Service;
@@ -75,7 +76,8 @@ public class AddKNativeServiceResourceDecorator
 
             globalAutoScaling.autoScalerClass()
                     .ifPresent(
-                            a -> builder.addToData("pod-autoscaler-class", a.name().toLowerCase() + AUTOSCALING_CLASS_SUFFIX));
+                            a -> builder.addToData("pod-autoscaler-class",
+                                    a.name().toLowerCase(Locale.ROOT) + AUTOSCALING_CLASS_SUFFIX));
 
             globalAutoScaling.requestsPerSecond()
                     .ifPresent(r -> builder.addToData("requests-per-second-target-default", String.valueOf(r)));
@@ -134,9 +136,9 @@ public class AddKNativeServiceResourceDecorator
             config.maxScale().ifPresent(max -> sorted.put(MAX_SCALE, String.valueOf(max)));
             revisionAutoScaling.autoScalerClass()
                     .ifPresent(a -> sorted.put(AUTOSCALING_CLASS,
-                            a.name().toLowerCase() + AUTOSCALING_CLASS_SUFFIX));
+                            a.name().toLowerCase(Locale.ROOT) + AUTOSCALING_CLASS_SUFFIX));
             revisionAutoScaling.metric()
-                    .ifPresent(m -> sorted.put(AUTOSCALING_METRIC, m.name().toLowerCase()));
+                    .ifPresent(m -> sorted.put(AUTOSCALING_METRIC, m.name().toLowerCase(Locale.ROOT)));
             revisionAutoScaling.targetUtilizationPercentage()
                     .ifPresent(t -> sorted.put(UTILIZATION_PERCENTAGE, String.valueOf(t)));
             revisionAutoScaling.target()

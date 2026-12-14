@@ -2,6 +2,7 @@ package org.jboss.resteasy.reactive.common.providers.serialisers;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Type;
+import java.util.Locale;
 
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.ext.MessageBodyReader;
@@ -20,8 +21,8 @@ public abstract class AbstractJsonMessageBodyReader implements MessageBodyReader
         if (String.class.equals(type)) { // don't attempt to read plain strings
             return false;
         }
-        String subtype = mediaType.getSubtype().toLowerCase();
-        final String mainType = mediaType.getType().toLowerCase();
+        String subtype = mediaType.getSubtype().toLowerCase(Locale.ROOT);
+        final String mainType = mediaType.getType().toLowerCase(Locale.ROOT);
         boolean isApplicationMediaType = "application".equals(mainType);
         return (isApplicationMediaType && "json".equals(subtype) || subtype.endsWith("+json")
                 || "x-ndjson".equals(subtype))

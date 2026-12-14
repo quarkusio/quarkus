@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import io.quarkus.redis.datasource.RedisCommandExtraArguments;
@@ -146,7 +147,7 @@ public class CreateArgs implements RedisCommandExtraArguments {
 
         if (policy != null) {
             list.add("DUPLICATE_POLICY");
-            list.add(policy.name().toUpperCase());
+            list.add(policy.name().toUpperCase(Locale.ROOT));
         }
 
         if (!labels.isEmpty()) {

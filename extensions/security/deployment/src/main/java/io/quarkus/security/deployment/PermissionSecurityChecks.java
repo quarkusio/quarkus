@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -1713,7 +1714,7 @@ interface PermissionSecurityChecks {
     }
 
     private static String toFieldGetter(String paramExpression) {
-        return "get" + paramExpression.substring(0, 1).toUpperCase() + paramExpression.substring(1);
+        return "get" + paramExpression.substring(0, 1).toUpperCase(Locale.ROOT) + paramExpression.substring(1);
     }
 
     record SecMethodAndPermCtorIdx(int methodParamIdx, int constructorParamIdx, String nestedParamExpression,

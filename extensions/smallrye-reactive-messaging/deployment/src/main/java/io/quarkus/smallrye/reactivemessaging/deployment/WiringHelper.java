@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -82,7 +83,8 @@ public class WiringHelper {
      */
     static Optional<String> getManagingConnector(ChannelDirection direction, String channel) {
         return Config.get().getOptionalValue(
-                "quarkus.messaging." + direction.name().toLowerCase() + "." + normalizeChannelName(channel) + ".connector",
+                "quarkus.messaging." + direction.name().toLowerCase(Locale.ROOT) + "." + normalizeChannelName(channel)
+                        + ".connector",
                 String.class);
     }
 
@@ -96,7 +98,7 @@ public class WiringHelper {
     static boolean isChannelEnabled(ChannelDirection direction, String channel) {
         return Config.get()
                 .getOptionalValue(
-                        "quarkus.messaging." + direction.name().toLowerCase() + "." + normalizeChannelName(channel)
+                        "quarkus.messaging." + direction.name().toLowerCase(Locale.ROOT) + "." + normalizeChannelName(channel)
                                 + ".enabled",
                         Boolean.class)
                 .orElse(true);
@@ -161,7 +163,7 @@ public class WiringHelper {
         List<ConnectorAttribute> att = new ArrayList<>();
         for (AnnotationInstance instance : attributes) {
             ConnectorAttribute.Direction direction = ConnectorAttribute.Direction
-                    .valueOf(instance.value("direction").asString().toUpperCase());
+                    .valueOf(instance.value("direction").asString().toUpperCase(Locale.ROOT));
 
             if (Arrays.asList(directions).contains(direction)) {
                 ConnectorAttribute literal = createConnectorAttribute(instance, direction);

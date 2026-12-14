@@ -2,6 +2,7 @@ package io.quarkus.scheduler.runtime.dev.ui;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
@@ -124,7 +125,7 @@ public class SchedulerJsonRPCService {
                 }
                 if (schedule.delay() > 0) {
                     scheduleJson.put("delay", schedule.delay());
-                    scheduleJson.put("delayUnit", schedule.delayUnit().toString().toLowerCase());
+                    scheduleJson.put("delayUnit", schedule.delayUnit().toString().toLowerCase(Locale.ROOT));
                 } else if (!schedule.delayed().isBlank()) {
                     putConfigLookup("delayed", schedule.delayed(), scheduleJson);
                 }

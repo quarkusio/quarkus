@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -77,7 +78,7 @@ public class ConfigService {
             try {
                 CompletableFuture<String> userInputFuture = CompletableFuture
                         .supplyAsync(() -> analyticsEnabledSupplier.apply(ACCEPTANCE_PROMPT));
-                final String userInput = userInputFuture.get(timeout, TimeUnit.SECONDS).toLowerCase().trim();
+                final String userInput = userInputFuture.get(timeout, TimeUnit.SECONDS).toLowerCase(Locale.ROOT).trim();
                 if (!validInput(userInput)) {
                     log.info("[Quarkus build analytics] Didn't receive a valid user's answer: `y` or `n`. " +
                             "The question will be asked again next time." + NEW_LINE);

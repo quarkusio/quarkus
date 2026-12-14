@@ -1,6 +1,7 @@
 package org.jboss.resteasy.reactive.common.headers;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -149,7 +150,7 @@ public class MediaTypeHeaderDelegate implements RuntimeDelegate.HeaderDelegate<M
     private static String internalToString(MediaType type) {
         StringBuilder buf = new StringBuilder(type.getType().length() + type.getSubtype().length() + 1);
 
-        buf.append(type.getType().toLowerCase()).append('/').append(type.getSubtype().toLowerCase());
+        buf.append(type.getType().toLowerCase(Locale.ROOT)).append('/').append(type.getSubtype().toLowerCase(Locale.ROOT));
         if (type.getParameters() == null || type.getParameters().size() == 0)
             return buf.toString();
         for (String name : type.getParameters().keySet()) {

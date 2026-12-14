@@ -1,5 +1,7 @@
 package io.quarkus.analytics.util;
 
+import java.util.Locale;
+
 public class PropertyUtils {
 
     public static Integer getProperty(String propertyName, int defaultValue) {
@@ -66,6 +68,6 @@ public class PropertyUtils {
     }
 
     private static String transformToEnvVarName(String propertyName) {
-        return propertyName.toUpperCase().replace('.', '_');
+        return propertyName.toUpperCase(Locale.ROOT).replace('.', '_');
     }
 }

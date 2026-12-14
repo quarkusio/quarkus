@@ -5,6 +5,7 @@ import static org.keycloak.representations.adapters.config.PolicyEnforcerConfig.
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -481,7 +482,7 @@ public final class KeycloakPolicyEnforcerTenantConfigBuilder {
                 // default enforcement scope is ALL
                 scopeEnforcementMode = ScopeEnforcementMode.ALL;
             }
-            methods.put(method.toLowerCase(), methodConfig(method, List.of(scopes), scopeEnforcementMode));
+            methods.put(method.toLowerCase(Locale.ROOT), methodConfig(method, List.of(scopes), scopeEnforcementMode));
             return builder;
         }
 

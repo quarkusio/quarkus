@@ -2,6 +2,7 @@ package io.quarkus.deployment.pkg;
 
 import java.io.File;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
 
@@ -264,7 +265,7 @@ public interface NativeConfig {
         ImagePullStrategy pull();
 
         default String getEffectiveImage() {
-            final String builderImageName = this.image().toUpperCase();
+            final String builderImageName = this.image().toUpperCase(Locale.ROOT);
             if (builderImageName.equals(BuilderImageProvider.GRAALVM.name())) {
                 return ContainerImages.UBI10_GRAALVM_BUILDER;
             } else if (builderImageName.equals(BuilderImageProvider.MANDREL.name())) {

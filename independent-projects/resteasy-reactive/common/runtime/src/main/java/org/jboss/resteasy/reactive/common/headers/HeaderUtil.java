@@ -82,14 +82,14 @@ public class HeaderUtil {
                     for (String str : stringHeader.split(",")) {
                         String trimmed = str.trim();
                         if (!trimmed.isEmpty()) {
-                            allowedMethods.add(trimmed.toUpperCase());
+                            allowedMethods.add(trimmed.toUpperCase(Locale.ROOT));
                         }
                     }
                 } else {
-                    allowedMethods.add(stringHeader.trim().toUpperCase());
+                    allowedMethods.add(stringHeader.trim().toUpperCase(Locale.ROOT));
                 }
             } else {
-                allowedMethods.add(HeaderUtil.headerToString(header).toUpperCase());
+                allowedMethods.add(HeaderUtil.headerToString(header).toUpperCase(Locale.ROOT));
             }
         }
         return allowedMethods;

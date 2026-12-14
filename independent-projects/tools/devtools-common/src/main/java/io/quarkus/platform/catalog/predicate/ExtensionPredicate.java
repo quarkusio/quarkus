@@ -3,6 +3,7 @@ package io.quarkus.platform.catalog.predicate;
 import static io.quarkus.platform.catalog.processor.ExtensionProcessor.getShortName;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -19,7 +20,7 @@ public class ExtensionPredicate implements Predicate<Extension> {
     private final String q;
 
     public ExtensionPredicate(String keyword) {
-        this.q = Objects.requireNonNull(keyword, "keyword must not be null").trim().toLowerCase();
+        this.q = Objects.requireNonNull(keyword, "keyword must not be null").trim().toLowerCase(Locale.ROOT);
     }
 
     public static Predicate<Extension> create(String keyword) {
@@ -67,9 +68,9 @@ public class ExtensionPredicate implements Predicate<Extension> {
             return true;
         }
         // Partial matches on name, artifactId and short names
-        if (extensionName.toLowerCase().contains(q)
-                || extension.getArtifact().getArtifactId().toLowerCase().contains(q)
-                || shortName.toLowerCase().contains(q)) {
+        if (extensionName.toLowerCase(Locale.ROOT).contains(q)
+                || extension.getArtifact().getArtifactId().toLowerCase(Locale.ROOT).contains(q)
+                || shortName.toLowerCase(Locale.ROOT).contains(q)) {
             return true;
         }
         // find by keyword
@@ -78,9 +79,9 @@ public class ExtensionPredicate implements Predicate<Extension> {
         }
         // find by pattern
         Pattern pattern = toRegex(q);
-        return pattern != null && (pattern.matcher(extensionName.toLowerCase()).matches()
-                || pattern.matcher(extension.getArtifact().getArtifactId().toLowerCase()).matches()
-                || pattern.matcher(shortName.toLowerCase()).matches()
+        return pattern != null && (pattern.matcher(extensionName.toLowerCase(Locale.ROOT)).matches()
+                || pattern.matcher(extension.getArtifact().getArtifactId().toLowerCase(Locale.ROOT)).matches()
+                || pattern.matcher(shortName.toLowerCase(Locale.ROOT)).matches()
                 || matchLabels(pattern, extensionMetadata.getKeywords()));
     }
 
@@ -107,7 +108,7 @@ public class ExtensionPredicate implements Predicate<Extension> {
         boolean matches = false;
         // if any label match it's ok
         for (String label : labels) {
-            matches = matches || pattern.matcher(label.toLowerCase()).matches();
+            matches = matches || pattern.matcher(label.toLowerCase(Locale.ROOT)).matches();
         }
         return matches;
     }

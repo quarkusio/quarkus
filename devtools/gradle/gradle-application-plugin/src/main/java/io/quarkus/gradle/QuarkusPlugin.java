@@ -58,6 +58,7 @@ import io.quarkus.gradle.tasks.QuarkusBuild;
 import io.quarkus.gradle.tasks.QuarkusBuildCacheableAppParts;
 import io.quarkus.gradle.tasks.QuarkusBuildDependencies;
 import io.quarkus.gradle.tasks.QuarkusBuildTask;
+import io.quarkus.gradle.tasks.QuarkusDataProcessorCheckAction;
 import io.quarkus.gradle.tasks.QuarkusDev;
 import io.quarkus.gradle.tasks.QuarkusGenerateCode;
 import io.quarkus.gradle.tasks.QuarkusGoOffline;
@@ -543,6 +544,8 @@ public class QuarkusPlugin implements Plugin<Project> {
                                 compileJava.dependsOn(quarkusGenerateCode);
                                 // quarkusGenerateCodeDev must run before compileJava in case quarkusDev is the target
                                 compileJava.mustRunAfter(quarkusGenerateCodeDev);
+                                // only runs when the compiler is actually invoked
+                                compileJava.doFirst(new QuarkusDataProcessorCheckAction());
 
                                 // The code below needs to be reviewed. There is no test coverage for it.
                                 // We need to properly configure/use these tasks. For now they aren't actually used
@@ -559,6 +562,7 @@ public class QuarkusPlugin implements Plugin<Project> {
                                 final SourceSet generatedTestSourceSet = sourceSets
                                         .getByName(QuarkusGenerateCode.QUARKUS_TEST_GENERATED_SOURCES);
                                 addCodeGenSourceDirs(compileTestJava, quarkusGenerateCodeTests);
+                                compileTestJava.doFirst(new QuarkusDataProcessorCheckAction());
                                 compileTestJava.dependsOn(quarkusGenerateCode, quarkusGenerateCodeTests);
                                 if (tasks.contains(new NamedImpl(generatedTestSourceSet.getCompileJavaTaskName()))) {
                                     compileTestJava.mustRunAfter(tasks.named(generatedTestSourceSet.getCompileJavaTaskName()));

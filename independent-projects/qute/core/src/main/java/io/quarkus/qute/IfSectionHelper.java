@@ -585,6 +585,10 @@ public class IfSectionHelper implements SectionHelper {
                 return BigDecimal.valueOf(integer);
             } else if (value instanceof Long _long) {
                 return BigDecimal.valueOf(_long);
+            } else if (value instanceof Short _short) {
+                return BigDecimal.valueOf(_short);
+            } else if (value instanceof Byte _byte) {
+                return BigDecimal.valueOf(_byte);
             } else if (value instanceof Double _double) {
                 return BigDecimal.valueOf(_double);
             } else if (value instanceof Float _float) {

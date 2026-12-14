@@ -47,7 +47,6 @@ public final class HibernateLogFilterBuildStep {
 
     @BuildStep(onlyIf = HibernateSpatialAvailable.class)
     void setupSpatialLogFilters(BuildProducer<LogCleanupFilterBuildItem> filters) {
-        filters.produce(new LogCleanupFilterBuildItem("org.hibernate.spatial.integration.SpatialService",
-                "Hibernate Spatial integration enabled"));
+        filters.produce(new LogCleanupFilterBuildItem("org.hibernate.spatial.integration.SpatialService", "HHH80000001"));
     }
 }

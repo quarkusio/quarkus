@@ -1,5 +1,6 @@
 package io.quarkus.flyway.test;
 
+import static io.quarkus.datasource.common.runtime.DataSourceUtil.DEFAULT_DATASOURCE_NAME;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import jakarta.inject.Inject;
@@ -38,13 +39,13 @@ public class FlywayExtensionConfigMultiDataSourcesWithoutDefaultTest {
     @DisplayName("Reads flyway configuration for datasource named 'users' without default datasource correctly")
     public void testFlywayConfigNamedUsersInjection() {
         fixture.assertAllConfigurationSettings(flywayUsers.getConfiguration(), "users");
-        assertFalse(fixture.migrateAtStart(""));
+        assertFalse(fixture.migrateAtStart(DEFAULT_DATASOURCE_NAME));
     }
 
     @Test
     @DisplayName("Reads flyway configuration for datasource named 'inventory' without default datasource correctly")
     public void testFlywayConfigNamedInventoryInjection() {
         fixture.assertAllConfigurationSettings(flywayInventory.getConfiguration(), "inventory");
-        assertFalse(fixture.migrateAtStart(""));
+        assertFalse(fixture.migrateAtStart(DEFAULT_DATASOURCE_NAME));
     }
 }

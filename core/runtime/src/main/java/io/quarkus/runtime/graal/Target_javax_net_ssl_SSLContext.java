@@ -35,9 +35,9 @@ public final class Target_javax_net_ssl_SSLContext {
         return defaultContext;
     }
 
-    //    TODO sun.security.jca.GetInstance is not accessible in JDK 11. We cannot add an export
-    //    as we still compile with a JDK 8 target. So for now, we will have to leave with this
-    //    and only override getDefault().
+    //    TODO java.base does not export sun.security.jca, so GetInstance is not accessible. We cannot add an export
+    //    as we compile with --release, which does not allow it for system modules. So for now, we will have to
+    //    leave with this and only override getDefault().
     //    @Substitute
     //    public static Target_javax_net_ssl_SSLContext getInstance(String protocol)
     //            throws NoSuchAlgorithmException {

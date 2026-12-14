@@ -9,6 +9,7 @@ import java.util.stream.Stream;
 import jakarta.persistence.LockModeType;
 
 import org.hibernate.SharedSessionContract;
+import org.hibernate.query.restriction.Restriction;
 
 import io.quarkus.hibernate.orm.panache.PanacheQuery;
 import io.quarkus.hibernate.orm.panache.common.runtime.CommonPanacheQueryImpl;
@@ -23,6 +24,10 @@ public class PanacheQueryImpl<Entity> implements PanacheQuery<Entity> {
     PanacheQueryImpl(SharedSessionContract session, Class<?> entityClass, String query, String originalQuery, Sort sort,
             Object paramsArrayOrMap) {
         this.delegate = new CommonPanacheQueryImpl<>(session, entityClass, query, originalQuery, sort, paramsArrayOrMap);
+    }
+
+    PanacheQueryImpl(SharedSessionContract session, Class<?> entityClass, String query, Restriction<?> restriction) {
+        this.delegate = new CommonPanacheQueryImpl<>(session, entityClass, query, restriction);
     }
 
     protected PanacheQueryImpl(CommonPanacheQueryImpl<Entity> delegate) {

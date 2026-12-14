@@ -1046,8 +1046,6 @@ public class NativeImageBuildStep {
 
                 handleAdditionalProperties(nativeImageArgs);
 
-                addExperimentalVMOption(nativeImageArgs, "-H:+AllowFoldMethods");
-
                 if (nativeConfig.headless()) {
                     nativeImageArgs.add("-J-Djava.awt.headless=true");
                 }
@@ -1073,8 +1071,9 @@ public class NativeImageBuildStep {
                     nativeImageArgs.add("--link-at-build-time");
                 }
 
-                if (nativeConfig.reportErrorsAtRuntime()) {
-                    nativeImageArgs.add("--report-unsupported-elements-at-runtime");
+                if (!nativeConfig.reportErrorsAtRuntime()) {
+                    // --report-unsupported-elements-at-runtime is deprecated and enabled by default since GraalVM 24.1
+                    addExperimentalVMOption(nativeImageArgs, "-H:-ReportUnsupportedElementsAtRuntime");
                 }
                 if (nativeConfig.reportExceptionStackTraces()) {
                     addExperimentalVMOption(nativeImageArgs, "-H:+ReportExceptionStackTraces");

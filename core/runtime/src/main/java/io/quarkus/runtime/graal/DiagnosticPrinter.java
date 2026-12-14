@@ -19,7 +19,7 @@ public final class DiagnosticPrinter {
             w.print('"');
             w.print(thread.getName());
             w.print("\" #");
-            w.print(thread.getId());
+            w.print(thread.threadId());
             w.print(" ");
             if (thread.isDaemon())
                 w.print("daemon ");

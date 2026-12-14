@@ -242,7 +242,7 @@ quarkus.grpc.clients.hello.domain-socket=/var/run/grpc.sock
 
 IMPORTANT: The Stork name resolver is incompatible with domain sockets. Setting both `domain-socket` and `name-resolver=stork` will result in a startup error.
 
-NOTE: Unix domain sockets require JDK 16+ and are not available on Windows.
+NOTE: Unix domain sockets are not available on Windows.
 
 === Custom Channel building
 

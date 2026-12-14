@@ -8,6 +8,7 @@ import io.quarkus.panache.common.Sort
 import jakarta.persistence.LockModeType
 import java.util.stream.Stream
 import org.hibernate.Session
+import org.hibernate.query.restriction.Restriction
 
 class PanacheQueryImpl<Entity : Any> : PanacheQuery<Entity> {
     private var delegate: CommonPanacheQueryImpl<Entity>
@@ -29,6 +30,15 @@ class PanacheQueryImpl<Entity : Any> : PanacheQuery<Entity> {
                 sort,
                 paramsArrayOrMap,
             )
+    }
+
+    internal constructor(
+        session: Session?,
+        entityClass: Class<*>?,
+        query: String?,
+        restriction: Restriction<*>?,
+    ) {
+        delegate = CommonPanacheQueryImpl(session, entityClass, query, restriction)
     }
 
     private constructor(delegate: CommonPanacheQueryImpl<Entity>) {

@@ -793,6 +793,9 @@ Some connectors allow configuring the health check behavior or disabling them co
 
 Channel health checks can be disabled using `quarkus.messaging.health.<channel-name>.enabled` or per health check type,
 ex. `quarkus.messaging.health.<channel-name>.liveness.enabled`.
+A failure of an `@Incoming` method is reported as `application-<bean class>#<method>`.
+It is disabled together with the channel the method consumes (with all of them, if the method consumes several channels),
+or on its own with `quarkus.messaging.health."application-<bean class>#<method>".enabled`.
 
 Setting the `quarkus.messaging.health.enabled` configuration property to `false` completely disables the messaging health checks.
 

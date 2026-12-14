@@ -38,12 +38,43 @@ public class GraphQLOverHttpTest extends AbstractGraphQLTest {
         RestAssured.given().when()
                 .accept(MEDIATYPE_JSON)
                 .contentType(MEDIATYPE_JSON)
-                .get("/graphql?query=query(%24id%3A%20ID!)%7Buser(id%3A%24id)%7Bname%7D%7D&variables=%7B%22id%22%3A%22QVBJcy5ndXJ1%22%7D")
+                .queryParam("query", "query($id: ID!){user(id:$id){name}}")
+                .queryParam("variables", "{\"id\":\"QVBJcy5ndXJ1\"}")
+                .get("/graphql")
                 .then()
                 .assertThat()
                 .statusCode(200)
                 .and()
                 .body(CoreMatchers.containsString("{\"data\":{\"user\":{\"name\":\"Koos\"}}}"));
+    }
+
+    @Test
+    public void httpGetSelectsNamedOperation() {
+        String query = "query First { user(id: \"1\") { id } } query Second { user(id: \"2\") { id } }";
+
+        RestAssured.given().when()
+                .accept(MEDIATYPE_JSON)
+                .queryParam("query", query)
+                .queryParam("operationName", "Second")
+                .get("/graphql")
+                .then()
+                .assertThat()
+                .statusCode(200)
+                .and()
+                .body(CoreMatchers.containsString("{\"data\":{\"user\":{\"id\":\"2\"}}}"));
+    }
+
+    @Test
+    public void httpGetAllowsPercentInQuery() {
+        RestAssured.given().when()
+                .accept(MEDIATYPE_JSON)
+                .queryParam("query", "query { user(id: \"100%\") { id } }")
+                .get("/graphql")
+                .then()
+                .assertThat()
+                .statusCode(200)
+                .and()
+                .body(CoreMatchers.containsString("{\"data\":{\"user\":{\"id\":\"100%\"}}}"));
     }
 
     @Test

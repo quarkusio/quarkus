@@ -32,10 +32,7 @@ public interface ContainerImageOpenshiftConfig {
         if (version.isJava25OrHigher() == CompiledJavaVersionBuildItem.JavaVersion.Status.TRUE) {
             return ContainerImages.S2I_JAVA_25;
         }
-        if (version.isJava21OrHigher() == CompiledJavaVersionBuildItem.JavaVersion.Status.TRUE) {
-            return ContainerImages.S2I_JAVA_21;
-        }
-        throw new IllegalArgumentException("Unsupported Java version: " + version);
+        return ContainerImages.S2I_JAVA_21;
     }
 
     /**

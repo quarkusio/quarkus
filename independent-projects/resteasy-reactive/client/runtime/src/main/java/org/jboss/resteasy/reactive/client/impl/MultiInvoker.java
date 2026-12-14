@@ -56,8 +56,10 @@ public class MultiInvoker extends AbstractRxInvoker<Multi<?>> {
 
     /**
      * The emitter of a request, with the action that releases the request once the subscriber cancels, or once
-     * {@link #complete()} or {@link #fail(Throwable)} ends it. The action runs at most once, and items are dropped
-     * after the end.
+     * {@link #fail(Throwable)} ends it. The action runs at most once, and items are dropped after the end.
+     * <p>
+     * {@link #complete()} does not run the action: the response has then been read to the end, so its connection is
+     * back in the pool, where it may already carry another request.
      */
     static class MultiRequest<R> {
 
@@ -87,8 +89,9 @@ public class MultiInvoker extends AbstractRxInvoker<Multi<?>> {
 
         void complete() {
             if (!isCancelled()) {
+                // cleared first, as completing the emitter runs the termination callback registered in onCancel
+                onCancel.set(CLEARED);
                 emitter.complete();
-                cancel();
             }
         }
 
@@ -270,7 +273,14 @@ public class MultiInvoker extends AbstractRxInvoker<Multi<?>> {
                 }
             }
 
-        }, multiRequest::fail, multiRequest::complete);
+        }, multiRequest::fail, new Runnable() {
+            @Override
+            public void run() {
+                multiRequest.complete();
+                // the source has closed its connection at the end of the response already
+                sseSource.close();
+            }
+        });
         // watch for user cancelling
         sseSource.registerAfterRequest(vertxResponse);
     }
@@ -336,7 +346,7 @@ public class MultiInvoker extends AbstractRxInvoker<Multi<?>> {
 
         // this captures the end of the response
         vertxClientResponse.endHandler(v -> {
-            multiRequest.emitter.complete();
+            multiRequest.complete();
         });
         // watch for user cancelling
         multiRequest.onCancel(() -> {

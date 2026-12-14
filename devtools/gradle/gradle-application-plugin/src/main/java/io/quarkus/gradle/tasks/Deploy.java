@@ -143,23 +143,25 @@ public abstract class Deploy extends QuarkusBuildTask {
                         .toList();
 
                 if (!projectDependencies.contains(requiredDeployerExtension)) {
-                    abort("Task: {} requires extensions: {}\n" +
+                    abort(String.format("Task: %s requires extensions: %s\n" +
                             "To add the extensions to the project you can run the following command:\n" +
-                            "\tgradle addExtension --extensions={}",
+                            "\tgradle addExtension --extensions=%s",
                             getName(), requiredDeployerExtension,
-                            requiredDeployerExtension);
+                            requiredDeployerExtension));
                 } else if (!requiredContainerImageExtension.map(b -> projectDependencies.stream().anyMatch(d -> d.equals(b)))
                         .orElse(true)) {
-                    abort("Task: {} using: {} is explicitly configured with missing container image builder extension: {}. Aborting.",
-                            getName(), deployer.name(), requiredContainerImageExtension.get());
+                    abort(String.format(
+                            "Task: %s using: %s is explicitly configured with missing container image builder extension: %s. Aborting.",
+                            getName(), deployer.name(), requiredContainerImageExtension.get()));
                 } else if (imageBuild && deployer.getRequiresOneOf().length > 0) {
                     List<String> unsatisfied = Arrays.stream(deployer.requiresOneOf)
                             .filter(r -> !projectDependencies.stream().anyMatch(d -> d.equals(r)))
                             .collect(Collectors.toList());
                     if (unsatisfied.size() == deployer.getRequiresOneOf().length) {
-                        abort("Task: {} using: {} requires one of the following container image extensions: {}. Aborting.",
+                        abort(String.format(
+                                "Task: %s using: %s requires one of the following container image extensions: %s. Aborting.",
                                 getName(),
-                                deployer.name(), unsatisfied.stream().collect(Collectors.joining(", ", "[", "]")));
+                                deployer.name(), unsatisfied.stream().collect(Collectors.joining(", ", "[", "]"))));
                     }
                 }
                 return;
@@ -192,9 +194,7 @@ public abstract class Deploy extends QuarkusBuildTask {
                 }, DeployCommandActionResultBuildItem.class.getName());
             }
         } catch (BootstrapException ex) {
-            getLogger().error(ex.getMessage(), ex);
-            abort("Failed to run deploy");
-            return;
+            abort("Failed to run deploy", ex);
         }
     }
 

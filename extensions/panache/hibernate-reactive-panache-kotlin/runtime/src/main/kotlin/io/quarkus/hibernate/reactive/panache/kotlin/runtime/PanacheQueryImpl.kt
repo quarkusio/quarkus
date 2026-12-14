@@ -7,6 +7,7 @@ import io.quarkus.panache.common.Parameters
 import io.quarkus.panache.common.Sort
 import io.smallrye.mutiny.Uni
 import jakarta.persistence.LockModeType
+import org.hibernate.query.restriction.Restriction
 import org.hibernate.reactive.mutiny.Mutiny
 
 class PanacheQueryImpl<Entity : Any> : PanacheQuery<Entity> {
@@ -29,6 +30,15 @@ class PanacheQueryImpl<Entity : Any> : PanacheQuery<Entity> {
                 sort,
                 paramsArrayOrMap,
             )
+    }
+
+    internal constructor(
+        em: Uni<Mutiny.Session>,
+        entityClass: Class<*>?,
+        query: String?,
+        restriction: Restriction<*>?,
+    ) {
+        delegate = CommonManagedPanacheQueryImpl(em, entityClass, query, restriction)
     }
 
     private constructor(delegate: CommonManagedPanacheQueryImpl<Entity>) {

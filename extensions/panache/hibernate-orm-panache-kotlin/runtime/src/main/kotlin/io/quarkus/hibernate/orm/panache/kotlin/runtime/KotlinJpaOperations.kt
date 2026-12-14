@@ -3,6 +3,7 @@ package io.quarkus.hibernate.orm.panache.kotlin.runtime
 import io.quarkus.hibernate.orm.panache.common.runtime.AbstractManagedJpaOperations
 import io.quarkus.panache.common.Sort
 import org.hibernate.Session
+import org.hibernate.query.restriction.Restriction
 
 class KotlinJpaOperations : AbstractManagedJpaOperations<PanacheQueryImpl<*>>() {
     override fun createPanacheQuery(
@@ -13,6 +14,13 @@ class KotlinJpaOperations : AbstractManagedJpaOperations<PanacheQueryImpl<*>>() 
         sort: Sort?,
         paramsArrayOrMap: Any?,
     ) = PanacheQueryImpl<Any>(session, entityClass, hqlQuery, originalQuery, sort, paramsArrayOrMap)
+
+    override fun createPanacheQuery(
+        session: Session,
+        entityClass: Class<*>,
+        query: String,
+        restriction: Restriction<*>,
+    ) = PanacheQueryImpl<Any>(session, entityClass, query, restriction)
 
     override fun list(query: PanacheQueryImpl<*>) = query.list()
 

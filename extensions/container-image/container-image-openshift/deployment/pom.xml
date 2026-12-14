@@ -44,14 +44,6 @@
             <classifier>noapt</classifier>
             <exclusions>
                 <exclusion>
-                    <groupId>io.sundr</groupId>
-                    <artifactId>*</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>com.sun</groupId>
-                    <artifactId>tools</artifactId>
-                </exclusion>
-                <exclusion>
                     <groupId>io.fabric8</groupId>
                     <artifactId>kubernetes-client</artifactId>
                 </exclusion>
@@ -61,6 +53,11 @@
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-junit-internal</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

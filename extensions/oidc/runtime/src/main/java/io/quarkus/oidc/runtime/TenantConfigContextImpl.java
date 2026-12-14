@@ -163,7 +163,7 @@ final class TenantConfigContextImpl implements TenantConfigContext {
     }
 
     private static SecretKey createStateSecretKey(OidcTenantConfig config, String possiblePkceSecret) {
-        if (config.authentication().pkceRequired().orElse(false) || config.authentication().nonceRequired()) {
+        if (OidcUtils.isStateCookieEncryptionRequired(config)) {
             String stateSecret = null;
             if (config.authentication().stateSecret().isPresent()) {
                 stateSecret = config.authentication().stateSecret().get();
@@ -179,7 +179,15 @@ final class TenantConfigContextImpl implements TenantConfigContext {
             }
             try {
                 if (stateSecret == null) {
-                    LOG.debug("Secret key for encrypting state cookie is missing, auto-generating it");
+                    LOG.debug("Secret key for encrypting state cookie is missing, auto-generating it."
+                            + " Note that a state cookie created before a restart or by another application instance can not be decrypted, thus failing the authentication which is in progress."
+                            + " Use 'quarkus.oidc.authentication.state-secret' to configure an encryption secret.");
+                    if (!config.authentication().pkceRequired().orElse(false) && !config.authentication().nonceRequired()) {
+                        // Disabling the state cookie encryption has no impact if PKCE or nonce is required
+                        LOG.debug(
+                                "Alternatively, disable state cookie encryption with 'quarkus.oidc.authentication.state-cookie-encryption-required=false'"
+                                        + " but only if it is considered to be safe in your application's network.");
+                    }
                     SecretKey key = OidcCommonUtils.generateSecretKey();
                     return key;
                 }

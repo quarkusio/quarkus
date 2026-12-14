@@ -892,7 +892,7 @@ public final class ModularitySteps {
                 depAccesses.computeIfAbsent("io.vertx.core", ModularitySteps::newMap)
                         .put("io.vertx.core.impl", PackageAccess.EXPORTED);
             }
-            case "io.quarkus.resteasy.reactive.vertx" -> {
+            case "io.quarkus.resteasy.reactive.server.vertx" -> {
                 depAccesses.computeIfAbsent("io.vertx.core", ModularitySteps::newMap)
                         .putAll(Map.of("io.vertx.core.impl", PackageAccess.EXPORTED,
                                 "io.vertx.core.impl.buffer", PackageAccess.EXPORTED,

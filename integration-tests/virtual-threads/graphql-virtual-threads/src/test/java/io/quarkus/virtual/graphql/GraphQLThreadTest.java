@@ -392,7 +392,7 @@ public class GraphQLThreadTest extends AbstractGraphQLTest {
 
         private TestThread getTestThread() {
             Thread t = Thread.currentThread();
-            long id = t.getId();
+            long id = t.threadId();
             String name = t.getName();
             int priority = t.getPriority();
             String state = t.getState().name();

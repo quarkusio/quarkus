@@ -1,5 +1,7 @@
 package io.quarkus.gradle.tasks;
 
+import static io.quarkus.gradle.util.CustomFileSystemOperations.deleteFileIfExists;
+
 import java.io.File;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -122,6 +124,7 @@ public abstract class QuarkusBuildCacheableAppParts extends QuarkusBuildTask {
             copy.from(genDir);
             copy.include("lib/modified-*");
         });
+        deleteCopiedBuildOutputs();
     }
 
     private void fastJarBuild() {
@@ -149,5 +152,18 @@ public abstract class QuarkusBuildCacheableAppParts extends QuarkusBuildTask {
             sync.from(genDir);
             sync.exclude(outputDirectory + "/lib/**");
         });
+        deleteCopiedBuildOutputs();
+    }
+
+    /**
+     * Deletes what the Quarkus build wrote into the outputs of quarkusBuild once it is copied, since Gradle does not
+     * store a task in the build cache when its outputs hold files another task wrote.
+     */
+    private void deleteCopiedBuildOutputs() {
+        // read-only, which Gradle's delete does not remove
+        deleteFileIfExists(fastJar().toPath().resolve("app-cds.jsa"));
+        File genDir = genBuildDir().toFile();
+        Object[] written = getLocalStateFiles().stream().filter(file -> !file.equals(genDir)).toArray();
+        getFileSystemOperations().delete(delete -> delete.delete(written));
     }
 }

@@ -545,155 +545,215 @@ quarkus.otel.instrument.jvm-metrics=false
 quarkus.otel.instrument.http-server-metrics=false
 ----
 
-These are the metrics produced by the OpenTelemetry extension when metrics are enabled, as of June 12, 2025:
+[[jfr-jvm-metrics]]
+=== JVM metrics based on JFR events
+
+Most JVM metrics are collected from the JVM management beans (JMX).
+Some JVM metrics are collected from JDK Flight Recorder (JFR) events instead and to enable them, set the following build time property and rebuild the application:
+
+[source,properties]
+----
+quarkus.otel.instrument.jvm-jfr-metrics=true
+----
+
+These metrics are disabled by default because starting JFR noticeably increases the application startup time.
+
+When enabled, the following metrics are added:
+
+* `jvm.cpu.context_switch`, `jvm.cpu.limit`, `jvm.cpu.longlock`, `jvm.network.io` and `jvm.network.time`.
+* In native mode only, `jvm.system.cpu.utilization` and `jvm.memory.allocation`.
+
+In native mode, the JFR versions of `jvm.thread.count`, `jvm.class.count`, `jvm.class.loaded` and `jvm.class.unloaded` are also used, instead of the JMX ones.
+When `quarkus.otel.instrument.jvm-jfr-metrics` is `false`, the default, these four metrics come from JMX in native mode too.
+
+`jvm.gc.duration` is not produced in native mode, whatever the value of `quarkus.otel.instrument.jvm-jfr-metrics`: the JMX source relies on garbage collection notifications, which are not emitted in a native executable, and the JFR source only supports the HotSpot garbage collectors.
+
+In native mode, enabling this property also adds the `jfr` monitoring option to the native executable.
+The property only has an effect when OpenTelemetry metrics are enabled.
+It is independent of `quarkus.otel.instrument.jvm-metrics`, which controls the JMX based JVM metrics: setting `quarkus.otel.instrument.jvm-metrics=false` and `quarkus.otel.instrument.jvm-jfr-metrics=true` produces only the JFR based metrics.
+
+=== Produced metrics
+
+These are the metrics produced by the OpenTelemetry extension when metrics are enabled:
 
 |===
-|Metric Name |Description |Type |Available on JVM? |Available on Native?|MP 2.0?
+|Metric Name |Description |Type |Unit |Source |Enabled by default? |MP 2.0?
 
 |http.server.request.duration
-|Duration of HTTP server requests
+|Duration of HTTP server requests.
 |HISTOGRAM
-|Y
+|s
+|HTTP server instrumentation
 |Y
 |Y
 
 |jvm.memory.committed
-|Measure of memory committed
+|Measure of memory committed.
 |LONG_SUM
+|By
+|JMX
 |Y
-|No data produced
 |Y
 
 |jvm.memory.used
-|Measure of memory used
+|Measure of memory used.
 |LONG_SUM
+|By
+|JMX
 |Y
-|No data produced
 |Y
 
 |jvm.memory.limit
-|Measure of max obtainable memory
+|Measure of max obtainable memory.
 |LONG_SUM
+|By
+|JMX
 |Y
-|Not present
 |Y
 
 |jvm.memory.used_after_last_gc
 |Measure of memory used, as measured after the most recent garbage collection event on this pool.
 |LONG_SUM
+|By
+|JMX
 |Y
-|No data produced
 |Y
 
 |jvm.gc.duration
-|Duration of JVM garbage collection actions
+|Duration of JVM garbage collection actions.
 |HISTOGRAM
+|s
+|JMX, not produced in native mode
 |Y
-|Not present
 |Y
 
 |jvm.class.count
 |Number of classes currently loaded.
 |LONG_SUM
+|{class}
+|JMX, or JFR in native mode when `quarkus.otel.instrument.jvm-jfr-metrics=true`
 |Y
-|No data produced
 |Y
 
 |jvm.class.loaded
 |Number of classes loaded since JVM start.
 |LONG_SUM
+|{class}
+|JMX, or JFR in native mode when `quarkus.otel.instrument.jvm-jfr-metrics=true`
 |Y
-|No data produced
 |Y
 
 |jvm.class.unloaded
 |Number of classes unloaded since JVM start.
 |LONG_SUM
+|{class}
+|JMX, or JFR in native mode when `quarkus.otel.instrument.jvm-jfr-metrics=true`
 |Y
-|No data produced
+|Y
+
+|jvm.thread.count
+|Number of executing platform threads.
+|LONG_SUM
+|{thread}
+|JMX, or JFR in native mode when `quarkus.otel.instrument.jvm-jfr-metrics=true`
+|Y
 |Y
 
 |jvm.cpu.count
 |Number of processors available to the Java virtual machine.
 |LONG_SUM
+|{cpu}
+|`Runtime.availableProcessors()`
 |Y
+|N
+
+|jvm.cpu.time
+|CPU time used by the process as reported by the JVM.
+|DOUBLE_SUM
+|s
+|JMX
+|Y
+|N
+
+|jvm.cpu.recent_utilization
+|Recent CPU utilization for the process as reported by the JVM.
+|DOUBLE_GAUGE
+|1
+|JMX
 |Y
 |N
 
 |jvm.cpu.limit
 |
 |LONG_SUM
-|Y
-|No data produced
-|N
-
-|jvm.cpu.time
-|CPU time used by the process as reported by the JVM.
-|DOUBLE_SUM
-|Y
-|Not present
-|N
-
-|jvm.system.cpu.utilization
-|CPU time used by the process as reported by the JVM.
-|DOUBLE_SUM
-|Not present
-|No data produced
-|N
-
-|jvm.cpu.recent_utilization
-|Recent CPU utilization for the process as reported by the JVM.
-|DOUBLE_GAUGE
-|Y
-|No data produced
+|1
+|JFR
+|No, requires `quarkus.otel.instrument.jvm-jfr-metrics=true`
 |N
 
 |jvm.cpu.longlock
 |Long lock times
 |HISTOGRAM
-|Y
-|Y
+|s
+|JFR
+|No, requires `quarkus.otel.instrument.jvm-jfr-metrics=true`
 |N
 
 |jvm.cpu.context_switch
 |
 |DOUBLE_SUM
-|Y
-|No data produced
+|Hz
+|JFR
+|No, requires `quarkus.otel.instrument.jvm-jfr-metrics=true`
 |N
 
-// not on native
 |jvm.network.io
 |Network read/write bytes.
 |HISTOGRAM
-|Y
-|Not present
+|By
+|JFR
+|No, requires `quarkus.otel.instrument.jvm-jfr-metrics=true`
 |N
 
 |jvm.network.time
 |Network read/write duration.
 |HISTOGRAM
-|Y
-|Not present
+|s
+|JFR
+|No, requires `quarkus.otel.instrument.jvm-jfr-metrics=true`
 |N
 
-|jvm.thread.count
-|Number of executing platform threads.
-|LONG_SUM
-|Y
-|Y
-|Y
+|jvm.system.cpu.utilization
+|Recent CPU utilization for the whole system as reported by the JVM.
+|DOUBLE_GAUGE
+|1
+|JFR
+|No, native mode only, requires `quarkus.otel.instrument.jvm-jfr-metrics=true`
+|N
 
+|jvm.memory.allocation
+|Measure of memory allocations.
+|HISTOGRAM
+|By
+|JFR
+|No, native mode only, requires `quarkus.otel.instrument.jvm-jfr-metrics=true`
+|N
 |===
+
+[NOTE]
+====
+Not every metric produces data in a native executable, and the result depends on the native VM implementation and version.
+For example, JMX based memory and class metrics might not produce data in native mode.
+`jvm.gc.duration` is not produced in native mode.
+Check the metrics you rely on with your own native build.
+====
 
 [WARNING]
 ====
-The instrumentation for JVM metrics uses JFR events and not all native VM implementations support the listed events. For more details, please see https://github.com/open-telemetry/opentelemetry-java-instrumentation/tree/main/instrumentation/runtime-telemetry/library[OpenTelemetry's Runtime Telemetry documentation].
+When `quarkus.otel.instrument.jvm-jfr-metrics` is enabled, the instrumentation for JVM metrics uses JFR events and not all native VM implementations support the listed events. For more details, please see https://github.com/open-telemetry/opentelemetry-java-instrumentation/tree/main/instrumentation/runtime-telemetry/library[OpenTelemetry's Runtime Telemetry documentation].
 
 Setting `quarkus.native.monitoring=none` also disables the `jfr` monitoring option that the extension enables for these events: the native executable still starts, but the JFR-based JVM metrics are not produced.
 ====
-
-The native image assessment above was performed using GraalVM 23.0.2.
 
 [NOTE]
 ====

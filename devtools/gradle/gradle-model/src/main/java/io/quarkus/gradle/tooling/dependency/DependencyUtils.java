@@ -86,12 +86,12 @@ public class DependencyUtils {
         if (artifact.getId().getComponentIdentifier() instanceof ProjectComponentIdentifier) {
             ProjectComponentIdentifier componentId = (ProjectComponentIdentifier) artifact.getId().getComponentIdentifier();
 
-            projectDependency = getProjectExtensionDependencyOrNull(
-                    project,
-                    componentId.getProjectPath(),
-                    componentId.getBuild().getBuildPath());
-            if (projectDependency != null)
-                return projectDependency;
+            Project dependencyProject = ToolingUtils.findProject(project, componentId);
+            if (dependencyProject != null) {
+                // the project's jar is built from what is inspected here, and reading it at configuration time
+                // makes it an input of the configuration cache
+                return getExtensionInfoOrNull(project, dependencyProject);
+            }
         }
 
         Project localExtensionProject = ToolingUtils.findLocalProject(
@@ -184,19 +184,6 @@ public class DependencyUtils {
         }
 
         return descriptor;
-    }
-
-    @Nullable
-    public static ExtensionDependency<?> getProjectExtensionDependencyOrNull(
-            Project project,
-            String projectPath,
-            @Nullable String buildPath) {
-        Project extensionProject = ToolingUtils.findProject(project, buildPath, projectPath);
-        if (extensionProject != null) {
-            return getExtensionInfoOrNull(project, extensionProject);
-        }
-
-        return null;
     }
 
     private static ProjectExtensionDependency createExtensionDependency(

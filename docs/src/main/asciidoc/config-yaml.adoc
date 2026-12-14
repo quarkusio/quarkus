@@ -59,8 +59,7 @@ quarkus:
     jdbc:
       url: jdbc:postgresql://localhost:5432/some-database
 
-# REST Client configuration property
-quarkus:
+  # REST Client configuration property
   rest-client:
     org.acme.rest.client.ExtensionsService:
       url: https://stage.code.quarkus.io/api

@@ -30,6 +30,7 @@ public class VertxMeterBinderAdapter extends MetricsOptions
         implements VertxMetricsFactory, VertxMetrics, ExtendedQuarkusVertxHttpMetrics {
     private static final Logger log = Logger.getLogger(VertxMeterBinderAdapter.class);
     public static final String METRIC_NAME_SEPARATOR = "|";
+    private static final String HTTP_PROTOCOL = "http";
 
     private final Gauges<LongAdder> longAdderGauges = Gauges.longAdder();
     private final Gauges<AtomicReference<Double>> doubleGauges = Gauges.of(() -> new AtomicReference<>(0.0));
@@ -114,6 +115,14 @@ public class VertxMeterBinderAdapter extends MetricsOptions
 
     @Override
     public TransportMetrics<?> createTcpServerMetrics(TcpServerConfig config, String protocol, SocketAddress localAddress) {
+        if (HTTP_PROTOCOL.equals(protocol)) {
+            // Vert.x reports the connections of an HTTP server to these metrics, not to the HTTP server metrics
+            if (httpBinderConfiguration != null && httpBinderConfiguration.isServerEnabled()) {
+                return new VertxTcpServerMetrics(Metrics.globalRegistry, "http.server",
+                        VertxHttpServerMetrics.commonTags(config.getPort()), longAdderGauges);
+            }
+            return null;
+        }
         return new VertxTcpServerMetrics(Metrics.globalRegistry, "tcp", Tags.of(
                 Tag.of("port", Integer.toString(localAddress.port())),
                 Tag.of("protocol", protocol == null ? "tcp" : protocol),

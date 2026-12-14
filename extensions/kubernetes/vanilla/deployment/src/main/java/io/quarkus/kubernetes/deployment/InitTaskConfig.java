@@ -19,7 +19,7 @@ public interface InitTaskConfig {
         /**
          * The init task image to use by the init container.
          */
-        @WithDefault("groundnuty/k8s-wait-for:no-root-v1.7")
+        @WithDefault("groundnuty/k8s-wait-for:no-root-v2.0")
         String image();
 
         /**

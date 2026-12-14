@@ -327,7 +327,7 @@ class VertxCoreProcessor {
 
     @BuildStep
     LogCleanupFilterBuildItem filterNettyHostsFileParsingWarn() {
-        return new LogCleanupFilterBuildItem("io.netty.resolver.HostsFileParser",
+        return new LogCleanupFilterBuildItem("io.netty.resolver.HostsFileEntriesProvider$Parser",
                 "Failed to load and parse hosts file");
     }
 

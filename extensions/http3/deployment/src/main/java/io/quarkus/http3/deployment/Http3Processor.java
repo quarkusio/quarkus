@@ -119,6 +119,8 @@ class Http3Processor {
                 new RuntimeInitializedClassBuildItem("io.netty.handler.codec.quic.SecureRandomQuicConnectionIdGenerator"));
         runtimeInitializedClasses
                 .produce(new RuntimeInitializedClassBuildItem("io.netty.handler.codec.quic.SockaddrIn"));
+        runtimeInitializedClasses
+                .produce(new RuntimeInitializedClassBuildItem("io.netty.handler.codec.quic.QuicSslContextBuilder"));
     }
 
     @BuildStep

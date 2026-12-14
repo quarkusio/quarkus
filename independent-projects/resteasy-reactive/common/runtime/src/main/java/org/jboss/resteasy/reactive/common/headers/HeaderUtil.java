@@ -33,7 +33,7 @@ import org.jboss.resteasy.reactive.common.util.WeightedLanguage;
  */
 @SuppressWarnings({ "rawtypes", "unchecked" })
 public class HeaderUtil {
-    private static final List<Locale> LANGUAGE_WILDCARD = List.of(new Locale("*"));
+    private static final List<Locale> LANGUAGE_WILDCARD = List.of(Locale.of("*"));
 
     private static volatile ClassValue<RuntimeDelegate.HeaderDelegate<?>> HEADER_DELEGATE_CACHE = newHeaderDelegateCache();
 
@@ -413,6 +413,9 @@ public class HeaderUtil {
         if (pos == -1) {
             return null;
         }
+        if (pos >= header.length()) {
+            return "";
+        }
 
         int end;
         int start = pos;
@@ -443,7 +446,7 @@ public class HeaderUtil {
      * <p>
      * content-disposition=form-data; filename*="utf-8''test.txt"
      * and the key is filename* then "test.txt" will be returned after extracting character set and language
-     * (following RFC 2231) and performing URL decoding to the value using the specified encoding
+     * (following RFC 8187) and percent-decoding the value using the specified encoding
      *
      * @param header The header
      * @param key The key that identifies the token to extract
@@ -457,11 +460,15 @@ public class HeaderUtil {
         value = extractQuotedValueFromHeader(header, key + "*");
         if (value != null) {
             int characterSetDelimiter = value.indexOf('\'');
-            int languageDelimiter = value.lastIndexOf('\'', characterSetDelimiter + 1);
+            int languageDelimiter = value.indexOf('\'', characterSetDelimiter + 1);
+            if (languageDelimiter < 0) {
+                languageDelimiter = characterSetDelimiter;
+            }
             String characterSet = value.substring(0, characterSetDelimiter);
             try {
                 String fileNameURLEncoded = value.substring(languageDelimiter + 1);
-                return URLDecoder.decode(fileNameURLEncoded, characterSet);
+                // RFC 8187 uses percent-encoding only, so a '+' is a literal character and not a space
+                return URLDecoder.decode(fileNameURLEncoded.replace("+", "%2B"), characterSet);
             } catch (UnsupportedEncodingException e) {
                 throw new RuntimeException(e);
             }

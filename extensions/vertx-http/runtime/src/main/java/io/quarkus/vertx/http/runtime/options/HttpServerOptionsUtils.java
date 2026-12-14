@@ -31,6 +31,7 @@ import io.quarkus.tls.TlsConfiguration;
 import io.quarkus.tls.TlsConfigurationRegistry;
 import io.quarkus.vertx.http.runtime.ProxyConfig;
 import io.quarkus.vertx.http.runtime.ProxyConfig.ProxyProtocolListener;
+import io.quarkus.vertx.http.runtime.ServerLimitsConfig;
 import io.quarkus.vertx.http.runtime.ServerSslConfig;
 import io.quarkus.vertx.http.runtime.VertxHttpBuildTimeConfig;
 import io.quarkus.vertx.http.runtime.VertxHttpConfig;
@@ -97,7 +98,8 @@ public class HttpServerOptionsUtils {
             VertxHttpConfig httpConfig,
             LaunchMode launchMode,
             List<String> websocketSubProtocols,
-            TlsConfigurationRegistry registry) throws IOException {
+            TlsConfigurationRegistry registry,
+            boolean useHttp2MultiplexImplementation) throws IOException {
 
         if (!httpConfig.hostEnabled()) {
             return null;
@@ -122,7 +124,7 @@ public class HttpServerOptionsUtils {
             ServerSSLOptions sslOptions = createServerSslOptions(bucket, clientAuth);
             SSLEngineOptions engineOptions = bucket.getSslEngineOptions().orElse(null);
             applyCommonOptions(config, httpBuildTimeConfig, httpConfig, websocketSubProtocols,
-                    httpConfig.determineSslHost(), ProxyProtocolListener.HTTPS);
+                    httpConfig.determineSslHost(), ProxyProtocolListener.HTTPS, useHttp2MultiplexImplementation);
             return new ServerConfig(config, sslOptions, engineOptions);
         }
 
@@ -133,7 +135,7 @@ public class HttpServerOptionsUtils {
         }
         sslOptions.setClientAuth(getTlsClientAuth(httpConfig, httpBuildTimeConfig, launchMode));
         applyCommonOptions(config, httpBuildTimeConfig, httpConfig, websocketSubProtocols,
-                httpConfig.determineSslHost(), ProxyProtocolListener.HTTPS);
+                httpConfig.determineSslHost(), ProxyProtocolListener.HTTPS, useHttp2MultiplexImplementation);
         return new ServerConfig(config, sslOptions);
     }
 
@@ -224,7 +226,8 @@ public class HttpServerOptionsUtils {
             VertxHttpBuildTimeConfig buildTimeConfig,
             VertxHttpConfig httpConfig,
             LaunchMode launchMode,
-            List<String> websocketSubProtocols) {
+            List<String> websocketSubProtocols,
+            boolean useHttp2MultiplexImplementation) {
         if (!httpConfig.hostEnabled()) {
             return null;
         }
@@ -240,7 +243,7 @@ public class HttpServerOptionsUtils {
         config.setPort(port);
 
         applyCommonOptions(config, buildTimeConfig, httpConfig, websocketSubProtocols, httpConfig.host(),
-                ProxyProtocolListener.HTTP);
+                ProxyProtocolListener.HTTP, useHttp2MultiplexImplementation);
         return config;
     }
 
@@ -270,13 +273,14 @@ public class HttpServerOptionsUtils {
     public static HttpServerConfig createDomainSocketConfig(
             VertxHttpBuildTimeConfig buildTimeConfig,
             VertxHttpConfig httpConfig,
-            List<String> websocketSubProtocols) {
+            List<String> websocketSubProtocols,
+            boolean useHttp2MultiplexImplementation) {
         if (!httpConfig.domainSocketEnabled()) {
             return null;
         }
         HttpServerConfig config = new HttpServerConfig();
         applyCommonOptions(config, buildTimeConfig, httpConfig, websocketSubProtocols, httpConfig.host(),
-                ProxyProtocolListener.DOMAIN_SOCKET);
+                ProxyProtocolListener.DOMAIN_SOCKET, useHttp2MultiplexImplementation);
         config.setHost(httpConfig.domainSocket());
         return config;
     }
@@ -310,7 +314,8 @@ public class HttpServerOptionsUtils {
             VertxHttpConfig httpConfig,
             List<String> websocketSubProtocols,
             String host,
-            ProxyProtocolListener listener) {
+            ProxyProtocolListener listener,
+            boolean useHttp2MultiplexImplementation) {
         config.setHost(host);
         setIdleTimeout(httpConfig, config);
 
@@ -385,29 +390,13 @@ public class HttpServerOptionsUtils {
         if (httpConfig.http2()) {
             Http2ServerConfig http2 = new Http2ServerConfig();
             var settings = new Http2Settings();
-            if (httpConfig.limits().headerTableSize().isPresent()) {
-                settings.setHeaderTableSize(httpConfig.limits().headerTableSize().getAsLong());
-            }
             settings.setPushEnabled(httpConfig.http2PushEnabled());
-            settings.setMaxConcurrentStreams(httpConfig.limits().maxConcurrentStreams());
             if (httpConfig.initialWindowSize().isPresent()) {
                 settings.setInitialWindowSize(httpConfig.initialWindowSize().getAsInt());
             }
-            if (httpConfig.limits().maxFrameSize().isPresent()) {
-                settings.setMaxFrameSize(httpConfig.limits().maxFrameSize().getAsInt());
-            }
-            if (httpConfig.limits().maxHeaderListSize().isPresent()) {
-                settings.setMaxHeaderListSize(httpConfig.limits().maxHeaderListSize().getAsLong());
-            }
             http2.setInitialSettings(settings);
-
-            // RST attack protection
-            if (httpConfig.limits().rstFloodMaxRstFramePerWindow().isPresent()) {
-                http2.setRstFloodMaxRstFramePerWindow(httpConfig.limits().rstFloodMaxRstFramePerWindow().getAsInt());
-            }
-            if (httpConfig.limits().rstFloodWindowDuration().isPresent()) {
-                http2.setRstFloodWindowDuration(httpConfig.limits().rstFloodWindowDuration().get());
-            }
+            http2.setMultiplexImplementation(useHttp2MultiplexImplementation);
+            applyHttp2Limits(http2, httpConfig.limits());
             if (httpConfig.http2ConnectionWindowSize().isPresent()) {
                 http2.setConnectionWindowSize(httpConfig.http2ConnectionWindowSize().getAsInt());
             }
@@ -423,6 +412,28 @@ public class HttpServerOptionsUtils {
 
         // Traffic shaping
         configureTrafficShapingIfEnabled(config, httpConfig);
+    }
+
+    private static void applyHttp2Limits(Http2ServerConfig http2, ServerLimitsConfig limits) {
+        Http2Settings settings = http2.getInitialSettings();
+        if (limits.headerTableSize().isPresent()) {
+            settings.setHeaderTableSize(limits.headerTableSize().getAsLong());
+        }
+        settings.setMaxConcurrentStreams(limits.maxConcurrentStreams());
+        if (limits.maxFrameSize().isPresent()) {
+            settings.setMaxFrameSize(limits.maxFrameSize().getAsInt());
+        }
+        if (limits.maxHeaderListSize().isPresent()) {
+            settings.setMaxHeaderListSize(limits.maxHeaderListSize().getAsLong());
+        }
+
+        // RST attack protection
+        if (limits.rstFloodMaxRstFramePerWindow().isPresent()) {
+            http2.setRstFloodMaxRstFramePerWindow(limits.rstFloodMaxRstFramePerWindow().getAsInt());
+        }
+        if (limits.rstFloodWindowDuration().isPresent()) {
+            http2.setRstFloodWindowDuration(limits.rstFloodWindowDuration().get());
+        }
     }
 
     /**
@@ -473,6 +484,11 @@ public class HttpServerOptionsUtils {
         managementConfig.websocketServer().maxMessageSize().ifPresent(wsConfig::setMaxMessageSize);
         applyWebSocketOptions(wsConfig, managementConfig.websocketServer());
         config.setWebSocketConfig(wsConfig);
+
+        // HTTP/2 config
+        Http2ServerConfig http2 = new Http2ServerConfig();
+        applyHttp2Limits(http2, managementConfig.limits());
+        config.setHttp2Config(http2);
 
         var tcpConfig = config.getTcpConfig();
         tcpConfig.setAcceptBacklog(managementConfig.acceptBacklog());

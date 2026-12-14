@@ -211,6 +211,9 @@ public class OidcCommonUtils {
         boolean jwtKeyConfigured = jwtKeyPropsCount == 1;
         boolean jwtBearerOrSpiffe = creds.jwt().source() == Source.BEARER
                 || creds.jwt().source() == Source.SPIFFE_JWT;
+        // OIDC client can send the JWT bearer or SPIFFE JWT-SVID token as a JWT bearer grant assertion instead of
+        // using it as a client assertion, in which case the client can still be authenticated with a client secret
+        boolean jwtBearerGrantAssertion = !isServerConfig && jwtBearerOrSpiffe && creds.jwt().assertion();
 
         if (jwtSecretConfigured && jwtKeyConfigured) {
             throw new ConfigurationException(
@@ -226,7 +229,7 @@ public class OidcCommonUtils {
                                     + " but '%1$scredentials' has both a client secret and a JWT key property set",
                             configPrefix));
         }
-        if (clientSecretConfigured && jwtBearerOrSpiffe) {
+        if (clientSecretConfigured && jwtBearerOrSpiffe && !jwtBearerGrantAssertion) {
             throw new ConfigurationException(
                     String.format(
                             "Only one of client secret or JWT bearer/SPIFFE authentication methods can be configured,"
@@ -466,7 +469,11 @@ public class OidcCommonUtils {
     public static boolean isClientSecretBasicAuthRequired(Credentials creds) {
         return creds.secret().isPresent() ||
                 ((creds.clientSecret().value().isPresent() || creds.clientSecret().provider().key().isPresent())
-                        && clientSecretMethod(creds) == Secret.Method.BASIC);
+                        && isClientSecretBasicMethod(clientSecretMethod(creds)));
+    }
+
+    private static boolean isClientSecretBasicMethod(Secret.Method method) {
+        return method == Secret.Method.BASIC || method == Secret.Method.BASIC_URL_ENCODED;
     }
 
     public static boolean isClientJwtAuthRequired(Credentials creds) {
@@ -486,7 +493,7 @@ public class OidcCommonUtils {
         return clientSecretMethod(creds) == Secret.Method.POST_JWT;
     }
 
-    public static void validateCredentialsForAllEndpoints(Credentials creds) {
+    public static void validateCredentialsForAllEndpoints(Credentials creds, boolean isServerConfig) {
         if (!creds.forAllEndpoints()) {
             return;
         }
@@ -494,6 +501,14 @@ public class OidcCommonUtils {
             return;
         }
         if (creds.jwt().source() == Source.BEARER && creds.jwt().tokenPath().isPresent()) {
+            if (!isServerConfig && creds.jwt().assertion()) {
+                // OIDC client sends the JWT bearer token as a JWT bearer grant assertion, not as a client credential
+                throw new ConfigurationException(
+                        "Client credentials cannot be sent to all OIDC endpoints because the JWT bearer token is used"
+                                + " as the JWT bearer grant assertion, not as a client credential. Either configure"
+                                + " the client secret with the 'client_secret_basic' method or use OidcRequestFilter"
+                                + " to authenticate the requests");
+            }
             return;
         }
         throw new ConfigurationException(
@@ -638,9 +653,23 @@ public class OidcCommonUtils {
 
     public static String initClientSecretBasicAuth(OidcClientCommonConfig oidcConfig, String clientSecret) {
         if (clientSecret != null && isClientSecretBasicAuthRequired(oidcConfig.credentials())) {
-            return basicSchemeValue(oidcConfig.clientId().get(), clientSecret);
+            return clientSecretBasicAuth(oidcConfig.credentials(), oidcConfig.clientId().get(), clientSecret);
         }
         return null;
+    }
+
+    static String clientSecretBasicAuth(Credentials creds, String clientId, String clientSecret) {
+        return clientSecretMethod(creds) == Secret.Method.BASIC_URL_ENCODED
+                ? basicSchemeUrlEncodedValue(clientId, clientSecret)
+                : basicSchemeValue(clientId, clientSecret);
+    }
+
+    /**
+     * The `Authorization` header value for the `basic-url-encoded` client secret method. The client id and secret are
+     * encoded with the `application/x-www-form-urlencoded` algorithm first, as RFC 6749, section 2.3.1 requires.
+     */
+    public static String basicSchemeUrlEncodedValue(String clientId, String clientSecret) {
+        return basicSchemeValue(urlEncode(clientId), urlEncode(clientSecret));
     }
 
     public static String basicSchemeValue(String name, String secret) {

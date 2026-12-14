@@ -51,7 +51,34 @@ public interface ConfigItemCollection {
 
     void addItem(AbstractConfigItem item);
 
-    boolean hasDurationType();
+    /**
+     * Whether the table listing the items of this collection references the Duration note.
+     * <p>
+     * The table lists all the items of the collection, deprecated ones included,
+     * but nested sections only list their non-deprecated items.
+     */
+    @JsonIgnore
+    default boolean needsDurationNote() {
+        for (AbstractConfigItem item : getItems()) {
+            if (item.hasDurationType()) {
+                return true;
+            }
+        }
+        return false;
+    }
 
-    boolean hasMemorySizeType();
+    /**
+     * Whether the table listing the items of this collection references the MemorySize note.
+     *
+     * @see #needsDurationNote()
+     */
+    @JsonIgnore
+    default boolean needsMemorySizeNote() {
+        for (AbstractConfigItem item : getItems()) {
+            if (item.hasMemorySizeType()) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

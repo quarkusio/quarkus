@@ -41,7 +41,11 @@ public interface ThreadPoolConfig {
     OptionalInt maxThreads();
 
     /**
-     * The queue size. For most applications this should be unbounded
+     * The queue size. For most applications this should be unbounded.
+     * <p>
+     * Configuring a queue size limit together with a thread pool limit causes task rejections
+     * when saturated, which can lead to severe side-effects. Such configurations are deprecated
+     * and will be forbidden in a future release.
      */
     OptionalInt queueSize();
 

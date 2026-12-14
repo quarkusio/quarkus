@@ -62,6 +62,15 @@ class OidcClientAllEndpointAuthenticationTest {
                     quarkus.oidc-client.bearer.credentials.for-all-endpoints=true
                     quarkus.oidc-client.bearer.grant.type=client
 
+                    quarkus.oidc-client.assertion.auth-server-url=http://localhost:8081/mock-oidc/basic
+                    quarkus.oidc-client.assertion.client-id=%1$s
+                    quarkus.oidc-client.assertion.credentials.secret=%2$s
+                    quarkus.oidc-client.assertion.credentials.jwt.source=bearer
+                    quarkus.oidc-client.assertion.credentials.jwt.token-path=%3$s
+                    quarkus.oidc-client.assertion.credentials.jwt.assertion=true
+                    quarkus.oidc-client.assertion.credentials.for-all-endpoints=true
+                    quarkus.oidc-client.assertion.grant.type=jwt
+
                     """.formatted(CLIENT_ID, CLIENT_SECRET,
                     BEARER_TOKEN_FILE.getAbsolutePath()))
             .setBeforeAllCustomizer(() -> {
@@ -81,6 +90,22 @@ class OidcClientAllEndpointAuthenticationTest {
     @Test
     void testBearerAuth() {
         testAuth("bearer");
+    }
+
+    @Test
+    void testBasicAuthWithJwtBearerGrantAssertion() {
+        // the client secret is sent to the discovery endpoint with the Basic authentication scheme
+        testAuth("assertion");
+    }
+
+    @Test
+    void testJwtBearerGrantAssertionThrowsValidationError() {
+        // the JWT bearer grant assertion is not a client credential, nothing can be sent to the discovery endpoint
+        given()
+                .get("/token/invalid-jwt-bearer-grant-assertion")
+                .then()
+                .statusCode(500)
+                .body(Matchers.containsString("JWT bearer token is used as the JWT bearer grant assertion"));
     }
 
     @Test
@@ -112,6 +137,9 @@ class OidcClientAllEndpointAuthenticationTest {
             if ("invalid-post-method".equals(clientName)) {
                 return createClientWithIncompatibleMethod();
             }
+            if ("invalid-jwt-bearer-grant-assertion".equals(clientName)) {
+                return createClientWithJwtBearerGrantAssertion();
+            }
             OidcClient client = "default".equals(clientName)
                     ? oidcClients.getClient()
                     : oidcClients.getClient(clientName);
@@ -128,6 +156,25 @@ class OidcClientAllEndpointAuthenticationTest {
                     .forAllEndpoints()
                     .end()
                     .grant().type(OidcClientConfig.Grant.Type.CLIENT).end()
+                    .build();
+            oidcClients.newClient(config).await().indefinitely();
+            return "wrong - config validation did not fail";
+        }
+
+        private String createClientWithJwtBearerGrantAssertion() {
+            var config = OidcClientConfig.builder()
+                    .id("jwt-bearer-grant-assertion-test")
+                    .authServerUrl("http://localhost:8081/mock-oidc/bearer")
+                    .clientId(CLIENT_ID)
+                    .credentials()
+                    .jwt()
+                    .source(OidcClientCommonConfig.Credentials.Jwt.Source.BEARER)
+                    .tokenPath(BEARER_TOKEN_FILE.toPath().toAbsolutePath())
+                    .assertion(true)
+                    .end()
+                    .forAllEndpoints()
+                    .end()
+                    .grant().type(OidcClientConfig.Grant.Type.JWT).end()
                     .build();
             oidcClients.newClient(config).await().indefinitely();
             return "wrong - config validation did not fail";

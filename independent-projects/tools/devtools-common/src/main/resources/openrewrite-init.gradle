@@ -1,5 +1,7 @@
 // Script used to run Open Rewrite without having to modify the build.
-// Based on https://docs.openrewrite.org/tutorials/running-rewrite-on-a-gradle-project-without-modifying-the-build
+// Based on https://docs.openrewrite.org/running-recipes/running-rewrite-on-a-gradle-project-without-modifying-the-build
+// The plugin is applied to the root project only: its rewriteRun and rewriteDryRun tasks
+// process the sources of all projects of the build.
 
 initscript {
     repositories {
@@ -11,35 +13,15 @@ initscript {
     }
 }
 
-addListener(new BuildInfoPluginListener())
-
-allprojects {
-    project.afterEvaluate {
-        if (!project.plugins.hasPlugin(org.openrewrite.gradle.RewritePlugin)) {
-            project.plugins.apply(org.openrewrite.gradle.RewritePlugin)
-        }
-    }
+rootProject {
+    plugins.apply(org.openrewrite.gradle.RewritePlugin)
     dependencies {
-      rewrite("org.openrewrite:rewrite-java")
-      rewrite("{recipesGAV}");
+        rewrite("org.openrewrite:rewrite-java")
+        rewrite("{recipesGAV}")
     }
     rewrite {
-      configFile = project.getRootProject().file("{rewriteFile}")
-      activeRecipe("{activeRecipe}")
-      plainTextMask({plainTextMask})
-    }
-}
-
-class BuildInfoPluginListener extends BuildAdapter {
-
-    def void projectsLoaded(Gradle gradle) {
-        Project root = gradle.getRootProject()
-        if (!"buildSrc".equals(root.name)) {
-            root.allprojects {
-                apply {
-                    apply plugin: org.openrewrite.gradle.RewritePlugin
-                }
-            }
-        }
+        configFile = project.file("{rewriteFile}")
+        activeRecipe("{activeRecipe}")
+        plainTextMask({plainTextMask})
     }
 }

@@ -197,17 +197,6 @@ public class MetricsTest {
                 "Recent CPU utilization for the process as reported by the JVM.", "1", DOUBLE_GAUGE));
         jvmMetrics.add(new MetricToAssert("jvm.thread.count", "Number of executing platform threads.", "{thread}", LONG_SUM));
 
-        // not supported on Semeru
-        if (!JdkUtil.isSemeru()) {
-            jvmMetrics.add(new MetricToAssert("jvm.cpu.limit", "", "1", LONG_SUM));
-            jvmMetrics.add(new MetricToAssert("jvm.cpu.longlock", "Long lock times", "s", HISTOGRAM));
-            jvmMetrics.add(new MetricToAssert("jvm.cpu.context_switch", "", "Hz", DOUBLE_SUM));
-
-            // not on native
-            jvmMetrics.add(new MetricToAssert("jvm.network.io", "Network read/write bytes.", "By", HISTOGRAM));
-            jvmMetrics.add(new MetricToAssert("jvm.network.time", "Network read/write duration.", "s", HISTOGRAM));
-        }
-
         return jvmMetrics;
     }
 

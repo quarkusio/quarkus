@@ -104,24 +104,6 @@ public class ConfigRoot implements ConfigItemCollection {
         }
     }
 
-    public boolean hasDurationType() {
-        for (AbstractConfigItem item : items) {
-            if (item.hasDurationType() && !item.isDeprecated()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public boolean hasMemorySizeType() {
-        for (AbstractConfigItem item : items) {
-            if (item.hasMemorySizeType() && !item.isDeprecated()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private static String buildTopLevelPrefix(String prefix) {
         String[] prefixSegments = prefix.split(Pattern.quote(Markers.DOT));
 

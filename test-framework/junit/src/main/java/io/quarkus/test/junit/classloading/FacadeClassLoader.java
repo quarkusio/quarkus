@@ -326,7 +326,7 @@ public final class FacadeClassLoader extends ClassLoader implements Closeable {
                             isQuarkusTest = !anns.isEmpty();
                         }
 
-                        // Because (until we do https://github.com/quarkusio/quarkus/issues/45785) we start dev services for disabled tests when we load them with the quarkus classloader, and those dev services often fail, put in some
+                        // Because extensions that still start dev services during augmentation (see https://github.com/quarkusio/quarkus/issues/45785) start them for disabled tests when we load them with the quarkus classloader, and those dev services often fail, put in some
                         // bypasses.
                         // These bypasses are also useful for performance.
                         // Ideally we would check for every way of disabling a test, but we don't want to recreate the JUnit logic, so just do common ones that might be guarding classes with classloading or dev-service-starting issues

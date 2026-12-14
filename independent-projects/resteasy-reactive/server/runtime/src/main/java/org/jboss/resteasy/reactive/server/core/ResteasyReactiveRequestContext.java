@@ -44,10 +44,12 @@ import jakarta.ws.rs.sse.SseEventSink;
 
 import org.jboss.resteasy.reactive.common.NotImplementedYet;
 import org.jboss.resteasy.reactive.common.core.AbstractResteasyReactiveContext;
+import org.jboss.resteasy.reactive.common.util.CaseInsensitiveMap;
 import org.jboss.resteasy.reactive.common.util.Encode;
 import org.jboss.resteasy.reactive.common.util.PathHelper;
 import org.jboss.resteasy.reactive.common.util.PathSegmentImpl;
 import org.jboss.resteasy.reactive.common.util.QuarkusMultivaluedHashMap;
+import org.jboss.resteasy.reactive.common.util.UnmodifiableMultivaluedMap;
 import org.jboss.resteasy.reactive.server.SimpleResourceInfo;
 import org.jboss.resteasy.reactive.server.core.multipart.FormData;
 import org.jboss.resteasy.reactive.server.core.serialization.EntityWriter;
@@ -134,7 +136,11 @@ public abstract class ResteasyReactiveRequestContext
     // this is only set if we override the requestUri
     private String query;
     // this is only set if we override the requestUri
+    private URI requestUri;
+    // this is only set if we override the requestUri
     private String authority;
+    // built on first use from the raw query
+    private MultivaluedMap<String, String> rawQueryParameters;
     private String remaining;
     private EncodedMediaType responseContentType;
     private Annotation[] methodAnnotations;
@@ -566,12 +572,14 @@ public abstract class ResteasyReactiveRequestContext
         return authority;
     }
 
-    public ResteasyReactiveRequestContext setRequestUri(URI requestURI) {
-        this.path = requestURI.getPath();
-        this.authority = requestURI.getRawAuthority();
-        this.scheme = requestURI.getScheme();
-        this.query = requestURI.getQuery();
-        setQueryParamsFrom(requestURI.toString());
+    public ResteasyReactiveRequestContext setRequestUri(URI requestUri) {
+        this.path = requestUri.getPath();
+        this.authority = requestUri.getRawAuthority();
+        this.scheme = requestUri.getScheme();
+        this.query = requestUri.getQuery();
+        this.requestUri = requestUri;
+        this.rawQueryParameters = null;
+        setQueryParamsFrom(requestUri.toString());
         // invalidate those
         this.uriInfo = null;
         this.absoluteUri = null;
@@ -989,12 +997,9 @@ public abstract class ResteasyReactiveRequestContext
     @Override
     public Object getQueryParameter(String name, boolean single, boolean encoded, String separator, boolean restQueryMap) {
         if (single) {
-            String val = serverRequest().getQueryParam(name);
+            String val = encoded ? getRawQueryParameter(name) : serverRequest().getQueryParam(name);
             if (val != null && val.isEmpty()) {
                 return null;
-            }
-            if (encoded && val != null) {
-                val = Encode.encodeQueryParam(val);
             }
             return val;
         }
@@ -1008,14 +1013,7 @@ public abstract class ResteasyReactiveRequestContext
         }
 
         // empty collections must not be turned to null
-        List<String> strings = filterEmpty(serverRequest().getAllQueryParams(name));
-        if (encoded) {
-            List<String> newStrings = new ArrayList<>();
-            for (String i : strings) {
-                newStrings.add(Encode.encodeQueryParam(i));
-            }
-            strings = newStrings;
-        }
+        List<String> strings = filterEmpty(encoded ? getRawQueryParameters(name) : serverRequest().getAllQueryParams(name));
 
         if (separator != null) {
             List<String> result = new ArrayList<>(strings.size());
@@ -1027,6 +1025,48 @@ public abstract class ResteasyReactiveRequestContext
         } else {
             return strings;
         }
+    }
+
+    /**
+     * Returns the query parameters exactly as they were sent, without percent-decoding the values. Parameters are
+     * split on {@code &} and the names are decoded.
+     * The result is read-only. It is built on first use and follows {@link #setRequestUri(URI)}.
+     */
+    public MultivaluedMap<String, String> getRawQueryParameters() {
+        if (rawQueryParameters == null) {
+            // Names are matched ignoring case because Quarkus REST matches the names of the decoded parameters that way:
+            // a parameter must be found by the same name whether or not it is @Encoded. Classic RESTEasy matches
+            // names case-sensitively, but a different behavior here would change which parameter an existing
+            // @Encoded @QueryParam receives.
+            CaseInsensitiveMap<String> params = new CaseInsensitiveMap<>();
+            String query = requestUri != null ? requestUri.getRawQuery() : serverRequest().query();
+            if (query != null && !query.isEmpty()) {
+                for (String pair : query.split("&")) {
+                    int eq = pair.indexOf('=');
+                    params.add(Encode.decode(eq < 0 ? pair : pair.substring(0, eq)), eq < 0 ? "" : pair.substring(eq + 1));
+                }
+            }
+            rawQueryParameters = new UnmodifiableMultivaluedMap<>(params);
+        }
+        return rawQueryParameters;
+    }
+
+    /**
+     * The values of the named query parameter exactly as they were sent, without percent-decoding them.
+     * See {@link #getRawQueryParameters()}.
+     */
+    public List<String> getRawQueryParameters(String name) {
+        List<String> values = getRawQueryParameters().get(name);
+        return values == null ? List.of() : values;
+    }
+
+    /**
+     * The first value of the named query parameter exactly as it was sent, or {@code null} if there is none.
+     * See {@link #getRawQueryParameters()}.
+     */
+    public String getRawQueryParameter(String name) {
+        List<String> values = getRawQueryParameters(name);
+        return values.isEmpty() ? null : values.get(0);
     }
 
     @Override

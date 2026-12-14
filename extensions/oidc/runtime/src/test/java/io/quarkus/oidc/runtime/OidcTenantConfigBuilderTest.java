@@ -167,6 +167,7 @@ public class OidcTenantConfigBuilderTest {
         assertTrue(authentication.internalIdTokenLifespan().isEmpty());
         assertTrue(authentication.pkceRequired().isEmpty());
         assertTrue(authentication.stateSecret().isEmpty());
+        assertTrue(authentication.stateCookieEncryptionRequired());
         assertTrue(authentication.par().enabled().isEmpty());
         assertTrue(authentication.par().path().isEmpty());
 
@@ -411,6 +412,7 @@ public class OidcTenantConfigBuilderTest {
                 .internalIdTokenLifespan(Duration.ofMinutes(357))
                 .pkceRequired()
                 .stateSecret("state-secret-auth-whatever")
+                .stateCookieEncryptionRequired(false)
                 .par("/as/par")
                 .rar("openid_credential", Map.of("credentials", "mine"), Map.of("locations", List.of("something")))
                 .end()
@@ -566,6 +568,7 @@ public class OidcTenantConfigBuilderTest {
         assertEquals(357, authentication.internalIdTokenLifespan().orElseThrow().toMinutes());
         assertTrue(authentication.pkceRequired().orElseThrow());
         assertEquals("state-secret-auth-whatever", authentication.stateSecret().orElse(null));
+        assertFalse(authentication.stateCookieEncryptionRequired());
         var par = authentication.par();
         assertTrue(par.enabled().orElse(false));
         assertEquals("/as/par", par.path().orElse(null));
@@ -1422,6 +1425,7 @@ public class OidcTenantConfigBuilderTest {
                 .internalIdTokenLifespan(Duration.ofMinutes(357))
                 .pkceRequired()
                 .stateSecret("state-secret-auth-whatever")
+                .stateCookieEncryptionRequired(false)
                 .par()
                 .build();
         var config1Builder = OidcTenantConfig.builder().tenantId("3").authentication(first);
@@ -1470,6 +1474,7 @@ public class OidcTenantConfigBuilderTest {
         assertEquals(357, builtFirst.internalIdTokenLifespan().orElseThrow().toMinutes());
         assertTrue(builtFirst.pkceRequired().orElseThrow());
         assertEquals("state-secret-auth-whatever", builtFirst.stateSecret().orElse(null));
+        assertFalse(builtFirst.stateCookieEncryptionRequired());
         assertTrue(builtFirst.par().enabled().orElse(false));
         assertTrue(builtFirst.par().path().isEmpty());
 
@@ -1522,6 +1527,7 @@ public class OidcTenantConfigBuilderTest {
         assertEquals(357, builtSecond.internalIdTokenLifespan().orElseThrow().toMinutes());
         assertTrue(builtSecond.pkceRequired().orElseThrow());
         assertEquals("my-state-secret", builtSecond.stateSecret().orElse(null));
+        assertFalse(builtSecond.stateCookieEncryptionRequired());
         assertTrue(builtSecond.par().enabled().orElse(false));
         assertTrue(builtSecond.par().path().isEmpty());
     }

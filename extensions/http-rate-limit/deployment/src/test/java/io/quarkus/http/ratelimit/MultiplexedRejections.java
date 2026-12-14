@@ -9,6 +9,7 @@ import java.util.concurrent.TimeoutException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 
+import io.netty.channel.socket.ChannelOutputShutdownException;
 import io.vertx.core.Future;
 import io.vertx.core.Promise;
 import io.vertx.core.buffer.Buffer;
@@ -87,10 +88,10 @@ final class MultiplexedRejections {
             // its stream is reset
             assertThat(cutOff.future().await(10, TimeUnit.SECONDS)).isInstanceOf(StreamResetException.class);
         } else {
-            // the server stops reading the stream; the Vert.x HTTP/3 client does not report it, but its writes stall,
-            // which without the cut-off complete at once
+            // the server stops reading the stream; the Vert.x HTTP/3 client does not report it, but its writes, which
+            // without the cut-off complete at once, fail while QUIC still tracks the stopped stream and stall after
             assertThatThrownBy(() -> refused.write(Buffer.buffer("x".repeat(512))).await(1, TimeUnit.SECONDS))
-                    .isInstanceOf(TimeoutException.class);
+                    .isInstanceOfAny(ChannelOutputShutdownException.class, TimeoutException.class);
         }
         Response other = slow.await(10, TimeUnit.SECONDS);
         assertThat(other.status()).isEqualTo(200);

@@ -24,6 +24,7 @@ import java.util.function.Supplier;
 import jakarta.ws.rs.core.Application;
 import jakarta.ws.rs.core.MediaType;
 
+import org.jboss.logging.Logger;
 import org.jboss.resteasy.reactive.common.core.BlockingOperationSupport;
 import org.jboss.resteasy.reactive.common.core.SingletonBeanFactory;
 import org.jboss.resteasy.reactive.common.util.ServerMediaType;
@@ -83,6 +84,27 @@ import io.vertx.ext.web.RoutingContext;
 @SuppressWarnings("unused")
 @Recorder
 public class ResteasyReactiveRecorder extends ResteasyReactiveCommonRecorder implements EndpointInvokerFactory {
+    private static final Logger LOG = Logger.getLogger(ResteasyReactiveRecorder.class);
+    /**
+     * Tasks to be executed when the deployment is closed, such as destroying JAX-RS filter and interceptor bean instances.
+     */
+    private static final List<Closeable> closeTasks = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /**
+     * Close the deployment resources and destroy active filter/interceptor bean instances.
+     * This is invoked from a runtime service stop handler before {@link io.quarkus.arc.runtime.BeanContainer#BEANS_SERVICE}
+     * stops.
+     */
+    public static void closeDeployment() {
+        for (Closeable closeable : closeTasks) {
+            try {
+                closeable.close();
+            } catch (Throwable t) {
+                LOG.error("Failed to close deployment resource", t);
+            }
+        }
+        closeTasks.clear();
+    }
 
     private static final MethodType VOID_TYPE = MethodType.methodType(void.class);
     private static final MethodHandles.Lookup LOOKUP = MethodHandles.lookup();
@@ -134,7 +156,7 @@ public class ResteasyReactiveRecorder extends ResteasyReactiveCommonRecorder imp
         Consumer<Closeable> closeTaskHandler = new Consumer<>() {
             @Override
             public void accept(Closeable closeable) {
-                shutdownContext.addShutdownTask(new ShutdownContext.CloseRunnable(closeable));
+                closeTasks.add(closeable);
             }
         };
         CurrentIdentityAssociation currentIdentityAssociation = Arc.container().select(CurrentIdentityAssociation.class)

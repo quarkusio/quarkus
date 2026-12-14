@@ -41,10 +41,10 @@ import io.vertx.core.spi.observability.HttpResponse;
  * <li>S for Socket metric -- LongTaskTimer sample</li>
  * </ul>
  */
-public class VertxHttpServerMetrics extends VertxTcpServerMetrics
-        implements HttpServerMetrics<HttpRequestMetric, LongTaskTimer.Sample> {
+public class VertxHttpServerMetrics implements HttpServerMetrics<HttpRequestMetric, LongTaskTimer.Sample> {
     static final Logger log = Logger.getLogger(VertxHttpServerMetrics.class);
 
+    final MeterRegistry registry;
     HttpBinderConfiguration config;
     OpenTelemetryContextUnwrapper openTelemetryContextUnwrapper;
 
@@ -60,7 +60,7 @@ public class VertxHttpServerMetrics extends VertxTcpServerMetrics
             HttpBinderConfiguration config,
             OpenTelemetryContextUnwrapper openTelemetryContextUnwrapper, HttpServerConfig httpServerConfig,
             Gauges<LongAdder> gauges) {
-        super(registry, "http.server", commonTags(httpServerConfig), gauges);
+        this.registry = registry;
         this.config = config;
         this.openTelemetryContextUnwrapper = openTelemetryContextUnwrapper;
 
@@ -89,16 +89,17 @@ public class VertxHttpServerMetrics extends VertxTcpServerMetrics
     }
 
     private static Tags commonTags(HttpServerConfig httpServerConfig) {
-        Tags result = Tags.empty();
+        return commonTags(httpServerConfig.getTcpPort());
+    }
+
+    static Tags commonTags(int port) {
         // we add a port tag (the one the application should actually bind to on the network host,
         // not the public one which we can't know easily) only if it's not random
-
-        if (httpServerConfig.getTcpPort() > 0) {
-            result = result.and("server.port", "" + httpServerConfig.getTcpPort());
+        if (port > 0) {
+            return Tags.of("server.port", "" + port);
         } else {
-            result = result.and("server.port", "UNSET");
+            return Tags.of("server.port", "UNSET");
         }
-        return result;
     }
 
     private List<HttpServerMetricsTagsContributor> resolveHttpServerMetricsTagsContributors() {

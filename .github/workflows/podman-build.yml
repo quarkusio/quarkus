@@ -198,14 +198,6 @@ jobs:
             target/build-report.json
             LICENSE.txt
           retention-days: 2
-      - name: Upload gc.log
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: "GC log - JDK ${{matrix.java.name}}"
-          path: |
-            **/windows-java-11.txt
-            !**/build/tmp/**
-          retention-days: 5
       - name: Upload build.log (if build failed)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() || cancelled() }}

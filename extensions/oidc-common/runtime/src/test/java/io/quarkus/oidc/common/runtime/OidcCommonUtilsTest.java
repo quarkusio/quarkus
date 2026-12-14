@@ -15,6 +15,8 @@ import java.util.StringTokenizer;
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.oidc.common.runtime.config.OidcClientCommonConfig;
+import io.quarkus.oidc.common.runtime.config.OidcClientCommonConfig.Credentials.Secret.Method;
+import io.quarkus.oidc.common.runtime.config.OidcClientCommonConfigBuilder.CredentialsBuilder;
 import io.quarkus.runtime.configuration.ConfigurationException;
 import io.smallrye.config.SmallRyeConfigBuilder;
 import io.vertx.core.MultiMap;
@@ -443,6 +445,33 @@ public class OidcCommonUtilsTest {
     }
 
     @Test
+    public void testClientSecretAndJwtBearerGrantAssertionAreValid() {
+        OidcClientCommonConfig cfg = createConfig(Map.of("credentials.secret", "secret", "credentials.jwt.source", "BEARER",
+                "credentials.jwt.assertion", "true"));
+        // the JWT bearer token is a grant assertion, the client secret authenticates the client
+        OidcCommonUtils.verifyCommonConfiguration(cfg, false, false);
+    }
+
+    @Test
+    public void testClientSecretAndJwtSpiffeGrantAssertionAreValid() {
+        // the token path avoids the SPIFFE client bean lookup which requires a running CDI container
+        OidcClientCommonConfig cfg = createConfig(Map.of("credentials.secret", "secret", "credentials.jwt.source", "SPIFFE_JWT",
+                "credentials.jwt.token-path", "/var/run/secrets/svid.jwt", "credentials.jwt.assertion", "true"));
+        OidcCommonUtils.verifyCommonConfiguration(cfg, false, false);
+    }
+
+    @Test
+    public void testClientSecretAndJwtBearerGrantAssertionAreMutuallyExclusiveForServer() {
+        OidcClientCommonConfig cfg = createConfig(Map.of("credentials.secret", "secret", "credentials.jwt.source", "BEARER",
+                "credentials.jwt.assertion", "true"));
+        // the grant assertion is not supported by the OIDC server configuration
+        ConfigurationException ex = assertThrows(ConfigurationException.class,
+                () -> OidcCommonUtils.verifyCommonConfiguration(cfg, false, true));
+        assertTrue(ex.getMessage().contains("client secret"));
+        assertTrue(ex.getMessage().contains("jwt.source=bearer"));
+    }
+
+    @Test
     public void testSingleClientSecretIsValid() {
         OidcClientCommonConfig cfg = createConfig(Map.of("credentials.client-secret.value", "secret"));
         OidcCommonUtils.verifyCommonConfiguration(cfg, false, false);
@@ -531,6 +560,48 @@ public class OidcCommonUtilsTest {
         } catch (IllegalArgumentException ex) {
             return null;
         }
+    }
+
+    @Test
+    public void testBasicSchemeUrlEncodedValueEncodesClientIdAndSecret() {
+        String value = OidcCommonUtils.basicSchemeUrlEncodedValue("my client", "ab+c/d=%:&");
+
+        assertEquals("Basic " + base64Encode("my+client:ab%2Bc%2Fd%3D%25%3A%26"), value);
+    }
+
+    @Test
+    public void testBasicSchemeUrlEncodedValueLeavesUnreservedCharacters() {
+        String value = OidcCommonUtils.basicSchemeUrlEncodedValue("quarkus-app", "s3cret_value.1");
+
+        assertEquals("Basic " + base64Encode("quarkus-app:s3cret_value.1"), value);
+    }
+
+    @Test
+    public void testBasicSchemeValueIsNotEncoded() {
+        String value = OidcCommonUtils.basicSchemeValue("user", "ab+c");
+
+        assertEquals("Basic " + base64Encode("user:ab+c"), value);
+    }
+
+    @Test
+    public void testClientSecretBasicAuthSendsSecretAsConfiguredByDefault() {
+        OidcClientCommonConfig.Credentials creds = new CredentialsBuilder<>().clientSecret("ab+c").build();
+
+        assertTrue(OidcCommonUtils.isClientSecretBasicAuthRequired(creds));
+        assertEquals("Basic " + base64Encode("app:ab+c"), OidcCommonUtils.clientSecretBasicAuth(creds, "app", "ab+c"));
+    }
+
+    @Test
+    public void testClientSecretBasicUrlEncodedEncodesClientIdAndSecret() {
+        OidcClientCommonConfig.Credentials creds = new CredentialsBuilder<>()
+                .clientSecret("ab+c", Method.BASIC_URL_ENCODED).build();
+
+        assertTrue(OidcCommonUtils.isClientSecretBasicAuthRequired(creds));
+        assertEquals("Basic " + base64Encode("app:ab%2Bc"), OidcCommonUtils.clientSecretBasicAuth(creds, "app", "ab+c"));
+    }
+
+    private static String base64Encode(String content) {
+        return Base64.getEncoder().encodeToString(content.getBytes(StandardCharsets.UTF_8));
     }
 
     private static String base64UrlDecode(String encodedContent) {

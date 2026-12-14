@@ -98,11 +98,11 @@ public class AcceptHeaders {
             if (value != null) {
                 int length = value.length();
                 if (length == 2) {
-                    locale = new Locale(value);
+                    locale = Locale.of(value);
                 } else if (length == 5 && value.charAt(2) == '-') {
                     String language = value.substring(0, 2);
                     String country = value.substring(3, 5);
-                    locale = new Locale(language, country);
+                    locale = Locale.of(language, country);
                 } else {
                     //LogMessages.LOGGER.ignoringUnsupportedLocale(value);
                     continue;

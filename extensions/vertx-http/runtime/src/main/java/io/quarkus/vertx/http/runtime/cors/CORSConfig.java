@@ -27,7 +27,7 @@ public interface CORSConfig {
     /**
      * The HTTP methods allowed for CORS requests.
      * <p>
-     * A comma-separated list of valid HTTP methods, such as `GET,PUT,POST`.
+     * A comma-separated list of valid HTTP methods, such as `GET,PUT,POST`. Method names are case-insensitive.
      * If not set, the filter allows any HTTP method by default.
      * <p>
      * This property is not used to control same-origin HTTP request methods.

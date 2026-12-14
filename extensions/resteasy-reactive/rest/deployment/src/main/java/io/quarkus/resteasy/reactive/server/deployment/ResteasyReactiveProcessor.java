@@ -156,7 +156,10 @@ import io.quarkus.arc.deployment.GeneratedBeanBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
 import io.quarkus.arc.deployment.ValidationPhaseBuildItem;
 import io.quarkus.arc.processor.KotlinUtils;
+import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.Feature;
@@ -2342,4 +2345,24 @@ public class ResteasyReactiveProcessor {
         recorder.registerReader(serialisers, entityClass, reader);
     }
 
+    /**
+     * Register a runtime service stop handler to close deployment resources and destroy filter/interceptor bean instances
+     * before bean destruction begins.
+     *
+     * @param reg the service registrar
+     * @param deployment the optional deployment build item
+     */
+    @BuildStep
+    void registerDeploymentShutdown(ServiceRegistrar reg,
+            Optional<ResteasyReactiveDeploymentBuildItem> deployment) {
+        if (deployment.isEmpty()) {
+            return;
+        }
+        reg.forService("io.quarkus.resteasy.reactive.server.deployment-shutdown")
+                .atPhase(Phase.APPLICATION)
+                // closing the deployment destroys interceptor and filter bean instances, which
+                // are CDI beans, so this has to stop while the beans are all still alive
+                .after(BeanContainer.BEANS_SERVICE)
+                .onStart(ctx -> ctx.onStop(ResteasyReactiveRecorder::closeDeployment));
+    }
 }

@@ -226,7 +226,7 @@ public class DebuggeeAgent implements Debugger {
      */
     private RemoteThread getOrCreateDebuggeeThread() {
         java.lang.Thread thread = java.lang.Thread.currentThread();
-        int threadId = (int) thread.getId();
+        int threadId = (int) thread.threadId();
         RemoteThread debuggee = getRemoteThread(threadId);
         if (debuggee == null) {
             debuggee = new RemoteThread(thread, this);

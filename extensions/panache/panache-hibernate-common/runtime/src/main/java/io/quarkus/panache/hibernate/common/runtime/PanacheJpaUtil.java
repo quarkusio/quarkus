@@ -7,8 +7,13 @@ import java.util.regex.Pattern;
 
 import jakarta.data.Order;
 import jakarta.data.Sort;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 
 import org.hibernate.query.SortDirection;
+import org.hibernate.query.restriction.Restriction;
 
 import io.quarkus.panache.common.exception.PanacheQueryException;
 
@@ -276,6 +281,64 @@ public class PanacheJpaUtil {
             orders.add(order);
         }
         return orders;
+    }
+
+    /**
+     * Convert Panache Sort to Criteria API Orders, handling nested paths.
+     *
+     * @implNote Panache Sort does not support null precedence (unlike jakarta.data.Order).
+     *           If null precedence is needed, it would require manual CASE expressions or using HQL instead,
+     *           as JPA Criteria API does not provide null precedence controls.
+     */
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    public static List<jakarta.persistence.criteria.Order> toCriteriaOrders(Root<?> root, CriteriaBuilder builder,
+            io.quarkus.panache.common.Sort sort, Class<?> entityClass) {
+        if (sort == null || sort.getColumns().isEmpty()) {
+            return List.of();
+        }
+        List<jakarta.persistence.criteria.Order> orders = new ArrayList<>();
+        for (io.quarkus.panache.common.Sort.Column column : sort.getColumns()) {
+            try {
+                // Handle nested paths like "address.city"
+                Path<?> path = getPath(root, column.getName());
+
+                // Create the order with direction
+                boolean ascending = column.getDirection() == io.quarkus.panache.common.Sort.Direction.Ascending;
+                jakarta.persistence.criteria.Order order = ascending ? builder.asc(path) : builder.desc(path);
+
+                // Note: null precedence is not supported in JPA Criteria API
+                // If needed, it would require manual CASE expressions or using HQL instead
+
+                orders.add(order);
+            } catch (RuntimeException e) {
+                throw new IllegalArgumentException(
+                        "Invalid sort field '" + column.getName() + "' for entity " + entityClass.getName()
+                                + ". Field does not exist or is not accessible.",
+                        e);
+            }
+        }
+        return orders;
+    }
+
+    /**
+     * Get a Path from a Root, handling nested attributes like "address.city".
+     */
+    private static Path<?> getPath(Root<?> root, String attributeName) {
+        Path<?> path = root;
+        for (String part : attributeName.split("\\.")) {
+            path = path.get(part);
+        }
+        return path;
+    }
+
+    /**
+     * Converts a Hibernate restriction to a JPA predicate for the given root.
+     *
+     * @param restriction the restriction, whose type must match the entity type of the root
+     */
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    public static Predicate toPredicate(Restriction<?> restriction, Root<?> root, CriteriaBuilder builder) {
+        return ((Restriction) restriction).toPredicate(root, builder);
     }
 
     private static StringBuilder escapeColumnName(String columnName) {

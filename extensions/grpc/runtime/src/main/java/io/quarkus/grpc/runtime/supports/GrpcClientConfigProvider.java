@@ -9,7 +9,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import io.grpc.stub.AbstractStub;
-import io.quarkus.arc.Arc;
 import io.quarkus.grpc.runtime.config.GrpcClientConfiguration;
 import io.quarkus.grpc.runtime.config.GrpcConfiguration;
 import io.quarkus.grpc.runtime.config.GrpcServerConfiguration;
@@ -50,16 +49,21 @@ public class GrpcClientConfigProvider {
         return stub;
     }
 
-    public static AbstractStub<?> configureStub(String serviceName, AbstractStub<?> stub) {
-        return Arc.container().instance(GrpcClientConfigProvider.class).get().adjustCallOptions(serviceName, stub);
+    public AbstractStub<?> configureStub(String serviceName, AbstractStub<?> stub) {
+        return adjustCallOptions(serviceName, stub);
     }
 
     public static AbstractStub<?> addBlockingClientInterceptor(AbstractStub<?> stub) {
         return stub.withInterceptors(new EventLoopBlockingCheckInterceptor());
     }
 
-    public static BiFunction<String, AbstractStub<?>, AbstractStub<?>> getStubConfigurator() {
-        return GrpcClientConfigProvider::configureStub;
+    public BiFunction<String, AbstractStub<?>, AbstractStub<?>> getStubConfigurator() {
+        return new BiFunction<>() {
+            @Override
+            public AbstractStub<?> apply(String serviceName, AbstractStub<?> stub) {
+                return adjustCallOptions(serviceName, stub);
+            }
+        };
     }
 
 }

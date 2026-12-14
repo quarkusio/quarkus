@@ -4,14 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -267,22 +271,31 @@ class VertxInputStreamTest {
     }
 
     @SuppressWarnings("unchecked")
-    @Test
-    void http2EmptyFrameTriggersEof() throws IOException {
+    @ParameterizedTest
+    @EnumSource(value = HttpVersion.class, names = { "HTTP_2", "HTTP_3" })
+    void emptyFrameDoesNotEndBody(HttpVersion version) throws IOException {
         when(request.isEnded()).thenReturn(false);
         when(request.pause()).thenReturn(request);
         when(request.handler(any())).thenReturn(request);
         when(request.endHandler(any())).thenReturn(request);
         when(request.exceptionHandler(any())).thenReturn(request);
         when(request.fetch(1)).thenReturn(request);
-        when(request.version()).thenReturn(HttpVersion.HTTP_2);
+        when(request.version()).thenReturn(version);
 
         VertxInputStream.VertxBlockingInput input = new VertxInputStream.VertxBlockingInput(request, 10000);
+        ArgumentCaptor<Handler<Void>> endHandler = ArgumentCaptor.forClass(Handler.class);
+        verify(request).endHandler(endHandler.capture());
 
+        // the empty buffer is skipped and the next chunk is requested, on top of the fetch from the constructor
         input.handle(Buffer.buffer(new byte[0]));
+        verify(request, times(2)).fetch(1);
+
+        input.handle(Buffer.buffer("BBB"));
+        endHandler.getValue().handle(null);
 
         io.netty.buffer.ByteBuf result = input.readBlocking();
-        assertThat(result).isNull();
+        assertThat(result.toString(StandardCharsets.US_ASCII)).isEqualTo("BBB");
+        assertThat(input.readBlocking()).isNull();
     }
 
     @Test
@@ -319,25 +332,6 @@ class VertxInputStreamTest {
         VertxInputStream.VertxBlockingInput input = new VertxInputStream.VertxBlockingInput(request, 10000);
 
         assertThat(input.readBytesAvailable()).isEqualTo(0);
-    }
-
-    @SuppressWarnings("unchecked")
-    @Test
-    void http3EmptyFrameTriggersEof() throws IOException {
-        when(request.isEnded()).thenReturn(false);
-        when(request.pause()).thenReturn(request);
-        when(request.handler(any())).thenReturn(request);
-        when(request.endHandler(any())).thenReturn(request);
-        when(request.exceptionHandler(any())).thenReturn(request);
-        when(request.fetch(1)).thenReturn(request);
-        when(request.version()).thenReturn(HttpVersion.HTTP_3);
-
-        VertxInputStream.VertxBlockingInput input = new VertxInputStream.VertxBlockingInput(request, 10000);
-
-        input.handle(Buffer.buffer(new byte[0]));
-
-        io.netty.buffer.ByteBuf result = input.readBlocking();
-        assertThat(result).isNull();
     }
 
     @SuppressWarnings("unchecked")

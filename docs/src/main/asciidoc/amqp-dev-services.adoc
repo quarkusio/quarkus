@@ -46,7 +46,7 @@ You can set the port by configuring the `quarkus.amqp.devservices.port` property
 
 == Configuring the image
 
-Dev Services for AMQP uses https://quay.io/repository/artemiscloud/activemq-artemis-broker[activemq-artemis-broker] images.
+Dev Services for AMQP uses https://quay.io/repository/arkmq-org/arkmq-org-broker[arkmq-org-broker] images.
 You can configure the image and version using the `quarkus.amqp.devservices.image-name` property:
 
 [source, properties, subs=attributes+]
@@ -54,7 +54,7 @@ You can configure the image and version using the `quarkus.amqp.devservices.imag
 quarkus.amqp.devservices.image-name={amqp-image}
 ----
 
-IMPORTANT: The configured image must be _compatible_ with the `activemq-artemis-broker` one.
+IMPORTANT: The configured image must be _compatible_ with the `arkmq-org/arkmq-org-broker` one.
 The container is launched with the `AMQ_USER`, `AMQ_PASSWORD` and `AMQ_EXTRA_ARGS` environment variables.
 The ports 5672 and 8161 (web console) are exposed.
 

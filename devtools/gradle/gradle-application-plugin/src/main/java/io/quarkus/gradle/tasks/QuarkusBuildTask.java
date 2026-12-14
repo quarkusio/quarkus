@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.gradle.api.GradleException;
 import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.FileCollection;
 import org.gradle.api.file.RegularFileProperty;
@@ -29,7 +30,6 @@ import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
-import org.gradle.api.tasks.StopExecutionException;
 import org.gradle.api.tasks.TaskContainer;
 import org.gradle.jvm.tasks.Jar;
 import org.gradle.util.GradleVersion;
@@ -126,11 +126,19 @@ public abstract class QuarkusBuildTask extends QuarkusTaskWithExtensionView {
     }
 
     boolean jarEnabled() {
-        return getJarEnabled().get();
+        return getJarEnabled().get() && !nativeBuildTask();
     }
 
     boolean nativeEnabled() {
-        return getNativeEnabled().get();
+        return getNativeEnabled().get() || nativeBuildTask();
+    }
+
+    /**
+     * Whether buildNative or testNative runs, which enable native once the task graph is known, after the configuration
+     * that {@link #getNativeEnabled()} and {@link #getJarEnabled()} come from.
+     */
+    private boolean nativeBuildTask() {
+        return getExtensionView().getNativeBuild().getOrElse(false);
     }
 
     boolean nativeSourcesOnly() {
@@ -369,14 +377,18 @@ public abstract class QuarkusBuildTask extends QuarkusTaskWithExtensionView {
         });
     }
 
-    void abort(String message, Object... args) {
-        getLogger().warn(message, args);
+    void abort(String message) {
+        abort(message, null);
+    }
+
+    void abort(String message, Throwable cause) {
+        // Disable the remaining tasks, such as the quarkusBuild finalizer, so that they do not run after the failure
         taskContainer.stream()
                 .filter(t -> t != this)
                 .filter(t -> !t.getState().getExecuted()).forEach(t -> {
                     t.setEnabled(false);
                 });
-        throw new StopExecutionException();
+        throw new GradleException(message, cause);
     }
 
     /**

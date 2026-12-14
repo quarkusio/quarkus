@@ -110,7 +110,7 @@ public class ConsoleProcessor {
         if (docs == null || !docs.toLowerCase(Locale.ROOT).contains("@asciidoclet")) {
             return docs;
         }
-        // TODO #26199 Ideally we'd use a proper AsciiDoc renderer, but for now we'll just clean it up a bit.
+        // TODO Ideally we'd use a proper AsciiDoc renderer, but for now we'll just clean it up a bit.
         return docs.replace("@asciidoclet", "")
                 // Avoid problems with links.
                 .replace("<<", "&lt;&lt;")

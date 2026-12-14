@@ -329,7 +329,7 @@ public final class ValueResolvers {
     public static final class LogicalAndResolver implements ValueResolver {
 
         public boolean appliesTo(EvalContext context) {
-            return context.getBase() != null && context.getParams().size() == 1 && ("&&".equals(context.getName()));
+            return context.getParams().size() == 1 && ("&&".equals(context.getName()));
         }
 
         @Override
@@ -358,7 +358,7 @@ public final class ValueResolvers {
     public static final class LogicalOrResolver implements ValueResolver {
 
         public boolean appliesTo(EvalContext context) {
-            return context.getBase() != null && context.getParams().size() == 1 && ("||".equals(context.getName()));
+            return context.getParams().size() == 1 && ("||".equals(context.getName()));
         }
 
         @Override

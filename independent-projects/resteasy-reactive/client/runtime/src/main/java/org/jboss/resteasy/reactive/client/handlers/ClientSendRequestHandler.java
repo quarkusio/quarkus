@@ -33,6 +33,7 @@ import org.jboss.resteasy.reactive.client.api.ClientRequestOptions;
 import org.jboss.resteasy.reactive.client.api.LoggingScope;
 import org.jboss.resteasy.reactive.client.api.QuarkusRestClientProperties;
 import org.jboss.resteasy.reactive.client.impl.AsyncInvokerImpl;
+import org.jboss.resteasy.reactive.client.impl.ClientImpl;
 import org.jboss.resteasy.reactive.client.impl.InputStreamReadStream;
 import org.jboss.resteasy.reactive.client.impl.RestClientRequestContext;
 import org.jboss.resteasy.reactive.client.impl.multipart.PausableHttpPostRequestEncoder;
@@ -601,8 +602,8 @@ public class ClientSendRequestHandler implements ClientRestHandler {
                     return r;
                 })
                 .onItem().invoke(r -> {
-                    if (readTimeout instanceof Long) {
-                        r.setTimeout((Long) readTimeout);
+                    if (readTimeout != null) {
+                        r.setTimeout(ClientImpl.timeoutToMillis(QuarkusRestClientProperties.READ_TIMEOUT, readTimeout));
                     }
                     if (clientRequestOptions instanceof ClientRequestOptions cro) {
                         applyClientRequestOptions(r, cro);

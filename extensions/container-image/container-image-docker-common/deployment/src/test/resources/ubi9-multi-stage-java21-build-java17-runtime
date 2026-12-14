@@ -1,0 +1,13 @@
+FROM registry.access.redhat.com/ubi9/ubi-minimal:9.9 AS build
+
+ARG JAVA_PACKAGE=java-21-openjdk-headless
+RUN microdnf -y install ${JAVA_PACKAGE}
+
+FROM registry.access.redhat.com/ubi9/ubi-minimal:9.9
+
+ARG JAVA_PACKAGE=java-17-openjdk-headless
+RUN microdnf -y install ca-certificates ${JAVA_PACKAGE} \
+    && microdnf -y clean all
+
+COPY --chown=1001 target/quarkus-app/ /deployments/
+USER 1001

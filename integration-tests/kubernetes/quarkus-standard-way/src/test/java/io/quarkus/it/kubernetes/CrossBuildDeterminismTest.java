@@ -130,8 +130,7 @@ public class CrossBuildDeterminismTest {
                         "    <artifactId>determinism-test</artifactId>\n" +
                         "    <version>1.0.0</version>\n" +
                         "    <properties>\n" +
-                        "        <maven.compiler.source>17</maven.compiler.source>\n" +
-                        "        <maven.compiler.target>17</maven.compiler.target>\n" +
+                        "        <maven.compiler.release>21</maven.compiler.release>\n" +
                         "        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n" +
                         "        <quarkus.version>" + quarkusVersion + "</quarkus.version>\n" +
                         "    </properties>\n" +

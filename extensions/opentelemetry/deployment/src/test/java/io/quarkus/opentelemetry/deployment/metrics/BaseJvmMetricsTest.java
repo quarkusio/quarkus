@@ -5,6 +5,7 @@ import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
@@ -12,9 +13,50 @@ import jakarta.inject.Inject;
 import io.opentelemetry.sdk.common.InstrumentationScopeInfo;
 import io.opentelemetry.sdk.metrics.data.MetricData;
 import io.opentelemetry.sdk.metrics.data.MetricDataType;
+import io.quarkus.builder.BuildChainBuilder;
+import io.quarkus.builder.BuildContext;
+import io.quarkus.builder.BuildStep;
+import io.quarkus.deployment.builditem.FeatureBuildItem;
+import io.quarkus.deployment.builditem.NativeImageFeatureBuildItem;
+import io.quarkus.deployment.builditem.NativeMonitoringBuildItem;
+import io.quarkus.deployment.pkg.NativeConfig;
 import io.quarkus.opentelemetry.deployment.common.exporter.InMemoryMetricExporter;
 
 public abstract class BaseJvmMetricsTest {
+
+    /**
+     * Name of the thread the runtime telemetry library uses to run its JFR recording stream.
+     */
+    static final String JFR_METRICS_RUNNER_THREAD = "OpenTelemetry JFR-Metrics-Runner";
+
+    /**
+     * Asserts, during the build, whether the build asks for the JFR native monitoring option and registers the JFR
+     * native image feature. A failed assertion fails the build, and so the test.
+     */
+    @SuppressWarnings("Convert2Lambda")
+    static Consumer<BuildChainBuilder> assertJfrNativeImageOutputs(boolean expected) {
+        return new Consumer<>() {
+            @Override
+            public void accept(BuildChainBuilder builder) {
+                builder.addBuildStep(new BuildStep() {
+                    @Override
+                    public void execute(BuildContext context) {
+                        boolean jfrMonitoring = context.consumeMulti(NativeMonitoringBuildItem.class).stream()
+                                .anyMatch(item -> item.getOption() == NativeConfig.MonitoringOption.JFR);
+                        boolean jfrFeature = context.consumeMulti(NativeImageFeatureBuildItem.class).stream()
+                                .anyMatch(item -> item.getQualifiedName()
+                                        .equals("io.quarkus.opentelemetry.runtime.graal.UnsignedFeature"));
+                        assertThat(jfrMonitoring).withFailMessage("JFR native monitoring option").isEqualTo(expected);
+                        assertThat(jfrFeature).withFailMessage("JFR native image feature").isEqualTo(expected);
+                        context.produce(new FeatureBuildItem("otel-jfr-native-image-outputs-test"));
+                    }
+                }).consumes(NativeMonitoringBuildItem.class)
+                        .consumes(NativeImageFeatureBuildItem.class)
+                        .produces(FeatureBuildItem.class)
+                        .build();
+            }
+        };
+    }
 
     @Inject
     protected InMemoryMetricExporter metricExporter;

@@ -63,6 +63,14 @@ public class FrontendResource {
     OidcClient tokensWithoutHeader;
 
     @Inject
+    @NamedOidcClient("basic")
+    OidcClient basicClient;
+
+    @Inject
+    @NamedOidcClient("basic-url-encoded")
+    OidcClient basicUrlEncodedClient;
+
+    @Inject
     @NamedOidcClient("jwtbearer-grant")
     OidcClient jwtBearerGrantClient;
 
@@ -73,6 +81,10 @@ public class FrontendResource {
     @Inject
     @NamedOidcClient("exchange-grant")
     OidcClient exchangeGrantClient;
+
+    @Inject
+    @NamedOidcClient("jwtbearer-grant-file-client-auth")
+    OidcClient jwtBearerGrantFileClientAuthClient;
 
     @Inject
     @RestClient
@@ -125,6 +137,12 @@ public class FrontendResource {
     }
 
     @GET
+    @Path("echoTokenJwtBearerGrantFromFileClientAuth")
+    public String echoTokenJwtBearerGrantFromFileClientAuth() {
+        return jwtBearerGrantFileClientAuthClient.getTokens().await().indefinitely().getAccessToken();
+    }
+
+    @GET
     @Path("echoTokenJwtBearerAuthentication")
     public String echoTokenJwtBearerAuthentication() {
         return jwtBearerAuthenticationOidcClient.echoToken();
@@ -166,6 +184,20 @@ public class FrontendResource {
         } catch (OidcClientException ex) {
             throw new WebApplicationException(401);
         }
+    }
+
+    @GET
+    @Path("echoTokenBasic")
+    public Uni<String> echoTokenBasic() {
+        return basicClient.getTokens().map(Tokens::getAccessToken)
+                .onFailure(OidcClientException.class).transform(t -> new WebApplicationException(401));
+    }
+
+    @GET
+    @Path("echoTokenBasicUrlEncoded")
+    public Uni<String> echoTokenBasicUrlEncoded() {
+        return basicUrlEncodedClient.getTokens().map(Tokens::getAccessToken)
+                .onFailure(OidcClientException.class).transform(t -> new WebApplicationException(401));
     }
 
     @GET

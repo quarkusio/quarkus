@@ -1,7 +1,6 @@
 package io.quarkus.agroal.deployment;
 
 import static io.quarkus.agroal.deployment.AgroalDataSourceBuildUtil.qualifiers;
-import static io.quarkus.arc.deployment.OpenTelemetrySdkBuildItem.isOtelSdkEnabled;
 
 import java.util.HashMap;
 import java.util.List;
@@ -147,7 +146,7 @@ class AgroalProcessor {
                     .addInjectionPoint(ClassType.create(DotName.createSimple(DataSources.class)))
                     .startup()
                     .checkActive(recorder.agroalDataSourceCheckActiveSupplier(dataSourceName))
-                    .createWith(recorder.agroalDataSourceSupplier(dataSourceName, isOtelSdkEnabled(openTelemetrySdkBuildItem),
+                    .createWith(recorder.agroalDataSourceSupplier(dataSourceName, openTelemetrySdkBuildItem.isPresent(),
                             jdbcProperties))
                     .destroyer(BeanDestroyer.AutoCloseableDestroyer.class);
 

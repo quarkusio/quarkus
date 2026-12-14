@@ -24,9 +24,7 @@ public record DependencyInfo(
             throw new IllegalArgumentException("Cannot merge dependencies with different module names");
         }
         // merge modifiers but non-synthetic takes priority over synthetic
-        Dependency.Modifier.Set modifiers = a.modifiers.xor(Dependency.Modifier.SYNTHETIC)
-                .withAll(b.modifiers.xor(Dependency.Modifier.SYNTHETIC))
-                .xor(Dependency.Modifier.SYNTHETIC);
+        Dependency.Modifier.Set modifiers = a.modifiers.mergedWith(b.modifiers);
         Map<String, PackageAccess> packageAccesses = Stream.concat(
                 a.packageAccesses.entrySet().stream(),
                 b.packageAccesses.entrySet().stream())

@@ -27,9 +27,11 @@ class WrapperVertxRedirectHandlerImpl implements Function<HttpClientResponse, Fu
         if (newLocation != null) {
             RequestOptions options = new RequestOptions();
             options.setAbsoluteURI(newLocation.toString());
-            if (httpClientResponse.statusCode() == 307) {
+            int statusCode = httpClientResponse.statusCode();
+            if (statusCode == 307 || statusCode == 308) {
                 // According to https://www.rfc-editor.org/rfc/rfc9110#status.307
-                // HTTP 307 should not change the request method
+                // and https://www.rfc-editor.org/rfc/rfc9110#status.308
+                // HTTP 307 and 308 should not change the request method
                 options.setMethod(httpClientResponse.request().getMethod());
             }
             return Future.succeededFuture(options);

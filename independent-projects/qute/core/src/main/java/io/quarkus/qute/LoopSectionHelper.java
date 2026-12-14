@@ -56,9 +56,9 @@ public class LoopSectionHelper implements SectionHelper {
                 // Treat null as no-op, as it is handled by SingleResultNode
                 return ResultNode.NOOP;
             }
+            Iterator<?> iterator = extractIterator(it);
             // Try to extract the capacity for collections, maps and arrays to avoid resize
             List<CompletionStage<ResultNode>> results = new ArrayList<>(extractSize(it));
-            Iterator<?> iterator = extractIterator(it);
             int idx = 0;
             // Ideally, we should not block here but we still need to retain the order of results
             while (iterator.hasNext()) {
@@ -108,8 +108,14 @@ public class LoopSectionHelper implements SectionHelper {
         } else if (it instanceof AbstractMap<?, ?> map) {
             return map.entrySet().iterator();
         } else if (it instanceof Integer integer) {
+            if (integer < 0) {
+                throw negativeNumber(integer);
+            }
             return IntStream.rangeClosed(1, integer).iterator();
         } else if (it instanceof Long longValue) {
+            if (longValue < 0) {
+                throw negativeNumber(longValue);
+            }
             return LongStream.rangeClosed(1, longValue).iterator();
         } else if (it.getClass().isArray()) {
             int length = Array.getLength(it);
@@ -143,6 +149,15 @@ public class LoopSectionHelper implements SectionHelper {
             }
             throw builder.build();
         }
+    }
+
+    private TemplateException negativeNumber(Number value) {
+        return engine.error("Iteration error - \\{{expr}} resolved to a negative number [{value}]")
+                .code(Code.NEGATIVE_NUMBER)
+                .argument("expr", iterable.toOriginalString())
+                .argument("value", value)
+                .origin(iterable.getOrigin())
+                .build();
     }
 
     CompletionStage<ResultNode> nextElement(Object element, int index, boolean hasNext, SectionResolutionContext context) {
@@ -362,6 +377,7 @@ public class LoopSectionHelper implements SectionHelper {
 
         ITERABLE_NOT_FOUND,
         NOT_AN_ITERABLE,
+        NEGATIVE_NUMBER,
         ;
 
         @Override

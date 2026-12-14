@@ -50,6 +50,12 @@ public class KeycloakPolicyEnforcerAuthorizer implements HttpSecurityPolicy {
     @Override
     public Uni<CheckResult> checkPermission(RoutingContext routingContext, Uni<SecurityIdentity> identity,
             AuthorizationRequestContext requestContext) {
+        if (HttpSecurityUtils.containsEncodedSemicolon(routingContext.normalizedPath())) {
+            // for example, Keycloak matcher decodes "/api2/public%3Bx" to "/api2/public;x" and strips ";x",
+            // ending up with "/api2/public", while the REST matcher keeps "%3B" and may end up dispatching
+            // the request to a secured resource, so the request is denied
+            return CheckResult.deny();
+        }
         return identity.flatMap(new Function<SecurityIdentity, Uni<? extends CheckResult>>() {
             @Override
             public Uni<? extends CheckResult> apply(SecurityIdentity identity) {

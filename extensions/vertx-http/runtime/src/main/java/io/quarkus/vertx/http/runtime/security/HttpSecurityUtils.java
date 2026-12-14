@@ -147,6 +147,21 @@ public final class HttpSecurityUtils {
     }
 
     /**
+     * Checks whether the request path without matrix parameters still contains an encoded semicolon, at any
+     * encoding depth, as in {@code /api2/public%3Bx}. The REST layers keep it as data while path matchers
+     * that decode before matching treat it as a matrix parameter delimiter.
+     *
+     * @param path the path from {@link RoutingContext#normalizedPath()}
+     * @return true if the path without matrix parameters decodes to a path containing a semicolon
+     */
+    public static boolean containsEncodedSemicolon(String path) {
+        if (path.indexOf('%') < 0) {
+            return false;
+        }
+        return fullyDecode(pathWithoutMatrixParams(path), true).indexOf(';') >= 0;
+    }
+
+    /**
      * RFC 3986 percent-decoding. Malformed sequences are left as-is.
      * Encoded forward slash ({@code %2F}) is preserved because it carries
      * structural meaning as a path separator, decoding it conflates data

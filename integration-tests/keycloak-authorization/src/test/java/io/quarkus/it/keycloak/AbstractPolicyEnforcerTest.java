@@ -240,13 +240,13 @@ public abstract class AbstractPolicyEnforcerTest {
     @Test
     public void testUserHasRoleConfidentialWithEncodedMatrix() {
         // GHSA-qcxp-gm7m-4j5v: encoded semicolon %3B in multi-segment paths.
-        // Unauthorized users get 403 (enforcer matches, denies).
-        // Authorized users get 404 (enforcer matches, allows, router rejects encoded path).
+        // The policy enforcer denies paths with an encoded semicolon, so authorized users get 403 too,
+        // instead of a 404 from the router rejecting the encoded path.
         assureGetPath("/api%3B/permission%3B", 403, getAccessToken("alice"), null);
         assureGetPath("/api%3Ba/permission%3Ba", 403, getAccessToken("alice"), null);
 
-        assureGetPath("/api%3B/permission%3B", 404, getAccessToken("jdoe"), null);
-        assureGetPath("/api%3Ba/permission%3Ba", 404, getAccessToken("jdoe"), null);
+        assureGetPath("/api%3B/permission%3B", 403, getAccessToken("jdoe"), null);
+        assureGetPath("/api%3Ba/permission%3Ba", 403, getAccessToken("jdoe"), null);
 
         assureGetPath("/api%3B/permission%3B", 403, getAccessToken("admin"), null);
         assureGetPath("/api%3Ba/permission%3Ba", 403, getAccessToken("admin"), null);
@@ -337,7 +337,8 @@ public abstract class AbstractPolicyEnforcerTest {
         assureGetPath("/api2/x", 401, null, null);
         assureGetPath("/api2/public", 200, null, "name:public");
 
-        // encoded semicolon: normalizePath() decodes it and strips the matrix parameter
+        // encoded semicolon: normalizePath() decodes it and strips the matrix parameter, and the policy enforcer
+        // path matcher does the same, so the request is denied
         assureGetPath("/api2/public%3Bx", 401, null, null);
         assureGetPath("/api2/public%3Bx", 403, getAccessToken("alice"), null);
         // double encoding: normalizePath() decodes twice, Quarkus REST decodes once

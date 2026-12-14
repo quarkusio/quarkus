@@ -1,5 +1,6 @@
 package io.quarkus.vertx.http.runtime.security;
 
+import static io.quarkus.vertx.http.runtime.security.HttpSecurityUtils.containsEncodedSemicolon;
 import static io.quarkus.vertx.http.runtime.security.HttpSecurityUtils.isAmbiguousPath;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -56,5 +57,28 @@ public class AmbiguousPathTest {
     })
     public void testAmbiguous(String path) {
         assertThat(isAmbiguousPath(path)).as(path).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/api2/public%3Bx",
+            "/api2/public%3bx",
+            "/api2/public%253Bx",
+            "/api2;x/public%3Bx/y",
+    })
+    public void testContainsEncodedSemicolon(String path) {
+        assertThat(containsEncodedSemicolon(path)).as(path).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/api2/public",
+            "/api2/public;x",
+            "/api2;x=%3B/public",
+            "/api2/publi%2563",
+            "/api2/a%2Fb",
+    })
+    public void testDoesNotContainEncodedSemicolon(String path) {
+        assertThat(containsEncodedSemicolon(path)).as(path).isFalse();
     }
 }

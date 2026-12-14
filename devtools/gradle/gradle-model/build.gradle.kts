@@ -9,6 +9,8 @@ plugins {
 dependencies {
     compileOnly(libs.kotlin.gradle.plugin.api)
     implementation("org.apache.maven:maven-core")
+    // Plexus XML 4, pulled in by Quarkus devtools dependencies, uses Maven 4's XmlService.
+    implementation(libs.maven.xml)
     gradleApi()
 }
 
@@ -35,6 +37,11 @@ tasks.withType<Jar>().configureEach {
     manifest {
         attributes("Automatic-Module-Name" to "io.quarkus.gradle.model")
     }
+}
+
+tasks.test {
+    // Required by Gradle's ProjectBuilder on strongly encapsulated JDKs.
+    jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
 }
 
 publishing {

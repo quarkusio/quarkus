@@ -144,6 +144,7 @@ categories:
           - quarkus-data-hibernate-getting-started.adoc
           - quarkus-data-hibernate.adoc
           - quarkus-data-hibernate-sql.adoc
+          - hibernate-orm-getting-started.adoc
           - hibernate-orm.adoc
           - hibernate-orm-panache.adoc
           - panache-quarkusdata-migration.adoc

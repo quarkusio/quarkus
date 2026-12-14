@@ -1,0 +1,226 @@
+////
+This guide is maintained in the main Quarkus repository
+and pull requests should be submitted there:
+https://github.com/quarkusio/quarkus/tree/main/docs/src/main/asciidoc
+////
+[id="hibernate-orm-getting-started"]
+= Getting Started with Hibernate ORM
+include::_attributes.adoc[]
+:diataxis-type: tutorial
+:summary: A step-by-step tutorial to persist and query entities using plain Hibernate ORM and Jakarta Persistence in Quarkus.
+:config-file: application.properties
+:topics: data,hibernate-orm,jpa,getting-started
+:extensions: io.quarkus:quarkus-hibernate-orm
+
+This tutorial shows how to create a Quarkus application that persists and reads entities using plain Hibernate ORM and Jakarta Persistence directly, without additional abstraction layers.
+
+TIP: For most applications, consider starting with xref:quarkus-data-hibernate-getting-started.adoc[Getting Started with Quarkus Data Hibernate], which provides compile-time validated repositories and less boilerplate on top of Hibernate ORM.
+
+== Prerequisites
+
+:prerequisites-no-graalvm:
+include::{includes}/prerequisites.adoc[]
+
+== Creating the application
+
+To create the application and prepare its development environment:
+
+. Create a new empty Quarkus application:
++
+--
+:create-app-artifact-id: hibernate-orm-tutorial
+include::{includes}/devtools/create-app.adoc[]
+--
+
+. Add the `quarkus-hibernate-orm` and `quarkus-jdbc-postgresql` extensions:
++
+--
+:add-extension-extensions: quarkus-hibernate-orm,quarkus-jdbc-postgresql
+include::{includes}/devtools/extension-add.adoc[]
+
+`quarkus-hibernate-orm` integrates Hibernate ORM and Jakarta Persistence into Quarkus.
+`quarkus-jdbc-postgresql` provides the JDBC driver for PostgreSQL.
+If you use another database (such as H2, MariaDB, MySQL, Oracle, IBM Db2, or SQL Server), pick the corresponding `quarkus-jdbc-*` extension instead.
+For the full list of supported drivers, see xref:datasource.adoc#configure-a-jdbc-datasource[Configure a JDBC datasource].
+--
+
+. In a separate terminal, start Quarkus continuous testing:
++
+--
+include::{includes}/devtools/test.adoc[]
+
+Quarkus automatically starts a PostgreSQL database container for you using xref:dev-services.adoc[Dev Services] and configures the datasource and schema generation for tests and dev mode.
+For more details on how Hibernate ORM behaves in dev and test modes, see xref:hibernate-orm.adoc#dev-mode[Hibernate ORM in development mode].
+--
+
+== Defining an entity
+
+An _entity_ is a Java class mapped to a database table using Jakarta Persistence annotations.
+In Quarkus, you do not need a `persistence.xml` file: Quarkus detects `@Entity` classes automatically and creates the default persistence unit for you.
+
+Create `src/main/java/org/acme/Gift.java`:
+
+[source,java]
+----
+package org.acme;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+
+@Entity // <1>
+public class Gift {
+
+    private Long id;
+    private String name;
+
+    @Id // <2>
+    @GeneratedValue // <3>
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+}
+----
+<1> Marks the class as a Jakarta Persistence entity mapped to a database table.
+<2> Identifies the primary key of the entity.
+<3> Lets Hibernate ORM generate the primary key value automatically.
+
+== Persisting and reading entities
+
+You can inject Hibernate's `Session` directly into your CDI beans to persist and query entities.
+
+TIP: If you prefer to stick to the standard Jakarta Persistence API, you can inject `jakarta.persistence.EntityManager` instead of `org.hibernate.Session`.
+For more details on injectable entry points (including `StatelessSession`), see xref:hibernate-orm.adoc#injecting-entry-points[Injecting entry points].
+
+Create `src/main/java/org/acme/SantaClausService.java`:
+
+[source,java]
+----
+package org.acme;
+
+import java.util.List;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+
+import org.hibernate.Session;
+
+@ApplicationScoped
+public class SantaClausService {
+
+    @Inject
+    Session session; // <1>
+
+    @Transactional // <2>
+    public Gift createGift(String giftDescription) {
+        Gift gift = new Gift();
+        gift.setName(giftDescription);
+        session.persist(gift); // <3>
+        return gift;
+    }
+
+    public Gift findGift(Long id) {
+        return session.find(Gift.class, id); // <4>
+    }
+
+    public List<Gift> listGifts() {
+        return session.createSelectionQuery("from Gift order by name", Gift.class) // <5>
+                .getResultList();
+    }
+}
+----
+<1> Injects the Hibernate ORM `Session` for the default persistence unit.
+<2> Wraps database modifications in a transaction; the `Session` enlists in the transaction and flushes changes at commit.
+<3> Persists the new `Gift` entity.
+<4> Reads a single entity back by its primary key.
+<5> Queries entities using HQL (Hibernate Query Language).
+
+WARNING: Always wrap methods that modify the database (such as `session.persist(...)`) in a `@Transactional` boundary.
+
+== Testing the application
+
+Create `src/test/java/org/acme/SantaClausServiceTest.java`:
+
+[source,java]
+----
+package org.acme;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+import java.util.List;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
+import io.quarkus.test.TestTransaction;
+import io.quarkus.test.junit.QuarkusTest;
+
+@QuarkusTest
+class SantaClausServiceTest {
+
+    @Inject
+    SantaClausService santaClausService;
+
+    @Test
+    @TestTransaction // <1>
+    void shouldPersistAndReadGift() {
+        Gift created = santaClausService.createGift("Toy Train");
+        assertNotNull(created.getId());
+
+        Gift found = santaClausService.findGift(created.getId());
+        assertNotNull(found);
+        assertEquals("Toy Train", found.getName());
+
+        List<Gift> gifts = santaClausService.listGifts();
+        assertEquals(1, gifts.size());
+    }
+}
+----
+<1> `@TestTransaction` runs the test inside a transaction and rolls back all database changes when the test finishes.
+
+Your continuous testing terminal should detect the new test and report that it passes.
+
+== Configuring for production
+
+In dev and test modes, Dev Services provides the database connection and manages schema creation automatically.
+When deploying to production, configure the datasource and schema strategy in `{config-file}`:
+
+[source,properties]
+.Example `{config-file}`
+----
+%prod.quarkus.datasource.username = hibernate
+%prod.quarkus.datasource.password = hibernate
+%prod.quarkus.datasource.jdbc.url = jdbc:postgresql://localhost:5432/hibernate_db
+%prod.quarkus.hibernate-orm.schema-management.strategy = none <1>
+----
+<1> In production, keep schema generation disabled and manage schema evolution with a migration tool such as xref:flyway.adoc[Flyway] or xref:liquibase.adoc[Liquibase].
+
+For more details on production settings and configuration properties, see xref:hibernate-orm.adoc#configuration-reference[Configuration Reference for Hibernate ORM] and xref:datasource.adoc[Quarkus - Datasources].
+
+== Going further
+
+You can also explore the completed quickstart in the `hibernate-orm-quickstart` link:{quickstarts-tree-url}/hibernate-orm-quickstart[directory] of the Quarkus quickstarts repository.
+
+To learn about advanced Hibernate ORM capabilities in Quarkus, see the xref:hibernate-orm.adoc[Hibernate ORM and Jakarta Persistence Advanced Reference Guide], including:
+
+* xref:hibernate-orm.adoc#sql-init-scripts[SQL init scripts] (`schema.sql` and `data.sql`)
+* xref:hibernate-orm.adoc#multiple-persistence-units[Multiple persistence units]
+* xref:hibernate-orm.adoc#stateless-session[Using `StatelessSession`]
+* xref:hibernate-orm.adoc#caching[Second-level caching]
+* xref:hibernate-orm.adoc#multitenancy[Multitenancy]
+* xref:hibernate-orm.adoc#configuration-reference[Full configuration reference]

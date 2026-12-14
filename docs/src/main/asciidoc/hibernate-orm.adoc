@@ -3,8 +3,10 @@ This guide is maintained in the main Quarkus repository
 and pull requests should be submitted there:
 https://github.com/quarkusio/quarkus/tree/main/docs/src/main/asciidoc
 ////
+[id="hibernate-orm"]
 = Hibernate ORM and Jakarta Persistence Advanced Reference Guide
 include::_attributes.adoc[]
+:diataxis-type: reference
 :summary: Configure Hibernate ORM and Jakarta Persistence in Quarkus, including persistence units, schema management, caching, and multitenancy.
 :config-file: application.properties
 :topics: data,hibernate-orm,sql,jdbc
@@ -15,17 +17,16 @@ This reference covers how Quarkus integrates Hibernate ORM and how to configure 
 
 For common tasks such as persisting entities and querying them through repositories, start with the xref:quarkus-data-hibernate.adoc[Quarkus Data Hibernate reference guide].
 
-== Solution
+To get started with plain Hibernate ORM, follow the xref:hibernate-orm-getting-started.adoc[Getting Started with Hibernate ORM tutorial].
 
-The link:{quickstarts-tree-url}/hibernate-orm-quickstart[Hibernate ORM quickstart] contains the completed application for the basic setup example.
-To use the application locally, clone the link:{quickstarts-clone-url}[Quarkus quickstarts repository] or download the link:{quickstarts-archive-url}[quickstarts archive].
-Open the `hibernate-orm-quickstart` directory.
-
-== Setting up and configuring Hibernate ORM
+[[setting-up-and-configuring-hibernate-orm]]
+== Setup and configuration
 
 Configure Hibernate ORM in `{config-file}` and map your entity classes with `@Entity` and any other mapping annotations they require.
 Quarkus supplies default settings based on the data source and application configuration.
 If you are migrating an application that uses `persistence.xml`, see <<persistence-xml>>.
+
+=== Dependencies
 
 Add the Hibernate ORM extension and the JDBC driver extension for your database:
 
@@ -67,6 +68,8 @@ implementation("io.quarkus:quarkus-hibernate-orm")
 implementation("io.quarkus:quarkus-jdbc-postgresql")
 ----
 
+=== Basic configuration
+
 Add the data source and schema management settings to `{config-file}`.
 
 [source,properties]
@@ -91,56 +94,8 @@ Quarkus creates a persistence unit and its `SessionFactory` when the application
 Quarkus uses the configured data source to <<hibernate-dialect,select the Hibernate ORM dialect>> when it can infer it.
 See xref:datasource.adoc#datasource-detection[data source detection] for how Quarkus detects data sources.
 
-Inject a `Session` into a Contexts and Dependency Injection (CDI) bean to persist an entity:
-
-[source,java]
-.Example application bean using Hibernate
-----
-@ApplicationScoped
-public class SantaClausService {
-    @Inject
-    Session session; <1>
-
-    @Transactional <2>
-    public void createGift(String giftDescription) {
-        Gift gift = new Gift();
-        gift.setName(giftDescription);
-        session.persist(gift);
-    }
-}
-----
-<1> Inject the Hibernate ORM `Session` used to persist the entity.
-<2> Mark the CDI bean method with `@Transactional` so that the session joins the transaction and flushes changes at commit.
-
-TIP: To use the Jakarta Persistence API, <<injecting-entry-points,inject an `EntityManager`>>.
-
-[source,java]
-.Example Entity
-----
-@Entity
-public class Gift {
-    private Long id;
-    private String name;
-
-    @Id
-    @GeneratedValue
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-}
-----
+For details on injecting a `Session` or `EntityManager` into a CDI bean, see <<injecting-entry-points>>.
+The xref:hibernate-orm-getting-started.adoc[Hibernate ORM tutorial] shows how to persist and query an entity and test the results.
 
 WARNING: Run database writes, such as `session.persist(entity)`, inside a transaction.
 Annotate a CDI bean method with `@Transactional` to define the transaction boundary.

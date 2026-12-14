@@ -65,10 +65,6 @@ public class AdditionalLocationsTest {
 
     @Test
     void additionalLocations() throws Exception {
-        // A combination of QuarkusExtensionTest and QuarkusProdModeTest tests ordering may mess with the port leaving it in
-        // 8081 and QuarkusDevModeTest does not changes to the right port.
-        RestAssured.port = -1;
-
         RestAssured.when().get("/config").then()
                 .statusCode(200)
                 .body(is("1234"));

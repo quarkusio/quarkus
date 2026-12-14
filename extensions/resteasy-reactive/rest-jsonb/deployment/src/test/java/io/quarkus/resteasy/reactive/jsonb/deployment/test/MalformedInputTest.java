@@ -1,6 +1,7 @@
 package io.quarkus.resteasy.reactive.jsonb.deployment.test;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.emptyString;
 
 import java.util.function.Supplier;
 
@@ -49,6 +50,27 @@ public class MalformedInputTest {
                 .body("column", org.hamcrest.Matchers.notNullValue());
     }
 
+    @Test
+    void arrayInsteadOfObjectIsBadRequest() {
+        RestAssured.with().contentType(ContentType.JSON).body("[]")
+                .post("/echo")
+                .then().statusCode(400).body(emptyString());
+    }
+
+    @Test
+    void invalidNumberIsBadRequest() {
+        RestAssured.with().contentType(ContentType.JSON).body("{\"price\": \"ten\"}")
+                .post("/echo")
+                .then().statusCode(400).body(emptyString());
+    }
+
+    @Test
+    void numberFormatExceptionInSetterIsServerError() {
+        RestAssured.with().contentType(ContentType.JSON).body("{\"priceAsString\": \"ten\"}")
+                .post("/echo")
+                .then().statusCode(500);
+    }
+
     @Path("echo")
     public static class EchoResource {
 
@@ -62,5 +84,9 @@ public class MalformedInputTest {
     public static class Payload {
         public String name;
         public int price;
+
+        public void setPriceAsString(String value) {
+            price = Integer.parseInt(value);
+        }
     }
 }

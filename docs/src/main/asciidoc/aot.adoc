@@ -14,6 +14,10 @@ This guide explains how to leverage OpenJDK's Ahead-of-Time (AOT) caching capabi
 
 Starting with JDK 24, link:https://openjdk.org/projects/leyden/[Project Leyden] introduces powerful AOT caching capabilities (link:https://openjdk.org/jeps/483[JEP 483]) that can significantly reduce Java application startup time.
 Quarkus provides first-class support for these features, making it easy to build and deploy AOT-optimized applications.
+These optimisations significantly improve application start time, compared to a JVM without caching:
+
+image::https://quarkus.io/benchmarks/tuned/spring-quarkus-perf-comparison-latest-tuned-boot-and-first-response-time-for-quarkus-java-and-native-and-leyden-frameworks-light.svg[Boot and first response time for Quarkus on the JVM vs Leyden AOT vs native,width=100%,role="light-only"]
+image::https://quarkus.io/benchmarks/tuned/spring-quarkus-perf-comparison-latest-tuned-boot-and-first-response-time-for-quarkus-java-and-native-and-leyden-frameworks-dark.svg[Boot and first response time for Quarkus on the JVM vs Leyden AOT vs native,width=100%,role="dark-only"]
 
 [IMPORTANT]
 ====
@@ -351,6 +355,15 @@ implementation("io.quarkus:quarkus-container-image-docker")
 // Or Podman
 implementation("io.quarkus:quarkus-container-image-podman")
 ----
+
+== Performance
+
+The following chart compares Quarkus running on the JVM, with Leyden AOT caching, and as a native image, across boot time, throughput, and memory (RSS):
+
+image::https://quarkus.io/benchmarks/tuned/spring-quarkus-perf-comparison-latest-tuned-composite-for-quarkus-java-and-native-and-leyden-frameworks-light.svg[Composite benchmark comparing Quarkus on the JVM vs Leyden AOT vs native,width=100%,role="light-only"]
+image::https://quarkus.io/benchmarks/tuned/spring-quarkus-perf-comparison-latest-tuned-composite-for-quarkus-java-and-native-and-leyden-frameworks-dark.svg[Composite benchmark comparing Quarkus on the JVM vs Leyden AOT vs native,width=100%,role="dark-only"]
+
+The workload is the link:https://quarkus.io/guides/performance-measure/[standard Quarkus benchmark].
 
 == Requirements and limitations
 

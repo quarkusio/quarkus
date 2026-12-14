@@ -35,7 +35,9 @@ public class GraphQLOverHttpTest extends AbstractGraphQLTest {
     @Test
     public void httpGetTest() {
 
-        RestAssured.given().when()
+        // The query string below is already percent-encoded, as a real client would send it.
+        // Disable Rest Assured's own URL encoding so it isn't percent-encoded a second time.
+        RestAssured.given().urlEncodingEnabled(false).when()
                 .accept(MEDIATYPE_JSON)
                 .contentType(MEDIATYPE_JSON)
                 .get("/graphql?query=query(%24id%3A%20ID!)%7Buser(id%3A%24id)%7Bname%7D%7D&variables=%7B%22id%22%3A%22QVBJcy5ndXJ1%22%7D")

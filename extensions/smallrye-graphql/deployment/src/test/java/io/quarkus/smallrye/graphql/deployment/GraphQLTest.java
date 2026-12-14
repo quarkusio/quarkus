@@ -84,6 +84,39 @@ public class GraphQLTest extends AbstractGraphQLTest {
     }
 
     @Test
+    public void testOperationNameGet() {
+        String request = "query First { ping { message } } query Second { foo { message } }";
+
+        RestAssured.given().when()
+                .accept(MEDIATYPE_JSON)
+                .contentType(MEDIATYPE_JSON)
+                .queryParam(QUERY, request)
+                .queryParam("operationName", "Second")
+                .get("/graphql")
+                .then()
+                .assertThat()
+                .statusCode(200)
+                .and()
+                .body(CoreMatchers.containsString("{\"data\":{\"foo\":{\"message\":\"bar\"}}}"));
+    }
+
+    @Test
+    public void testPercentSignInQueryGet() {
+        String request = "query { testCharset(characters: \"50%\") }";
+
+        RestAssured.given().when()
+                .accept(MEDIATYPE_JSON)
+                .contentType(MEDIATYPE_JSON)
+                .queryParam(QUERY, request)
+                .get("/graphql")
+                .then()
+                .assertThat()
+                .statusCode(200)
+                .and()
+                .body(CoreMatchers.containsString("{\"data\":{\"testCharset\":\"50%\"}}"));
+    }
+
+    @Test
     public void testSourcePost() {
         String fooRequest = getPayload("{\n" +
                 "  foo {\n" +

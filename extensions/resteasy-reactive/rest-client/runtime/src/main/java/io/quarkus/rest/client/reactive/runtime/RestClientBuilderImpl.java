@@ -682,6 +682,9 @@ public class RestClientBuilderImpl implements RestClientBuilder, VertxRequestCus
             clientBuilder.http2(true);
         }
 
+        clientBuilder.http2MultiplexImplementation(
+                Config.get().getConfigMapping(VertxConfiguration.class).useHttp2MultiplexImplementation());
+
         if (getConfiguration().hasProperty(QuarkusRestClientProperties.HTTP3)) {
             clientBuilder.http3((Boolean) getConfiguration().getProperty(QuarkusRestClientProperties.HTTP3));
         } else if (restClients.http3()) {
@@ -753,14 +756,6 @@ public class RestClientBuilderImpl implements RestClientBuilder, VertxRequestCus
                 clientBuilder.property(QuarkusRestClientProperties.MULTIPART_ENCODER_MODE, multipartPostEncoderMode);
             }
         }
-
-        clientBuilder.clientOptionsCustomizer(new Consumer<>() {
-            @Override
-            public void accept(HttpClientOptions options) {
-                options.setHttp2MultiplexImplementation(
-                        Config.get().getConfigMapping(VertxConfiguration.class).useHttp2MultiplexImplementation());
-            }
-        });
 
         ClientImpl clientImpl = clientBuilder.build();
         TlsConfig tlsConfig = clientBuilder.getTlsConfig();

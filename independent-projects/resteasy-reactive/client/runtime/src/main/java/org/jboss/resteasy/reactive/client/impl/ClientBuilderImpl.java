@@ -72,6 +72,7 @@ public class ClientBuilderImpl extends ClientBuilder {
     private boolean followRedirects;
 
     private boolean http2;
+    private boolean useHttp2MultiplexImplementation = true;
     private boolean alpn;
     private boolean http3;
 
@@ -171,6 +172,11 @@ public class ClientBuilderImpl extends ClientBuilder {
 
     public ClientBuilder http2(boolean http2) {
         this.http2 = http2;
+        return this;
+    }
+
+    public ClientBuilder http2MultiplexImplementation(boolean http2MultiplexImplementation) {
+        this.useHttp2MultiplexImplementation = http2MultiplexImplementation;
         return this;
     }
 
@@ -280,6 +286,8 @@ public class ClientBuilderImpl extends ClientBuilder {
         if (http2UpgradeMaxContentLength != null) {
             options.setHttp2UpgradeMaxContentLength(http2UpgradeMaxContentLength);
         }
+
+        options.setHttp2MultiplexImplementation(useHttp2MultiplexImplementation);
 
         if (tlsConfig != null) {
             populateSecurityOptionsFromTlsConfig(options);

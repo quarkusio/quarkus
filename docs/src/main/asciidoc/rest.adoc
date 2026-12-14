@@ -144,7 +144,7 @@ don't want to use an annotation.
 
 A method annotated with `@Path` without an HTTP method annotation can return a sub-resource that handles the remaining request path.
 If a child interface overrides a locator, narrows its return type, and redeclares `@Path`, Quarkus REST registers the overriding
-declaration once and uses its path.
+declaration once and uses its path, regardless of the order in which the resource lists its interfaces.
 
 ==== Duplicate endpoint detection
 

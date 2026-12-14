@@ -20,6 +20,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.quarkus.resteasy.reactive.server.test.resource.basic.resource.CovariantReturnSubresourceLocatorsRootProxy;
 import io.quarkus.resteasy.reactive.server.test.resource.basic.resource.CovariantReturnSubresourceLocatorsSubProxy;
@@ -49,6 +51,7 @@ public class CovariantReturnSubresourceLocatorsTest {
                             CovariantReturnSubresourceLocatorsSubProxySubImpl.class);
                     war.addClasses(ReadApi.class, ReadWriteApi.class, ReadSubresource.class,
                             ReadWriteSubresource.class, RootResource.class, Subresource.class);
+                    war.addClasses(BaseApi.class, ChildApi.class, BaseFirstResource.class, ChildFirstResource.class);
                     return war;
                 }
             });
@@ -78,6 +81,13 @@ public class CovariantReturnSubresourceLocatorsTest {
                 .put("/covariant/sub/child").then().statusCode(200).body(is("updated"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "/base-first", "/child-first" })
+    void moreSpecificLocatorWinsInDiamondHierarchy(String rootPath) {
+        given().get(rootPath + "/override/child").then().statusCode(200).body(is("child"));
+        given().get(rootPath + "/sub/child").then().statusCode(404);
+    }
+
     public interface ReadApi {
         @Path("sub")
         ReadSubresource sub();
@@ -86,6 +96,15 @@ public class CovariantReturnSubresourceLocatorsTest {
     public interface ReadWriteApi extends ReadApi {
         @Override
         @Path("sub")
+        ReadWriteSubresource sub();
+    }
+
+    public interface BaseApi extends ReadApi {
+    }
+
+    public interface ChildApi extends ReadApi {
+        @Override
+        @Path("override")
         ReadWriteSubresource sub();
     }
 
@@ -103,6 +122,22 @@ public class CovariantReturnSubresourceLocatorsTest {
 
     @Path("covariant")
     public static class RootResource implements ReadWriteApi {
+        @Override
+        public ReadWriteSubresource sub() {
+            return new Subresource();
+        }
+    }
+
+    @Path("base-first")
+    public static class BaseFirstResource implements BaseApi, ChildApi {
+        @Override
+        public ReadWriteSubresource sub() {
+            return new Subresource();
+        }
+    }
+
+    @Path("child-first")
+    public static class ChildFirstResource implements ChildApi, BaseApi {
         @Override
         public ReadWriteSubresource sub() {
             return new Subresource();

@@ -68,9 +68,9 @@ public class JsonbMessageBodyReader extends AbstractJsonMessageBodyReader implem
                 // the built-in JsonParsingException mapper can report the failure details
                 throw parsingException;
             }
-            if (isInputTooDeeplyNestedException(e)) {
-                // excessively nested JSON is a client error, other JsonbExceptions
-                // (e.g. type definition problems) are not
+            if (isInputTooDeeplyNestedException(e) || isInputMismatch(e)) {
+                // Excessive nesting and input mismatches are client errors. Other JsonbExceptions
+                // (e.g. type definition problems) are server errors.
                 throw new WebApplicationException(e, Response.Status.BAD_REQUEST);
             }
             throw e;
@@ -92,6 +92,23 @@ public class JsonbMessageBodyReader extends AbstractJsonMessageBodyReader implem
         return null;
     }
 
+    private static boolean isInputMismatch(JsonbException exception) {
+        // Yasson uses JsonbException for both input mismatches and application failures.
+        // Only unwrap property errors so we don't mistake a failure in a setter for a conversion error.
+        String message = exception.getMessage();
+        while (message != null && message.startsWith("Unable to deserialize property '")
+                && exception.getCause() instanceof JsonbException cause) {
+            exception = cause;
+            message = exception.getMessage();
+        }
+        if (message == null) {
+            return false;
+        }
+        return (exception.getCause() == null && message.startsWith("Incorrect position for processing type: "))
+                || (exception.getCause() instanceof NumberFormatException
+                        && message.startsWith("Error deserialize JSON value into type: "));
+    }
+
     private boolean isInputTooDeeplyNestedException(Exception e) {
         // Parsson rejects input nested beyond its limit with a plain RuntimeException ("Input is too deeply
         // nested"), which Yasson wraps in a JsonbException; it is not a JsonParsingException. Yasson may also
@@ -110,6 +127,6 @@ public class JsonbMessageBodyReader extends AbstractJsonMessageBodyReader implem
 
     private boolean isEmptyInputException(Exception e) {
         // this isn't great, but Yasson doesn't have a specific exception for empty input...
-        return e.getMessage().contains("Invalid token=EOF at (line no=1, column no=0");
+        return e.getMessage() != null && e.getMessage().contains("Invalid token=EOF at (line no=1, column no=0");
     }
 }

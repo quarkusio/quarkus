@@ -3,7 +3,7 @@ plugins {
 }
 
 dependencies {
-    implementation(plugin("com.gradle.plugin-publish", "1.2.0"))
+    implementation(plugin(libs.plugins.plugin.publish))
 }
 
 java { toolchain {
@@ -14,5 +14,5 @@ java { toolchain {
     languageVersion.set(JavaLanguageVersion.of(javaMajor.coerceAtMost(25)))
 } }
 
-fun DependencyHandler.plugin(id: String, version: String) =
-    create("$id:$id.gradle.plugin:$version")
+fun DependencyHandler.plugin(plugin: Provider<PluginDependency>) =
+    plugin.map { "${it.pluginId}:${it.pluginId}.gradle.plugin:${it.version}" }

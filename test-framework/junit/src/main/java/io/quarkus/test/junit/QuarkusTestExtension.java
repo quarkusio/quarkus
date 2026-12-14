@@ -56,7 +56,6 @@ import org.junit.jupiter.api.extension.ParameterResolver;
 import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
 import org.junit.jupiter.api.extension.TestInstantiationException;
 import org.junit.platform.commons.support.AnnotationSupport;
-import org.opentest4j.TestAbortedException;
 
 import io.quarkus.bootstrap.app.CuratedApplication;
 import io.quarkus.bootstrap.app.StartupAction;
@@ -73,7 +72,6 @@ import io.quarkus.test.common.TestClassIndexer;
 import io.quarkus.test.common.TestResourceManager;
 import io.quarkus.test.common.TestScopeManager;
 import io.quarkus.test.common.http.TestHTTPEndpoint;
-import io.quarkus.test.common.http.TestHTTPResourceManager;
 import io.quarkus.test.config.ConfigInjector;
 import io.quarkus.test.config.ValueRegistryInjector;
 import io.quarkus.test.junit.callback.QuarkusTestContext;
@@ -94,13 +92,12 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
 
     public static final String QUARKUS_TEST_HANG_DETECTION_TIMEOUT = "quarkus.test.hang-detection-timeout";
 
-    private static boolean failedBoot;
+    private static final BootFailure bootFailure = new BootFailure();
 
     private static Class<?> actualTestClass;
     private static Object actualTestInstance;
     // needed for @Nested
     private static final Deque<Object> outerInstances = new ArrayDeque<>(1);
-    private static Throwable firstException; //if this is set then it will be thrown from the very first test that is run, the rest are aborted
 
     private static Class<?> quarkusTestMethodContextClass;
     private static List<Function<Class<?>, String>> testHttpEndpointProviders;
@@ -375,15 +372,15 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
 
     @Override
     public void beforeTestExecution(ExtensionContext context) throws Exception {
-        if (isNativeOrIntegrationTest(context) || isBeforeTestCallbacksEmpty()) {
+        if (isNativeOrIntegrationTest(context)) {
             return;
         }
-
-        if (!failedBoot) {
+        if (bootFailure.isFailed()) {
+            throw bootFailure.exception();
+        }
+        if (!isBeforeTestCallbacksEmpty()) {
             Map.Entry<Class<?>, ?> tuple = createQuarkusTestMethodContextTuple(context);
             invokeBeforeTestExecutionCallbacks(tuple.getKey(), tuple.getValue());
-        } else {
-            throwBootFailureException();
         }
     }
 
@@ -393,17 +390,16 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
             return;
         }
         resetHangTimeout();
-        if (!failedBoot) {
-            pushMockContext();
-            Map.Entry<Class<?>, ?> tuple = createQuarkusTestMethodContextTuple(context);
-            invokeBeforeEachCallbacks(tuple.getKey(), tuple.getValue());
-            String endpointPath = getEndpointPath(context, testHttpEndpointProviders);
-            ValueRegistry valueRegistry = ValueRegistryInjector.get(context);
-            RestAssuredStateManager.setTestUri(valueRegistry, endpointPath);
-            TestScopeManager.setup(false);
-        } else {
-            throwBootFailureException();
+        if (bootFailure.isFailed()) {
+            throw bootFailure.exception();
         }
+        pushMockContext();
+        Map.Entry<Class<?>, ?> tuple = createQuarkusTestMethodContextTuple(context);
+        invokeBeforeEachCallbacks(tuple.getKey(), tuple.getValue());
+        String endpointPath = getEndpointPath(context, testHttpEndpointProviders);
+        ValueRegistry valueRegistry = ValueRegistryInjector.get(context);
+        RestAssuredStateManager.setTestUri(valueRegistry, endpointPath);
+        TestScopeManager.setup(false);
     }
 
     public static String getEndpointPath(ExtensionContext context, List<Function<Class<?>, String>> testHttpEndpointProviders) {
@@ -504,15 +500,14 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
 
     @Override
     public void afterTestExecution(ExtensionContext context) throws Exception {
-        if (isNativeOrIntegrationTest(context) || isAfterTestCallbacksEmpty()) {
+        if (isNativeOrIntegrationTest(context)) {
             return;
         }
-        if (!failedBoot) {
-            Map.Entry<Class<?>, ?> tuple = createQuarkusTestMethodContextTuple(context);
-            invokeAfterTestExecutionCallbacks(tuple.getKey(), tuple.getValue());
-
+        if (bootFailure.isFailed() || isAfterTestCallbacksEmpty()) {
+            return;
         }
-
+        Map.Entry<Class<?>, ?> tuple = createQuarkusTestMethodContextTuple(context);
+        invokeAfterTestExecutionCallbacks(tuple.getKey(), tuple.getValue());
     }
 
     @Override
@@ -521,16 +516,16 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
             return;
         }
         resetHangTimeout();
-        if (!failedBoot) {
-            popMockContext();
-            Map.Entry<Class<?>, ?> tuple = createQuarkusTestMethodContextTuple(context);
-            invokeAfterEachCallbacks(tuple.getKey(), tuple.getValue());
-            runningQuarkusApplication.getClassLoader().loadClass(RestAssuredStateManager.class.getName())
-                    .getDeclaredMethod("clearState").invoke(null);
-            runningQuarkusApplication.getClassLoader().loadClass(TestScopeManager.class.getName())
-                    .getDeclaredMethod("tearDown", boolean.class).invoke(null, false);
-
+        if (bootFailure.isFailed()) {
+            return;
         }
+        popMockContext();
+        Map.Entry<Class<?>, ?> tuple = createQuarkusTestMethodContextTuple(context);
+        invokeAfterEachCallbacks(tuple.getKey(), tuple.getValue());
+        runningQuarkusApplication.getClassLoader().loadClass(RestAssuredStateManager.class.getName())
+                .getDeclaredMethod("clearState").invoke(null);
+        runningQuarkusApplication.getClassLoader().loadClass(TestScopeManager.class.getName())
+                .getDeclaredMethod("tearDown", boolean.class).invoke(null, false);
     }
 
     // We need the usual ClassLoader hacks in order to present the callbacks with the proper test object and context
@@ -623,7 +618,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
 
         // We want to start if the profile changed (or there are new test resources),
         // or if we don't have an app and that's not because the previous attempt to start it failed
-        if ((state == null && !failedBoot) || (runningQuarkusApplication != null && isNewApplication)) {
+        if ((state == null && !bootFailure.isFailed()) || (runningQuarkusApplication != null && isNewApplication)) {
             if (isNewApplication) {
                 if (state != null) {
                     try {
@@ -638,9 +633,8 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
                 setState(extensionContext, state);
 
             } catch (Throwable e) {
-                failedBoot = true;
+                bootFailure.record(e);
                 markTestAsFailed(extensionContext, e);
-                firstException = e;
                 getStoreFromContext(extensionContext).put(FailedCleanup.class.getName(), new FailedCleanup());
             }
         }
@@ -656,16 +650,6 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         return Objects.equals(outerClass, enclosingTestClass) || isNested(outerClass, enclosingTestClass);
     }
 
-    private void throwBootFailureException() {
-        if (firstException != null) {
-            Throwable throwable = firstException;
-            firstException = null;
-            throw new RuntimeException(throwable);
-        } else {
-            throw new TestAbortedException("Boot failed");
-        }
-    }
-
     @Override
     public void beforeAll(ExtensionContext context) throws Exception {
         // Be aware that this is *not* the first thing that happens in the lifecycle.
@@ -676,7 +660,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         }
 
         ensureStarted(context);
-        if (failedBoot) {
+        if (bootFailure.isFailed()) {
             // the boot failure is reported by the test class constructor or @BeforeAll interception
             return;
         }
@@ -717,9 +701,8 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         }
         resetHangTimeout();
         ensureStarted(extensionContext);
-        if (failedBoot) {
-            throwBootFailureException();
-            return;
+        if (bootFailure.isFailed()) {
+            throw bootFailure.exception();
         }
         runExtensionMethod(invocationContext, extensionContext);
         invocation.skip();
@@ -752,9 +735,8 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         resetHangTimeout();
         QuarkusTestExtensionState state = isOuterClassOfNestedTest ? getState(extensionContext)
                 : ensureStarted(extensionContext);
-        if (failedBoot) {
-            throwBootFailureException();
-            return null;
+        if (bootFailure.isFailed()) {
+            throw bootFailure.exception();
         }
         T result;
 
@@ -808,13 +790,8 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
 
     private Object createActualTestInstance(Class<?> testClass, ExtensionContext context, QuarkusTestExtensionState state) {
         Object testInstance = runningQuarkusApplication.instance(testClass);
-
-        ValueRegistry valueRegistry = runningQuarkusApplication.valueRegistry();
-        Config config = ConfigInjector.get(context);
-        ValueRegistryInjector.inject(testInstance, valueRegistry);
-        ConfigInjector.inject(testInstance, config);
-        TestHTTPResourceManager.inject(testInstance, valueRegistry, config, testHttpEndpointProviders);
-        ((TestResourceManager) state.getTestResourceManager()).inject(valueRegistry, testInstance);
+        injectTestInstance(testInstance, runningQuarkusApplication.valueRegistry(), ConfigInjector.get(context),
+                testHttpEndpointProviders, state.getTestResourceManager());
         return testInstance;
     }
 
@@ -1072,7 +1049,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     }
 
     private void runAfterAllCallbacks(ExtensionContext context) throws Exception {
-        if (isNativeOrIntegrationTest(context) || failedBoot) {
+        if (isNativeOrIntegrationTest(context) || bootFailure.isFailed()) {
             return;
         }
         if (isAfterAllCallbacksEmpty()) {
@@ -1091,13 +1068,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public boolean supportsParameter(ParameterContext parameterContext, ExtensionContext extensionContext)
             throws ParameterResolutionException {
-        boolean nativeOrIntegrationTest = isNativeOrIntegrationTest(extensionContext);
-        if (ValueRegistryInjector.PARAMETER_RESOLVER.supportsParameter(parameterContext, extensionContext)
-                && !nativeOrIntegrationTest) {
-            return true;
-        }
-        if (ConfigInjector.PARAMETER_RESOLVER.supportsParameter(parameterContext, extensionContext)
-                && !nativeOrIntegrationTest) {
+        if (!isNativeOrIntegrationTest(extensionContext) && supportsInjectedParameter(parameterContext, extensionContext)) {
             return true;
         }
 
@@ -1130,14 +1101,8 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public Object resolveParameter(ParameterContext parameterContext, ExtensionContext extensionContext)
             throws ParameterResolutionException {
-        boolean nativeOrIntegrationTest = isNativeOrIntegrationTest(extensionContext);
-        if (ValueRegistryInjector.PARAMETER_RESOLVER.supportsParameter(parameterContext, extensionContext)
-                && !nativeOrIntegrationTest) {
-            return ValueRegistryInjector.PARAMETER_RESOLVER.resolveParameter(parameterContext, extensionContext);
-        }
-        if (ConfigInjector.PARAMETER_RESOLVER.supportsParameter(parameterContext, extensionContext)
-                && !nativeOrIntegrationTest) {
-            return ConfigInjector.PARAMETER_RESOLVER.resolveParameter(parameterContext, extensionContext);
+        if (!isNativeOrIntegrationTest(extensionContext) && supportsInjectedParameter(parameterContext, extensionContext)) {
+            return resolveInjectedParameter(parameterContext, extensionContext);
         }
 
         if ((parameterContext.getDeclaringExecutable() instanceof Method) && (testMethodInvokers != null)) {
@@ -1214,8 +1179,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         @Override
         public void close() {
             shutdownHangDetection();
-            firstException = null;
-            failedBoot = false;
+            bootFailure.clear();
             ConfigProviderResolver.setInstance(null);
         }
     }

@@ -232,10 +232,7 @@ public class QuarkusMainIntegrationTestExtension extends AbstractQuarkusTestWith
     @Override
     public boolean supportsParameter(ParameterContext parameterContext, ExtensionContext extensionContext)
             throws ParameterResolutionException {
-        if (ValueRegistryInjector.PARAMETER_RESOLVER.supportsParameter(parameterContext, extensionContext)) {
-            return true;
-        }
-        if (ConfigInjector.PARAMETER_RESOLVER.supportsParameter(parameterContext, extensionContext)) {
+        if (supportsInjectedParameter(parameterContext, extensionContext)) {
             return true;
         }
 
@@ -246,11 +243,8 @@ public class QuarkusMainIntegrationTestExtension extends AbstractQuarkusTestWith
     @Override
     public Object resolveParameter(ParameterContext parameterContext, ExtensionContext extensionContext)
             throws ParameterResolutionException {
-        if (ValueRegistryInjector.PARAMETER_RESOLVER.supportsParameter(parameterContext, extensionContext)) {
-            return ValueRegistryInjector.PARAMETER_RESOLVER.resolveParameter(parameterContext, extensionContext);
-        }
-        if (ConfigInjector.PARAMETER_RESOLVER.supportsParameter(parameterContext, extensionContext)) {
-            return ConfigInjector.PARAMETER_RESOLVER.resolveParameter(parameterContext, extensionContext);
+        if (supportsInjectedParameter(parameterContext, extensionContext)) {
+            return resolveInjectedParameter(parameterContext, extensionContext);
         }
 
         Class<?> type = parameterContext.getParameter().getType();

@@ -1765,13 +1765,17 @@ public class JaxrsClientReactiveProcessor {
                                 "Failed to find matching java method for " + subMethod + " on "
                                         + subInterface
                                         + ". It may have unresolved parameter types (generics)"));
+                boolean isSubResourceMethod = subMethod.getHttpMethod() == null;
+                if (isSubResourceMethod && jandexSubMethod.isBridge()) {
+                    // The inherited bridge delegates to the covariant locator.
+                    continue;
+                }
                 subMethodIndex++;
                 String[] consumes = extractProducesConsumesValues(
                         jandexSubMethod.declaringClass().declaredAnnotation(CONSUMES), method.getConsumes());
                 consumes = extractProducesConsumesValues(jandexSubMethod.annotation(CONSUMES), consumes);
                 boolean multipart = isMultipart(consumes, subMethod.getParameters());
 
-                boolean isSubResourceMethod = subMethod.getHttpMethod() == null;
                 if (!isSubResourceMethod) {
                     // java method data:
                     FieldDescriptor subMethodField = subContext.createJavaMethodField(subInterface, jandexSubMethod,
@@ -3012,8 +3016,14 @@ public class JaxrsClientReactiveProcessor {
     private Optional<MethodInfo> getJavaMethod(ClassInfo interfaceClass, ResourceMethod method,
             MethodParameter[] parameters, IndexView index, Map<DotName, Map<String, Type>> hierarchyIdentifierTypeLookupMap) {
 
+        boolean locator = method.getHttpMethod() == null;
         for (MethodInfo methodInfo : interfaceClass.methods()) {
             if (methodInfo.name().equals(method.getName()) && methodInfo.parametersCount() == parameters.length) {
+                // A covariant locator and its compiler-generated bridge differ only in their return type.
+                if (locator && methodInfo.returnType().kind() != TYPE_VARIABLE
+                        && !method.getSimpleReturnType().equals(methodInfo.returnType().name().toString())) {
+                    continue;
+                }
                 boolean matches = true;
                 Map<String, Type> identifierTypeLookupMap = hierarchyIdentifierTypeLookupMap
                         .getOrDefault(methodInfo.declaringClass().name(), Collections.emptyMap());
@@ -3037,15 +3047,23 @@ public class JaxrsClientReactiveProcessor {
             }
         }
 
-        Optional<MethodInfo> maybeMethod = Optional.empty();
+        Optional<MethodInfo> match = Optional.empty();
         for (DotName interfaceName : interfaceClass.interfaceNames()) {
-            maybeMethod = getJavaMethod(index.getClassByName(interfaceName), method, parameters,
+            Optional<MethodInfo> candidate = getJavaMethod(index.getClassByName(interfaceName), method, parameters,
                     index, hierarchyIdentifierTypeLookupMap);
-            if (maybeMethod.isPresent()) {
-                break;
+            if (candidate.isEmpty()) {
+                continue;
+            }
+            if (!locator) {
+                return candidate;
+            }
+            // In a diamond, a later interface can override the locator inherited through the first one.
+            if (match.isEmpty() || isAssignableFrom(match.get().declaringClass().name(),
+                    candidate.get().declaringClass().name(), index)) {
+                match = candidate;
             }
         }
-        return maybeMethod;
+        return match;
     }
 
     private AssignableResultHandle addBeanParamData(MethodInfo jandexMethod,

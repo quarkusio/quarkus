@@ -1,31 +1,46 @@
 package io.quarkus.it.opentelemetry;
 
 import static io.opentelemetry.sdk.metrics.data.MetricDataType.*;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.restassured.RestAssured.get;
 import static io.restassured.RestAssured.given;
 import static java.net.HttpURLConnection.HTTP_OK;
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.net.URI;
+import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import io.opentelemetry.sdk.metrics.data.DoublePointData;
+import io.opentelemetry.sdk.metrics.data.HistogramPointData;
+import io.opentelemetry.sdk.metrics.data.LongPointData;
+import io.opentelemetry.sdk.metrics.data.MetricData;
 import io.opentelemetry.sdk.metrics.data.MetricDataType;
+import io.opentelemetry.sdk.metrics.data.PointData;
+import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.common.JdkUtil;
+import io.quarkus.test.opentelemetry.MetricExporterClient;
 import io.restassured.common.mapper.TypeRef;
 
 @QuarkusTest
 public class MetricsTest {
+    @TestHTTPResource
+    URI applicationUri;
+
+    MetricExporterClient metricExporter() {
+        return MetricExporterClient.at(applicationUri);
+    }
+
     @BeforeEach
     @AfterEach
     void reset() {
@@ -44,15 +59,6 @@ public class MetricsTest {
         });
     }
 
-    private List<Map<String, Object>> getMetrics(String metricName) {
-        return given()
-                .when()
-                .queryParam("name", metricName)
-                .get("/export/metrics")
-                .body().as(new TypeRef<>() {
-                });
-    }
-
     @Test
     public void directCounterTest() {
         given()
@@ -67,21 +73,8 @@ public class MetricsTest {
 
         await().atMost(10, SECONDS).until(() -> getSpans().size() >= 2);
         assertEquals(2, getSpans().size(), () -> "The spans are " + getSpans());
-        await().atMost(10, SECONDS).until(() -> getMetrics("direct-trace-counter").size() > 2);
-
-        List<Map<String, Object>> metrics = getMetrics("direct-trace-counter");
-        Integer value = (Integer) ((Map) ((List) ((Map) (getMetrics("direct-trace-counter")
-                .get(metrics.size() - 1)
-                .get("longSumData")))
-                .get("points"))
-                .get(0))
-                .get("value");
-
-        assertEquals(2, value, "received: " + given()
-                .when()
-                .get("/export/metrics")
-                .body().as(new TypeRef<>() {
-                }));
+        metricExporter().awaitMetric("direct-trace-counter", Duration.ofSeconds(10), metric -> assertThat(metric)
+                .hasLongSumSatisfying(sum -> sum.hasPointsSatisfying(point -> point.hasValue(2))));
     }
 
     @Test
@@ -99,8 +92,7 @@ public class MetricsTest {
         Set<MetricToAssert> allMetrics = getJvmMetricsToAssert();
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
-            Set<String> allMetricNames = getAllMetricNames("jvm.");
-            assertThat(allMetricNames)
+            assertThat(metricExporter().fetch()).extracting(MetricData::getName)
                     .containsAll(allMetrics.stream().map(MetricToAssert::name).toList());
         });
 
@@ -117,18 +109,15 @@ public class MetricsTest {
         allMetrics.forEach(metricToAssert -> {
 
             // metric is there and has at least 1 reading
-            await().atMost(10, SECONDS)
-                    .untilAsserted(() -> assertThat(getMetrics(metricToAssert.name()))
-                            .withFailMessage("The metric " + metricToAssert.name() + " is not defined")
-                            .hasSizeGreaterThan(0));
-
-            // skip assertions from flaky metrics
-            if (!flakyMetrics.contains(metricToAssert.name())) {
-                // Correct values might take some time to register
-                await().atMost(10, SECONDS).untilAsserted(() -> assertThat(getLastReading(metricToAssert))
-                        .withFailMessage("Metric must be greater than 0: " + metricToAssert.name)
-                        .isGreaterThan(0d));
-            }
+            metricExporter().awaitMetric(metricToAssert.name(), Duration.ofSeconds(10), metric -> {
+                // skip assertions from flaky metrics
+                if (!flakyMetrics.contains(metricToAssert.name())) {
+                    // Correct values might take some time to register
+                    assertThat(getLastReading(metric))
+                            .withFailMessage("Metric must be greater than 0: " + metricToAssert.name)
+                            .isGreaterThan(0d);
+                }
+            });
         });
     }
 
@@ -140,31 +129,10 @@ public class MetricsTest {
                 .then()
                 .statusCode(200);
 
-        await().atMost(10, SECONDS).until(() -> getMetrics("http.server.request.duration").size() > 2);
-
-        List<Map<String, Object>> metrics = getMetrics("http.server.request.duration");
-
-        Integer value = (Integer) ((Map) ((List) ((Map) (getMetrics("http.server.request.duration")
-                .get(metrics.size() - 1)
-                .get("data")))
-                .get("points"))
-                .get(0))
-                .get("count");
-
-        assertThat(value).isGreaterThanOrEqualTo(1); // at least one endpoint was called once
-    }
-
-    private static Set<String> getAllMetricNames(String prefix) {
-        List<Map<String, Object>> foundMetrics = given()
-                .when()
-                .get("/export/metrics")
-                .body().as(new TypeRef<>() {
-                });
-
-        return foundMetrics.stream()
-                .filter(m -> ((String) m.get("name")).startsWith(prefix))
-                .map(m -> ((String) m.get("name")))
-                .collect(Collectors.toSet());
+        // at least one endpoint was called once
+        metricExporter().awaitMetric("http.server.request.duration", Duration.ofSeconds(10),
+                metric -> assertThat(metric.getHistogramData().getPoints()).first()
+                        .satisfies(point -> assertThat(point.getCount()).isGreaterThanOrEqualTo(1)));
     }
 
     record MetricToAssert(String name, String description, String metricUnit, MetricDataType metricType) {
@@ -200,19 +168,18 @@ public class MetricsTest {
         return jvmMetrics;
     }
 
-    private Double getLastReading(MetricToAssert metricToAssert) {
-
-        List<Map<String, Object>> metrics = getMetrics(metricToAssert.name());
-
-        // assumes metric is there. The test asserts that already.
-        Map<String, Object> lastReading = metrics.size() > 0 ? metrics.get(metrics.size() - 1) : null;
-
-        List pointsList = (List) ((Map) (lastReading.get("data"))).get("points");
-
-        // get last data point from the last reading
-        return ((Number) ((Map) pointsList
-                .get(pointsList.size() > 0 ? pointsList.size() - 1 : null))
-                .get(metricToAssert.metricType().equals(HISTOGRAM) ? "sum" : "value"))
-                .doubleValue();
+    private static double getLastReading(MetricData metric) {
+        // get last data point
+        PointData last = null;
+        for (PointData point : metric.getData().getPoints()) {
+            last = point;
+        }
+        if (last instanceof HistogramPointData histogramPoint) {
+            return histogramPoint.getSum();
+        }
+        if (last instanceof LongPointData longPoint) {
+            return longPoint.getValue();
+        }
+        return ((DoublePointData) last).getValue();
     }
 }

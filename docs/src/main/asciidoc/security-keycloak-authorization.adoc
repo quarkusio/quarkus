@@ -571,6 +571,14 @@ quarkus.keycloak.policy-enforcer.paths.1.enforcement-mode=ENFORCING
 
 Only the default tenant configuration applies when controlling anonymous access to the public resource is required.
 
+[NOTE]
+====
+The policy enforcer evaluates the normalized request path.
+When the request path contains an encoded slash (`%2F`), the path with the decoded slashes must be permitted too, because some handlers, such as the static resource handler, decode it.
+When the path without matrix parameters, which the REST layers dispatch on, maps to an `ENFORCING` path, it must be permitted as well.
+Requests with an ambiguous path are rejected before the policy enforcer runs, see xref:security-authorize-web-endpoints-reference.adoc#ambiguous-paths[Ambiguous request paths].
+====
+
 == Checking permission scopes programmatically
 
 In addition to resource permissions, you can define method scopes.

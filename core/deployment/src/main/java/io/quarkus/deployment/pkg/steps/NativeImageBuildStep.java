@@ -781,7 +781,7 @@ public class NativeImageBuildStep {
         }
     }
 
-    private static class NativeImageInvokerInfo {
+    static class NativeImageInvokerInfo {
         private final List<String> args;
 
         private NativeImageInvokerInfo(List<String> args) {
@@ -1130,7 +1130,14 @@ public class NativeImageBuildStep {
                 }
 
                 if (!nativeConfig.enableIsolates()) {
-                    addExperimentalVMOption(nativeImageArgs, "-H:-SpawnIsolates");
+                    // -H:-SpawnIsolates is a build-time error since GraalVM 25.2, see https://github.com/oracle/graal/commit/2ef43e94b2d
+                    if (graalVMVersion.compareTo(io.quarkus.runtime.graal.GraalVM.Version.VERSION_25_2_0) < 0) {
+                        addExperimentalVMOption(nativeImageArgs, "-H:-SpawnIsolates");
+                    } else {
+                        log.warn("Ignoring quarkus.native.enable-isolates=false: " + graalVMVersion.getDistribution() + " "
+                                + graalVMVersion.getVersionAsString()
+                                + " does not support disabling isolates. GraalVM 25.2 removed -H:-SpawnIsolates.");
+                    }
                 }
                 if (nativeConfig.march().isPresent()) {
                     nativeImageArgs.add("-march=" + nativeConfig.march().get());

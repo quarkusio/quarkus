@@ -1,5 +1,6 @@
 package io.quarkus.qute;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -75,6 +76,14 @@ public class BooleansTest {
         assertEquals("true", engine.parse("{foo || bar}").data("foo", true).data("bar", 0).render());
         assertEquals("false", engine.parse("{foo || bar || baz}").data("foo", false).data("bar", 0)
                 .data("baz", Collections.emptyList()).render());
+    }
+
+    @Test
+    public void testLogicalOperatorsNullBase() {
+        Engine engine = Engine.builder().addDefaults().build();
+        assertThat(engine.parse("{foo || true}").data("foo", null).render()).isEqualTo("true");
+        assertThat(engine.parse("{foo || false}").data("foo", null).render()).isEqualTo("false");
+        assertThat(engine.parse("{foo && true}").data("foo", null).render()).isEqualTo("false");
     }
 
 }

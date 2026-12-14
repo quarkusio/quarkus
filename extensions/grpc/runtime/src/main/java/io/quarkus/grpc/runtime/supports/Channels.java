@@ -77,6 +77,7 @@ public class Channels {
     private final Instance<ChannelBuilderCustomizer> channelBuilderCustomizerInstances;
     private final TlsConfigurationRegistry tlsConfigurationRegistry;
     private final ValueRegistry valueRegistry;
+    private final VertxConfiguration vertxConfig;
     private final Vertx vertx;
     private final ManagedExecutor managedExecutor;
 
@@ -86,6 +87,7 @@ public class Channels {
             @Any Instance<ChannelBuilderCustomizer> channelBuilderCustomizerInstances,
             TlsConfigurationRegistry tlsConfigurationRegistry,
             ValueRegistry valueRegistry,
+            VertxConfiguration vertxConfig,
             Vertx vertx,
             ManagedExecutor managedExecutor) {
         this.grpcConfig = grpcConfig;
@@ -93,6 +95,7 @@ public class Channels {
         this.channelBuilderCustomizerInstances = channelBuilderCustomizerInstances;
         this.tlsConfigurationRegistry = tlsConfigurationRegistry;
         this.valueRegistry = valueRegistry;
+        this.vertxConfig = vertxConfig;
         this.vertx = vertx;
         this.managedExecutor = managedExecutor;
     }
@@ -154,8 +157,7 @@ public class Channels {
         }
 
         HttpClientOptions options = new HttpClientOptions();
-        options.setHttp2MultiplexImplementation(
-                Config.get().getConfigMapping(VertxConfiguration.class).useHttp2MultiplexImplementation());
+        options.setHttp2MultiplexImplementation(vertxConfig.useHttp2MultiplexImplementation());
         options.setHttp2ClearTextUpgrade(false); // this fixes i30379
 
         // Start with almost empty options and default max msg size ...

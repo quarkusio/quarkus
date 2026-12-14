@@ -617,6 +617,11 @@
             <resource>
                 <directory>src/main/resources</directory>
                 <filtering>true</filtering>
+                <excludes>
+                    <!-- local Gradle caches and build output, present when Gradle is run directly in the source projects -->
+                    <exclude>**/.gradle/**</exclude>
+                    <exclude>**/build/**</exclude>
+                </excludes>
             </resource>
         </resources>
         <plugins>

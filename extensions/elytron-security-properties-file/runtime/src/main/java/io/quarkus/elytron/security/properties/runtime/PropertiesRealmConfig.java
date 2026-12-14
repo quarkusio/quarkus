@@ -1,11 +1,14 @@
 package io.quarkus.elytron.security.properties.runtime;
 
+import org.wildfly.security.password.interfaces.DigestPassword;
+
 import io.quarkus.runtime.annotations.ConfigGroup;
 import io.smallrye.config.WithDefault;
 
 /**
  * A configuration object for a properties resource based realm configuration,
- * {@linkplain org.wildfly.security.auth.realm.LegacyPropertiesSecurityRealm}
+ * {@linkplain org.wildfly.security.auth.realm.LegacyPropertiesSecurityRealm} for plain text passwords and
+ * {@linkplain org.wildfly.security.auth.realm.SimpleMapBackedSecurityRealm} for hashed passwords.
  * It consists of a users.properties that has the format:
  * user1=password1
  * user2=password2
@@ -31,10 +34,23 @@ public interface PropertiesRealmConfig {
 
     /**
      * If the properties are stored in plain text. If this is false (the default) then it is expected
-     * that the passwords are of the form HEX( MD5( username ":" realm ":" password ) )
+     * that the passwords are hashed as per the {@code algorithm} config property.
      */
     @WithDefault("false")
     boolean plainText();
+
+    /**
+     * The algorithm with which the passwords in the users file are hashed. The realm expects a password prepended with
+     * the username and the realm name, in the form ALG( username ":" realm ":" password ) in hexadecimal format.
+     * <p>
+     * For example, on a Unix-like system we can produce the expected hash for user scott logging in to the Quarkus
+     * realm with password jb0ss and {@code quarkus.security.users.file.algorithm=digest-sha-256} using
+     * {@code echo -n "scott:Quarkus:jb0ss" | sha256sum}, and store {@code scott=5e3bb...4163} in the users file
+     * (full hash output abbreviated here).
+     * This property is ignored if {@code plainText} is true.
+     */
+    @WithDefault(DigestPassword.ALGORITHM_DIGEST_MD5)
+    DigestAlgorithm algorithm();
 
     /**
      * Classpath resource name of properties file containing user to password mappings. See
@@ -51,7 +67,7 @@ public interface PropertiesRealmConfig {
     String roles();
 
     static String help() {
-        return "{enabled,users,roles,realm-name,plain-text}";
+        return "{enabled,users,roles,realm-name,plain-text,algorithm}";
     }
 
     String toString();

@@ -1,6 +1,7 @@
 package io.quarkus.elytron.security.properties.runtime;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -12,6 +13,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 import org.jboss.logging.Logger;
@@ -40,13 +43,13 @@ public class ElytronPropertiesFileRecorder {
     private static final Provider[] PROVIDERS = new Provider[] { new WildFlyElytronPasswordProvider() };
 
     /**
-     * Load the user.properties and roles.properties files into the {@linkplain SecurityRealm}
+     * Open the user.properties and roles.properties files and pass their streams to the consumer
      *
-     * @param propsRealm - a {@linkplain LegacyPropertiesSecurityRealm}
      * @param propertiesConfig - properties config
+     * @param consumer - receives the users stream and the roles stream
      * @throws Exception
      */
-    private static void loadRealm(LegacyPropertiesSecurityRealm propsRealm, SecurityUsersConfig propertiesConfig)
+    private static void loadRealm(SecurityUsersConfig propertiesConfig, BiConsumer<InputStream, InputStream> consumer)
             throws Exception {
         try {
             PropertiesRealmConfig config = propertiesConfig.file();
@@ -78,11 +81,7 @@ public class ElytronPropertiesFileRecorder {
             ClassPathUtils.consumeStream(users, usersStream -> {
                 try {
                     ClassPathUtils.consumeStream(roles, rolesStream -> {
-                        try {
-                            propsRealm.load(usersStream, rolesStream);
-                        } catch (IOException e) {
-                            throw new UncheckedIOException(e);
-                        }
+                        consumer.accept(usersStream, rolesStream);
                     });
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
@@ -104,16 +103,31 @@ public class ElytronPropertiesFileRecorder {
         if (!(secRealm instanceof SimpleMapBackedSecurityRealm memRealm)) {
             return;
         }
+        memRealm.setIdentityMap(identityMap(runtimeConfig.users(), runtimeConfig.roles(), runtimeConfig.plainText(),
+                runtimeConfig.algorithm(), config.realmName()));
+    }
+
+    /**
+     * Build the identity map of a {@linkplain SimpleMapBackedSecurityRealm} from user to password and user to roles
+     * mappings.
+     *
+     * @param userInfo - user to password (clear text or hex encoded hash) mapping
+     * @param roleInfo - user to comma separated roles mapping
+     * @param plainText - whether the passwords are clear text
+     * @param algorithm - the digest algorithm of the hashed passwords, ignored when {@code plainText} is true
+     * @param realmName - the realm name the hashed passwords were computed with
+     * @return the identity map
+     */
+    private static Map<String, SimpleRealmEntry> identityMap(Map<String, String> userInfo, Map<String, String> roleInfo,
+            boolean plainText, DigestAlgorithm algorithm, String realmName) {
         HashMap<String, SimpleRealmEntry> identityMap = new HashMap<>();
-        Map<String, String> userInfo = runtimeConfig.users();
         log.debugf("UserInfoMap: %s%n", userInfo);
-        Map<String, String> roleInfo = runtimeConfig.roles();
         log.debugf("RoleInfoMap: %s%n", roleInfo);
         for (Map.Entry<String, String> userPasswordEntry : userInfo.entrySet()) {
             Password password;
             String user = userPasswordEntry.getKey();
 
-            if (runtimeConfig.plainText()) {
+            if (plainText) {
                 password = ClearPassword.createRaw(ClearPassword.ALGORITHM_CLEAR,
                         userPasswordEntry.getValue().toCharArray());
             } else {
@@ -122,13 +136,13 @@ public class ElytronPropertiesFileRecorder {
                             .asUtf8String().hexDecode().drain();
 
                     password = PasswordFactory
-                            .getInstance(runtimeConfig.algorithm().getName(),
+                            .getInstance(algorithm.getName(),
                                     new WildFlyElytronPasswordProvider())
-                            .generatePassword(new DigestPasswordSpec(user, config.realmName(), hashed));
+                            .generatePassword(new DigestPasswordSpec(user, realmName, hashed));
                 } catch (Exception e) {
                     throw new RuntimeException("Unable to register password for user:" + user
                             + " make sure it is a valid hex encoded "
-                            + runtimeConfig.algorithm().getName().toUpperCase() + " hash", e);
+                            + algorithm.getName().toUpperCase() + " hash", e);
                 }
             }
 
@@ -145,11 +159,29 @@ public class ElytronPropertiesFileRecorder {
             identityMap.put(user, entry);
             log.debugf("Added user(%s), roles=%s%n", user, attributes.get("groups"));
         }
-        memRealm.setIdentityMap(identityMap);
+        return identityMap;
+    }
+
+    private static Map<String, String> loadProperties(InputStream stream) {
+        Properties properties = new Properties();
+        if (stream != null) {
+            try {
+                properties.load(stream);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+        Map<String, String> map = new HashMap<>();
+        for (String name : properties.stringPropertyNames()) {
+            map.put(name, properties.getProperty(name).trim());
+        }
+        return map;
     }
 
     /**
-     * Create a {@linkplain LegacyPropertiesSecurityRealm} and load the users and roles properties files into it.
+     * Create the properties files realm and load the users and roles properties files into it. Plain text passwords
+     * use a {@linkplain LegacyPropertiesSecurityRealm}. Hashed passwords use a {@linkplain SimpleMapBackedSecurityRealm}
+     * filled with digest passwords of the configured algorithm.
      *
      * @param propertiesConfig - properties config
      * @return - the SecurityRealm
@@ -159,17 +191,32 @@ public class ElytronPropertiesFileRecorder {
         PropertiesRealmConfig config = propertiesConfig.file();
         log.debugf("createRealm, config=%s", config);
 
-        LegacyPropertiesSecurityRealm realm = LegacyPropertiesSecurityRealm.builder()
-                .setDefaultRealm(config.realmName())
-                .setProviders(new Supplier<Provider[]>() {
-                    @Override
-                    public Provider[] get() {
-                        return PROVIDERS;
-                    }
-                })
-                .setPlainText(config.plainText())
-                .build();
-        loadRealm(realm, propertiesConfig);
+        Supplier<Provider[]> providers = new Supplier<Provider[]>() {
+            @Override
+            public Provider[] get() {
+                return PROVIDERS;
+            }
+        };
+        if (config.plainText()) {
+            LegacyPropertiesSecurityRealm realm = LegacyPropertiesSecurityRealm.builder()
+                    .setDefaultRealm(config.realmName())
+                    .setProviders(providers)
+                    .setPlainText(true)
+                    .build();
+            loadRealm(propertiesConfig, (usersStream, rolesStream) -> {
+                try {
+                    realm.load(usersStream, rolesStream);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+            return realm;
+        }
+        var realm = new SimpleMapBackedSecurityRealm(NameRewriter.IDENTITY_REWRITER, providers);
+        loadRealm(propertiesConfig, (usersStream, rolesStream) -> {
+            realm.setIdentityMap(identityMap(loadProperties(usersStream), loadProperties(rolesStream), false,
+                    config.algorithm(), config.realmName()));
+        });
         return realm;
     }
 

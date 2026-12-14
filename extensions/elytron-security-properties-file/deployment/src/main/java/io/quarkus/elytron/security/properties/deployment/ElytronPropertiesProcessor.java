@@ -38,8 +38,9 @@ class ElytronPropertiesProcessor {
 
     /**
      * Check to see if a PropertiesRealmConfig was specified and enabled and register a
-     * {@linkplain org.wildfly.security.auth.realm.LegacyPropertiesSecurityRealm} service that loads the users and roles
-     * properties files.
+     * {@linkplain org.wildfly.security.auth.realm.LegacyPropertiesSecurityRealm} (plain text passwords) or
+     * {@linkplain org.wildfly.security.auth.realm.SimpleMapBackedSecurityRealm} (hashed passwords) service that loads
+     * the users and roles properties files.
      */
     @BuildStep
     void configureFileRealmAuthConfig(ServiceRegistrar serviceRegistrar) {
@@ -72,7 +73,7 @@ class ElytronPropertiesProcessor {
     }
 
     /**
-     * The {@code digest-sha-512-256} embedded realm algorithm is the only one whose message digest the JDK does not
+     * The {@code digest-sha-512-256} realm algorithm is the only one whose message digest the JDK does not
      * provide: the Elytron password provider resolves it to {@code org.wildfly.security.digest.SHA512_256MessageDigest}
      * from the {@code wildfly-elytron-digest} module and instantiates it reflectively.
      */
@@ -80,7 +81,7 @@ class ElytronPropertiesProcessor {
     void registerSha512_256MessageDigest(BuildProducer<ReflectiveClassBuildItem> reflectiveClasses,
             BuildProducer<ModuleExportBuildItem> moduleExports,
             BuildProducer<AddDependencyBuildItem> moduleDependencies) {
-        if (propertiesConfig.embedded().enabled()) {
+        if (propertiesConfig.embedded().enabled() || propertiesConfig.file().enabled()) {
             reflectiveClasses.produce(ReflectiveClassBuildItem.builder("org.wildfly.security.digest.SHA512_256MessageDigest")
                     .reason(getClass().getName())
                     .build());

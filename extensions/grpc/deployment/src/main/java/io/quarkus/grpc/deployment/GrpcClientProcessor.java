@@ -4,11 +4,14 @@ import static io.quarkus.deployment.Feature.GRPC_CLIENT;
 import static io.quarkus.grpc.deployment.GrpcDotNames.ADD_BLOCKING_CLIENT_INTERCEPTOR;
 import static io.quarkus.grpc.deployment.GrpcDotNames.CONFIGURE_STUB;
 import static io.quarkus.grpc.deployment.GrpcDotNames.CREATE_CHANNEL_METHOD;
-import static io.quarkus.grpc.deployment.GrpcDotNames.RETRIEVE_CHANNEL_METHOD;
+import static io.quarkus.grpc.deployment.GrpcDotNames.GET_INJECTED_REFERENCE;
+import static io.quarkus.grpc.deployment.GrpcDotNames.GRPC_CLIENT_LITERAL_OF;
+import static io.quarkus.grpc.deployment.GrpcDotNames.REGISTER_CLIENT_INTERCEPTOR_LITERAL_OF;
 import static io.quarkus.grpc.deployment.GrpcInterceptors.MICROMETER_INTERCEPTORS;
 import static io.quarkus.grpc.deployment.ResourceRegistrationUtils.registerResourcesForProperties;
 import static org.jboss.jandex.gizmo2.Jandex2Gizmo.classDescOf;
 
+import java.lang.annotation.Annotation;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.util.ArrayList;
@@ -64,6 +67,7 @@ import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildI
 import io.quarkus.deployment.recording.RecorderContext;
 import io.quarkus.gizmo2.Const;
 import io.quarkus.gizmo2.Expr;
+import io.quarkus.gizmo2.LocalVar;
 import io.quarkus.gizmo2.Reflection2Gizmo;
 import io.quarkus.gizmo2.creator.BlockCreator;
 import io.quarkus.gizmo2.desc.ClassMethodDesc;
@@ -100,6 +104,7 @@ public class GrpcClientProcessor {
         beans.produce(new AdditionalBeanBuildItem(GrpcClient.class, RegisterClientInterceptor.class));
         beans.produce(AdditionalBeanBuildItem.builder().setUnremovable().addBeanClasses(GrpcClientConfigProvider.class,
                 GrpcClientInterceptorContainer.class, IOThreadClientInterceptor.class).build());
+        beans.produce(new AdditionalBeanBuildItem(Channels.class));
     }
 
     @BuildStep
@@ -242,17 +247,15 @@ public class GrpcClientProcessor {
                 if (clientInfo.type == ClientType.CHANNEL) {
                     // channel
 
-                    // IMPORTANT: the channel producer relies on the io.quarkus.grpc.runtime.supports.GrpcClientConfigProvider
-                    // bean that provides the GrpcClientConfiguration for the specific service.
-
                     ExtendedBeanConfigurator configurator = SyntheticBeanBuildItem.configure(GrpcDotNames.CHANNEL)
                             .addQualifier().annotation(GrpcDotNames.GRPC_CLIENT).addValue("value", clientName)
                             .done()
                             .scope(Singleton.class)
                             .unremovable()
                             .forceApplicationClass()
+                            .addInjectionPoint(ClassType.create(Channels.class))
                             .creator(cg -> GrpcClientProcessor.this.generateChannelProducer(cg.createMethod(),
-                                    clientName, clientInfo))
+                                    cg.syntheticCreationalContext(), clientName, clientInfo))
                             .destroyer(Channels.ChannelDestroyer.class);
                     if (!clientInfo.interceptors.isEmpty()) {
                         for (String interceptorClass : clientInfo.interceptors) {
@@ -272,8 +275,11 @@ public class GrpcClientProcessor {
                             .unremovable()
                             .forceApplicationClass()
                             .addType(MutinyClient.class)
+                            .addInjectionPoint(ClassType.create(GrpcDotNames.CHANNEL),
+                                    channelQualifiers(clientName, clientInfo))
+                            .addInjectionPoint(ClassType.create(GrpcClientConfigProvider.class))
                             .creator(cg -> GrpcClientProcessor.this.generateClientProducer(cg.createMethod(),
-                                    clientName, clientInfo));
+                                    cg.syntheticCreationalContext(), clientName, clientInfo));
                     if (!clientInfo.interceptors.isEmpty()) {
                         for (String interceptorClass : clientInfo.interceptors) {
                             configurator.addQualifier(AnnotationInstance.builder(GrpcDotNames.REGISTER_CLIENT_INTERCEPTOR)
@@ -472,8 +478,32 @@ public class GrpcClientProcessor {
                         + " - only Mutiny service interfaces, blocking stubs, reactive stubs based on Mutiny and io.grpc.Channel can be injected via @GrpcClient");
     }
 
-    private void generateChannelProducer(BlockCreator bc, String clientName, ClientInfo client) {
-        bc.return_(bc.invokeStatic(CREATE_CHANNEL_METHOD, Const.of(clientName),
+    /**
+     * The qualifiers of the {@link Channel} bean that backs the given client.
+     */
+    private static AnnotationInstance[] channelQualifiers(String clientName, ClientInfo clientInfo) {
+        List<AnnotationInstance> qualifiers = new ArrayList<>();
+        qualifiers.add(AnnotationInstance.builder(GrpcDotNames.GRPC_CLIENT).value(clientName).build());
+        for (String interceptorClass : clientInfo.interceptors) {
+            qualifiers.add(AnnotationInstance.builder(GrpcDotNames.REGISTER_CLIENT_INTERCEPTOR)
+                    .value(ClassType.create(interceptorClass))
+                    .build());
+        }
+        return qualifiers.toArray(new AnnotationInstance[0]);
+    }
+
+    /**
+     * Generates the equivalent of:
+     *
+     * <pre>
+     * return ctx.getInjectedReference(Channels.class).createChannel("hello", Set.of("org.acme.MyInterceptor"));
+     * </pre>
+     */
+    private void generateChannelProducer(BlockCreator bc, Expr syntheticCreationalContext, String clientName,
+            ClientInfo client) {
+        Expr channels = bc.cast(bc.invokeInterface(GET_INJECTED_REFERENCE, syntheticCreationalContext,
+                Const.of(Channels.class), bc.newArray(Annotation.class)), Channels.class);
+        bc.return_(bc.invokeVirtual(CREATE_CHANNEL_METHOD, channels, Const.of(clientName),
                 bc.setOf(client.interceptors.stream().toList(), Const::of)));
     }
 
@@ -504,19 +534,47 @@ public class GrpcClientProcessor {
         return types;
     }
 
-    private void generateClientProducer(BlockCreator bc, String clientName, ClientInfo clientInfo) {
+    /**
+     * Generates the equivalent of the following for a Mutiny client:
+     *
+     * <pre>
+     * Channel channel = ctx.getInjectedReference(Channel.class, GrpcClient.Literal.of("hello"),
+     *         RegisterClientInterceptor.Literal.of(MyInterceptor.class));
+     * GrpcClientConfigProvider configProvider = ctx.getInjectedReference(GrpcClientConfigProvider.class);
+     * return new HelloClient("hello", channel, configProvider.getStubConfigurator());
+     * </pre>
+     *
+     * and of the following for a stub:
+     *
+     * <pre>
+     * return GrpcClientConfigProvider.addBlockingClientInterceptor(
+     *         configProvider.configureStub("hello", HelloGrpc.newBlockingStub(channel)));
+     * </pre>
+     */
+    private void generateClientProducer(BlockCreator bc, Expr syntheticCreationalContext, String clientName,
+            ClientInfo clientInfo) {
         Const name = Const.of(clientName);
 
         // First obtain the channel instance for the given service name
-        Expr channel = bc.invokeStatic(RETRIEVE_CHANNEL_METHOD, name,
-                bc.setOf(clientInfo.interceptors.stream().toList(), Const::of));
+        List<Expr> channelQualifiers = new ArrayList<>();
+        channelQualifiers.add(bc.invokeStatic(GRPC_CLIENT_LITERAL_OF, name));
+        for (String interceptorClass : clientInfo.interceptors) {
+            channelQualifiers.add(bc.invokeStatic(REGISTER_CLIENT_INTERCEPTOR_LITERAL_OF,
+                    Const.of(ClassDesc.of(interceptorClass))));
+        }
+        LocalVar channel = bc.localVar("channel", bc.cast(bc.invokeInterface(GET_INJECTED_REFERENCE,
+                syntheticCreationalContext, Const.of(Channel.class), bc.newArray(Annotation.class, channelQualifiers)),
+                Channel.class));
+        LocalVar configProvider = bc.localVar("configProvider", bc.cast(bc.invokeInterface(GET_INJECTED_REFERENCE,
+                syntheticCreationalContext, Const.of(GrpcClientConfigProvider.class), bc.newArray(Annotation.class)),
+                GrpcClientConfigProvider.class));
 
         Expr client;
         if (clientInfo.type == ClientType.MUTINY_CLIENT) {
-            // Instantiate the client, e.g. new HealthClient(serviceName,channel,GrpcClientConfigProvider.getStubConfigurator())
+            // Instantiate the client, e.g. new HealthClient(serviceName,channel,configProvider.getStubConfigurator())
             client = bc.new_(
                     ConstructorDesc.of(classDescOf(clientInfo.implName), String.class, Channel.class, BiFunction.class),
-                    name, channel, bc.invokeStatic(GrpcDotNames.GET_STUB_CONFIGURATOR));
+                    name, channel, bc.invokeVirtual(GrpcDotNames.GET_STUB_CONFIGURATOR, configProvider));
         } else {
             // Create the stub, e.g. newBlockingStub(channel)
             MethodDesc factoryMethod = ClassMethodDesc.of(convertToServiceName(clientInfo.className),
@@ -525,7 +583,7 @@ public class GrpcClientProcessor {
             client = bc.invokeStatic(factoryMethod, channel);
 
             // If needed, modify the call options, e.g. stub = stub.withCompression("gzip")
-            client = bc.invokeStatic(CONFIGURE_STUB, name, client);
+            client = bc.invokeVirtual(CONFIGURE_STUB, configProvider, name, client);
             if (clientInfo.type.isBlocking()) {
                 client = bc.invokeStatic(ADD_BLOCKING_CLIENT_INTERCEPTOR, client);
             }

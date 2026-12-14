@@ -1,5 +1,6 @@
 package io.quarkus.grpc.deployment;
 
+import java.lang.annotation.Annotation;
 import java.util.Set;
 import java.util.function.BiFunction;
 
@@ -12,6 +13,7 @@ import io.grpc.ClientInterceptor;
 import io.grpc.ServerInterceptor;
 import io.grpc.stub.AbstractBlockingStub;
 import io.grpc.stub.AbstractStub;
+import io.quarkus.arc.SyntheticCreationalContext;
 import io.quarkus.gizmo2.desc.MethodDesc;
 import io.quarkus.grpc.GlobalInterceptor;
 import io.quarkus.grpc.GrpcClient;
@@ -65,8 +67,12 @@ public class GrpcDotNames {
 
     static final MethodDesc CREATE_CHANNEL_METHOD = MethodDesc.of(Channels.class, "createChannel",
             Channel.class, String.class, Set.class);
-    static final MethodDesc RETRIEVE_CHANNEL_METHOD = MethodDesc.of(Channels.class, "retrieveChannel",
-            Channel.class, String.class, Set.class);
+    static final MethodDesc GET_INJECTED_REFERENCE = MethodDesc.of(SyntheticCreationalContext.class,
+            "getInjectedReference", Object.class, Class.class, Annotation[].class);
+    static final MethodDesc GRPC_CLIENT_LITERAL_OF = MethodDesc.of(GrpcClient.Literal.class, "of",
+            GrpcClient.Literal.class, String.class);
+    static final MethodDesc REGISTER_CLIENT_INTERCEPTOR_LITERAL_OF = MethodDesc.of(
+            RegisterClientInterceptor.Literal.class, "of", RegisterClientInterceptor.Literal.class, Class.class);
 
     static final MethodDesc CONFIGURE_STUB = MethodDesc.of(GrpcClientConfigProvider.class, "configureStub",
             AbstractStub.class, String.class, AbstractStub.class);

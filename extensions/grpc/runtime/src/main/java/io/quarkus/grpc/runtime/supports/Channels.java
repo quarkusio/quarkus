@@ -11,7 +11,6 @@ import static io.quarkus.grpc.runtime.supports.SSLConfigHelper.configurePfxTrust
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.lang.annotation.Annotation;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -28,6 +27,8 @@ import java.util.concurrent.TimeoutException;
 
 import jakarta.enterprise.context.spi.CreationalContext;
 import jakarta.enterprise.inject.Any;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Singleton;
 
 import org.eclipse.microprofile.context.ManagedExecutor;
 import org.jboss.logging.Logger;
@@ -39,14 +40,8 @@ import io.grpc.ClientInterceptor;
 import io.grpc.ClientInterceptors;
 import io.grpc.ManagedChannel;
 import io.grpc.MethodDescriptor;
-import io.quarkus.arc.Arc;
-import io.quarkus.arc.ArcContainer;
 import io.quarkus.arc.BeanDestroyer;
-import io.quarkus.arc.InstanceHandle;
-import io.quarkus.grpc.GrpcClient;
-import io.quarkus.grpc.RegisterClientInterceptor;
 import io.quarkus.grpc.api.ChannelBuilderCustomizer;
-import io.quarkus.grpc.runtime.ClientInterceptorStorage;
 import io.quarkus.grpc.runtime.GrpcClientInterceptorContainer;
 import io.quarkus.grpc.runtime.config.GrpcClientConfiguration;
 import io.quarkus.grpc.runtime.config.GrpcConfiguration;
@@ -59,36 +54,50 @@ import io.quarkus.tls.TlsConfigurationRegistry;
 import io.quarkus.tls.runtime.config.TlsConfigUtils;
 import io.quarkus.value.registry.ValueRegistry;
 import io.quarkus.vertx.http.HttpServer;
-import io.smallrye.config.Config;
 import io.smallrye.stork.Stork;
 import io.vertx.core.Vertx;
 import io.vertx.core.buffer.Buffer;
 import io.vertx.core.http.HttpClientOptions;
 import io.vertx.core.net.SocketAddress;
+import io.vertx.grpc.client.GrpcClient;
 import io.vertx.grpc.client.GrpcClientOptions;
 import io.vertx.grpcio.client.GrpcIoClient;
 import io.vertx.grpcio.client.GrpcIoClientChannel;
 
 @SuppressWarnings({ "OptionalIsPresent" })
+@Singleton
 public class Channels {
 
     private static final Logger LOGGER = Logger.getLogger(Channels.class.getName());
 
-    private Channels() {
-        // Avoid direct instantiation
+    private final GrpcConfiguration grpcConfig;
+    private final GrpcClientInterceptorContainer interceptorContainer;
+    @SuppressWarnings("rawtypes")
+    private final Instance<ChannelBuilderCustomizer> channelBuilderCustomizerInstances;
+    private final TlsConfigurationRegistry tlsConfigurationRegistry;
+    private final ValueRegistry valueRegistry;
+    private final Vertx vertx;
+    private final ManagedExecutor managedExecutor;
+
+    @SuppressWarnings("rawtypes")
+    Channels(GrpcConfiguration grpcConfig,
+            GrpcClientInterceptorContainer interceptorContainer,
+            @Any Instance<ChannelBuilderCustomizer> channelBuilderCustomizerInstances,
+            TlsConfigurationRegistry tlsConfigurationRegistry,
+            ValueRegistry valueRegistry,
+            Vertx vertx,
+            ManagedExecutor managedExecutor) {
+        this.grpcConfig = grpcConfig;
+        this.interceptorContainer = interceptorContainer;
+        this.channelBuilderCustomizerInstances = channelBuilderCustomizerInstances;
+        this.tlsConfigurationRegistry = tlsConfigurationRegistry;
+        this.valueRegistry = valueRegistry;
+        this.vertx = vertx;
+        this.managedExecutor = managedExecutor;
     }
 
     @SuppressWarnings("rawtypes")
-    public static Channel createChannel(String name, Set<String> perClientInterceptors) throws Exception {
-        ArcContainer container = Arc.container();
-
-        InstanceHandle<GrpcClientConfigProvider> instance = container.instance(GrpcClientConfigProvider.class);
-        if (!instance.isAvailable()) {
-            throw new IllegalStateException("Unable to find the GrpcClientConfigProvider");
-        }
-        instance.get();
-
-        GrpcConfiguration grpcConfig = Config.get().getConfigMapping(GrpcConfiguration.class);
+    public Channel createChannel(String name, Set<String> perClientInterceptors) throws Exception {
         GrpcClientConfiguration clientConfig = grpcConfig.clients().get(name);
 
         String host = clientConfig.host();
@@ -99,7 +108,6 @@ public class Channels {
             } else {
                 boolean clientUsesTls = clientConfig.tlsConfigurationName().isPresent() || clientConfig.tls().enabled()
                         || (clientConfig.plainText().isPresent() && !clientConfig.plainText().get());
-                ValueRegistry valueRegistry = container.instance(ValueRegistry.class).get();
                 HttpServer httpServer = valueRegistry.get(HttpServer.HTTP_SERVER);
                 int actualPort = clientUsesTls ? httpServer.getSecurePort() : httpServer.getPort();
                 if (actualPort > 0) {
@@ -123,16 +131,13 @@ public class Channels {
         String resolver = resolverSplit[0];
 
         // Client-side interceptors
-        GrpcClientInterceptorContainer interceptorContainer = container
-                .instance(GrpcClientInterceptorContainer.class).get();
         if (stork) {
             perClientInterceptors = new HashSet<>(perClientInterceptors);
             perClientInterceptors.add(VertxStorkMeasuringGrpcInterceptor.class.getName());
         }
 
         @SuppressWarnings("rawtypes")
-        List<ChannelBuilderCustomizer> channelBuilderCustomizers = container
-                .select(ChannelBuilderCustomizer.class, Any.Literal.INSTANCE)
+        List<ChannelBuilderCustomizer> channelBuilderCustomizers = channelBuilderCustomizerInstances
                 .stream()
                 .sorted(Comparator.<ChannelBuilderCustomizer, Integer> comparing(ChannelBuilderCustomizer::priority))
                 .toList();
@@ -159,23 +164,23 @@ public class Channels {
         }
 
         if (!plainText) {
-            TlsConfigurationRegistry registry = Arc.container().select(TlsConfigurationRegistry.class).get();
-
             // always set ssl + alpn for plain-text=false
             options.setSsl(true);
             options.setUseAlpn(true);
 
             TlsConfiguration configuration = null;
             if (clientConfig.tlsConfigurationName().isPresent()) {
-                Optional<TlsConfiguration> maybeConfiguration = registry.get(clientConfig.tlsConfigurationName().get());
+                Optional<TlsConfiguration> maybeConfiguration = tlsConfigurationRegistry
+                        .get(clientConfig.tlsConfigurationName().get());
                 if (!maybeConfiguration.isPresent()) {
                     throw new IllegalStateException("Unable to find the TLS configuration "
                             + clientConfig.tlsConfigurationName().get() + " for the gRPC client " + name + ".");
                 }
                 configuration = maybeConfiguration.get();
-            } else if (registry.getDefault().isPresent() && (registry.getDefault().get().getTrustStoreOptions() != null
-                    || registry.getDefault().get().isTrustAll())) {
-                configuration = registry.getDefault().get();
+            } else if (tlsConfigurationRegistry.getDefault().isPresent()
+                    && (tlsConfigurationRegistry.getDefault().get().getTrustStoreOptions() != null
+                            || tlsConfigurationRegistry.getDefault().get().isTrustAll())) {
+                configuration = tlsConfigurationRegistry.getDefault().get();
             }
 
             if (configuration != null) {
@@ -213,7 +218,6 @@ public class Channels {
         // io.quarkus.micrometer.runtime.binder.vertx.VertxMeterBinderAdapter.extractClientName
         options.setMetricsName("grpc|" + name);
 
-        Vertx vertx = container.instance(Vertx.class).get();
         GrpcIoClient client = GrpcIoClient.client(
                 vertx,
                 clientOptions,
@@ -222,8 +226,7 @@ public class Channels {
         Channel channel;
         String authority;
         if (stork) {
-            ManagedExecutor executor = container.instance(ManagedExecutor.class).get();
-            channel = new StorkGrpcChannel(client, clientConfig.host(), clientConfig.stork(), executor);
+            channel = new StorkGrpcChannel(client, clientConfig.host(), clientConfig.stork(), managedExecutor);
             authority = host + ":" + port;
             LOGGER.debugf("Target for client '%s': %s (stork)", name, host);
         } else if (useDomainSocket) {
@@ -268,29 +271,11 @@ public class Channels {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    public static Channel retrieveChannel(String name, Set<String> perClientInterceptors) {
-        ClientInterceptorStorage clientInterceptorStorage = Arc.container().instance(ClientInterceptorStorage.class).get();
-        Annotation[] qualifiers = new Annotation[perClientInterceptors.size() + 1];
-        int idx = 0;
-        qualifiers[idx++] = GrpcClient.Literal.of(name);
-        for (String interceptor : perClientInterceptors) {
-            qualifiers[idx++] = RegisterClientInterceptor.Literal
-                    .of((Class<? extends ClientInterceptor>) clientInterceptorStorage.getPerClientInterceptor(interceptor));
-        }
-        InstanceHandle<Channel> instance = Arc.container().instance(Channel.class, qualifiers);
-        if (!instance.isAvailable()) {
-            throw new IllegalStateException("Unable to retrieve the gRPC Channel " + name);
-        }
-        return instance.get();
-    }
-
     public static class ChannelDestroyer implements BeanDestroyer<Channel> {
 
         @Override
         public void destroy(Channel instance, CreationalContext<Channel> creationalContext, Map<String, Object> params) {
-            if (instance instanceof ManagedChannel) {
-                ManagedChannel channel = (ManagedChannel) instance;
+            if (instance instanceof ManagedChannel channel) {
                 LOGGER.info("Shutting down gRPC channel " + channel);
                 channel.shutdownNow();
                 try {
@@ -299,8 +284,7 @@ public class Channels {
                     LOGGER.info("Unable to shutdown channel after 10 seconds");
                     Thread.currentThread().interrupt();
                 }
-            } else if (instance instanceof InternalGrpcChannel) {
-                InternalGrpcChannel channel = (InternalGrpcChannel) instance;
+            } else if (instance instanceof InternalGrpcChannel channel) {
                 Channel original = channel.original;
                 LOGGER.info("Shutting down Vert.x gRPC channel " + original);
                 try {
@@ -319,12 +303,12 @@ public class Channels {
     }
 
     private static class InternalGrpcChannel extends Channel {
-        private final io.vertx.grpc.client.GrpcClient client;
+        private final GrpcClient client;
         private final Channel original;
         private final Channel delegate;
         private final String authority;
 
-        public InternalGrpcChannel(io.vertx.grpc.client.GrpcClient client, Channel original, Channel delegate,
+        public InternalGrpcChannel(GrpcClient client, Channel original, Channel delegate,
                 String authority) {
             this.client = client;
             this.original = original;

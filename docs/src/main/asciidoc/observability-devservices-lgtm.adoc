@@ -310,7 +310,14 @@ quarkus.observability.dev-resources=true
 
 === MCP integration for AI tools
 
-The LGTM Dev Service supports the https://github.com/grafana/docker-otel-lgtm/blob/v0.31.0/docs/mcp-integration.md[Model Context Protocol (MCP)], allowing AI coding tools like Claude Code and Cursor to query telemetry data directly from the running container.
+The LGTM Dev Service supports the https://modelcontextprotocol.io/[Model Context Protocol (MCP)], allowing AI coding tools like Claude Code and Cursor to query telemetry data directly from the running container.
+
+[NOTE]
+====
+Since version 0.36.0, the `otel-lgtm` image no longer creates a Grafana service account token or MCP client configuration files inside the container.
+See the https://github.com/grafana/docker-otel-lgtm/blob/v0.41.0/docs/gcx-migration.md[docker-otel-lgtm migration note] for the removed files.
+For a host-side CLI alternative, see <<GCX configuration>>.
+====
 
 Two MCP pathways are available:
 
@@ -367,27 +374,15 @@ The mapped Grafana endpoint is available as the `grafana.endpoint` config proper
 String grafanaEndpoint; // e.g. http://localhost:42797
 ----
 
-After the container starts, a Grafana service account token is automatically created inside the container at `/tmp/grafana-sa-token`. You can retrieve it and the full MCP configuration:
+`mcp-grafana` authenticates with a Grafana service account token. The container does not create one. Create it in the Grafana UI at the `grafana.endpoint` URL (log in with `admin` / `admin`, then go to *Administration* > *Users and access* > *Service accounts*), and pass it to `mcp-grafana` in the `GRAFANA_SERVICE_ACCOUNT_TOKEN` environment variable. A new container starts with an empty Grafana database, so create the token again after a container restart.
 
-[source,bash]
-----
-# Find the container name
-docker ps --filter "label=quarkus-dev-service=lgtm" --format '{{.Names}}'
-
-# Retrieve the service account token
-TOKEN=$(docker exec <container-name> cat /tmp/grafana-sa-token)
-
-# Retrieve the full MCP configuration JSON
-docker exec <container-name> cat /etc/lgtm/mcp.json
-----
-
-To add the Grafana MCP server to Claude Code (requires https://docs.astral.sh/uv/[`uvx`]), use the `grafana.endpoint` URL from the Dev Service startup log:
+To add the Grafana MCP server to Claude Code (requires https://docs.astral.sh/uv/[`uvx`]), use the `grafana.endpoint` URL from the Dev Service startup log and the token you created:
 
 [source,bash]
 ----
 claude mcp add grafana \
   -e GRAFANA_URL=<grafana.endpoint> \
-  -e GRAFANA_SERVICE_ACCOUNT_TOKEN="$TOKEN" \
+  -e GRAFANA_SERVICE_ACCOUNT_TOKEN=<token> \
   -- uvx mcp-grafana
 ----
 

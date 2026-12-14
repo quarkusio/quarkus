@@ -248,7 +248,6 @@
                 <module>vertx</module>
                 <module>vertx-async-dns</module>
                 <module>vertx-kotlin</module>
-                <module>websockets</module>
                 <module>websockets-next</module>
                 <module>websockets-next-security</module>
                 <module>spring-di</module>

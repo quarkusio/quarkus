@@ -43,7 +43,6 @@
         <module>devmcp</module>
         <module>devui</module>
         <module>undertow</module>
-        <module>websockets</module>
         <module>websockets-next</module>
         <module>http3</module>
         <module>web-dependency-locator</module>

@@ -122,7 +122,6 @@ categories:
         guides:
           - websockets-next-tutorial.adoc
           - websockets-next-reference.adoc
-          - websockets.adoc
       - id: web-frontend
         title: Frontend
         guides:

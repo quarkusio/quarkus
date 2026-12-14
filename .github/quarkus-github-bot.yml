@@ -694,11 +694,6 @@ triage:
       directories:
         - extensions/undertow/
         - integration-tests/elytron-undertow/
-    - id: websockets
-      labels: [area/websockets]
-      directories:
-        - extensions/websockets/
-        - integration-tests/websockets/
     - id: swagger-ui
       labels: [area/swagger-ui]
       title: "swagger"

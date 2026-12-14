@@ -164,8 +164,6 @@ public enum Feature {
     SPRING_SCHEDULED,
     SPRING_TX,
     SWAGGER_UI,
-    WEBSOCKETS,
-    WEBSOCKETS_CLIENT,
     VAULT,
     VERTX,
     VERTX_GRAPHQL,

@@ -43,9 +43,10 @@ For WebSocket clients and servers, the `Sec-WebSocket-Protocol` header in the HT
 == Quarkus WebSockets vs. Quarkus WebSockets Next
 
 This guide utilizes the `quarkus-websockets-next` extension, an implementation of the WebSocket API boasting enhanced efficiency and usability compared to the legacy `quarkus-websockets` extension.
-The original `quarkus-websockets` extension remains accessible, will receive ongoing support, but it's unlikely to receive feature development.
+The legacy extension, based on Undertow, has moved to the Quarkiverse as `quarkus-undertow-websockets`, see the link:{undertow-websockets-guide}[Undertow WebSockets guide].
+It remains available there, but it's unlikely to receive feature development.
 
-Unlike `quarkus-websockets`, the `quarkus-websockets-next` extension does **not** implement the Jakarta WebSocket specification.
+Unlike the legacy extension, the `quarkus-websockets-next` extension does **not** implement the Jakarta WebSocket specification.
 Instead, it introduces a modern API, prioritizing simplicity of use.
 Additionally, it's tailored to integrate with Quarkus' reactive architecture and networking layer seamlessly.
 

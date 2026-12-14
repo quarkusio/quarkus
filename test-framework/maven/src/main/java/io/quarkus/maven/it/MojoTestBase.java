@@ -158,7 +158,7 @@ public class MojoTestBase {
         String infoLogLevel = "INFO";
         assertThat(logs).contains(infoLogLevel);
         assertThat(logs).containsPattern("\\d{4}-\\d{2}-\\d{2}\\s\\d{2}:\\d{2}:\\d{2},\\d{3}");
-        assertThat(logs).contains("cdi, rest, smallrye-context-propagation, vertx, websockets");
+        assertThat(logs).contains("cdi, rest, smallrye-context-propagation, vertx");
         assertThat(logs).doesNotContain("JBoss Threads version");
     }
 

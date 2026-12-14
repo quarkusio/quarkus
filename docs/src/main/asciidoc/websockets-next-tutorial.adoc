@@ -20,9 +20,9 @@ include::{includes}/prerequisites.adoc[]
 == Quarkus WebSockets vs. Quarkus WebSockets Next
 
 This guide uses the `quarkus-websockets-next` extension.
-This extension is a new implementation of the WebSocket API that is more efficient and easier to use than the original `quarkus-websockets` extension. The original `quarkus-websockets` extension is still available and will continue to be supported.
+This extension is a new implementation of the WebSocket API that is more efficient and easier to use than the original `quarkus-websockets` extension. The original extension, based on Undertow, has moved to the Quarkiverse as `quarkus-undertow-websockets`, see the link:{undertow-websockets-guide}[Undertow WebSockets guide].
 
-Unlike `quarkus-websockets`, `quarkus-web-socket-next` does NOT implement https://jakarta.ee/specifications/websocket/[Jakarta WebSocket].
+Unlike the original extension, `quarkus-web-socket-next` does NOT implement https://jakarta.ee/specifications/websocket/[Jakarta WebSocket].
 Instead, it provides a simplified and more modern API that is easier to use.
 It is also designed to work efficiently with Quarkus' reactive programming model and the Quarkus' networking layer.
 

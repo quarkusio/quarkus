@@ -32,10 +32,6 @@
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-rest</artifactId>
     </dependency>
-    <dependency>
-      <groupId>io.quarkus</groupId>
-      <artifactId>quarkus-websockets</artifactId>
-    </dependency>
     <!-- quarkus-logging-json dependency to make sure application start
  doesn't fail in dev mode due to classloading issues (see issue#7469) -->
     <dependency>

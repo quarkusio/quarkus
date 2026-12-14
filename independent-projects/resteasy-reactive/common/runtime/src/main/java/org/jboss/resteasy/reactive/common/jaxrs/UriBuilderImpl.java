@@ -375,6 +375,13 @@ public class UriBuilderImpl extends UriBuilder {
         return this;
     }
 
+    /**
+     * @return whether this builder encodes the paths and template values it receives, see {@link #encode(boolean)}
+     */
+    public boolean isEncode() {
+        return encode;
+    }
+
     protected static String paths(boolean encode, String basePath, String... segments) {
         StringBuilder path = new StringBuilder(basePath == null ? "" : basePath);
         for (String segment : segments) {

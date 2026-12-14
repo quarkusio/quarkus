@@ -18,6 +18,7 @@ import org.jboss.resteasy.reactive.client.spi.ClientRestHandler;
 import org.jboss.resteasy.reactive.common.core.Serialisers;
 import org.jboss.resteasy.reactive.common.jaxrs.ConfigurationImpl;
 import org.jboss.resteasy.reactive.common.jaxrs.UriBuilderImpl;
+import org.jboss.resteasy.reactive.common.util.Encode;
 import org.jboss.resteasy.reactive.spi.ThreadSetupAction;
 
 import io.vertx.core.http.HttpClient;
@@ -114,6 +115,35 @@ public class WebTargetImpl implements WebTarget {
         UriBuilder copy = uriBuilder.clone().resolveTemplate(name, val);
         WebTargetImpl target = newInstance(client, copy, configuration);
         return target;
+    }
+
+    /**
+     * Resolves a URI template with the value of a path parameter, which must stay inside one path segment.
+     * <p>
+     * In addition to {@link #resolveTemplate(String, Object)}, this also percent-encodes the {@code ;} characters of the
+     * value, so that a server does not read the part of the value after a {@code ;} as matrix parameters. A value without
+     * {@code ;} is resolved exactly as by {@link #resolveTemplate(String, Object)}. Nothing is encoded when encoding is
+     * disabled on the {@link UriBuilderImpl} of this target, as is the case for {@code @Encoded} parameters.
+     *
+     * @param name name of the URI template
+     * @param value value of the path parameter, converted with the {@link ParamConverterProvider}s of this target
+     * @return a new target instance
+     * @throws NullPointerException if the name or the value is {@code null}
+     */
+    public WebTargetImpl resolvePathParam(String name, Object value) throws NullPointerException {
+        abortIfClosed();
+        if (name == null)
+            throw new NullPointerException("Param was null");
+        if (value == null)
+            throw new NullPointerException("Param was null");
+        String val = configuration.toString(value);
+        UriBuilderImpl copy = (UriBuilderImpl) uriBuilder.clone();
+        if (copy.isEncode() && val.indexOf(';') >= 0) {
+            copy.resolveTemplateFromEncoded(name, Encode.encodePathSegmentAsIs(val).replace(";", "%3B"));
+        } else {
+            copy.resolveTemplate(name, val);
+        }
+        return newInstance(client, copy, configuration);
     }
 
     @Override

@@ -222,9 +222,10 @@ public class JaxrsClientReactiveProcessor {
 
     private static final Pattern MULTIPLE_SLASH_PATTERN = Pattern.compile("//+");
 
-    private static final MethodDescriptor WEB_TARGET_RESOLVE_TEMPLATE_METHOD = MethodDescriptor.ofMethod(WebTarget.class,
-            "resolveTemplate",
-            WebTarget.class,
+    private static final MethodDescriptor WEB_TARGET_RESOLVE_PATH_PARAM_METHOD = MethodDescriptor.ofMethod(
+            WebTargetImpl.class,
+            "resolvePathParam",
+            WebTargetImpl.class,
             String.class, Object.class);
     private static final MethodDescriptor MULTIVALUED_MAP_ADD = MethodDescriptor.ofMethod(MultivaluedMap.class, "add",
             void.class, Object.class, Object.class);
@@ -1196,7 +1197,7 @@ public class JaxrsClientReactiveProcessor {
                             handleBeanParamMethod.returnValue(invocationBuilderRef);
                             invocationBuilderEnrichers.put(handleBeanParamDescriptor, methodCreator.getMethodParam(paramIdx));
                         } else if (param.parameterType == ParameterType.PATH) {
-                            // methodTarget = methodTarget.resolveTemplate(paramname, paramvalue);
+                            // methodTarget = methodTarget.resolvePathParam(paramname, paramvalue);
                             addPathParam(methodCreator, methodTarget, param.name, methodCreator.getMethodParam(paramIdx),
                                     methodCreator.getThis(),
                                     getGenericTypeFromArray(methodCreator, methodGenericParametersField, paramIdx),
@@ -1889,7 +1890,7 @@ public class JaxrsClientReactiveProcessor {
                             handleBeanParamMethod.returnValue(invocationBuilderRef);
                             invocationBuilderEnrichers.put(handleBeanParamDescriptor, paramValue);
                         } else if (param.parameterType == ParameterType.PATH) {
-                            // methodTarget = methodTarget.resolveTemplate(paramname, paramvalue);
+                            // methodTarget = methodTarget.resolvePathParam(paramname, paramvalue);
                             addPathParam(subMethodCreator, methodTarget, param.name, paramValue,
                                     subMethodCreator.readInstanceField(clientField, subMethodCreator.getThis()),
                                     getGenericTypeFromArray(subMethodCreator, subParamField.genericsParametersField,
@@ -2263,7 +2264,7 @@ public class JaxrsClientReactiveProcessor {
 
             if (param.parameterType == ParameterType.PATH) {
                 ResultHandle paramValue = ownerMethod.getMethodParam(i);
-                // methodTarget = methodTarget.resolveTemplate(paramname, paramvalue);
+                // methodTarget = methodTarget.resolvePathParam(paramname, paramvalue);
                 addPathParam(ownerMethod, webTarget, param.name, paramValue,
                         client,
                         getGenericTypeFromArray(ownerMethod, methodGenericParametersField, i),
@@ -3549,7 +3550,7 @@ public class JaxrsClientReactiveProcessor {
                         Object.class, java.lang.reflect.Type.class, Annotation[].class),
                 client, pathParamHandle, genericType, parameterAnnotations);
         methodCreator.assign(methodTarget,
-                methodCreator.invokeInterfaceMethod(WEB_TARGET_RESOLVE_TEMPLATE_METHOD,
+                methodCreator.invokeVirtualMethod(WEB_TARGET_RESOLVE_PATH_PARAM_METHOD,
                         methodTarget,
                         methodCreator.load(paramName), handle));
     }

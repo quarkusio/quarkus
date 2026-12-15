@@ -9,12 +9,16 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
+import io.quarkus.bootstrap.BootstrapConstants;
 import io.quarkus.bootstrap.model.ApplicationModel;
 import io.quarkus.bootstrap.model.MappableCollectionFactory;
+import io.quarkus.bootstrap.workspace.ArtifactSources;
 import io.quarkus.bootstrap.workspace.WorkspaceModule;
 import io.quarkus.maven.dependency.ResolvedDependency;
 
@@ -31,6 +35,9 @@ import io.quarkus.maven.dependency.ResolvedDependency;
  * declare the files as inputs with a content-based normalization, such as {@code @Classpath}.
  * <p>
  * A path the model does not attribute to an artifact or a module is kept as is, which can only cost a cache miss.
+ * <p>
+ * The application is rendered with every output directory its module declares, since the model lists only those that
+ * exist when it is built, which depends on whether the project was built before.
  */
 public final class ApplicationModelDigest {
 
@@ -38,7 +45,7 @@ public final class ApplicationModelDigest {
      * The first line of every digest. Change it whenever the rendering changes, so that digests written by an
      * earlier version never match the ones written by a later one.
      */
-    static final String HEADER = "# Quarkus application model digest, version 1";
+    static final String HEADER = "# Quarkus application model digest, version 2";
 
     private ApplicationModelDigest() {
     }
@@ -63,9 +70,10 @@ public final class ApplicationModelDigest {
      */
     public static String render(ApplicationModel model) {
         final Map<String, String> names = new LinkedHashMap<>();
-        collect(model.getAppArtifact(), names);
+        final List<Path> appPaths = applicationPaths(model.getAppArtifact());
+        collect(model.getAppArtifact(), appPaths, names);
         for (ResolvedDependency dep : model.getDependencies()) {
-            collect(dep, names);
+            collect(dep, dep.getResolvedPaths(), names);
         }
         final List<Map.Entry<String, String>> locations = new ArrayList<>(names.entrySet());
         // the longest first, so that a classes directory is named after its artifact rather than after the module
@@ -75,13 +83,37 @@ public final class ApplicationModelDigest {
 
         final StringBuilder out = new StringBuilder();
         out.append(HEADER).append('\n');
-        render("", model.asMap(MappableCollectionFactory.defaultInstance()), locations, out);
+        final Map<String, Object> map = model.asMap(MappableCollectionFactory.defaultInstance());
+        // the model lists only the declared output directories that exist, which depends on whether the project was
+        // built before
+        if (map.get(BootstrapConstants.MAPPABLE_APP_ARTIFACT) instanceof Map<?, ?> appArtifact) {
+            @SuppressWarnings("unchecked")
+            final Map<String, Object> app = (Map<String, Object>) appArtifact;
+            app.put(BootstrapConstants.MAPPABLE_RESOLVED_PATHS, appPaths.stream().map(Path::toString).toList());
+        }
+        render("", map, locations, out);
         return out.toString();
     }
 
-    private static void collect(ResolvedDependency dep, Map<String, String> names) {
+    /**
+     * The output directories the module of the application declares for its main sources, followed by any other path
+     * the model lists for it, so that a path the module does not declare still changes the digest.
+     */
+    private static List<Path> applicationPaths(ResolvedDependency app) {
+        final Set<Path> dirs = new LinkedHashSet<>();
+        final WorkspaceModule module = app.getWorkspaceModule();
+        final ArtifactSources mainSources = module == null ? null : module.getMainSources();
+        if (mainSources != null) {
+            mainSources.getSourceDirs().forEach(src -> dirs.add(src.getOutputDir()));
+            mainSources.getResourceDirs().forEach(src -> dirs.add(src.getOutputDir()));
+        }
+        app.getResolvedPaths().forEach(dirs::add);
+        return List.copyOf(dirs);
+    }
+
+    private static void collect(ResolvedDependency dep, Iterable<Path> paths, Map<String, String> names) {
         int i = 0;
-        for (Path path : dep.getResolvedPaths()) {
+        for (Path path : paths) {
             names.putIfAbsent(path.toString(), "${artifact:" + dep.toGACTVString() + "#" + i++ + "}");
         }
         final WorkspaceModule module = dep.getWorkspaceModule();

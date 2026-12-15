@@ -13,6 +13,9 @@ import org.junit.jupiter.api.io.TempDir;
 import io.quarkus.bootstrap.model.ApplicationModel;
 import io.quarkus.bootstrap.model.ApplicationModelBuilder;
 import io.quarkus.bootstrap.model.PlatformImportsImpl;
+import io.quarkus.bootstrap.workspace.ArtifactSources;
+import io.quarkus.bootstrap.workspace.DefaultArtifactSources;
+import io.quarkus.bootstrap.workspace.SourceDir;
 import io.quarkus.bootstrap.workspace.WorkspaceModule;
 import io.quarkus.bootstrap.workspace.WorkspaceModuleId;
 import io.quarkus.maven.dependency.ResolvedDependencyBuilder;
@@ -88,6 +91,38 @@ public class ApplicationModelDigestTest {
     }
 
     @Test
+    public void applicationIsRenderedWithEveryOutputDirectoryItsModuleDeclares() {
+        // The model of a project built before lists its classes directory, which a clean build has not created yet
+        Checkout checkout = checkout("a");
+        Path build = checkout.rootProjectDir.resolve("app/build");
+        ApplicationModel builtBefore = withMainSources(checkout,
+                PathList.of(build.resolve("classes/java/main"), build.resolve("resources/main")));
+        ApplicationModel clean = withMainSources(checkout, PathList.of(build.resolve("resources/main")));
+
+        String digest = ApplicationModelDigest.render(builtBefore);
+
+        assertThat(ApplicationModelDigest.render(clean)).isEqualTo(digest);
+        assertThat(digest)
+                .contains("/app-artifact/resolved-paths[0]=${artifact:org.acme:app::jar:1.0#0}\n")
+                .contains("/app-artifact/resolved-paths[1]=${artifact:org.acme:app::jar:1.0#1}\n");
+    }
+
+    @Test
+    public void applicationPathItsModuleDoesNotDeclareChangesTheDigest() {
+        Checkout checkout = checkout("a");
+        Path build = checkout.rootProjectDir.resolve("app/build");
+        ApplicationModel declared = withMainSources(checkout, PathList.of(build.resolve("resources/main")));
+        ApplicationModel withJar = withMainSources(checkout,
+                PathList.of(build.resolve("resources/main"), build.resolve("libs/app-1.0.jar")));
+
+        String digest = ApplicationModelDigest.render(withJar);
+
+        assertThat(digest)
+                .isNotEqualTo(ApplicationModelDigest.render(declared))
+                .contains("/app-artifact/resolved-paths[2]=${artifact:org.acme:app::jar:1.0#2}\n");
+    }
+
+    @Test
     public void pathTheModelDoesNotAttributeIsKeptAsIs() {
         List<Map.Entry<String, String>> locations = List.of(Map.entry("/ci/build", "${module:app}"));
 
@@ -149,6 +184,25 @@ public class ApplicationModelDigestTest {
                         checkout.rootProjectDir.resolve(libName + "/build/libs/" + libName + "-1.0.jar")).setDirect(true))
                 .addDependency(dependency("ext", "1.0", checkout.gradleUserHome
                         .resolve("caches/modules-2/files-2.1/org.acme/ext/1.0/ext-1.0.jar")));
+    }
+
+    private static ApplicationModel withMainSources(Checkout checkout, PathList resolvedPaths) {
+        Path appDir = checkout.rootProjectDir.resolve("app");
+        WorkspaceModule.Mutable module = WorkspaceModule.builder()
+                .setModuleId(WorkspaceModuleId.of("org.acme", "app", "1.0"))
+                .setModuleDir(appDir)
+                .setBuildDir(appDir.resolve("build"))
+                .setBuildFile(appDir.resolve("build.gradle.kts"));
+        module.addArtifactSources(new DefaultArtifactSources(ArtifactSources.MAIN,
+                List.of(SourceDir.of(appDir.resolve("src/main/java"), appDir.resolve("build/classes/java/main"))),
+                List.of(SourceDir.of(appDir.resolve("src/main/resources"), appDir.resolve("build/resources/main")))));
+        return new ApplicationModelBuilder()
+                .setAppArtifact(ResolvedDependencyBuilder.newInstance()
+                        .setGroupId("org.acme").setArtifactId("app").setVersion("1.0")
+                        .setResolvedPaths(resolvedPaths)
+                        .setWorkspaceModule(module))
+                .setPlatformImports(new PlatformImportsImpl())
+                .build();
     }
 
     private static ResolvedDependencyBuilder dependency(String artifactId, String version, Path path) {

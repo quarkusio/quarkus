@@ -208,8 +208,8 @@ class AppModuleModelBuilderTest {
         // app.module depends on lib.module and requests access to both packages
         DependencyInfo depToLib = new DependencyInfo("lib.module",
                 Dependency.Modifier.Set.of(Dependency.Modifier.LINKED),
-                Map.of("com.lib.api", PackageAccess.EXPORTED,
-                        "com.lib.internal", PackageAccess.EXPORTED));
+                Map.of("com.lib.api", PackageAccess.Set.of(PackageAccess.EXPORTED),
+                        "com.lib.internal", PackageAccess.Set.of(PackageAccess.EXPORTED)));
         ModuleInfo appModule = moduleInfo("org.app", "app", "app.module",
                 Map.of(), List.of(depToLib));
 
@@ -235,8 +235,8 @@ class AppModuleModelBuilderTest {
 
         DependencyInfo depToLib = new DependencyInfo("lib.module",
                 Dependency.Modifier.Set.of(Dependency.Modifier.LINKED),
-                Map.of("com.lib.api", PackageAccess.EXPORTED,
-                        "com.lib.spi", PackageAccess.OPEN));
+                Map.of("com.lib.api", PackageAccess.Set.of(PackageAccess.EXPORTED),
+                        "com.lib.spi", PackageAccess.Set.of(PackageAccess.OPEN)));
         ModuleInfo appModule = moduleInfo("org.app", "app", "app.module",
                 Map.of(), List.of(depToLib));
 
@@ -257,7 +257,7 @@ class AppModuleModelBuilderTest {
         // dependency to a module not in the model (e.g. JDK) should be left alone
         DependencyInfo depToJdk = new DependencyInfo("java.base",
                 Dependency.Modifier.Set.of(Dependency.Modifier.LINKED),
-                Map.of("java.lang", PackageAccess.EXPORTED));
+                Map.of("java.lang", PackageAccess.Set.of(PackageAccess.EXPORTED)));
         ModuleInfo appModule = moduleInfo("org.app", "app", "app.module",
                 Map.of(), List.of(depToJdk));
 

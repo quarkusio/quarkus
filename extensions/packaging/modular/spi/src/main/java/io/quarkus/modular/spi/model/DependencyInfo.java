@@ -11,7 +11,7 @@ import io.smallrye.modules.desc.PackageAccess;
 public record DependencyInfo(
         String moduleName,
         Dependency.Modifier.Set modifiers,
-        Map<String, PackageAccess> packageAccesses) {
+        Map<String, PackageAccess.Set> packageAccesses) {
     public DependencyInfo {
         Assert.checkNotNullParam("moduleName", moduleName);
         Assert.checkNotNullParam("modifiers", modifiers);
@@ -25,10 +25,10 @@ public record DependencyInfo(
         }
         // merge modifiers but non-synthetic takes priority over synthetic
         Dependency.Modifier.Set modifiers = a.modifiers.mergedWith(b.modifiers);
-        Map<String, PackageAccess> packageAccesses = Stream.concat(
+        Map<String, PackageAccess.Set> packageAccesses = Stream.concat(
                 a.packageAccesses.entrySet().stream(),
                 b.packageAccesses.entrySet().stream())
-                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, PackageAccess::max));
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, PackageAccess.Set::mergedWith));
         return new DependencyInfo(moduleName, modifiers, packageAccesses);
     }
 }

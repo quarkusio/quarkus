@@ -88,7 +88,7 @@ To choose an HTTP security policy, find your task in the following table:
 |A custom HTTP security policy, as described in <<custom-http-security-policy>>.
 |===
 
-To set up path rules in code instead of in the `application.properties` file, observe the `HttpSecurity` Contexts and Dependency Injection (CDI) event, as described in <<path-specific-authz-programmatic-set-up>>.
+To set up path rules in code instead of in the `application.properties` file, observe the `HttpSecurity` CDI event, as described in <<path-specific-authz-programmatic-set-up>>.
 
 [id="authorization-using-configuration"]
 == Authorize requests in configuration
@@ -99,7 +99,7 @@ Each permission set names paths, optionally HTTP methods, and the policy that de
 [IMPORTANT]
 ====
 Be careful when you create complex, possibly overlapping HTTP security policy path expressions.
-Check that the configured policy paths contain no typos.
+Make sure that there are no typos in the configured policy paths.
 Be aware that the root path is only prepended to the policy paths that do not start with a forward slash.
 For more information, see the <<permission-paths-and-root-paths>> section.
 Test your HTTP policy configuration thoroughly.

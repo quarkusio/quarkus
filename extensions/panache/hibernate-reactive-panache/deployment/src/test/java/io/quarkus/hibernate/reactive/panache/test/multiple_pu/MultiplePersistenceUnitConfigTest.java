@@ -1,5 +1,9 @@
 package io.quarkus.hibernate.reactive.panache.test.multiple_pu;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import jakarta.transaction.Transactional;
+
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -22,6 +26,19 @@ public class MultiplePersistenceUnitConfigTest {
             .withApplicationRoot((jar) -> jar
                     .addClasses(FirstEntity.class, SecondEntity.class, PanacheTestResource.class)
                     .addAsResource("application-multiple-persistence-units.properties", "application.properties"));
+
+    @Test
+    @RunOnVertxContext
+    public void emptySessionLookupAllowsAnotherUnit(UniAsserter asserter) {
+        asserter.execute(this::querySecondUnitAfterEmptyLookup);
+    }
+
+    @Transactional
+    Uni<Void> querySecondUnitAfterEmptyLookup() {
+        FirstEntity transientEntity = new FirstEntity();
+        assertThat(transientEntity.isPersistent()).isFalse();
+        return SecondEntity.count().invoke(() -> assertThat(transientEntity.isPersistent()).isFalse()).replaceWithVoid();
+    }
 
     @Test
     public void panacheOperations() {

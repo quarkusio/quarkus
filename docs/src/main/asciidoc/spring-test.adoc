@@ -108,15 +108,13 @@ public class GreetingControllerIT extends GreetingControllerTest {
 }
 ----
 
-== Supported Spring Test functionalities
-
-Quarkus currently supports a single Spring Boot test annotation.
+== Supported Spring Testing functionality
 
 === Annotations
 
-The table below summarizes the supported annotation:
+The table below summarizes the supported annotations:
 
-.Supported Spring Test annotation
+.Supported Spring Test annotations
 |===
 |Name|Comments
 
@@ -124,7 +122,7 @@ The table below summarizes the supported annotation:
 |Treated as an alias for xref:getting-started-testing.adoc[`@QuarkusTest`]. The `webEnvironment`, `classes`, `properties`, and `args` attributes are not read.
 |===
 
-Other Spring Boot test annotations, such as `@MockBean`, `@SpyBean`, `@ActiveProfiles`, `@DirtiesContext`, and `@TestPropertySource`, are not supported.
+Other Spring Boot test annotations, such as `@MockBean` and `@ActiveProfiles`, are not supported.
 See the <<differences,differences table>> below for the Quarkus equivalents.
 
 [[differences]]
@@ -155,15 +153,27 @@ See the <<differences,differences table>> below for the Quarkus equivalents.
 |`@MockBean`
 |xref:getting-started-testing.adoc#mock-support[`@InjectMock`] from `quarkus-junit-mockito`
 
+|SpyBean
+|`@SpyBean`
+|Not supported
+
 |Test profiles
 |Spring profiles via `@ActiveProfiles`
 |xref:getting-started-testing.adoc#testing_different_profiles[`@TestProfile`]
+
+|Resetting application context between tests
+|`@DirtiesContext`
+|Not supported
+
+|Overriding properties for a test
+|`@TestPropertySource`
+|Not supported — configure via xref:getting-started-testing.adoc#testing_different_profiles[test profiles]
 |===
 
 == Important Technical Note
 
 Please note that the Spring support in Quarkus does not start a Spring Application Context nor are any Spring infrastructure classes run.
-Spring classes and annotations are only used for reading metadata and / or are used as user code method return types or parameter types.
+Spring classes and annotations are only used for reading metadata.
 What that means for end users, is that adding arbitrary Spring libraries will not have any effect. Moreover, Spring infrastructure
 classes (like `org.springframework.beans.factory.config.BeanPostProcessor` for example) will not be executed.
 

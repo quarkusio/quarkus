@@ -23,6 +23,7 @@ To customize them, create a `SecurityIdentityAugmentor`, as described in xref:se
 Security annotations are the first choice for authorization rules, because they need no path expressions, which can overlap or contain typos.
 To choose between security annotations and HTTP security policies, use the following table:
 
+.Choice between security annotations and HTTP security policies
 [cols="1,1",options="header"]
 |===
 |If |Use
@@ -44,6 +45,7 @@ and you have tested the policy paths thoroughly
 
 To choose a security annotation, find your task in the following table:
 
+.Security annotation for each task
 [cols="1,1",options="header"]
 |===
 |To |Use
@@ -64,13 +66,14 @@ To choose a security annotation, find your task in the following table:
 |The `@DenyAll` annotation, as described in <<standard-security-annotations>>.
 |===
 
-To set a default access rule for the Jakarta REST endpoints that have no security annotation, use the `quarkus.security.jaxrs.deny-unannotated-endpoints` or `quarkus.security.jaxrs.default-roles-allowed` configuration property, as described in <<configuration-properties-to-deny-access>>.
+To set a default access rule for the Jakarta RESTful Web Services (Jakarta REST) endpoints that have no security annotation, use the `quarkus.security.jaxrs.deny-unannotated-endpoints` or `quarkus.security.jaxrs.default-roles-allowed` configuration property, as described in <<configuration-properties-to-deny-access>>.
 
 [id="choose-http-security-policy"]
 === Choose an HTTP security policy
 
 To choose an HTTP security policy, find your task in the following table:
 
+.HTTP security policy for each task
 [cols="1,1",options="header"]
 |===
 |To |Use
@@ -97,15 +100,17 @@ Each permission set names paths, optionally HTTP methods, and the policy that de
 ====
 Be careful when you create complex, possibly overlapping HTTP security policy path expressions.
 Make sure that there are no typos in the configured policy paths.
-Be aware that the root path is only prepended to the policy paths that do not start with a forward slash, for more information, see the <<permission-paths-and-root-paths>> section.
-Test your HTTP policy configuration thoroughly, verify that the allowed requests succeed and that the requests with invalid credentials or
-insufficient permissions are rejected.
-If you work with Jakarta RESTful Web Services (Jakarta REST) endpoints, prefer <<standard-security-annotations,standard security annotations>> to the path-based HTTP security policies.
+Be aware that the root path is only prepended to the policy paths that do not start with a forward slash.
+For more information, see the <<permission-paths-and-root-paths>> section.
+Test your HTTP policy configuration thoroughly.
+Verify that the allowed requests succeed and that the requests with invalid credentials or insufficient permissions are rejected.
+If you work with Jakarta REST endpoints, prefer <<standard-security-annotations,standard security annotations>> to the path-based HTTP security policies.
 ====
 
 [NOTE]
 ====
-If you work with Jakarta REST endpoints and need to set default security requirements, prefer using <<standard-security-annotations,standard security annotations>> and the `quarkus.security.jaxrs.deny-unannotated-endpoints` or `quarkus.security.jaxrs.default-roles-allowed` property instead of HTTP security policy path matching, see <<configuration-properties-to-deny-access>>.
+If you work with Jakarta REST endpoints and need to set default security requirements, prefer using <<standard-security-annotations,standard security annotations>> and the `quarkus.security.jaxrs.deny-unannotated-endpoints` or `quarkus.security.jaxrs.default-roles-allowed` property instead of HTTP security policy path matching.
+For more information, see <<configuration-properties-to-deny-access>>.
 Security annotations can override these properties on an individual Jakarta REST resource or method.
 ====
 
@@ -151,9 +156,10 @@ Because the permission lists only `GET`, requests with other methods to the same
 <2> This permission references the built-in `deny` policy for both `/forbidden` and `/forbidden/` paths.
 It is an exact path match because it does not end with `*`.
 <3> This permission set references the `role-policy1` policy.
-`roles1` is an example name; you can call the permission sets whatever you want.
+`roles1` is an example name; you can give the permission sets any name.
 
-With this configuration, an anonymous request to `/api/orders` is rejected with the challenge of the configured authentication mechanism, for example, the HTTP 401 status for Basic authentication, and a request from an authenticated caller that has neither the `user` role nor the `admin` role gets the HTTP 403 status.
+With this configuration, an anonymous request to `/api/orders` is rejected with the challenge of the configured authentication mechanism, for example, the HTTP 401 status for Basic authentication.
+A request from an authenticated caller that has neither the `user` role nor the `admin` role gets the HTTP 403 status.
 
 [IMPORTANT]
 ====
@@ -236,7 +242,7 @@ public class CustomNamedHttpSecPolicy implements HttpSecurityPolicy {
     }
 }
 ----
-<1> Named HTTP Security policy will only be applied to the requests that you assign it to, for example, with the `application.properties` path matching rules.
+<1> A named HTTP Security policy is only applied to the requests that you assign it to, for example, with the `application.properties` path matching rules.
 
 To assign the named policy to paths, reference it from a permission set:
 
@@ -246,7 +252,7 @@ To assign the named policy to paths, reference it from a permission set:
 quarkus.http.auth.permission.custom1.paths=/custom/*
 quarkus.http.auth.permission.custom1.policy=custom                              <1>
 ----
-<1> Custom policy name must match the value returned by the `io.quarkus.vertx.http.runtime.security.HttpSecurityPolicy.name` method.
+<1> The custom policy name must match the value returned by the `io.quarkus.vertx.http.runtime.security.HttpSecurityPolicy.name` method.
 
 Alternatively, bind the named policy to Jakarta REST endpoints with the `@AuthorizationPolicy` security annotation:
 
@@ -276,7 +282,7 @@ public class HelloResource {
 ----
 <1> The `@AuthorizationPolicy` annotation can be used together with other standard security annotations.
 As usual, the method-level annotation has priority over class-level annotation.
-<2> Apply custom named HttpSecurityPolicy to the Jakarta REST `hello` endpoint.
+<2> Apply the custom named HttpSecurityPolicy to the Jakarta REST `hello` endpoint.
 
 The `@AuthorizationPolicy` annotation binds only policies that are CDI beans, such as `CustomNamedHttpSecPolicy`.
 It cannot bind a role-based policy that you define with `quarkus.http.auth.policy.` properties.
@@ -320,7 +326,7 @@ quarkus.http.auth.permission.roles1.paths=/* <2>
 quarkus.http.auth.permission.roles1.policy=admin-policy1
 ----
 <1> Map the `admin` role to the `Admin1` role.
-The `SecurityIdentity` will have both `admin` and `Admin1` roles.
+The `SecurityIdentity` has both `admin` and `Admin1` roles.
 <2> The `/*` path is secured, and only authenticated HTTP requests are granted access, because `admin-policy1` does not set the `roles-allowed` property, and its default value, `+**+`, allows any authenticated user.
 
 To map the `SecurityIdentity` roles to the deployment-specific roles regardless of a path, use the `quarkus.http.auth.roles-mapping` property:
@@ -330,7 +336,7 @@ To map the `SecurityIdentity` roles to the deployment-specific roles regardless 
 quarkus.http.auth.roles-mapping.admin=Admin1 <1> <2>
 ----
 <1> Map the `admin` role to the `Admin1` role.
-The `SecurityIdentity` will have both `admin` and `Admin1` roles.
+The `SecurityIdentity` has both `admin` and `Admin1` roles.
 <2> The `/*` path is not secured.
 You must secure your endpoints with standard security annotations or define HTTP permissions in addition to this configuration property.
 
@@ -397,10 +403,11 @@ quarkus.http.auth.policy.role-policy3.roles-allowed=admin
 quarkus.http.auth.permission.roles3.paths=/secured/admin/*
 quarkus.http.auth.permission.roles3.policy=role-policy3
 ----
-<1> Role `root` will be able to access `/secured/user/\*` and `/secured/admin/*` paths.
+<1> The `root` role can access the `/secured/user/\*` and `/secured/admin/*` paths.
 <2> The `/secured/*` path can only be accessed by authenticated users.
-This way, you have secured the `/secured/all` path and so on.
-<3> Shared permissions are always applied before unshared ones, therefore a `SecurityIdentity` with the `root` role will have the `user` role as well.
+This way, you have secured the `/secured/all` path and every other path under `/secured/`.
+<3> Shared permissions are always applied before unshared ones.
+Therefore, a `SecurityIdentity` with the `root` role has the `user` role as well.
 
 [id="disabling-permissions"]
 === Disable a permission
@@ -437,15 +444,16 @@ Therefore, `@PermitAll` only permits access to paths that are not already restri
 [options="header"]
 |===
 s| Annotation type s| Description
-s| `@DenyAll` | Specifies that no security roles are allowed to invoke the specified methods.
-s| `@PermitAll` | Specifies that all security roles are allowed to invoke the specified methods.
+s| `@DenyAll` | Specifies that no security roles are allowed to call the specified methods.
+s| `@PermitAll` | Specifies that all security roles are allowed to call the specified methods.
 
-`@PermitAll` lets everybody in, even without authentication.
+`@PermitAll` allows access to every caller, even without authentication.
 s| `@RolesAllowed` | Specifies the list of security roles allowed to access methods in an application.
-s| `@Authenticated` | {project-name} provides the `io.quarkus.security.Authenticated` annotation that permits any authenticated user to access the resource. It's equivalent to `@RolesAllowed("**")`.
-s| `@PermissionsAllowed` | Specifies the list of permissions that are allowed to invoke the specified methods.
-s| `@AuthorizationPolicy` | Specifies named `io.quarkus.vertx.http.runtime.security.HttpSecurityPolicy` that should authorize access to the specified Jakarta REST endpoints.
-Named HttpSecurityPolicy can be used for general authorization checks as demonstrated by <<authorization-policy-example>>.
+s| `@Authenticated` | {project-name} provides the `io.quarkus.security.Authenticated` annotation that permits any authenticated user to access the resource.
+It is equivalent to `@RolesAllowed("**")`.
+s| `@PermissionsAllowed` | Specifies the list of permissions that are allowed to call the specified methods.
+s| `@AuthorizationPolicy` | Specifies the named `io.quarkus.vertx.http.runtime.security.HttpSecurityPolicy` that authorizes access to the specified Jakarta REST endpoints.
+A named HttpSecurityPolicy can be used for general authorization checks as demonstrated by <<authorization-policy-example>>.
 |===
 
 The following <<subject-example>> demonstrates an endpoint that uses both Jakarta REST and Common Security annotations to describe and secure its endpoints.
@@ -519,7 +527,7 @@ Calls to the method from other methods in this class are also denied.
 
 [CAUTION]
 ====
-If you plan to use standard security annotations on the IO thread, review the information in xref:security-proactive-authentication.adoc[Proactive Authentication].
+If you plan to use standard security annotations on the IO thread, review the information in xref:security-proactive-authentication.adoc[Proactive authentication].
 ====
 
 The `@RolesAllowed` annotation value supports xref:config-reference.adoc#property-expressions[property expressions] including default values and nested property expressions.
@@ -613,7 +621,8 @@ It is possible to use multiple expressions in the role definition.
 <3> This `/subject/user` endpoint requires an authenticated user that has been granted the role "User" through the use of the `@RolesAllowed("${customer:User}")` annotation because the configuration property `customer` is not set.
 <4> In production, this `/subject/secured` endpoint requires an authenticated user with the `User` role.
 In development mode, it allows any authenticated user.
-<5> Property expression `all-roles` will be treated as a collection type `List`, therefore, the endpoint will be accessible for roles `Administrator`, `Software`, `Tester` and `User`.
+<5> The `all-roles` property expression is treated as a collection type `List`.
+Therefore, the endpoint is accessible for the `Administrator`, `Software`, `Tester`, and `User` roles.
 
 [id="configuration-properties-to-deny-access"]
 === Set default access rules for endpoints without annotations
@@ -680,14 +689,14 @@ public class HelloInterfaceImpl implements HelloInterface {
     }
 }
 ----
-<1> Class-level security annotation must be placed on the class where the endpoint implementation is declared.
-<2> Method-level security annotation must be placed on the endpoint implementation.
+<1> A class-level security annotation must be placed on the class where the endpoint implementation is declared.
+<2> A method-level security annotation must be placed on the endpoint implementation.
 
 [IMPORTANT]
 ====
 The xref:resteasy.adoc[RESTEasy] subresource locators declared as default interface methods cannot be secured
 by standard security annotations.
-Secured subresource locators must be implemented and secured on the interface implementors like in the example below:
+Secured subresource locators must be implemented and secured on the interface implementors, as in the following example:
 
 [source,java]
 ----
@@ -812,9 +821,10 @@ A value with more than one unescaped colon is rejected because there is no way t
 A single unescaped colon at the very start or end of the value is treated as part of the name, not as a separator.
 <5> You can use your preferred `java.security.Permission` implementation.
 By default, string-based permission is performed by `io.quarkus.security.StringPermission`.
-<6> Permissions are not beans, therefore you obtain bean instances programmatically, for example, by using `Arc.container()`.
+<6> Permissions are not beans.
+Therefore, you obtain bean instances programmatically, for example, by using `Arc.container()`.
 
-CAUTION: If you plan to use the `@PermissionsAllowed` on the IO thread, review the information in xref:security-proactive-authentication.adoc[Proactive Authentication].
+CAUTION: If you plan to use the `@PermissionsAllowed` on the IO thread, review the information in xref:security-proactive-authentication.adoc[Proactive authentication].
 
 NOTE: `@PermissionsAllowed` is not repeatable on the class level due to a limitation with Quarkus interceptors.
 For more information, see the xref:cdi-reference.adoc#repeatable-interceptor-bindings[Repeatable interceptor bindings] section of the Quarkus "CDI reference" guide.
@@ -858,7 +868,7 @@ CAUTION: Annotation-based permissions do not work with custom xref:security-cust
 To make the permission decision depend on the arguments of the secured method, create a custom `java.security.Permission` class with additional constructor parameters.
 {project-name} matches these parameters by name with the arguments of the method annotated with `@PermissionsAllowed`.
 
-When the secured method is invoked, {project-name} instantiates your custom permission with the actual arguments.
+When the secured method is called, {project-name} instantiates your custom permission with the actual arguments.
 
 .Example of a custom `java.security.Permission` class that accepts additional arguments
 [source,java]
@@ -966,9 +976,9 @@ public class LibraryService {
 
 }
 ----
-<1> The formal parameter `library` is identified as the parameter matching same-named `LibraryPermission` constructor parameter.
-Therefore, Quarkus will pass the `library` parameter to the `LibraryPermission` class constructor.
-However, the `LibraryPermission` must be instantiated each time the `updateLibrary` method is invoked.
+<1> The formal parameter `library` is identified as the parameter matching the same-named `LibraryPermission` constructor parameter.
+Therefore, Quarkus passes the `library` parameter to the `LibraryPermission` class constructor.
+However, the `LibraryPermission` must be instantiated each time the `updateLibrary` method is called.
 <2> Here, the second `Library` parameter matches the name `library`,
 while the `migrate` parameter is ignored during the `LibraryPermission` permission instantiation.
 
@@ -1041,8 +1051,7 @@ quarkus.http.auth.permission.roles3.policy=role-policy3
 <1> Grants the permission `media-library`, which permits `read`, `write`, and `list` actions.
 Because `MediaLibrary` is the `TvLibrary` class parent, a user with the `admin` role is also permitted to modify `TvLibrary`.
 
-TIP: The `/library/*` path can be tested from a Keycloak provider Dev UI page, because the user `alice` which is created
-automatically by the xref:security-openid-connect-dev-services.adoc[Dev Services for Keycloak] has an `admin` role.
+TIP: The `/library/*` path can be tested from a Keycloak provider Dev UI page, because the user `alice`, which is created automatically by the xref:security-openid-connect-dev-services.adoc[Dev Services for Keycloak], has an `admin` role.
 
 [id="add-permissions-programmatically"]
 === Add permissions to a `SecurityIdentity` programmatically
@@ -1094,8 +1103,8 @@ Because `MediaLibrary` is the `TvLibrary` class parent, the user `admin` is also
 
 To decide in code whether a caller has a permission, for example, from the arguments of the secured method, mark a CDI bean method with the `@PermissionChecker` annotation.
 Then you do not need to grant the permission to the `SecurityIdentity` in advance.
-The `@PermissionChecker` annotation value should match required permission declared by the `@PermissionsAllowed` annotation value.
-For example, a permission checker can be created like this:
+The `@PermissionChecker` annotation value must match the required permission declared by the `@PermissionsAllowed` annotation value.
+For example, a permission checker can be created as follows:
 
 [source,java]
 ----
@@ -1139,8 +1148,8 @@ NOTE: Permission checker methods can be declared on a normal scoped CDI bean or 
 The `@Dependent` CDI bean scope is currently not supported.
 A Jakarta REST resource class without a scope annotation, such as `ProjectResource`, is a `@Singleton` bean.
 
-The permission checker above requires the `SecurityIdentity` instance to authorize the `renameProject` endpoint.
-Instead of declaring the `rename-project` permission checker directly on the resource, you can declare it on any CDI bean like in this example:
+The preceding permission checker requires the `SecurityIdentity` instance to authorize the `renameProject` endpoint.
+Instead of declaring the `rename-project` permission checker directly on the resource, you can declare it on any CDI bean, as in this example:
 
 [source,java]
 ----
@@ -1171,7 +1180,7 @@ The build fails when a permission checker method breaks one of these rules, when
 TIP: Permission checks run by default on event loops.
 Annotate a permission checker method with the `io.smallrye.common.annotation.Blocking` annotation if you want to run the check on a worker thread.
 
-Matching between the `@PermissionsAllowed` values and the `@PermissionChecker` value is based on string equality as shown in the example below:
+Matching between the `@PermissionsAllowed` values and the `@PermissionChecker` value is based on string equality, as shown in the following example:
 
 [source,java]
 ----
@@ -1216,7 +1225,7 @@ public class FileService {
 }
 ----
 <1> The permission checker method `canDeleteAllDirectories` grants access to the `deleteDirectory` because the `delete:all` values are equal.
-<2> There must be exactly two permission checker methods, one for the `delete:service` permission and other for the `delete:file` permission.
+<2> There must be exactly two permission checker methods, one for the `delete:service` permission and the other for the `delete:file` permission.
 
 When escaped colons are used, the `@PermissionChecker` value must be an exact match of the raw `@PermissionsAllowed` value, including the escape characters:
 
@@ -1256,7 +1265,7 @@ public class DetailService {
 To reuse one permission requirement on many methods and classes, put the `@PermissionsAllowed` annotation on your own annotation.
 Any method or class that carries your annotation is then secured with that `@PermissionsAllowed` annotation instance.
 
-For example, a new `@CanWrite` security annotation can be created like this:
+For example, a new `@CanWrite` security annotation can be created as follows:
 
 [source,java]
 ----
@@ -1307,13 +1316,13 @@ public class HelloResource {
 
 }
 ----
-<1> The `params` annotation attribute specifies that user principal name should be passed to the `BeanParamPermissionChecker#canSayHello` method.
-Other `BeanParamPermissionChecker#canSayHello` method parameters like `customAuthorizationHeader` and `query` are matched automatically.
+<1> The `params` annotation attribute specifies that the user principal name is passed to the `BeanParamPermissionChecker#canSayHello` method.
+Other `BeanParamPermissionChecker#canSayHello` method parameters, such as `customAuthorizationHeader` and `query`, are matched automatically.
 Quarkus identifies the `BeanParamPermissionChecker#canSayHello` method parameters among `beanParam` fields and their public accessors.
 To avoid ambiguous resolution, automatic detection only looks one level deep, at the `beanParam` public fields and accessors.
 For that reason, the path to the user principal name must be specified explicitly.
 
-Where the `SimpleBeanParam` class is declared like in the example below:
+Where the `SimpleBeanParam` class is declared as in the following example:
 
 [source,java]
 ----
@@ -1350,10 +1359,11 @@ public class SimpleBeanParam {
 ----
 <1> Quarkus Security passes public fields directly.
 <2> Quarkus Security automatically uses public getter methods if they are available.
-<3> The `customAuthorizationHeader` field is not public, therefore Quarkus accesses this field with the `customAuthorizationHeader` accessor.
+<3> The `customAuthorizationHeader` field is not public.
+Therefore, Quarkus accesses this field with the `customAuthorizationHeader` accessor.
 That is particularly useful with Java records, where generated accessors are not prefixed with `get`.
 
-Here is an example of a `@PermissionChecker` method that checks the `say-hello` permission based on a user principal, custom header and query parameter:
+Here is an example of a `@PermissionChecker` method that checks the `say-hello` permission based on a user principal, custom header, and query parameter:
 
 [source,java]
 ----
@@ -1369,9 +1379,9 @@ public class BeanParamPermissionChecker {
     @PermissionChecker("say-hello")
     boolean canSayHello(String customAuthorizationHeader, String name, String query) {
         boolean queryParamAllowedForPermissionName = checkQueryParams(query);
-        boolean usernameWhitelisted = isUserNameWhitelisted(name);
+        boolean usernameAllowed = isUserNameAllowed(name);
         boolean customAuthorizationMatches = checkCustomAuthorization(customAuthorizationHeader);
-        return queryParamAllowedForPermissionName && usernameWhitelisted && customAuthorizationMatches;
+        return queryParamAllowedForPermissionName && usernameAllowed && customAuthorizationMatches;
     }
 
     // here come your own checks
@@ -1379,7 +1389,7 @@ public class BeanParamPermissionChecker {
         return "hi".equals(query);
     }
 
-    private static boolean isUserNameWhitelisted(String name) {
+    private static boolean isUserNameAllowed(String name) {
         return "alice".equals(name);
     }
 
@@ -1390,7 +1400,7 @@ public class BeanParamPermissionChecker {
 ----
 
 NOTE: You can pass `@BeanParam` directly into a `@PermissionChecker` method and access its fields programmatically.
-Ability to reference `@BeanParam` fields with the `@PermissionsAllowed#params` attribute is useful when you have multiple differently structured `@BeanParam` classes.
+The ability to reference `@BeanParam` fields with the `@PermissionsAllowed#params` attribute is useful when you have multiple differently structured `@BeanParam` classes.
 
 [id="path-matching-rules"]
 == Path-matching rules
@@ -1398,7 +1408,7 @@ Ability to reference `@BeanParam` fields with the `@PermissionsAllowed#params` a
 {project-name} chooses the permission sets that apply to a request by comparing the request path and method with the `paths` and `methods` of each permission set.
 When several match, the one with the most specific path wins.
 
-The rules in this section decide which path is the most specific.
+The following rules decide which path is the most specific.
 
 [id="matching-on-paths-and-methods"]
 === Paths and methods
@@ -1413,7 +1423,7 @@ quarkus.http.auth.permission.permit1.policy=permit
 quarkus.http.auth.permission.permit1.methods=GET,HEAD
 ----
 <1> The `$$*$$` wildcard at the end of the path matches zero or more path segments, but never any word starting from the `/public` path.
-For that reason, a path like `/public-info` is not matched by this pattern.
+For that reason, a path such as `/public-info` is not matched by this pattern.
 The `/public*` pattern is the same as the `/public/*` pattern.
 
 [id="matching-a-path-but-not-a-method"]
@@ -1445,8 +1455,8 @@ quarkus.http.auth.permission.deny1.policy=deny
 With this configuration, `GET /public/forbidden-folder/foo` matches the paths of both permission sets.
 However, because the longer path matches the path of the `deny1` permission set, `deny1` is chosen, and the request is rejected.
 
-Subpath permissions precede root path permissions, as the `deny1` versus `permit1` permission example shows.
-This rule also applies when a subpath permission allows access to a public resource while the root path permission requires authorization:
+Sub-path permissions precede root path permissions, as the example of the `deny1` and `permit1` permissions shows.
+This rule also applies when a sub-path permission allows access to a public resource while the root path permission requires authorization:
 
 [source,properties]
 ----
@@ -1471,7 +1481,7 @@ A path such as `/api/v$$*$$/detail` is not allowed.
 When several path patterns correspond to the same request path, the system selects the longest sub-path leading to the `$$*$$` wildcard.
 In this context, every path segment character is more specific than the `$$*$$` wildcard.
 
-Here is a simple example:
+Consider the following example:
 
 [source,properties]
 ----
@@ -1480,13 +1490,13 @@ quarkus.http.auth.permission.secured.policy=authenticated
 quarkus.http.auth.permission.public.paths=/api/public-product/detail        <2>
 quarkus.http.auth.permission.public.policy=permit
 ----
-<1> Request paths like `/api/product/detail` can only be accessed by authenticated users.
-<2> The path `/api/public-product/detail` is more specific, therefore accessible by anyone.
+<1> Request paths such as `/api/product/detail` can only be accessed by authenticated users.
+<2> The path `/api/public-product/detail` is more specific and is therefore accessible by anyone.
 
 [IMPORTANT]
 ====
 Test all paths that you secure with HTTP security policies.
-Writing path patterns with multiple wildcards can be cumbersome, so make sure that each path is authorized as you intend.
+Writing path patterns with multiple wildcards can be cumbersome, so verify that each path is authorized as you intend.
 ====
 
 In the following example, paths are ordered from the most specific to the least specific one:
@@ -1692,10 +1702,11 @@ endif::no-quarkus-elytron-security-oauth2[]
 <4> Use Authorization Code Flow mechanism, which requires the `quarkus-oidc` extension, and write your own policy based on incoming request headers.
 A policy with this signature also runs for anonymous requests, so it checks for them first.
 <5> When Quarkus fires the `HttpSecurity` CDI event, the runtime configuration is ready, so you can inject configuration properties.
-<6> Require that all the requests to the `/user-info` path have string permissions `openid`, `email` and `profile`.
+<6> Require that all the requests to the `/user-info` path have string permissions `openid`, `email`, and `profile`.
 The same authorization can be required with the `@PermissionsAllowed(value = { "openid", "email", "profile" }, inclusive = true)` annotation instance placed on an endpoint.
 
-When permissions from the `application.properties` file and from the `HttpSecurity` event match the same request, the <<path-matching-rules,path-matching rules>> decide between them: the more specific permission wins, whether it has the longer path or lists the request method.
+When permissions from the `application.properties` file and from the `HttpSecurity` event match the same request, the <<path-matching-rules,path-matching rules>> decide between them.
+The more specific permission wins, whether it has the longer path or lists the request method.
 Both permissions apply only when they are equally specific, as described in <<matching-multiple-paths-and-methods-both-win>>, or when one of them is a <<shared-permission-checks,shared permission>>.
 Programmatic setup for the management interface is not supported.
 
@@ -1706,5 +1717,5 @@ Programmatic setup for the management interface is not supported.
 * xref:security-architecture.adoc[Quarkus Security architecture]
 * xref:security-authentication-mechanisms.adoc#other-supported-authentication-mechanisms[Authentication mechanisms in Quarkus]
 * xref:security-basic-authentication.adoc[Basic authentication]
-* xref:security-getting-started-tutorial.adoc[Getting started with Security by using Basic authentication and Jakarta Persistence]
-* xref:security-oidc-bearer-token-authentication.adoc#token-scopes-and-security-identity-permissions[OpenID Connect Bearer Token Scopes And SecurityIdentity Permissions]
+* xref:security-getting-started-tutorial.adoc[Getting started with security by using Basic authentication and Jakarta Persistence]
+* xref:security-oidc-bearer-token-authentication.adoc#token-scopes-and-security-identity-permissions[Token scopes and SecurityIdentity permissions]

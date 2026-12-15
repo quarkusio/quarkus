@@ -155,8 +155,15 @@ public interface NativeConfig {
     boolean publishDebugBuildProcessPort();
 
     /**
-     * If isolates should be enabled
+     * If isolates should be enabled.
+     * <p>
+     * GraalVM 25.2 and later do not support disabling isolates. On these versions the value {@code false} is ignored
+     * and a warning is logged.
+     *
+     * @deprecated GraalVM deprecated {@code -H:-SpawnIsolates} in 24.0 and removed it in 25.2
+     *             (https://github.com/oracle/graal/commit/2ef43e94b2d).
      */
+    @Deprecated(since = "4.1", forRemoval = true)
     @WithDefault("true")
     boolean enableIsolates();
 

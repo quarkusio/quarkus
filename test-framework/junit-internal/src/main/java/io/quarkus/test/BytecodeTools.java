@@ -28,6 +28,14 @@ class BytecodeTools {
 
     private static final Map<String, Object> VINEFLOWER_OPTIONS = createVineflowerOptions();
     private static final Set<String> EXCLUDED = loadExclusions();
+    private static final Path REPOSITORY_ROOT = findRepositoryRoot(Path.of("").toAbsolutePath());
+
+    static Path findRepositoryRoot(Path dir) {
+        while (dir != null && !Files.exists(dir.resolve(".git"))) {
+            dir = dir.getParent();
+        }
+        return dir;
+    }
 
     private static Set<String> loadExclusions() {
         Set<String> result = new TreeSet<>();
@@ -158,6 +166,22 @@ class BytecodeTools {
         } catch (Exception e) {
             throw new IllegalStateException("Unable to dump reproducibility mismatch classes to " + baseDir, e);
         }
+    }
+
+    static String mismatchHint(Path dumpDir, int run) {
+        return mismatchHint(dumpDir, run, REPOSITORY_ROOT);
+    }
+
+    static String mismatchHint(Path dumpDir, int run, Path root) {
+        Path path = dumpDir.toAbsolutePath().normalize();
+        String location = "";
+        if (root != null && path.startsWith(root)) {
+            path = root.relativize(path);
+            location = " from the repository root";
+        }
+        String quotedPath = path.toString().replace("'", "'\\''");
+        return ". Dumped to " + path + "\nCompare decompiled classes" + location + ":\n"
+                + "(cd '" + quotedPath + "' && diff -ru -x decompile.log run-1-decompiled run-" + run + "-decompiled)";
     }
 
     record InMemoryClassDiff(TreeSet<String> missing, TreeSet<String> extra, TreeSet<String> changed) {

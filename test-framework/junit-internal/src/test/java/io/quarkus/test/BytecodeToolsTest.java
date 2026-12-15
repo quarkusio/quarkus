@@ -84,6 +84,25 @@ class BytecodeToolsTest {
         assertThat(mismatchContent).contains("com/example/Foo.class");
     }
 
+    @Test
+    void mismatchHintUsesRepositoryRelativePath(@TempDir Path repo) throws Exception {
+        Files.createFile(repo.resolve(".git"));
+        Path dump = Path.of("my module", "target", "debug");
+        Path root = BytecodeTools.findRepositoryRoot(repo.resolve("my module"));
+        assertThat(root).isEqualTo(repo);
+        assertThat(BytecodeTools.mismatchHint(repo.resolve(dump), 3, root))
+                .contains("from the repository root")
+                .endsWith("(cd '" + dump + "' && diff -ru -x decompile.log run-1-decompiled run-3-decompiled)");
+    }
+
+    @Test
+    void mismatchHintKeepsAbsolutePathOutsideRepository(@TempDir Path tempDir) {
+        Path dump = tempDir.resolve("debug");
+        assertThat(BytecodeTools.mismatchHint(dump, 2, tempDir.resolve("repo")))
+                .contains("Dumped to " + dump)
+                .doesNotContain("from the repository root");
+    }
+
     private Map<String, byte[]> generateSimpleClass(String binaryName) {
         Map<String, byte[]> result = new HashMap<>();
         Gizmo g = Gizmo.create(result::put);

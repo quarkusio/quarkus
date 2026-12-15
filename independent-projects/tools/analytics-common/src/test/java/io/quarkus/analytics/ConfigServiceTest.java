@@ -1,13 +1,20 @@
 package io.quarkus.analytics;
 
 import static io.quarkus.analytics.ConfigService.ACCEPTANCE_PROMPT;
+import static io.quarkus.analytics.ConfigService.QUARKUS_ANALYTICS_PROMPT_TIMEOUT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PipedInputStream;
+import java.io.PipedOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.Collections;
@@ -16,6 +23,7 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import io.quarkus.analytics.common.TestRestClient;
 import io.quarkus.analytics.config.FileLocations;
@@ -24,6 +32,7 @@ import io.quarkus.analytics.dto.config.NoopRemoteConfig;
 import io.quarkus.analytics.dto.config.RemoteConfig;
 import io.quarkus.analytics.util.FileUtils;
 import io.quarkus.devtools.messagewriter.MessageWriter;
+import uk.org.webcompere.systemstubs.SystemStubs;
 
 class ConfigServiceTest {
 
@@ -220,6 +229,43 @@ class ConfigServiceTest {
         assertFalse(configService.isActive());
         assertFalse(Files.exists(fileLocations.getLocalConfigFile()), "Local config file cannot be present");
         assertFalse(Files.exists(fileLocations.getRemoteConfigFile()), "remote config file cannot be present");
+    }
+
+    @Test
+    void userAcceptance_leavesInputAfterAnswer() throws IOException {
+        deleteLocalConfigFile();
+        ConfigService configService = createConfigService();
+        ByteArrayInputStream input = new ByteArrayInputStream("n\r\nh".getBytes(StandardCharsets.US_ASCII));
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        try (PrintStream prompt = new PrintStream(output)) {
+            configService.userAcceptance(input, prompt);
+        }
+        assertEquals(ACCEPTANCE_PROMPT, output.toString());
+        assertTrue(Files.exists(fileLocations.getLocalConfigFile()), "The answer should be saved");
+        assertFalse(configService.isActive());
+        assertEquals('h', input.read(), "The next dev mode key should still be available");
+    }
+
+    @Test
+    @Timeout(5)
+    void userAcceptance_timeoutLeavesInputForDevMode() throws Exception {
+        deleteLocalConfigFile();
+        ConfigService configService = createConfigService();
+        try (PipedInputStream input = new PipedInputStream();
+                PipedOutputStream keyboard = new PipedOutputStream(input);
+                PrintStream prompt = new PrintStream(new ByteArrayOutputStream())) {
+            keyboard.write('y');
+            SystemStubs.restoreSystemProperties(() -> {
+                System.setProperty(QUARKUS_ANALYTICS_PROMPT_TIMEOUT, "1");
+                configService.userAcceptance(input, prompt);
+            });
+
+            assertFalse(Files.exists(fileLocations.getLocalConfigFile()), "An incomplete answer should not be saved");
+            keyboard.write('h');
+            keyboard.flush();
+            assertEquals(1, input.available(), "The prompt should consume the partial answer and release the input");
+            assertEquals('h', input.read(), "The first key after timeout should reach dev mode");
+        }
     }
 
     @Test

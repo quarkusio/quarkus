@@ -15,6 +15,9 @@ import io.quarkus.devtools.commands.data.QuarkusCommandOutcome;
 import io.quarkus.devtools.project.QuarkusProject;
 import io.quarkus.devtools.project.QuarkusProjectHelper;
 import io.quarkus.devtools.project.buildfile.AbstractGroovyGradleBuildFile;
+import io.quarkus.devtools.project.extensions.ExtensionInstallPlan;
+import io.quarkus.devtools.project.extensions.ExtensionManager.InstallResult;
+import io.quarkus.devtools.project.extensions.ExtensionScope;
 import io.quarkus.devtools.testing.SnapshotTesting;
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.registry.RegistryResolutionException;
@@ -54,9 +57,28 @@ class AddGradleExtensionsTest extends AbstractAddExtensionsTest<List<String>> {
                 .count();
     }
 
+    @Override
+    protected long countDependencyOccurrences(final List<String> buildFile, final String groupId, final String artifactId,
+            final String version, final ExtensionScope scope) {
+        final String configuration = scope == ExtensionScope.TEST ? "testImplementation" : "implementation";
+        return buildFile.stream()
+                .filter(d -> d.equals(getBuildFileDependencyString(configuration, groupId, artifactId, version)))
+                .count();
+    }
+
+    @Override
+    protected InstallResult installExtensions(ExtensionInstallPlan plan) throws IOException, QuarkusCommandException {
+        return getQuarkusProject().getExtensionManager().install(plan);
+    }
+
     private static String getBuildFileDependencyString(final String groupId, final String artifactId, final String version) {
+        return getBuildFileDependencyString("implementation", groupId, artifactId, version);
+    }
+
+    private static String getBuildFileDependencyString(final String configuration, final String groupId,
+            final String artifactId, final String version) {
         final String versionPart = version != null ? ":" + version : "";
-        return "    implementation '" + groupId + ":" + artifactId + versionPart + "'";
+        return "    " + configuration + " '" + groupId + ":" + artifactId + versionPart + "'";
     }
 
     protected QuarkusProject getQuarkusProject() throws QuarkusCommandException {
@@ -76,7 +98,7 @@ class AddGradleExtensionsTest extends AbstractAddExtensionsTest<List<String>> {
 
         @Override
         protected List<ArtifactCoords> getDependencies() throws IOException {
-            final Matcher matcher = Pattern.compile("\\s*implementation\\s+'([^\\v:]+):([^\\v:]+)(:[^:\\v]+)?'")
+            final Matcher matcher = Pattern.compile("\\s*(?:testI|i)mplementation\\s+'([^\\v:]+):([^\\v:]+)(:[^:\\v]+)?'")
                     .matcher(getBuildContent());
             final ArrayList<ArtifactCoords> builder = new ArrayList<>();
             while (matcher.find()) {

@@ -34,6 +34,7 @@ import io.quarkus.devtools.project.BuildTool;
 import io.quarkus.devtools.project.JavaVersion;
 import io.quarkus.devtools.project.QuarkusProject;
 import io.quarkus.devtools.project.QuarkusProjectHelper;
+import io.quarkus.devtools.project.extensions.ExtensionScope;
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.maven.dependency.ArtifactKey;
 import io.quarkus.maven.utilities.MojoUtils;
@@ -48,6 +49,7 @@ import io.quarkus.registry.util.PlatformArtifacts;
 public class MavenProjectBuildFile extends BuildFile {
 
     private static final Pattern PROPERTY_PATTERN = Pattern.compile("\\$\\{(.+)}");
+    private static final String TEST = "test";
 
     public static QuarkusProject getProject(Path projectDir, MessageWriter log, Supplier<String> defaultQuarkusVersion)
             throws RegistryResolutionException {
@@ -268,7 +270,7 @@ public class MavenProjectBuildFile extends BuildFile {
     }
 
     @Override
-    protected boolean addDependency(ArtifactCoords coords, boolean managed) {
+    protected boolean addDependency(ArtifactCoords coords, boolean managed, ExtensionScope scope) {
         final Dependency d = new Dependency();
         d.setGroupId(coords.getGroupId());
         d.setArtifactId(coords.getArtifactId());
@@ -300,11 +302,17 @@ public class MavenProjectBuildFile extends BuildFile {
         } else if (model().getDependencies()
                 .stream()
                 .noneMatch(thisDep -> d.getManagementKey().equals(thisDep.getManagementKey()))) {
-            final int index = getIndexToAddExtension();
-            if (index >= 0) {
-                model().getDependencies().add(index, d);
-            } else {
+            if (scope == ExtensionScope.TEST) {
+                // test-scoped dependencies go after all the existing dependencies
+                d.setScope(TEST);
                 model().getDependencies().add(d);
+            } else {
+                final int index = getIndexToAddExtension();
+                if (index >= 0) {
+                    model().getDependencies().add(index, d);
+                } else {
+                    model().getDependencies().add(d);
+                }
             }
 
             // it could still be a transitive dependency or inherited from the parent
@@ -400,7 +408,7 @@ public class MavenProjectBuildFile extends BuildFile {
     private int getIndexToAddExtension() {
         final List<Dependency> dependencies = model().getDependencies();
         for (int i = 0; i < dependencies.size(); i++) {
-            if ("test".equals(dependencies.get(i).getScope())) {
+            if (TEST.equals(dependencies.get(i).getScope())) {
                 return i;
             }
         }

@@ -3,10 +3,13 @@ package io.quarkus.devtools.project.extensions;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 
 import io.quarkus.maven.dependency.ArtifactCoords;
+import io.quarkus.maven.dependency.ArtifactKey;
 
 public class ExtensionInstallPlan {
 
@@ -15,24 +18,28 @@ public class ExtensionInstallPlan {
             Collections.emptySet(),
             Collections.emptySet(),
             Collections.emptySet(),
-            Collections.emptySet());
+            Collections.emptySet(),
+            Collections.emptyMap());
 
     private final Set<ArtifactCoords> platforms;
     private final Set<ArtifactCoords> managedExtensions;
     private final Set<ArtifactCoords> independentExtensions;
     private final Collection<String> unmatchedKeywords;
     private final Collection<String> invalidKeywords;
+    private final Map<ArtifactKey, ExtensionScope> scopes;
 
     private ExtensionInstallPlan(Set<ArtifactCoords> platforms,
             Set<ArtifactCoords> managedExtensions,
             Set<ArtifactCoords> independentExtensions,
             Collection<String> unmatchedKeywords,
-            Collection<String> invalidKeywords) {
+            Collection<String> invalidKeywords,
+            Map<ArtifactKey, ExtensionScope> scopes) {
         this.platforms = platforms;
         this.managedExtensions = managedExtensions;
         this.independentExtensions = independentExtensions;
         this.unmatchedKeywords = unmatchedKeywords;
         this.invalidKeywords = invalidKeywords;
+        this.scopes = scopes;
     }
 
     public boolean isNotEmpty() {
@@ -77,6 +84,14 @@ public class ExtensionInstallPlan {
         return independentExtensions;
     }
 
+    /**
+     * @param extension an extension contained in this plan
+     * @return the scope the extension should be added with, {@link ExtensionScope#ALL} unless another scope was requested
+     */
+    public ExtensionScope getScope(ArtifactCoords extension) {
+        return scopes.getOrDefault(extension.getKey(), ExtensionScope.ALL);
+    }
+
     public Collection<String> getUnmatchedKeywords() {
         return unmatchedKeywords;
     }
@@ -93,6 +108,7 @@ public class ExtensionInstallPlan {
                 ", independentExtensions=" + independentExtensions +
                 ", unmatchedKeywords=" + unmatchedKeywords +
                 ", invalidKeywords=" + invalidKeywords +
+                ", scopes=" + scopes +
                 '}';
     }
 
@@ -107,20 +123,39 @@ public class ExtensionInstallPlan {
         private final Set<ArtifactCoords> independentExtensions = new LinkedHashSet<>();
         private final Collection<String> unmatchedKeywords = new ArrayList<>();
         private final Collection<String> invalidKeywords = new ArrayList<>();
+        private final Map<ArtifactKey, ExtensionScope> scopes = new HashMap<>();
 
         public ExtensionInstallPlan build() {
             return new ExtensionInstallPlan(platforms, extensionsInPlatforms, independentExtensions, unmatchedKeywords,
-                    invalidKeywords);
+                    invalidKeywords, scopes);
         }
 
         public Builder addIndependentExtension(ArtifactCoords artifactCoords) {
+            return addIndependentExtension(artifactCoords, ExtensionScope.ALL);
+        }
+
+        public Builder addIndependentExtension(ArtifactCoords artifactCoords, ExtensionScope scope) {
             this.independentExtensions.add(artifactCoords);
+            setScope(artifactCoords, scope);
             return this;
         }
 
         public Builder addManagedExtension(ArtifactCoords artifactCoords) {
+            return addManagedExtension(artifactCoords, ExtensionScope.ALL);
+        }
+
+        public Builder addManagedExtension(ArtifactCoords artifactCoords, ExtensionScope scope) {
             this.extensionsInPlatforms.add(artifactCoords);
+            setScope(artifactCoords, scope);
             return this;
+        }
+
+        private void setScope(ArtifactCoords artifactCoords, ExtensionScope scope) {
+            if (scope == null || scope == ExtensionScope.ALL) {
+                this.scopes.remove(artifactCoords.getKey());
+            } else {
+                this.scopes.put(artifactCoords.getKey(), scope);
+            }
         }
 
         public Builder addPlatform(ArtifactCoords artifactCoords) {

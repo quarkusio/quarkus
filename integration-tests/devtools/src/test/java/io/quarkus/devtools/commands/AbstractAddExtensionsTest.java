@@ -17,10 +17,16 @@ import org.junit.jupiter.api.Test;
 
 import io.quarkus.devtools.commands.data.QuarkusCommandException;
 import io.quarkus.devtools.commands.data.QuarkusCommandOutcome;
+import io.quarkus.devtools.project.extensions.ExtensionInstallPlan;
+import io.quarkus.devtools.project.extensions.ExtensionManager.InstallResult;
+import io.quarkus.devtools.project.extensions.ExtensionScope;
 import io.quarkus.devtools.testing.PlatformAwareTestBase;
+import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.registry.catalog.Extension;
 
 abstract class AbstractAddExtensionsTest<T> extends PlatformAwareTestBase {
+
+    static final ArtifactCoords AGROAL = ArtifactCoords.jar(IO_QUARKUS, "quarkus-agroal", null);
 
     private final Path projectPath = Paths.get("target/extensions-test");
 
@@ -210,6 +216,38 @@ abstract class AbstractAddExtensionsTest<T> extends PlatformAwareTestBase {
                 .forEach(e -> hasDependency(project, e.getArtifact().getArtifactId()));
     }
 
+    @Test
+    void addTestScopedExtension() throws Exception {
+        createProject();
+
+        final InstallResult result = installExtensions(ExtensionInstallPlan.builder()
+                .addManagedExtension(AGROAL, ExtensionScope.TEST)
+                .build());
+
+        assertThat(result.getInstalledManagedExtensions()).containsExactly(AGROAL);
+        final T project = readProject();
+        assertThat(countDependencyOccurrences(project, IO_QUARKUS, "quarkus-agroal", null, ExtensionScope.TEST)).isOne();
+        assertThat(countDependencyOccurrences(project, IO_QUARKUS, "quarkus-agroal", null, ExtensionScope.ALL)).isZero();
+    }
+
+    @Test
+    void doNotAddExtensionAlreadyAddedWithTestScope() throws Exception {
+        createProject();
+        installExtensions(ExtensionInstallPlan.builder()
+                .addManagedExtension(AGROAL, ExtensionScope.TEST)
+                .build());
+
+        final InstallResult result = installExtensions(ExtensionInstallPlan.builder()
+                .addManagedExtension(AGROAL)
+                .build());
+
+        assertThat(result.getInstalledManagedExtensions()).isEmpty();
+        assertThat(result.getAlreadyInstalled()).containsExactly(AGROAL.getKey());
+        final T project = readProject();
+        assertThat(countDependencyOccurrences(project, IO_QUARKUS, "quarkus-agroal", null, ExtensionScope.TEST)).isOne();
+        assertThat(countDependencyOccurrences(project, IO_QUARKUS, "quarkus-agroal", null, ExtensionScope.ALL)).isZero();
+    }
+
     private Stream<Extension> getExtensionsWithArtifactContaining(String contains) {
         return getExtensionsCatalog().getExtensions().stream()
                 .filter(e -> e.getArtifact().getArtifactId().contains(contains) && !isUnlisted(e));
@@ -238,4 +276,9 @@ abstract class AbstractAddExtensionsTest<T> extends PlatformAwareTestBase {
     protected abstract QuarkusCommandOutcome addExtensions(List<String> extensions) throws IOException, QuarkusCommandException;
 
     protected abstract long countDependencyOccurrences(T project, String groupId, String artifactId, String version);
+
+    protected abstract long countDependencyOccurrences(T project, String groupId, String artifactId, String version,
+            ExtensionScope scope);
+
+    protected abstract InstallResult installExtensions(ExtensionInstallPlan plan) throws IOException, QuarkusCommandException;
 }

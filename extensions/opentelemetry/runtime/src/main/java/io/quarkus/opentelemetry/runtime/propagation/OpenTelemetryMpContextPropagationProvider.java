@@ -29,8 +29,7 @@ public class OpenTelemetryMpContextPropagationProvider implements ThreadContextP
                     return new ThreadContextController() {
                         @Override
                         public void endContext() throws IllegalStateException {
-                            Span span = Span.fromContext(currentContext);
-                            if (span != null && span.isRecording()) {
+                            if (currentContext != null && Span.fromContext(currentContext).isRecording()) {
                                 QuarkusContextStorage.INSTANCE.attach(currentContext);
                             }
                         }

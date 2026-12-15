@@ -36,6 +36,13 @@ import io.smallrye.common.os.OS;
 public class DevModeMain implements Closeable {
 
     public static final String DEV_MODE_CONTEXT = "META-INF/dev-mode-context.dat";
+    private static final String FORK_JOIN_THREAD_FACTORY_PROPERTY = "java.util.concurrent.ForkJoinPool.common.threadFactory";
+    private static final String QUARKUS_FORK_JOIN_THREAD_FACTORY = "io.quarkus.bootstrap.forkjoin.QuarkusForkJoinWorkerThreadFactory";
+
+    static {
+        installForkJoinThreadFactory();
+    }
+
     private static final Logger log = Logger.getLogger(DevModeMain.class);
 
     private final DevModeContext context;
@@ -66,6 +73,17 @@ public class DevModeMain implements Closeable {
             context.setArgs(args);
             DevModeMain devModeMain = new DevModeMain(context);
             devModeMain.start();
+        }
+    }
+
+    /**
+     * The JDK reads the common pool thread factory property only when the common pool is created, so it has to be
+     * set before anything can use the pool. Initializing this class already creates it on some JDKs, hence this runs from a
+     * static initializer placed before the logger field.
+     */
+    private static void installForkJoinThreadFactory() {
+        if (System.getProperty(FORK_JOIN_THREAD_FACTORY_PROPERTY) == null) {
+            System.setProperty(FORK_JOIN_THREAD_FACTORY_PROPERTY, QUARKUS_FORK_JOIN_THREAD_FACTORY);
         }
     }
 

@@ -40,7 +40,6 @@ import io.quarkus.mongodb.deployment.spi.MongoClientsBuildItem;
 import io.quarkus.mongodb.runtime.MongoConfig;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.configuration.ConfigUtils;
-import io.smallrye.config.Config;
 
 @BuildSteps(onlyIf = { IsDevServicesSupportedByLaunchMode.class, DevServicesConfig.Enabled.class })
 public class DevServicesMongoProcessor {
@@ -89,8 +88,9 @@ public class DevServicesMongoProcessor {
 
             String configPrefix = getConfigPrefix(connectionName);
 
-            boolean needToStart = !ConfigUtils.isPropertyNonEmpty(configPrefix + "connection-string")
-                    && !ConfigUtils.isPropertyNonEmpty(configPrefix + "hosts");
+            boolean needToStart = getPropertyNames(connectionName, "connection-string").stream()
+                    .noneMatch(ConfigUtils::isPropertyNonEmpty)
+                    && getPropertyNames(connectionName, "hosts").stream().noneMatch(ConfigUtils::isPropertyNonEmpty);
             if (!needToStart) {
                 log.debug(
                         "Not starting devservices for "
@@ -184,9 +184,7 @@ public class DevServicesMongoProcessor {
     }
 
     private String getEffectiveUrl(String configPrefix, String hostAndPort, CapturedProperties capturedProperties) {
-        final String databaseName = Config.get()
-                .getOptionalValue(configPrefix + "database", String.class)
-                .orElse("test");
+        final String databaseName = capturedProperties.database() != null ? capturedProperties.database() : "test";
         String effectiveUrl = MONGO_SCHEME + hostAndPort + "/" + databaseName;
         if ((capturedProperties.connectionProperties != null) && !capturedProperties.connectionProperties.isEmpty()) {
             effectiveUrl = effectiveUrl + "?"
@@ -207,11 +205,23 @@ public class DevServicesMongoProcessor {
         return configPrefix;
     }
 
+    /**
+     * Returns the property names of a client property. The property of a named client may be set with the quoted or the
+     * unquoted client name.
+     */
+    private static List<String> getPropertyNames(String connectionName, String radical) {
+        String prefix = "quarkus." + MongoConfig.CONFIG_NAME + ".";
+        if (isDefaultClient(connectionName)) {
+            return List.of(prefix + radical);
+        }
+        return List.of(prefix + "\"" + connectionName + "\"." + radical, prefix + connectionName + "." + radical);
+    }
+
     private CapturedProperties captureProperties(String connectionName, MongoClientBuildTimeConfig mongoClientBuildTimeConfig) {
-        String configPrefix = getConfigPrefix(connectionName);
-        Config config = Config.get();
-        String databaseName = config.getOptionalValue(configPrefix + "database", String.class).orElse(null);
-        String connectionString = config.getOptionalValue(configPrefix + "connection-string", String.class)
+        String databaseName = ConfigUtils.getFirstOptionalValue(getPropertyNames(connectionName, "database"), String.class)
+                .orElse(null);
+        String connectionString = ConfigUtils
+                .getFirstOptionalValue(getPropertyNames(connectionName, "connection-string"), String.class)
                 .orElse(null);
         //TODO: update for multiple connections
         DevServicesBuildTimeConfig devServicesConfig = mongoClientBuildTimeConfig.devservices();

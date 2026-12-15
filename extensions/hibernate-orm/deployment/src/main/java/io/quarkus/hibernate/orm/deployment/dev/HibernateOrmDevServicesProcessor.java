@@ -1,7 +1,6 @@
 package io.quarkus.hibernate.orm.deployment.dev;
 
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -66,13 +65,11 @@ public class HibernateOrmDevServicesProcessor {
 
                                     if (offlineStart.isEmpty() || !offlineStart.get()) {
                                         String forcedValue = "drop-and-create";
-                                        Map<String, String> result = new HashMap<>();
-                                        for (String key : schemaManagementStrategyPropertyKeys) {
-                                            result.put(key, forcedValue);
-                                        }
+                                        String schemaManagementStrategyPropertyKey = HibernateOrmRuntimeConfig
+                                                .puPropertyKey(puName, "schema-management.strategy");
                                         LOG.infof("Setting %s=%s to initialize Dev Services managed database",
-                                                schemaManagementStrategyPropertyKeys, forcedValue);
-                                        return result;
+                                                schemaManagementStrategyPropertyKey, forcedValue);
+                                        return Map.of(schemaManagementStrategyPropertyKey, forcedValue);
                                     } else {
                                         return Map.of();
                                     }

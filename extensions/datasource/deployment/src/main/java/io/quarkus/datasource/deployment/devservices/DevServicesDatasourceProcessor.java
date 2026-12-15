@@ -434,9 +434,12 @@ public class DevServicesDatasourceProcessor {
 
     private void setDataSourceProperties(Map<String, String> propertiesMap, String dbName, String propertyKeyRadical,
             String value) {
-        for (String key : DataSourceUtil.dataSourcePropertyKeys(dbName, propertyKeyRadical)) {
-            propertiesMap.put(key, value);
+        // the user configuration has priority over Dev Services, so there is no need to set a property the user already
+        // set; setting it with a different quoted or unquoted datasource name would make the key ambiguous
+        if (ConfigUtils.isAnyPropertyPresent(DataSourceUtil.dataSourcePropertyKeys(dbName, propertyKeyRadical))) {
+            return;
         }
+        propertiesMap.put(DataSourceUtil.dataSourcePropertyKey(dbName, propertyKeyRadical), value);
     }
 
 }

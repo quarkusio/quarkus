@@ -65,6 +65,7 @@ public class GrpcCodeGen implements CodeGenProvider {
     private static final String GENERATE_DESCRIPTOR_SET = "quarkus.generate-code.grpc.descriptor-set.generate";
     private static final String DESCRIPTOR_SET_OUTPUT_DIR = "quarkus.generate-code.grpc.descriptor-set.output-dir";
     private static final String DESCRIPTOR_SET_FILENAME = "quarkus.generate-code.grpc.descriptor-set.name";
+    private static final String DESCRIPTOR_SET_INCLUDE_SOURCE_INFO = "quarkus.generate-code.grpc.descriptor-set.include-source-info";
 
     private static final String USE_ARG_FILE = "quarkus.generate-code.grpc.use-arg-file";
 
@@ -177,6 +178,10 @@ public class GrpcCodeGen implements CodeGenProvider {
 
                 if (shouldGenerateDescriptorSet(context.config())) {
                     command.add(String.format("--descriptor_set_out=%s", getDescriptorSetOutputFile(context)));
+                    if (shouldIncludeSourceInfo(context.config())) {
+                        // Keeps the .proto comments in the set, so the reflection service can serve them.
+                        command.add("--include_source_info");
+                    }
                 }
 
                 command.addAll(protoFiles);
@@ -352,6 +357,10 @@ public class GrpcCodeGen implements CodeGenProvider {
 
     private boolean shouldGenerateDescriptorSet(Config config) {
         return config.getOptionalValue(GENERATE_DESCRIPTOR_SET, Boolean.class).orElse(FALSE);
+    }
+
+    private boolean shouldIncludeSourceInfo(Config config) {
+        return config.getOptionalValue(DESCRIPTOR_SET_INCLUDE_SOURCE_INFO, Boolean.class).orElse(FALSE);
     }
 
     private Path getDescriptorSetOutputFile(CodeGenContext context) throws IOException {

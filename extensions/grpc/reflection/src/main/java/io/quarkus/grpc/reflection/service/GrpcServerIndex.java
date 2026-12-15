@@ -13,6 +13,8 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.function.Function;
 
+import com.google.protobuf.ByteString;
+import com.google.protobuf.DescriptorProtos.FileDescriptorProto;
 import com.google.protobuf.Descriptors;
 
 import io.grpc.ServerServiceDefinition;
@@ -26,9 +28,19 @@ public class GrpcServerIndex {
     private final Map<String, FileDescriptor> descriptorsByName;
     private final Map<String, FileDescriptor> descriptorsBySymbol;
     private final Map<String, Map<Integer, FileDescriptor>> descriptorsByExtensionAndNumber;
+    private final Map<String, ByteString> protoBytesByName;
 
     public GrpcServerIndex(
             List<ServerServiceDefinition> definitions) {
+        this(definitions, SourceInfoDescriptors.load());
+    }
+
+    /**
+     * @param withSourceInfo file descriptors with their source info, by file name, checked at build time to describe
+     *        the same schema as the generated classes; each replaces the descriptor embedded in the generated classes
+     */
+    public GrpcServerIndex(
+            List<ServerServiceDefinition> definitions, Map<String, FileDescriptorProto> withSourceInfo) {
         Queue<FileDescriptor> fileDescriptorsToProcess = new ArrayDeque<>();
         Set<String> files = new HashSet<>();
         Set<String> names = new HashSet<>();
@@ -75,6 +87,23 @@ public class GrpcServerIndex {
         this.descriptorsByExtensionAndNumber = Collections.unmodifiableMap(descriptorsByExtensionAndNumber);
         this.descriptorsBySymbol = Collections.unmodifiableMap(descriptorsBySymbol);
         this.names = Collections.unmodifiableSet(names);
+
+        Map<String, ByteString> protoBytesByName = new HashMap<>();
+        for (FileDescriptor fd : descriptorsByName.values()) {
+            protoBytesByName.put(fd.getName(), protoBytes(fd, withSourceInfo.get(fd.getName())));
+        }
+        this.protoBytesByName = Collections.unmodifiableMap(protoBytesByName);
+    }
+
+    /** The serialized {@code FileDescriptorProto} to answer with: the one with source info when available. */
+    public ByteString getFileDescriptorProtoBytes(FileDescriptor fd) {
+        ByteString bytes = protoBytesByName.get(fd.getName());
+        return bytes != null ? bytes : fd.toProto().toByteString();
+    }
+
+    private static ByteString protoBytes(FileDescriptor fd, FileDescriptorProto withSourceInfo) {
+        // The build checked that the entry describes the same schema as the generated classes.
+        return withSourceInfo != null ? withSourceInfo.toByteString() : fd.toProto().toByteString();
     }
 
     public Set<String> getServiceNames() {

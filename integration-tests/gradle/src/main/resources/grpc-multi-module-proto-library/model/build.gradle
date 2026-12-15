@@ -1,0 +1,69 @@
+// A model library that generates the gRPC classes from its '.proto' files with the protobuf Gradle plugin,
+// outside of the Quarkus application, and ships the descriptor set of its protos with their comments.
+plugins {
+    id 'java-library'
+    id 'com.google.protobuf'
+}
+
+configurations {
+    grpcPostProcessor
+}
+
+dependencies {
+    implementation enforcedPlatform("${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+    api 'io.quarkus:quarkus-grpc'
+    grpcPostProcessor "io.quarkus:quarkus-grpc-codegen:${quarkusPlatformVersion}"
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+protobuf {
+    protoc {
+        artifact = 'com.google.protobuf:protoc:${protoc.version}'
+    }
+    plugins {
+        grpc {
+            artifact = 'io.grpc:protoc-gen-grpc-java:${grpc.version}'
+        }
+        quarkusGrpc {
+            artifact = "io.quarkus:quarkus-grpc-protoc-plugin:${quarkusPlatformVersion}:shaded@jar"
+        }
+    }
+    generateProtoTasks {
+        all().configureEach { task ->
+            task.plugins {
+                grpc { }
+                quarkusGrpc { }
+            }
+            task.generateDescriptorSet = true
+            task.descriptorSetOptions.includeSourceInfo = true
+            task.descriptorSetOptions.path = layout.buildDirectory
+                    .file("descriptor-set/${task.sourceSet.name}/descriptor_set.dsc").get().asFile.path
+        }
+    }
+}
+
+// The reflection service of the Quarkus application serves the comments of the protos found in this set
+tasks.named('processResources') {
+    from(tasks.named('generateProto').map { it.descriptorSetOptions.path }) {
+        into 'META-INF/grpc'
+    }
+}
+
+// Adapts the grpc-java output to Quarkus, as the code generation of the Quarkus application does
+def grpcPostProcessing = tasks.register('grpcPostProcessing', JavaExec) {
+    classpath = configurations.grpcPostProcessor
+    mainClass = 'io.quarkus.grpc.codegen.GrpcPostProcessing'
+    args = [layout.buildDirectory.dir('generated/sources/proto/main/grpc').get().asFile.absolutePath]
+}
+
+tasks.named('generateProto') {
+    finalizedBy grpcPostProcessing
+}
+
+tasks.named('compileJava') {
+    dependsOn grpcPostProcessing
+}

@@ -89,6 +89,10 @@ By default, Quarkus does not generate these descriptors. Quarkus does provide se
 * `quarkus.generate-code.grpc.descriptor-set.name`
 ** Name of the descriptor set file to generate
 ** Default value: `descriptor_set.dsc`
+* `quarkus.generate-code.grpc.descriptor-set.include-source-info`
+** Set to `true` to keep the comments of the `.proto` files in the descriptor set (`protoc --include_source_info`).
+The xref:grpc-service-implementation.adoc#reflection-service[reflection service] then serves them.
+** Default value: `false`
 
 == Configuring gRPC code generation for dependencies
 

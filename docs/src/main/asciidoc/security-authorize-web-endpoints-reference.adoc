@@ -66,7 +66,8 @@ To choose a security annotation, find your task in the following table:
 |The `@DenyAll` annotation, as described in <<standard-security-annotations>>.
 |===
 
-To set a default access rule for the Jakarta RESTful Web Services (Jakarta REST) endpoints that have no security annotation, use the `quarkus.security.jaxrs.deny-unannotated-endpoints` or `quarkus.security.jaxrs.default-roles-allowed` configuration property, as described in <<configuration-properties-to-deny-access>>.
+To set a default access rule for the Jakarta RESTful Web Services (Jakarta REST) endpoints that have no security annotation, use the `quarkus.security.jaxrs.deny-unannotated-endpoints` or `quarkus.security.jaxrs.default-roles-allowed` configuration property.
+For more information, see <<configuration-properties-to-deny-access>>.
 
 [id="choose-http-security-policy"]
 === Choose an HTTP security policy
@@ -641,7 +642,8 @@ The `**` role is a special role that means any authenticated user.
 This cannot be combined with `deny-unannotated-endpoints` because `deny` takes effect instead.
 
 `quarkus.security.deny-unannotated-members=true|false`::
-If set to true, the access is denied to all CDI methods and Jakarta REST endpoints that do not have security annotations but are defined in classes that contain methods with security annotations.
+If set to true, access is denied to the CDI methods and Jakarta REST endpoints that have no security annotations.
+The property affects only classes that contain at least one method with a security annotation.
 Using this property together with the `@AuthorizationPolicy` annotation is not supported.
 Defaults to `false`.
 
@@ -1051,7 +1053,8 @@ quarkus.http.auth.permission.roles3.policy=role-policy3
 <1> Grants the permission `media-library`, which permits `read`, `write`, and `list` actions.
 Because `MediaLibrary` is the `TvLibrary` class parent, a user with the `admin` role is also permitted to modify `TvLibrary`.
 
-TIP: The `/library/*` path can be tested from a Keycloak provider Dev UI page, because the user `alice`, which is created automatically by the xref:security-openid-connect-dev-services.adoc[Dev Services for Keycloak], has an `admin` role.
+TIP: The `/library/*` path can be tested from a Keycloak provider Dev UI page, because the user `alice` has an `admin` role.
+The xref:security-openid-connect-dev-services.adoc[Dev Services for Keycloak] creates this user automatically.
 
 [id="add-permissions-programmatically"]
 === Add permissions to a `SecurityIdentity` programmatically
@@ -1430,7 +1433,8 @@ The `/public*` pattern is the same as the `/public/*` pattern.
 === Requests with an unlisted method
 
 The request is rejected if it matches one or more permission sets based on the path but none of the required methods.
-An anonymous request is rejected with the challenge of the configured authentication mechanism, for example, the HTTP 401 status for Basic authentication, and an authenticated request gets the HTTP 403 status.
+An anonymous request is rejected with the challenge of the configured authentication mechanism, for example, the HTTP 401 status for Basic authentication.
+An authenticated request gets the HTTP 403 status.
 When no authentication mechanism is active, the anonymous request also gets the HTTP 403 status.
 
 For example, with the `permit1` permission set from <<matching-on-paths-and-methods>>, `GET /public/foo` matches both the path and method and is therefore allowed.
@@ -1691,7 +1695,8 @@ public class HttpSecurityConfiguration {
 <1> Register the Basic and form-based authentication mechanisms, so that the paths in this example can select them.
 <2> Use the Basic authentication and authorize the requests with your own `io.quarkus.vertx.http.runtime.security.HttpSecurityPolicy`, such as the `CustomNamedHttpSecPolicy` bean from <<custom-http-security-policy>>.
 A policy that is a CDI bean without a name is also a global policy.
-To apply a policy only to this path, give the bean a name, as `CustomNamedHttpSecPolicy` does, or do not declare the class as a CDI bean and pass an instance created with `new`.
+To apply a policy only to this path, give the bean a name, as `CustomNamedHttpSecPolicy` does.
+Alternatively, do not declare the class as a CDI bean, and pass an instance created with `new`.
 <3> Use the Bearer token authentication and authorize the `SecurityIdentity` with your own policy.
 ifndef::no-quarkus-elytron-security-oauth2[]
 Bearer token authentication requires the `quarkus-oidc`, `quarkus-smallrye-jwt`, or `quarkus-elytron-security-oauth2` extension.

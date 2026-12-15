@@ -36,7 +36,8 @@ public abstract class AbstractByteArrayTest extends AbstractTest {
         // Service
         File f = tempFile();
         byte[] b = Files.readAllBytes(f.toPath());
-        String filename = URLEncoder.encode(f.getAbsoluteFile().toString(), "UTF-8");
+        // a backslash in the request path is rejected as ambiguous, so use forward slashes on Windows too
+        String filename = URLEncoder.encode(f.getAbsoluteFile().toString().replace(File.separatorChar, '/'), "UTF-8");
         byte[] responseFile = RestAssured
                 .when()
                 .get(path + "/" + filename)

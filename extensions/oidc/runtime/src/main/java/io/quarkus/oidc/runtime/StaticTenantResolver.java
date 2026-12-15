@@ -20,6 +20,7 @@ import org.jboss.logging.Logger;
 import io.quarkus.oidc.OidcTenantConfig;
 import io.quarkus.oidc.TenantResolver;
 import io.quarkus.oidc.common.runtime.OidcCommonUtils;
+import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.vertx.http.runtime.security.HttpSecurityUtils;
 import io.quarkus.vertx.http.runtime.security.ImmutablePathMatcher;
 import io.smallrye.mutiny.Uni;
@@ -83,6 +84,14 @@ final class StaticTenantResolver {
     }
 
     Uni<String> resolve(RoutingContext context) {
+        try {
+            return resolveInternal(context);
+        } catch (AuthenticationFailedException ex) {
+            return Uni.createFrom().failure(ex);
+        }
+    }
+
+    private Uni<String> resolveInternal(RoutingContext context) {
         for (TenantResolver resolver : staticTenantResolversGroup1) {
             final String tenantId = resolver.resolve(context);
             if (tenantId != null) {
@@ -116,7 +125,46 @@ final class StaticTenantResolver {
         return Uni.createFrom().nullItem();
     }
 
-    private static final class DefaultStaticTenantResolver implements TenantResolver {
+    /**
+     * Selects the tenant on the normalized request path. The router may dispatch the request on a different path,
+     * for example /adm2/..;/pub2/x normalizes to /pub2/x while the router dispatches it to /adm2/*, so the tenant
+     * selected on the router path must be the same if there is one. The router path is decoded once so that
+     * tenant paths with non-ASCII characters select the tenant on both paths.
+     */
+    private abstract static class PathBasedTenantResolver implements TenantResolver {
+
+        @Override
+        public final String resolve(RoutingContext context) {
+            String normalizedPath = HttpSecurityUtils.normalizePath(context.normalizedPath());
+            String tenantId = resolveOnPath(normalizedPath);
+
+            String routerPath = HttpSecurityUtils.decodedRouterPath(context.normalizedPath());
+            if (!routerPath.equals(normalizedPath)) {
+                String routerTenantId = resolveOnPath(routerPath);
+                if (!Objects.equals(tenantId, routerTenantId)) {
+                    if (tenantId != null && routerTenantId != null) {
+                        LOG.debugf("Tenant id '%s' is resolved on the normalized '%s' request path but tenant id '%s'"
+                                + " on the '%s' request path", tenantId, normalizedPath, routerTenantId, routerPath);
+                    } else if (tenantId == null) {
+                        LOG.debugf("Tenant id is not resolved on the normalized '%s' request path but tenant id '%s'"
+                                + " is resolved on the '%s' request path", normalizedPath, routerTenantId, routerPath);
+                    } else {
+                        LOG.debugf("Tenant id '%s' is resolved on the normalized '%s' request path but no tenant id"
+                                + " is resolved on the '%s' request path", tenantId, normalizedPath, routerPath);
+                    }
+                    throw new AuthenticationFailedException("Different tenants are resolved on normalized and request paths");
+                }
+            }
+            if (tenantId != null) {
+                LOG.debugf("Tenant id '%s' is selected on the '%s' request path", tenantId, context.normalizedPath());
+            }
+            return tenantId;
+        }
+
+        abstract String resolveOnPath(String path);
+    }
+
+    private static final class DefaultStaticTenantResolver extends PathBasedTenantResolver {
         private static final String PATH_SEPARATOR = "/";
         private final TenantConfigBean tenantConfigBean;
 
@@ -125,21 +173,17 @@ final class StaticTenantResolver {
         }
 
         @Override
-        public String resolve(RoutingContext context) {
-            String[] pathSegments = HttpSecurityUtils.normalizePath(context.normalizedPath())
-                    .split(PATH_SEPARATOR);
-            for (String canonicalSegment : pathSegments) {
-                if (tenantConfigBean.getStaticTenant(canonicalSegment) != null) {
-                    LOG.debugf(
-                            "Tenant id '%s' is selected on the '%s' request path", canonicalSegment, context.normalizedPath());
-                    return canonicalSegment;
+        String resolveOnPath(String path) {
+            for (String segment : path.split(PATH_SEPARATOR)) {
+                if (tenantConfigBean.getStaticTenant(segment) != null) {
+                    return segment;
                 }
             }
             return null;
         }
     }
 
-    private static final class PathMatchingTenantResolver implements TenantResolver {
+    private static final class PathMatchingTenantResolver extends PathBasedTenantResolver {
         private static final String DEFAULT_TENANT = "PathMatchingTenantResolver#DefaultTenant";
         private final ImmutablePathMatcher<String> staticTenantPaths;
 
@@ -158,15 +202,8 @@ final class StaticTenantResolver {
         }
 
         @Override
-        public String resolve(RoutingContext context) {
-            String canonicalPath = HttpSecurityUtils.normalizePath(context.normalizedPath());
-            String tenantId = staticTenantPaths.match(canonicalPath).getValue();
-            if (tenantId != null) {
-                LOG.debugf(
-                        "Tenant id '%s' is selected on the '%s' request path", tenantId, canonicalPath);
-                return tenantId;
-            }
-            return null;
+        String resolveOnPath(String path) {
+            return staticTenantPaths.match(path).getValue();
         }
 
         private static ImmutablePathMatcher.ImmutablePathMatcherBuilder<String> addPath(String tenant, OidcTenantConfig config,

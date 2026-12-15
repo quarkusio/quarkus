@@ -37,8 +37,10 @@ public abstract class GradleProjectBuildFile extends AbstractGradleBuildFile {
         boms.forEach(d -> {
             coords.add(ArtifactCoords.pom(d.getGroup(), d.getName(), d.getVersion()));
         });
+        // testImplementation extends implementation (and api), so its full dependency set covers
+        // extensions declared for main code as well as those declared for tests only, without duplicates
         project.getConfigurations()
-                .getByName(JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME).getIncoming().getDependencies().forEach(d -> {
+                .getByName(JavaPlugin.TEST_IMPLEMENTATION_CONFIGURATION_NAME).getAllDependencies().forEach(d -> {
                     if (!(d instanceof ModuleDependency)) {
                         return;
                     }

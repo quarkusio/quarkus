@@ -18,8 +18,11 @@ TIP: For most applications, consider starting with xref:quarkus-data-hibernate-g
 
 == Prerequisites
 
+:prerequisites-docker:
 :prerequisites-no-graalvm:
 include::{includes}/prerequisites.adoc[]
+:!prerequisites-docker:
+:!prerequisites-no-graalvm:
 
 == Creating the application
 
@@ -44,12 +47,12 @@ If you use another database (such as H2, MariaDB, MySQL, Oracle, IBM Db2, or SQL
 For the full list of supported drivers, see xref:datasource.adoc#configure-a-jdbc-datasource[Configure a JDBC datasource].
 --
 
-. In a separate terminal, start Quarkus continuous testing:
+. In a separate terminal, start xref:continuous-testing.adoc[continuous testing] from the project directory:
 +
 --
-include::{includes}/devtools/test.adoc[]
+include::{includes}/hibernate-orm-continuous-testing.adoc[]
 
-Quarkus automatically starts a PostgreSQL database container for you using xref:dev-services.adoc[Dev Services] and configures the datasource and schema generation for tests and dev mode.
+Hibernate ORM creates the database schema from your entities.
 For more details on how Hibernate ORM behaves in dev and test modes, see xref:hibernate-orm.adoc#dev-mode[Hibernate ORM in development mode].
 --
 
@@ -143,12 +146,11 @@ public class SantaClausService {
 }
 ----
 <1> Injects the Hibernate ORM `Session` for the default persistence unit.
-<2> Wraps database modifications in a transaction; the `Session` enlists in the transaction and flushes changes at commit.
+<2> Database writes require a transaction.
+`@Transactional` makes `createGift()` join the caller's transaction or start one if needed.
 <3> Persists the new `Gift` entity.
 <4> Reads a single entity back by its primary key.
 <5> Queries entities using HQL (Hibernate Query Language).
-
-WARNING: Always wrap methods that modify the database (such as `session.persist(...)`) in a `@Transactional` boundary.
 
 == Testing the application
 
@@ -191,14 +193,15 @@ class SantaClausServiceTest {
     }
 }
 ----
-<1> `@TestTransaction` runs the test inside a transaction and rolls back all database changes when the test finishes.
+<1> `@TestTransaction` runs the test in a transaction and rolls it back when the test finishes.
+This lets you rerun the test without leaving gifts in the database.
 
-Your continuous testing terminal should detect the new test and report that it passes.
+Save the test and check the continuous testing terminal.
+Quarkus should automatically run `shouldPersistAndReadGift()` and report one passing test.
 
 == Configuring for production
 
-In dev and test modes, Dev Services provides the database connection and manages schema creation automatically.
-When deploying to production, configure the datasource and schema strategy in `{config-file}`:
+For production, configure the datasource in `{config-file}`:
 
 [source,properties]
 .Example `{config-file}`
@@ -206,15 +209,16 @@ When deploying to production, configure the datasource and schema strategy in `{
 %prod.quarkus.datasource.username = hibernate
 %prod.quarkus.datasource.password = hibernate
 %prod.quarkus.datasource.jdbc.url = jdbc:postgresql://localhost:5432/hibernate_db
-%prod.quarkus.hibernate-orm.schema-management.strategy = none <1>
 ----
-<1> In production, keep schema generation disabled and manage schema evolution with a migration tool such as xref:flyway.adoc[Flyway] or xref:liquibase.adoc[Liquibase].
 
-For more details on production settings and configuration properties, see xref:hibernate-orm.adoc#configuration-reference[Configuration Reference for Hibernate ORM] and xref:datasource.adoc[Quarkus - Datasources].
+In production, `quarkus.hibernate-orm.schema-management.strategy` defaults to `none`, so Hibernate ORM does not create the `Gift` table.
+Use a migration tool such as xref:flyway.adoc[Flyway] or xref:liquibase.adoc[Liquibase] to create and evolve the schema.
+For more details, see xref:hibernate-orm.adoc#hibernate-orm-in-production-mode[Hibernate ORM in production mode] and xref:datasource.adoc[Datasources].
 
 == Going further
 
-You can also explore the completed quickstart in the `hibernate-orm-quickstart` link:{quickstarts-tree-url}/hibernate-orm-quickstart[directory] of the Quarkus quickstarts repository.
+For a separate example, explore the link:{quickstarts-tree-url}/hibernate-orm-quickstart[Hibernate ORM quickstart].
+It uses `EntityManager` to persist and query `Fruit` entities through a REST API.
 
 To learn about advanced Hibernate ORM capabilities in Quarkus, see the xref:hibernate-orm.adoc[Hibernate ORM and Jakarta Persistence Advanced Reference Guide], including:
 

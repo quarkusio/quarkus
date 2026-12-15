@@ -1,12 +1,9 @@
 package io.quarkus.flyway.test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
-import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -16,8 +13,10 @@ import org.flywaydb.core.api.Location;
 import org.flywaydb.core.api.configuration.Configuration;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
 
-import io.quarkus.flyway.runtime.FlywayContainerUtil;
-import io.smallrye.config.Config;
+import io.quarkus.flyway.runtime.FlywayBuildTimeConfig;
+import io.quarkus.flyway.runtime.FlywayDataSourceBuildTimeConfig;
+import io.quarkus.flyway.runtime.FlywayDataSourceRuntimeConfig;
+import io.quarkus.flyway.runtime.FlywayRuntimeConfig;
 
 /**
  * This fixture provides access to read the expected and the actual configuration of flyway.
@@ -27,170 +26,51 @@ import io.smallrye.config.Config;
 public class FlywayExtensionConfigFixture {
 
     @Inject
-    Config config;
+    FlywayBuildTimeConfig buildTimeConfig;
+    @Inject
+    FlywayRuntimeConfig runtimeConfig;
 
     public void assertAllConfigurationSettings(Configuration configuration, String dataSourceName) {
-        assertEquals(locations(configuration), locations(dataSourceName));
-        assertEquals(sqlMigrationPrefix(configuration), sqlMigrationPrefix(dataSourceName));
-        assertEquals(repeatableSqlMigrationPrefix(configuration), repeatableSqlMigrationPrefix(dataSourceName));
-        assertEquals(tableName(configuration), tableName(dataSourceName));
-        assertEquals(schemaNames(configuration), schemaNames(dataSourceName));
+        FlywayDataSourceBuildTimeConfig expectedBuildTime = buildTimeConfig.datasources().get(dataSourceName);
+        FlywayDataSourceRuntimeConfig expected = runtimeConfig.datasources().get(dataSourceName);
 
-        assertEquals(connectRetries(configuration), connectRetries(dataSourceName));
+        assertThat(locations(configuration)).isEqualTo(expectedBuildTime.locations());
+        assertThat(expected.sqlMigrationPrefix()).hasValue(configuration.getSqlMigrationPrefix());
+        assertThat(expected.repeatableSqlMigrationPrefix()).hasValue(configuration.getRepeatableSqlMigrationPrefix());
+        assertThat(expected.table()).hasValue(configuration.getTable());
+        assertThat(expected.schemas()).hasValue(List.of(configuration.getSchemas()));
 
-        assertEquals(baselineOnMigrate(configuration), baselineOnMigrate(dataSourceName));
-        assertEquals(baselineVersion(configuration), baselineVersion(dataSourceName));
-        assertEquals(baselineDescription(configuration), baselineDescription(dataSourceName));
-        assertEquals(callbacks(configuration), callbacks(dataSourceName));
+        assertThat(expected.connectRetries()).hasValue(configuration.getConnectRetries());
+
+        assertThat(expected.baselineOnMigrate()).hasValue(configuration.isBaselineOnMigrate());
+        assertThat(expected.baselineVersion()).hasValue(configuration.getBaselineVersion().getVersion());
+        assertThat(expected.baselineDescription()).hasValue(configuration.getBaselineDescription());
+        assertThat(expectedBuildTime.callbacks()).hasValueSatisfying(
+                callbacks -> assertThat(configuration.getCallbacks()).hasSameSizeAs(callbacks));
     }
 
     public void assertDefaultConfigurationSettings(Configuration configuration) {
         FluentConfiguration defaultConfiguration = Flyway.configure();
-        assertEquals(locations(configuration), locations(defaultConfiguration));
-        assertEquals(sqlMigrationPrefix(configuration), sqlMigrationPrefix(defaultConfiguration));
-        assertEquals(repeatableSqlMigrationPrefix(configuration), repeatableSqlMigrationPrefix(defaultConfiguration));
-        assertEquals(tableName(configuration), tableName(defaultConfiguration));
-        assertEquals(schemaNames(configuration), schemaNames(defaultConfiguration));
+        assertThat(locations(configuration)).isEqualTo(locations(defaultConfiguration));
+        assertThat(configuration.getSqlMigrationPrefix()).isEqualTo(defaultConfiguration.getSqlMigrationPrefix());
+        assertThat(configuration.getRepeatableSqlMigrationPrefix())
+                .isEqualTo(defaultConfiguration.getRepeatableSqlMigrationPrefix());
+        assertThat(configuration.getTable()).isEqualTo(defaultConfiguration.getTable());
+        assertThat(configuration.getSchemas()).isEqualTo(defaultConfiguration.getSchemas());
 
-        assertEquals(connectRetries(configuration), connectRetries(defaultConfiguration));
+        assertThat(configuration.getConnectRetries()).isEqualTo(defaultConfiguration.getConnectRetries());
 
-        assertEquals(baselineOnMigrate(configuration), baselineOnMigrate(defaultConfiguration));
-        assertEquals(baselineVersion(configuration), baselineVersion(defaultConfiguration));
-        assertEquals(baselineDescription(configuration), baselineDescription(defaultConfiguration));
-        assertEquals(callbacks(configuration), callbacks(defaultConfiguration));
+        assertThat(configuration.isBaselineOnMigrate()).isEqualTo(defaultConfiguration.isBaselineOnMigrate());
+        assertThat(configuration.getBaselineVersion()).isEqualTo(defaultConfiguration.getBaselineVersion());
+        assertThat(configuration.getBaselineDescription()).isEqualTo(defaultConfiguration.getBaselineDescription());
+        assertThat(configuration.getCallbacks()).hasSameSizeAs(defaultConfiguration.getCallbacks());
     }
 
-    public int callbacks(Configuration configuration) {
-        return configuration.getCallbacks().length;
+    public boolean migrateAtStart(String dataSourceName) {
+        return runtimeConfig.datasources().get(dataSourceName).migrateAtStart().orElse(false);
     }
 
-    public int callbacks(String datasourceName) {
-        return getStringValue("callbacks", datasourceName).split(",").length;
-    }
-
-    public int connectRetries(String datasourceName) {
-        return getIntValue("connect-retries", datasourceName);
-    }
-
-    public int connectRetries(Configuration configuration) {
-        return configuration.getConnectRetries();
-    }
-
-    public String schemaNames(String datasourceName) {
-        return getStringValue("schemas", datasourceName);
-    }
-
-    public String schemaNames(Configuration configuration) {
-        return Arrays.stream(configuration.getSchemas()).collect(Collectors.joining(","));
-    }
-
-    public String tableName(String datasourceName) {
-        return getStringValue("table", datasourceName);
-    }
-
-    public String tableName(Configuration configuration) {
-        return configuration.getTable();
-    }
-
-    public String locations(String datasourceName) {
-        return getStringValue("locations", datasourceName);
-    }
-
-    public String locations(Configuration configuration) {
-        return Arrays.stream(configuration.getLocations()).map(Location::getPath).collect(Collectors.joining(","));
-    }
-
-    public String sqlMigrationPrefix(String datasourceName) {
-        return getStringValue("sql-migration-prefix", datasourceName);
-    }
-
-    public String sqlMigrationPrefix(Configuration configuration) {
-        return configuration.getSqlMigrationPrefix();
-    }
-
-    public String repeatableSqlMigrationPrefix(String datasourceName) {
-        return getStringValue("repeatable-sql-migration-prefix", datasourceName);
-    }
-
-    public String repeatableSqlMigrationPrefix(Configuration configuration) {
-        return configuration.getRepeatableSqlMigrationPrefix();
-    }
-
-    public boolean baselineOnMigrate(String datasourceName) {
-        return getBooleanValue("baseline-on-migrate", datasourceName, false);
-    }
-
-    public boolean baselineOnMigrate(Configuration configuration) {
-        return configuration.isBaselineOnMigrate();
-    }
-
-    public String baselineVersion(String datasourceName) {
-        return getStringValue("baseline-version", datasourceName);
-    }
-
-    public String baselineVersion(Configuration configuration) {
-        return configuration.getBaselineVersion().getVersion();
-    }
-
-    public String baselineDescription(String datasourceName) {
-        return getStringValue("baseline-description", datasourceName);
-    }
-
-    public String baselineDescription(Configuration configuration) {
-        return configuration.getBaselineDescription();
-    }
-
-    public boolean migrateAtStart(String datasourceName) {
-        return getBooleanValue("migrate-at-start", datasourceName, false);
-    }
-
-    public String username(String datasourceName) {
-        return getStringValue("username", datasourceName);
-    }
-
-    public String password(String datasourceName) {
-        return getStringValue("password", datasourceName);
-    }
-
-    public String jdbcUrl(String datasourceName) {
-        return getStringValue("jdbc-url", datasourceName);
-    }
-
-    private String getStringValue(String parameterName, String datasourceName) {
-        return getValue(parameterName, datasourceName, String.class);
-    }
-
-    private int getIntValue(String parameterName, String datasourceName) {
-        return getValue(parameterName, datasourceName, Integer.class);
-    }
-
-    private boolean getBooleanValue(String parameterName, String datasourceName, boolean defaultValue) {
-        return getValue(parameterName, datasourceName, Boolean.class, defaultValue);
-    }
-
-    private <T> T getValue(String parameterName, String datasourceName, Class<T> type) {
-        return getValue(parameterName, datasourceName, type, null, this::log);
-    }
-
-    private <T> T getValue(String parameterName, String datasourceName, Class<T> type, T defaultValue) {
-        return getValue(parameterName, datasourceName, type, defaultValue, this::log);
-    }
-
-    private <T> T getValue(String parameterName, String datasourceName, Class<T> type, T defaultValue,
-            Consumer<String> logger) {
-        List<String> propertyNames = FlywayContainerUtil.flywayPropertyKeys(
-                datasourceName == null || datasourceName.isEmpty() ? null : datasourceName, parameterName);
-        Optional<T> propertyValueOptional = Optional.empty();
-        for (String propertyName : propertyNames) {
-            propertyValueOptional = config.getOptionalValue(propertyName, type);
-        }
-        T propertyValue = propertyValueOptional.orElse(defaultValue);
-        logger.accept("Config property " + propertyNames.get(0) + " = " + propertyValue);
-        return propertyValue;
-    }
-
-    private void log(String content) {
-        //activate for debugging
-        // System.out.println(content);
+    private static List<String> locations(Configuration configuration) {
+        return Arrays.stream(configuration.getLocations()).map(Location::getPath).toList();
     }
 }

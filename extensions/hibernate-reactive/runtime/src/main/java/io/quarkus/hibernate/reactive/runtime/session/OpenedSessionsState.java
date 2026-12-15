@@ -1,6 +1,8 @@
 package io.quarkus.hibernate.reactive.runtime.session;
 
 import static io.quarkus.hibernate.orm.runtime.PersistenceUnitUtil.DEFAULT_PERSISTENCE_UNIT_NAME;
+import static io.quarkus.reactive.transaction.runtime.TransactionalInterceptorBase.PERSISTENCE_UNIT_NAME_KEY;
+import static io.quarkus.reactive.transaction.runtime.TransactionalInterceptorBase.TRANSACTIONAL_METHOD_KEY;
 
 import java.util.HashSet;
 import java.util.Objects;
@@ -67,9 +69,11 @@ public abstract class OpenedSessionsState<T extends Mutiny.Closeable> {
     // are Quarkus-only and belong in ContextLocals.
     public Optional<SessionWithKey<T>> getOpenedSession(Context context, String persistenceUnitName) {
         T current = ContextualDataStorage.get(context, sessionKeys.getValue(persistenceUnitName));
-        return Optional.ofNullable(current)
-                .filter(this::isSessionOpen)
-                .map(s -> new SessionWithKey<>(persistenceUnitName, s));
+        if (current == null || !isSessionOpen(current)) {
+            return Optional.empty();
+        }
+        checkPersistenceUnit(persistenceUnitName);
+        return Optional.of(new SessionWithKey<>(persistenceUnitName, current));
     }
 
     public Uni<Void> flushSession(Context context, String persistenceUnitName) {
@@ -85,11 +89,28 @@ public abstract class OpenedSessionsState<T extends Mutiny.Closeable> {
     }
 
     public T createNewSession(String persistenceUnitName, Context context) {
+        checkPersistenceUnit(persistenceUnitName);
         Mutiny.SessionFactory sessionFactory = sessionFactories.getValue(persistenceUnitName);
         T session = newSessionMethod(sessionFactory);
 
         storeSession(context, persistenceUnitName, session);
+        if (ContextLocals.get(TRANSACTIONAL_METHOD_KEY).isPresent()) {
+            ContextLocals.put(PERSISTENCE_UNIT_NAME_KEY, persistenceUnitName);
+        }
         return session;
+    }
+
+    private static void checkPersistenceUnit(String persistenceUnitName) {
+        if (ContextLocals.get(TRANSACTIONAL_METHOD_KEY).isEmpty()) {
+            return;
+        }
+        Optional<String> currentPersistenceUnit = ContextLocals.get(PERSISTENCE_UNIT_NAME_KEY);
+        if (currentPersistenceUnit.isPresent() && !currentPersistenceUnit.get().equals(persistenceUnitName)) {
+            throw new UnsupportedOperationException(
+                    "Using more than one persistence unit in the same reactive transaction is not supported. "
+                            + "Current persistence unit: '" + currentPersistenceUnit.get()
+                            + "'; requested: '" + persistenceUnitName + "'.");
+        }
     }
 
     private void storeSession(Context context, String persistenceUnitName, T session) {

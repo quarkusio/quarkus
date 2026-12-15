@@ -1,5 +1,6 @@
 package io.quarkus.flyway.test;
 
+import static io.quarkus.datasource.common.runtime.DataSourceUtil.DEFAULT_DATASOURCE_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
@@ -48,29 +49,29 @@ public class FlywayExtensionConfigMultiDataSourcesTest {
     @Test
     @DisplayName("Reads default flyway configuration for default datasource correctly")
     public void testFlywayDefaultConfigInjection() {
-        fixture.assertAllConfigurationSettings(flyway.getConfiguration(), "");
-        assertFalse(fixture.migrateAtStart(""));
+        fixture.assertAllConfigurationSettings(flyway.getConfiguration(), DEFAULT_DATASOURCE_NAME);
+        assertFalse(fixture.migrateAtStart(DEFAULT_DATASOURCE_NAME));
     }
 
     @Test
     @DisplayName("Reads flyway configuration for datasource named 'users' correctly")
     public void testFlywayConfigNamedUsersInjection() {
         fixture.assertAllConfigurationSettings(flywayUsers.getConfiguration(), "users");
-        assertFalse(fixture.migrateAtStart(""));
+        assertFalse(fixture.migrateAtStart(DEFAULT_DATASOURCE_NAME));
     }
 
     @Test
     @DisplayName("Reads flyway configuration for datasource named 'inventory' correctly")
     public void testFlywayConfigNamedInventoryInjection() {
         fixture.assertAllConfigurationSettings(flywayInventory.getConfiguration(), "inventory");
-        assertFalse(fixture.migrateAtStart(""));
+        assertFalse(fixture.migrateAtStart(DEFAULT_DATASOURCE_NAME));
     }
 
     @Test
     @DisplayName("Reads flyway configuration directly named 'inventory_flyway' correctly")
     public void testFlywayConfigDirectlyNamedInventoryInjection() {
         fixture.assertAllConfigurationSettings(flywayNamedInventory.getConfiguration(), "inventory");
-        assertFalse(fixture.migrateAtStart(""));
+        assertFalse(fixture.migrateAtStart(DEFAULT_DATASOURCE_NAME));
     }
 
     @Test

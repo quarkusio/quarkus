@@ -47,7 +47,7 @@
         <microprofile-lra.version>2.0.2</microprofile-lra.version>
         <microprofile-openapi.version>4.2</microprofile-openapi.version>
         <smallrye-common.version>2.20.0</smallrye-common.version>
-        <smallrye-config.version>4.3.0</smallrye-config.version> <!-- keep in sync with microprofile-config-api -->
+        <smallrye-config.version>4.3.1</smallrye-config.version> <!-- keep in sync with microprofile-config-api -->
         <smallrye-health.version>4.3.0</smallrye-health.version>
         <smallrye-modules.version>1.0.beta3</smallrye-modules.version>
         <smallrye-open-api.version>4.4.1</smallrye-open-api.version>
@@ -82,7 +82,7 @@
         <jakarta.websocket-api.version>2.1.1</jakarta.websocket-api.version>
         <jakarta.ws.rs-api.version>4.0.0</jakarta.ws.rs-api.version>
         <jakarta.xml.bind-api.version>4.0.5</jakarta.xml.bind-api.version>
-        <jaxb-runtime.version>4.0.9</jaxb-runtime.version>
+        <jaxb-runtime.version>4.0.10</jaxb-runtime.version>
         <asm.version>9.11.1</asm.version>
         <commons-io.version>2.22.0</commons-io.version>
         <jboss-metadata-web.version>17.1.0</jboss-metadata-web.version>

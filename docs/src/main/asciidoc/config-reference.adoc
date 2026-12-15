@@ -174,9 +174,28 @@ must represent a valid `URI`. The supported `URI` schemes are:
 - jar resource (`jar:`)
 - http resource (`http:`)
 
+The locations may also be set with indexed properties, or as a list in YAML (with the `quarkus-config-yaml` extension).
+Indexes must start at `0` and must not have gaps, because the lookup stops at the first missing index:
+
+[source,properties]
+----
+quarkus.config.locations[0]=extra.properties
+quarkus.config.locations[1]=file:/etc/my-app/config
+----
+
+[source,yaml]
+----
+quarkus:
+  config:
+    locations:
+      - extra.properties
+      - file:/etc/my-app/config
+----
+
 All loaded sources use the same ordinal of the source that found the `quarkus.config.locations` configuration
 property. For instance, if `quarkus.config.locations` is set as a system property, then all loaded sources have their
-ordinals set to `400` (system properties use `400` as their ordinal). The ordinal may be overridden directly for each
+ordinals set to `400` (system properties use `400` as their ordinal). With indexed properties, the highest ordinal of
+the sources that set the locations is used. The ordinal may be overridden directly for each
 config source by setting the `config_ordinal` property and the ordinal value. The `config_ordinal` property only
 affects the ordinal of the source in which is being set. Sources are sorted first by their ordinal, then by location
 order, and finally by loading order.

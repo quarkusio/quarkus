@@ -47,10 +47,6 @@ public class BuildTimeRunTimeConfigTest {
 
     @Test
     void buildTimeRunTimeConfig() {
-        // A combination of QuarkusExtensionTest and QuarkusProdModeTest tests ordering may mess with the port leaving it in
-        // 8081 and QuarkusDevModeTest does not change to the right port.
-        RestAssured.port = -1;
-
         RestAssured.when().get("/application").then()
                 .statusCode(200)
                 .body(is("my-app"));

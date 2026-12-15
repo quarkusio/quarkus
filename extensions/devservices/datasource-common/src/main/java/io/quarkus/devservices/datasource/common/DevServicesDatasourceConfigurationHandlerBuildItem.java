@@ -1,6 +1,5 @@
 package io.quarkus.devservices.datasource.common;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
@@ -63,7 +62,7 @@ public final class DevServicesDatasourceConfigurationHandlerBuildItem extends Mu
     public static DevServicesDatasourceConfigurationHandlerBuildItem jdbc(String dbKind) {
         return new DevServicesDatasourceConfigurationHandlerBuildItem(dbKind, jdbcProviderFunction(), (dsName) -> {
             Function<DatasourceStartable, String> function = s -> s.runningDevServicesDatasource().jdbcUrl();
-            return fromKeys(datasourceURLPropNames(dsName), function);
+            return Map.of(DataSourceUtil.dataSourcePropertyKey(dsName, "jdbc.url"), function);
         },
                 new Predicate<>() {
                     @Override
@@ -80,7 +79,7 @@ public final class DevServicesDatasourceConfigurationHandlerBuildItem extends Mu
             public Map<String, String> apply(String dsName,
                     DevServicesDatasourceProvider.RunningDevServicesDatasource runningDevDb) {
                 String url = runningDevDb.jdbcUrl();
-                return fromKeys(datasourceURLPropNames(dsName), url);
+                return Map.of(DataSourceUtil.dataSourcePropertyKey(dsName, "jdbc.url"), url);
             }
 
         };
@@ -92,16 +91,16 @@ public final class DevServicesDatasourceConfigurationHandlerBuildItem extends Mu
             public Map<String, String> apply(String dsName,
                     DevServicesDatasourceProvider.RunningDevServicesDatasource runningDevDb) {
                 String url = runningDevDb.reactiveUrl();
-                return fromKeys(datasourceReactiveURLPropNames(dsName), url);
+                return Map.of(DataSourceUtil.dataSourcePropertyKey(dsName, "reactive.url"), url);
             }
         };
     }
 
     private static List<String> datasourceURLPropNames(String dsName) {
-        // we use datasourceURLPropNames to generate quoted and unquoted versions of the property key,
-        // because depending on whether a user configured other JDBC properties
-        // one of the URLs may be ignored
-        // see https://github.com/quarkusio/quarkus/issues/21387
+        // the user may configure the URL with the quoted or the unquoted datasource name, so we check both.
+        // Dev Services only sets the quoted name: SmallRye Config merges it with the properties the user set
+        // with the unquoted name, so neither is ignored
+        // see https://github.com/quarkusio/quarkus/issues/21387 and https://github.com/quarkusio/quarkus/issues/58802
         return DataSourceUtil.dataSourcePropertyKeys(dsName, "jdbc.url");
     }
 
@@ -110,7 +109,7 @@ public final class DevServicesDatasourceConfigurationHandlerBuildItem extends Mu
                 (dsName) -> {
                     Function<DatasourceStartable, String> reactiveUrl = s -> s.runningDevServicesDatasource().reactiveUrl();
 
-                    return fromKeys(datasourceReactiveURLPropNames(dsName), reactiveUrl);
+                    return Map.of(DataSourceUtil.dataSourcePropertyKey(dsName, "reactive.url"), reactiveUrl);
                 }, new Predicate<>() {
                     @Override
                     public boolean test(String dsName) {
@@ -121,15 +120,5 @@ public final class DevServicesDatasourceConfigurationHandlerBuildItem extends Mu
 
     private static List<String> datasourceReactiveURLPropNames(String dsName) {
         return DataSourceUtil.dataSourcePropertyKeys(dsName, "reactive.url");
-    }
-
-    private static <T> Map<String, T> fromKeys(
-            List<String> keys,
-            T value) {
-        Map<String, T> result = new HashMap<>(keys.size());
-        for (String propertyName : keys) {
-            result.put(propertyName, value);
-        }
-        return result;
     }
 }

@@ -4,7 +4,7 @@ import static io.quarkus.deployment.annotations.ExecutionTime.RUNTIME_INIT;
 import static io.quarkus.deployment.configuration.RunTimeConfigurationGenerator.CONFIG_RUNTIME_NAME;
 import static io.quarkus.deployment.configuration.RunTimeConfigurationGenerator.CONFIG_STATIC_NAME;
 import static io.quarkus.deployment.util.ServiceUtil.classNamesNamedIn;
-import static io.smallrye.config.SmallRyeConfig.SMALLRYE_CONFIG_LOCATIONS;
+import static io.quarkus.runtime.configuration.QuarkusConfigBuilderCustomizer.QUARKUS_CONFIG_LOCATIONS;
 import static java.util.stream.Collectors.toSet;
 import static org.jboss.jandex.AnnotationTarget.Kind.CLASS;
 import static org.objectweb.asm.Opcodes.ACC_STATIC;
@@ -864,7 +864,7 @@ public class ConfigGenerationBuildStep {
                     .toAbsolutePath().toString());
         }
 
-        Optional<List<URI>> optionalLocations = config.getOptionalValues(SMALLRYE_CONFIG_LOCATIONS, URI.class);
+        Optional<List<URI>> optionalLocations = config.getOptionalValues(QUARKUS_CONFIG_LOCATIONS, URI.class);
         optionalLocations.ifPresent(locations -> {
             for (URI location : locations) {
                 Path path = location.getScheme() != null && location.getScheme().equals("file") ? Paths.get(location)

@@ -93,9 +93,9 @@ import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -394,11 +394,11 @@ public abstract class EndpointIndexer<T extends EndpointIndexer<T, PARAM, METHOD
 
         List<ResourceMethod> ret = new ArrayList<>();
 
-        List<FoundEndpoint> endpoints = collectEndpoints(currentClassInfo, actualEndpointInfo, seenMethods,
-                existingClassNameBindings, considerApplication, httpAnnotationToMethod, index, applicationScanningResult,
-                getAnnotationStore());
+        Map<String, FoundEndpoint> endpoints = new LinkedHashMap<>();
+        collectEndpoints(currentClassInfo, actualEndpointInfo, seenMethods, endpoints, existingClassNameBindings,
+                considerApplication, httpAnnotationToMethod, index, applicationScanningResult, getAnnotationStore());
         Map<String, BasicResourceClassInfo> basicResourceClassInfoMap = new HashMap<>();
-        for (FoundEndpoint endpoint : endpoints) {
+        for (FoundEndpoint endpoint : endpoints.values()) {
 
             // assemble method path
             String methodPath = readStringValue(getAnnotationStore().getAnnotation(endpoint.methodInfo, PATH));
@@ -447,22 +447,22 @@ public abstract class EndpointIndexer<T extends EndpointIndexer<T, PARAM, METHOD
         return ret;
     }
 
-    private static List<FoundEndpoint> collectEndpoints(ClassInfo currentClassInfo, ClassInfo actualEndpointInfo,
-            Set<String> seenMethods, Set<String> existingClassNameBindings, boolean considerApplication,
+    private static void collectEndpoints(ClassInfo currentClassInfo, ClassInfo actualEndpointInfo,
+            Set<String> seenMethods, Map<String, FoundEndpoint> endpoints, Set<String> existingClassNameBindings,
+            boolean considerApplication,
             Map<DotName, String> httpAnnotationToMethod, IndexView index, ApplicationScanningResult applicationScanningResult,
             AnnotationStore annotationStore) {
 
         if (considerApplication && applicationScanningResult != null
                 && !applicationScanningResult.keepClass(actualEndpointInfo.name().toString())) {
-            return Collections.emptyList();
+            return;
         }
 
         // $$CDIWrapper suffix is used to generate CDI beans from interfaces, we don't want to create endpoints for them:
         if (currentClassInfo.name().toString().endsWith(CDI_WRAPPER_SUFFIX)) {
-            return Collections.emptyList();
+            return;
         }
 
-        List<FoundEndpoint> ret = new ArrayList<>();
         Set<String> classNameBindings = NameBindingUtil.nameBindingNames(index, currentClassInfo);
         if (classNameBindings.isEmpty()) {
             classNameBindings = existingClassNameBindings;
@@ -476,12 +476,7 @@ public abstract class EndpointIndexer<T extends EndpointIndexer<T, PARAM, METHOD
                     if (!hasProperModifiers(info)) {
                         continue;
                     }
-                    String descriptor = methodDescriptor(info);
-                    if (seenMethods.contains(descriptor)) {
-                        continue;
-                    }
-                    seenMethods.add(descriptor);
-                    ret.add(new FoundEndpoint(currentClassInfo, classNameBindings, info, httpMethod));
+                    addEndpoint(endpoints, seenMethods, currentClassInfo, classNameBindings, info, httpMethod, index);
                 }
             }
         }
@@ -494,12 +489,7 @@ public abstract class EndpointIndexer<T extends EndpointIndexer<T, PARAM, METHOD
                 if (!hasProperModifiers(info)) {
                     continue;
                 }
-                String descriptor = methodDescriptor(info);
-                if (seenMethods.contains(descriptor)) {
-                    continue;
-                }
-                seenMethods.add(descriptor);
-                ret.add(new FoundEndpoint(currentClassInfo, classNameBindings, info, null));
+                addEndpoint(endpoints, seenMethods, currentClassInfo, classNameBindings, info, null, index);
             }
         }
 
@@ -507,19 +497,35 @@ public abstract class EndpointIndexer<T extends EndpointIndexer<T, PARAM, METHOD
         if (superClassName != null && !superClassName.equals(OBJECT)) {
             ClassInfo superClass = index.getClassByName(superClassName);
             if (superClass != null) {
-                ret.addAll(collectEndpoints(superClass, actualEndpointInfo, seenMethods, classNameBindings, considerApplication,
-                        httpAnnotationToMethod, index, applicationScanningResult, annotationStore));
+                collectEndpoints(superClass, actualEndpointInfo, seenMethods, endpoints, classNameBindings, considerApplication,
+                        httpAnnotationToMethod, index, applicationScanningResult, annotationStore);
             }
         }
         List<DotName> interfaces = currentClassInfo.interfaceNames();
         for (DotName i : interfaces) {
             ClassInfo superClass = index.getClassByName(i);
             if (superClass != null) {
-                ret.addAll(collectEndpoints(superClass, actualEndpointInfo, seenMethods, classNameBindings, considerApplication,
-                        httpAnnotationToMethod, index, applicationScanningResult, annotationStore));
+                collectEndpoints(superClass, actualEndpointInfo, seenMethods, endpoints, classNameBindings, considerApplication,
+                        httpAnnotationToMethod, index, applicationScanningResult, annotationStore);
             }
         }
-        return ret;
+    }
+
+    private static void addEndpoint(Map<String, FoundEndpoint> endpoints, Set<String> seenMethods, ClassInfo declaringClass,
+            Set<String> classNameBindings, MethodInfo method, DotName httpMethod, IndexView index) {
+        String signature = methodSignature(method);
+        if (seenMethods.add(signature)) {
+            endpoints.put(signature, new FoundEndpoint(declaringClass, classNameBindings, method, httpMethod));
+            return;
+        }
+
+        // Another branch of the interface hierarchy may have visited the parent declaration first.
+        FoundEndpoint previous = endpoints.get(signature);
+        if (previous != null && previous.classInfo.isInterface() && declaringClass.isInterface()
+                && !previous.classInfo.name().equals(declaringClass.name())
+                && JandexUtil.isAssignableFrom(previous.classInfo.name(), declaringClass.name(), index)) {
+            endpoints.put(signature, new FoundEndpoint(declaringClass, classNameBindings, method, httpMethod));
+        }
     }
 
     /**
@@ -1094,8 +1100,10 @@ public abstract class EndpointIndexer<T extends EndpointIndexer<T, PARAM, METHOD
         return annotation != null ? new AbstractMap.SimpleEntry<>(target, annotation) : null;
     }
 
-    private static String methodDescriptor(MethodInfo info) {
-        return info.name() + ":" + info.descriptor();
+    private static String methodSignature(MethodInfo info) {
+        String descriptor = info.descriptor();
+        // A covariant return type does not distinguish an override from the inherited method.
+        return info.name() + descriptor.substring(0, descriptor.indexOf(')') + 1);
     }
 
     private static boolean moreThanOne(AnnotationInstance... annotations) {

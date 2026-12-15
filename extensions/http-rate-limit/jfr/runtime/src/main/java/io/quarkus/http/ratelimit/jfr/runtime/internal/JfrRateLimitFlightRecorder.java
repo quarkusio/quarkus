@@ -6,11 +6,11 @@ import io.quarkus.arc.Arc;
 import io.quarkus.arc.ManagedContext;
 import io.quarkus.arc.Unremovable;
 import io.quarkus.http.ratelimit.RateLimitDecision;
+import io.quarkus.http.ratelimit.runtime.internal.RateLimitFilter;
 import io.quarkus.http.ratelimit.runtime.internal.rules.Outcome;
 import io.quarkus.http.ratelimit.runtime.internal.rules.RuleEvaluator;
 import io.quarkus.http.ratelimit.runtime.internal.telemetry.RateLimitFlightRecorder;
 import io.quarkus.jfr.api.IdProducer;
-import io.quarkus.vertx.http.runtime.security.HttpSecurityUtils;
 import io.vertx.ext.web.RoutingContext;
 
 /**
@@ -75,7 +75,7 @@ public class JfrRateLimitFlightRecorder implements RateLimitFlightRecorder {
             event.phase = evaluator.phase().configName();
             event.httpMethod = ctx.request().method().name();
             // the path the rules were matched against
-            event.path = HttpSecurityUtils.normalizePath(ctx.normalizedPath());
+            event.path = RateLimitFilter.canonicalPath(ctx.normalizedPath());
             event.retryAfter = retryAfterSeconds;
             event.commit();
         }

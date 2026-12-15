@@ -15,6 +15,7 @@ import org.eclipse.microprofile.rest.client.RestClientBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import io.quarkus.rest.client.reactive.ClientQueryParam;
 import io.quarkus.test.QuarkusExtensionTest;
 import io.quarkus.test.common.http.TestHTTPResource;
 
@@ -63,6 +64,17 @@ public class ClientWithQueryParamAndEncodedTest {
                 .build(ClientWithEncodedInClass.class);
         assertEquals("Hello query=%24value", client.call("%24value"));
         assertEquals("Hello subQuery=%24value", client.sub().call("%24value"));
+    }
+
+    @Test
+    public void testClientQueryParamWithEncoded() {
+        ClientWithClientQueryParamAndEncoded client = RestClientBuilder.newBuilder()
+                .baseUri(baseUri)
+                .build(ClientWithClientQueryParamAndEncoded.class);
+        assertEquals("Hello $filter=explicit", client.callWithEncodedInMethod("explicit"));
+        assertEquals("Hello $filter=fallback", client.callWithEncodedInMethod(null));
+        assertEquals("Hello $filter=explicit&other=value", client.callWithEncodedInParameter("explicit", "value"));
+        assertEquals("Hello other=value&%24filter=fallback", client.callWithEncodedInParameter(null, "value"));
     }
 
     @Path("/server")
@@ -145,5 +157,18 @@ public class ClientWithQueryParamAndEncodedTest {
         public String getFromA(@Context UriInfo uriInfo) {
             return "Hello " + uriInfo.getRequestUri().getRawQuery();
         }
+    }
+
+    @Path("/server")
+    public interface ClientWithClientQueryParamAndEncoded {
+        @GET
+        @Encoded
+        @ClientQueryParam(name = "$filter", value = "fallback")
+        String callWithEncodedInMethod(@QueryParam("$filter") String filter);
+
+        @GET
+        @ClientQueryParam(name = "$filter", value = "fallback")
+        String callWithEncodedInParameter(@Encoded @QueryParam("$filter") String filter,
+                @QueryParam("other") String other);
     }
 }

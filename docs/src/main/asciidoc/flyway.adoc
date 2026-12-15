@@ -74,66 +74,6 @@ In your build file, add the following dependencies:
     <artifactId>flyway-database-db2</artifactId>
 </dependency>
 
-<!-- HSQLDB specific dependencies -->
-<dependency>
-    <groupId>org.flywaydb</groupId>
-    <artifactId>flyway-database-hsqldb</artifactId>
-</dependency>
-
-<!-- Informix specific dependencies -->
-<dependency>
-    <groupId>org.flywaydb</groupId>
-    <artifactId>flyway-database-informix</artifactId>
-</dependency>
-
-<!-- Redshift specific dependencies -->
-<dependency>
-    <groupId>org.flywaydb</groupId>
-    <artifactId>flyway-database-redshift</artifactId>
-</dependency>
-
-<!-- Saphana specific dependencies -->
-<dependency>
-    <groupId>org.flywaydb</groupId>
-    <artifactId>flyway-database-saphana</artifactId>
-</dependency>
-
-<!-- Snowflake specific dependencies -->
-<dependency>
-    <groupId>org.flywaydb</groupId>
-    <artifactId>flyway-database-snowflake</artifactId>
-</dependency>
-
-<!-- Sybasease specific dependencies -->
-<dependency>
-    <groupId>org.flywaydb</groupId>
-    <artifactId>flyway-database-sybasease</artifactId>
-</dependency>
-
-<!-- Firebird specific dependencies -->
-<dependency>
-    <groupId>org.flywaydb</groupId>
-    <artifactId>flyway-firebird</artifactId>
-</dependency>
-
-<!-- BigQuery specific dependencies -->
-<dependency>
-    <groupId>org.flywaydb</groupId>
-    <artifactId>flyway-gcp-bigquery</artifactId>
-</dependency>
-
-<!-- Spanner specific dependencies -->
-<dependency>
-    <groupId>org.flywaydb</groupId>
-    <artifactId>flyway-gcp-spanner</artifactId>
-</dependency>
-
-<!-- Singlestore specific dependencies -->
-<dependency>
-    <groupId>org.flywaydb</groupId>
-    <artifactId>flyway-singlestore</artifactId>
-</dependency>
-
 ----
 
 [source,gradle,role="secondary asciidoc-tabs-target-sync-gradle"]
@@ -153,26 +93,6 @@ implementation("org.flywaydb:flyway-database-oracle")
 implementation("org.flywaydb:flyway-database-postgresql")
 // Flyway DB2 specific dependencies
 implementation("org.flywaydb:flyway-database-db2")
-// HSQLDB specific dependencies
-implementation("org.flywaydb:flyway-database-hsqldb")
-// Informix specific dependencies
-implementation("org.flywaydb:flyway-database-informix")
-// Redshift specific dependencies
-implementation("org.flywaydb:flyway-database-redshift")
-// Saphana specific dependencies
-implementation("org.flywaydb:flyway-database-saphana")
-// Snowflake specific dependencies
-implementation("org.flywaydb:flyway-database-snowflake")
-// Sybasease specific dependencies
-implementation("org.flywaydb:flyway-database-sybasease")
-// Firebird specific dependencies
-implementation("org.flywaydb:flyway-firebird")
-// BigQuery specific dependencies
-implementation("org.flywaydb:flyway-gcp-bigquery")
-// Spanner specific dependencies
-implementation("org.flywaydb:flyway-gcp-spanner")
-// Singlestore specific dependencies
-implementation("org.flywaydb:flyway-singlestore:10.15.0")
 
 ----
 

@@ -1,5 +1,6 @@
 package io.quarkus.qute;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -295,6 +296,24 @@ public class IfSectionTest {
         assertEquals("doubleEqInt", engine.parse("{#if val == 10}doubleEqInt{/if}").data("val", 10.0).render());
         assertEquals("doubleEqFloat", engine.parse("{#if val == 10.00f}doubleEqFloat{/if}").data("val", 10.0).render());
         assertEquals("longEqLong", engine.parse("{#if val eq 10l}longEqLong{/if}").data("val", Long.valueOf(10)).render());
+    }
+
+    @Test
+    public void testShortAndByteComparisonCoercion() {
+        Engine engine = Engine.builder().addDefaults().build();
+        Template eq = engine.parse("{#if val == 1}Y{#else}N{/if}");
+        Template ne = engine.parse("{#if val != 1}Y{#else}N{/if}");
+        Template gt = engine.parse("{#if val > 1}Y{#else}N{/if}");
+        for (Object one : List.of((short) 1, (byte) 1)) {
+            assertThat(eq.data("val", one).render()).isEqualTo("Y");
+            assertThat(ne.data("val", one).render()).isEqualTo("N");
+            assertThat(gt.data("val", one).render()).isEqualTo("N");
+        }
+        for (Object two : List.of((short) 2, (byte) 2)) {
+            assertThat(eq.data("val", two).render()).isEqualTo("N");
+            assertThat(ne.data("val", two).render()).isEqualTo("Y");
+            assertThat(gt.data("val", two).render()).isEqualTo("Y");
+        }
     }
 
     public static class Target {

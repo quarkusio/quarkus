@@ -231,7 +231,8 @@ Kotlin generates synthetic constructors for data classes that use value classes 
 Panache skips those and selects the constructor matching the declared properties, so no extra annotation is required.
 As in the Java version, `project()` uses the constructor parameter names, so the compiler must store them in the compiled class.
 Quarkus-generated Kotlin projects enable this with the `javaParameters` compiler option.
-If your DTO declares several constructors and you want to pick one explicitly, annotate it with `@ProjectedConstructor` as described in the xref:hibernate-orm-panache.adoc#query-projection[Java version].
+If your DTO declares several constructors and you want to pick one explicitly, annotate it with `@ProjectedConstructor` as described in the xref:hibernate-orm-panache.adoc#query-projection[Java version], which also describes the constructor selection rules.
+As in Java, Panache throws a `PanacheQueryException` when several constructors are equally eligible, for example if more than one is annotated with `@ProjectedConstructor`.
 
 For more examples, consult the xref:hibernate-orm-panache.adoc[Java version] for complete details.
 Both APIs are the same and work identically except for some Kotlin-specific tweaks to make things feel more natural to Kotlin developers.

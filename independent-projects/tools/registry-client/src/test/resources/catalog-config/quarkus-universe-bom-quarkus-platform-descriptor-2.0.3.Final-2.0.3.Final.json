@@ -414,7 +414,7 @@
     "origins" : [ "io.quarkus:quarkus-universe-bom-quarkus-platform-descriptor:2.0.3.Final:json:2.0.3.Final" ]
   }, {
     "name" : "Artemis Core",
-    "description" : "Use ActiveMQ Artemis as message broker",
+    "description" : "Use Apache Artemis as message broker",
     "metadata" : {
       "keywords" : [ "artemis-core", "artemis" ],
       "categories" : [ "messaging" ],
@@ -428,7 +428,7 @@
     "origins" : [ "io.quarkus:quarkus-universe-bom-quarkus-platform-descriptor:2.0.3.Final:json:2.0.3.Final" ]
   }, {
     "name" : "Artemis JMS",
-    "description" : "Use JMS APIs to connect to ActiveMQ Artemis via its native protocol",
+    "description" : "Use JMS APIs to connect to Apache Artemis via its native protocol",
     "metadata" : {
       "keywords" : [ "artemis-jms", "artemis" ],
       "guide" : "https://quarkus.io/guides/jms",
@@ -2868,7 +2868,7 @@
     "origins" : [ "io.quarkus:quarkus-universe-bom-quarkus-platform-descriptor:2.0.3.Final:json:2.0.3.Final" ]
   }, {
     "name" : "AMQP 1.0 JMS client - Apache Qpid JMS",
-    "description" : "Use JMS APIs with AMQP 1.0 servers such as ActiveMQ Artemis, ActiveMQ 5, Qpid Broker-J, Qpid Dispatch router, Azure Service Bus, and more",
+    "description" : "Use JMS APIs with AMQP 1.0 servers such as Apache Artemis, ActiveMQ 5, Qpid Broker-J, Qpid Dispatch router, Azure Service Bus, and more",
     "metadata" : {
       "keywords" : [ "amqp", "qpid-jms", "qpid", "jms", "artemis" ],
       "guide" : "https://quarkus.io/guides/jms",

@@ -1123,6 +1123,18 @@ quarkus.oidc.credentials.client-secret.provider.keyring-name=oidc
 quarkus.oidc-client.credentials.client-secret.provider.name=oidc-credentials-provider
 ----
 
+By default, the client id and secret are sent with the HTTP Basic scheme as configured.
+https://datatracker.ietf.org/doc/html/rfc6749#section-2.3.1[RFC 6749, section 2.3.1] requires them to be encoded with the `application/x-www-form-urlencoded` algorithm first, and OpenID Connect providers that follow it, for example, Keycloak 20.0.0 and later, decode them. Such a provider refuses a secret that contains characters this encoding changes, such as `+`, `%` or `&`, when it is sent as configured.
+In that case, either use `client_secret_post` or encode them, so that a secret such as `ab+c` is sent as `ab%2Bc`:
+
+[source,properties]
+----
+quarkus.oidc-client.auth-server-url=http://localhost:8180/auth/realms/quarkus/
+quarkus.oidc-client.client-id=quarkus-app
+quarkus.oidc-client.credentials.client-secret.value=ab+c
+quarkus.oidc-client.credentials.client-secret.method=basic-url-encoded
+----
+
 `client_secret_post`:
 
 [source,properties]

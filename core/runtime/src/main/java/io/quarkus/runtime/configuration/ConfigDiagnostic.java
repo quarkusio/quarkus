@@ -1,6 +1,6 @@
 package io.quarkus.runtime.configuration;
 
-import static io.smallrye.config.SmallRyeConfig.SMALLRYE_CONFIG_LOCATIONS;
+import static io.quarkus.runtime.configuration.QuarkusConfigBuilderCustomizer.QUARKUS_CONFIG_LOCATIONS;
 
 import java.io.IOException;
 import java.net.URI;
@@ -191,7 +191,7 @@ public final class ConfigDiagnostic {
 
         Set<Path> configFiles = new HashSet<>();
         configFiles.addAll(configFiles(Paths.get(System.getProperty("user.dir"), "config")));
-        Optional<List<URI>> optionalLocations = config.getOptionalValues(SMALLRYE_CONFIG_LOCATIONS, URI.class);
+        Optional<List<URI>> optionalLocations = config.getOptionalValues(QUARKUS_CONFIG_LOCATIONS, URI.class);
         optionalLocations.ifPresent(new Consumer<List<URI>>() {
             @Override
             public void accept(final List<URI> locations) {

@@ -46,6 +46,17 @@ public class BasicJavaNativeBuildIT extends QuarkusNativeGradleITBase {
     }
 
     @Test
+    public void nativeImageIsRestoredFromTheBuildCache() throws Exception {
+        final File projectDir = getProjectDir("basic-java-native-module");
+        gradleConfigurationCache(false);
+
+        runGradleWrapper(projectDir, "clean", "buildNative", "--build-cache");
+        runGradleWrapper(projectDir, "clean", "buildNative", "--build-cache");
+
+        assertThat(projectDir.toPath().resolve("build").resolve(NATIVE_IMAGE_NAME)).exists();
+    }
+
+    @Test
     public void shouldBuildNativeImageWithCustomName() throws Exception {
         final File projectDir = getProjectDir("basic-java-native-module");
         gradleConfigurationCache(false);

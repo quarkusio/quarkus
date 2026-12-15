@@ -58,18 +58,39 @@ public final class ProjectionConstructorUtil {
     public static Constructor<?> getProjectionConstructor(Class<?> type) {
         Constructor<?>[] constructors = type.getDeclaredConstructors();
 
+        List<Constructor<?>> annotatedConstructors = new ArrayList<>();
         for (Constructor<?> constructor : constructors) {
-            if (hasAnnotation(constructor, PROJECTED_CONSTRUCTOR_ANNOTATIONS)) {
-                return constructor;
+            if (!constructor.isSynthetic() && hasAnnotation(constructor, PROJECTED_CONSTRUCTOR_ANNOTATIONS)) {
+                annotatedConstructors.add(constructor);
             }
         }
+        if (annotatedConstructors.size() > 1) {
+            throw new PanacheQueryException(buildAmbiguousConstructorMessage(type, annotatedConstructors,
+                    "have the @ProjectedConstructor annotation, but only one constructor can be annotated"));
+        }
+        if (annotatedConstructors.size() == 1) {
+            return annotatedConstructors.get(0);
+        }
 
+        List<Constructor<?>> fieldNameConstructors = new ArrayList<>();
         for (Constructor<?> constructor : constructors) {
+            if (constructor.isSynthetic()) {
+                continue;
+            }
             for (Parameter parameter : constructor.getParameters()) {
                 if (hasAnnotation(parameter, PROJECTED_FIELD_NAME_ANNOTATIONS)) {
-                    return constructor;
+                    fieldNameConstructors.add(constructor);
+                    break;
                 }
             }
+        }
+        if (fieldNameConstructors.size() > 1) {
+            throw new PanacheQueryException(buildAmbiguousConstructorMessage(type, fieldNameConstructors,
+                    "have parameters annotated with @ProjectedFieldName, but only one constructor can have them;"
+                            + " annotate the constructor to use with @ProjectedConstructor to select it explicitly"));
+        }
+        if (fieldNameConstructors.size() == 1) {
+            return fieldNameConstructors.get(0);
         }
 
         List<Constructor<?>> usableConstructors = new ArrayList<>();
@@ -80,16 +101,25 @@ public final class ProjectionConstructorUtil {
         }
 
         if (!usableConstructors.isEmpty()) {
-            Constructor<?> selectedConstructor = null;
+            List<Constructor<?>> smallestConstructors = new ArrayList<>();
             int minParameterCount = Integer.MAX_VALUE;
             for (Constructor<?> constructor : usableConstructors) {
                 int parameterCount = getProjectionParameters(constructor).size();
                 if (parameterCount < minParameterCount) {
                     minParameterCount = parameterCount;
-                    selectedConstructor = constructor;
+                    smallestConstructors.clear();
+                }
+                if (parameterCount == minParameterCount) {
+                    smallestConstructors.add(constructor);
                 }
             }
-            return selectedConstructor;
+            if (smallestConstructors.size() > 1) {
+                throw new PanacheQueryException(buildAmbiguousConstructorMessage(type, smallestConstructors,
+                        "have the same minimal number of parameters (" + minParameterCount
+                                + "), so none can be selected automatically;"
+                                + " annotate the constructor to use with @ProjectedConstructor to select it explicitly"));
+            }
+            return smallestConstructors.get(0);
         }
 
         for (Constructor<?> constructor : constructors) {
@@ -214,6 +244,12 @@ public final class ProjectionConstructorUtil {
             }
         }
         throw new PanacheQueryException("Missing ProjectedFieldName annotation");
+    }
+
+    private static String buildAmbiguousConstructorMessage(Class<?> type, List<Constructor<?>> candidates,
+            String reason) {
+        return "Ambiguous projection constructor for " + type.getName() + ": multiple constructors " + reason
+                + ". Candidates: " + candidates.stream().map(Constructor::toString).collect(Collectors.joining(", "));
     }
 
     private static String buildNoSuitableConstructorMessage(Class<?> type, Constructor<?> rejected) {

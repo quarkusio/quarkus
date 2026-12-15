@@ -37,8 +37,10 @@ public interface ConfigConfig {
     Optional<String> profileParent();
 
     /**
-     * Additional config locations to be loaded with the Config. The configuration support multiple locations
-     * separated by a comma and each must represent a valid {@link java.net.URI}.
+     * Additional config locations to be loaded with the Config. The configuration supports multiple locations,
+     * separated by a comma or as indexed properties ({@code quarkus.config.locations[0]},
+     * {@code quarkus.config.locations[1]}, ..., or a list in YAML) starting at {@code 0} without gaps, and each must
+     * represent a valid {@link java.net.URI}.
      */
     @WithName("config.locations")
     Optional<List<URI>> locations();

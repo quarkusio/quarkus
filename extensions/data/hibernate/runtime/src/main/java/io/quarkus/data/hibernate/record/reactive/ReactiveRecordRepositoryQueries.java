@@ -3,10 +3,12 @@ package io.quarkus.data.hibernate.record.reactive;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.data.restrict.Restriction;
 import jakarta.persistence.LockModeType;
 
 import io.quarkus.data.hibernate.reactive.ReactiveDataQuery;
 import io.quarkus.data.hibernate.reactive.ReactiveRepositoryQueries;
+import io.quarkus.data.hibernate.runtime.RestrictionAdapter;
 import io.quarkus.data.hibernate.runtime.spi.PanacheOperations;
 import io.quarkus.data.hibernate.runtime.spi.PanacheReactiveOperations;
 import io.quarkus.hibernate.orm.panache.common.runtime.AbstractJpaOperations;
@@ -42,6 +44,11 @@ public interface ReactiveRecordRepositoryQueries<Entity, Id> extends ReactiveRep
     }
 
     @Override
+    default ReactiveDataQuery<Entity> find(Restriction<? super Entity> restriction) {
+        return (ReactiveDataQuery<Entity>) operations().find(getEntityClass(), RestrictionAdapter.<Entity> adapt(restriction));
+    }
+
+    @Override
     default ReactiveDataQuery<Entity> findAll() {
         return (ReactiveDataQuery<Entity>) operations().findAll(getEntityClass());
     }
@@ -54,6 +61,11 @@ public interface ReactiveRecordRepositoryQueries<Entity, Id> extends ReactiveRep
     @Override
     default Uni<List<Entity>> list(String query, Map<String, Object> params) {
         return (Uni) operations().list(getEntityClass(), query, params);
+    }
+
+    @Override
+    default Uni<List<Entity>> list(Restriction<? super Entity> restriction) {
+        return (Uni) operations().list(getEntityClass(), RestrictionAdapter.<Entity> adapt(restriction));
     }
 
     @Override
@@ -77,6 +89,11 @@ public interface ReactiveRecordRepositoryQueries<Entity, Id> extends ReactiveRep
     }
 
     @Override
+    default Uni<Long> count(Restriction<? super Entity> restriction) {
+        return operations().count(getEntityClass(), RestrictionAdapter.<Entity> adapt(restriction));
+    }
+
+    @Override
     default Uni<Long> deleteAll() {
         return operations().deleteAll(getEntityClass());
     }
@@ -94,6 +111,11 @@ public interface ReactiveRecordRepositoryQueries<Entity, Id> extends ReactiveRep
     @Override
     default Uni<Long> delete(String query, Map<String, Object> params) {
         return operations().delete(getEntityClass(), query, params);
+    }
+
+    @Override
+    default Uni<Long> delete(Restriction<? super Entity> restriction) {
+        return operations().delete(getEntityClass(), RestrictionAdapter.<Entity> adapt(restriction));
     }
 
     @Override

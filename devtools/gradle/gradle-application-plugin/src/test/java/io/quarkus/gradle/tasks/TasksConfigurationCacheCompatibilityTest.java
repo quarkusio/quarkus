@@ -8,6 +8,7 @@ import static io.quarkus.gradle.QuarkusPlugin.QUARKUS_GENERATE_CODE_DEV_TASK_NAM
 import static io.quarkus.gradle.QuarkusPlugin.QUARKUS_GENERATE_CODE_TASK_NAME;
 import static io.quarkus.gradle.QuarkusPlugin.QUARKUS_GENERATE_CODE_TESTS_TASK_NAME;
 import static io.quarkus.gradle.QuarkusPlugin.QUARKUS_SHOW_EFFECTIVE_CONFIG_TASK_NAME;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,6 +16,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
@@ -23,6 +25,7 @@ import java.util.stream.Stream;
 import org.apache.commons.io.FileUtils;
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
+import org.gradle.testkit.runner.TaskOutcome;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -147,6 +150,33 @@ public class TasksConfigurationCacheCompatibilityTest {
                 Arrays.asList("--configuration-cache", "-Da=2"));
         assertTrue(secondBuild.getOutput().contains("Reusing configuration cache."),
                 "Configuration cache should be reused when only unrelated system properties change");
+    }
+
+    @Test
+    public void configurationCacheIsReusedAfterALibraryJarIsRebuilt() throws IOException, URISyntaxException {
+        URL url = getClass().getClassLoader().getResource("io/quarkus/gradle/tasks/configurationcache/multi-module");
+        FileUtils.copyDirectory(new File(url.toURI()), testProjectDir.toFile());
+        FileUtils.copyFile(new File("../gradle.properties"), testProjectDir.resolve("gradle.properties").toFile());
+        String appModelTask = ":app:quarkusGenerateAppModel";
+
+        BuildResult firstBuild = buildResult(appModelTask, "--configuration-cache");
+        assertEquals(TaskOutcome.SUCCESS, firstBuild.task(":common:jar").getOutcome());
+        BuildResult afterLibraryJarWasCreated = buildResult(appModelTask, "--configuration-cache");
+        assertTrue(afterLibraryJarWasCreated.getOutput().contains("Reusing configuration cache."),
+                "Configuration cache should be reused when the library jar was created by the previous build");
+
+        // a change that keeps the library's ABI, so only the content of the deployment classpath shows it
+        Path common = testProjectDir.resolve("common/src/main/java/org/acme/common/Common.java");
+        Files.writeString(common, Files.readString(common).replace("return \"common\";", "return \"common-changed\";"));
+        BuildResult libraryChanged = buildResult(appModelTask, "--configuration-cache");
+        assertEquals(TaskOutcome.SUCCESS, libraryChanged.task(":common:jar").getOutcome());
+        assertEquals(TaskOutcome.SUCCESS, libraryChanged.task(appModelTask).getOutcome(),
+                "The application model should be rebuilt in the build that rebuilds the library jar");
+
+        BuildResult afterLibraryJarWasRebuilt = buildResult(appModelTask, "--configuration-cache");
+        assertTrue(afterLibraryJarWasRebuilt.getOutput().contains("Reusing configuration cache."),
+                "Configuration cache should be reused when the library jar was rebuilt by the previous build");
+        assertEquals(TaskOutcome.UP_TO_DATE, afterLibraryJarWasRebuilt.task(appModelTask).getOutcome());
     }
 
     private BuildResult buildResult(String task, String configurationCacheCommand) {

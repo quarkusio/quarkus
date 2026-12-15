@@ -360,7 +360,8 @@ class HibernateSearchElasticsearchProcessor {
 
             if (!ConfigUtils.isAnyPropertyPresent(propertyKeysIndicatingHostsConfigured)) {
                 String schemaManagementStrategyPropertyKey = mapperPropertyKey(puName, "schema-management.strategy");
-                if (!ConfigUtils.isPropertyPresent(schemaManagementStrategyPropertyKey)) {
+                // the user may set the strategy with the quoted or the unquoted persistence unit name
+                if (!ConfigUtils.isAnyPropertyPresent(mapperPropertyKeys(puName, "schema-management.strategy"))) {
                     devServicesAdditionalConfigProducer
                             .produce(new DevServicesAdditionalConfigBuildItem(devServicesConfig -> {
                                 // Only force DB generation if the datasource is configured through dev services

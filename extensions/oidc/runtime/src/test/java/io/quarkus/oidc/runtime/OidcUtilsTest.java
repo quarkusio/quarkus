@@ -678,4 +678,36 @@ public class OidcUtilsTest {
                 .authentication().userInfoRequired().end().build();
         assertSame(userInfoEnabled, OidcUtils.resolveUserInfoRequired(userInfoEnabled, metadata, true));
     }
+
+    @Test
+    public void testStateCookieEncryptionRequired() throws Exception {
+        // required by default
+        assertTrue(OidcUtils.isStateCookieEncryptionRequired(
+                OidcTenantConfig.authServerUrl("https://server").build()));
+
+        // disabled
+        assertFalse(OidcUtils.isStateCookieEncryptionRequired(
+                OidcTenantConfig.authServerUrl("https://server")
+                        .authentication().stateCookieEncryptionRequired(false).end().build()));
+        assertFalse(OidcUtils.isStateCookieEncryptionRequired(
+                OidcTenantConfig.authServerUrl("https://server")
+                        .authentication().stateCookieEncryptionRequired(false).pkceRequired(false).nonceRequired(false).end()
+                        .build()));
+
+        // disabling it has no impact if PKCE is required
+        assertTrue(OidcUtils.isStateCookieEncryptionRequired(
+                OidcTenantConfig.authServerUrl("https://server")
+                        .authentication().stateCookieEncryptionRequired(false).pkceRequired().end().build()));
+
+        // disabling it has no impact if nonce is required
+        assertTrue(OidcUtils.isStateCookieEncryptionRequired(
+                OidcTenantConfig.authServerUrl("https://server")
+                        .authentication().stateCookieEncryptionRequired(false).nonceRequired().end().build()));
+
+        // disabling it has no impact if both PKCE and nonce are required
+        assertTrue(OidcUtils.isStateCookieEncryptionRequired(
+                OidcTenantConfig.authServerUrl("https://server")
+                        .authentication().stateCookieEncryptionRequired(false).pkceRequired().nonceRequired().end()
+                        .build()));
+    }
 }

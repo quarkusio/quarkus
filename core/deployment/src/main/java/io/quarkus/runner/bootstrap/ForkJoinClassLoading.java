@@ -6,6 +6,8 @@ import java.util.concurrent.TimeUnit;
 
 import org.jboss.logging.Logger;
 
+import io.quarkus.bootstrap.forkjoin.QuarkusForkJoinWorkerThread;
+
 public class ForkJoinClassLoading {
 
     private static final Logger log = Logger.getLogger(ForkJoinClassLoading.class.getName());
@@ -27,6 +29,7 @@ public class ForkJoinClassLoading {
      * We need to figure out how to deal with this
      */
     public static void setForkJoinClassLoader(ClassLoader classLoader) {
+        QuarkusForkJoinWorkerThread.setQuarkusAppClassloader(classLoader);
         CountDownLatch allDone = new CountDownLatch(ForkJoinPool.getCommonPoolParallelism());
         CountDownLatch taskRelease = new CountDownLatch(1);
         for (int i = 0; i < ForkJoinPool.getCommonPoolParallelism(); ++i) {

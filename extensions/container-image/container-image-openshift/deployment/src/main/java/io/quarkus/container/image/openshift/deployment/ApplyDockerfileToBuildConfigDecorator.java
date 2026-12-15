@@ -36,10 +36,9 @@ public class ApplyDockerfileToBuildConfigDecorator extends NamedResourceDecorato
                     "Specified Dockerfile: '" + pathToDockerfile.toAbsolutePath().toString() + "' is not a normal file.");
         }
 
-        try {
-            Stream<String> lines = Files.lines(pathToDockerfile);
+        try (Stream<String> lines = Files.lines(pathToDockerfile)) {
             Optional<String> fromLine = lines.filter(l -> !l.startsWith("#")).map(String::trim)
-                    .filter(l -> l.startsWith("FROM")).findFirst();
+                    .filter(l -> l.regionMatches(true, 0, "FROM", 0, 4)).findFirst();
             if (!fromLine.isPresent()) {
                 throw new IllegalArgumentException("Specified Dockerfile: '" + pathToDockerfile.toAbsolutePath().toString()
                         + "' does not contain a FROM directive");

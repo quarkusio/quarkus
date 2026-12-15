@@ -151,6 +151,18 @@ quarkus.oidc.credentials.client-secret.provider.keyring-name=oidc
 quarkus.oidc.credentials.client-secret.provider.name=oidc-credentials-provider
 ----
 
+By default, the client id and secret are sent with the HTTP Basic scheme as configured.
+https://datatracker.ietf.org/doc/html/rfc6749#section-2.3.1[RFC 6749, section 2.3.1] requires them to be encoded with the `application/x-www-form-urlencoded` algorithm first, and OpenID Connect providers that follow it, for example, Keycloak 20.0.0 and later, decode them. Such a provider refuses a secret that contains characters this encoding changes, such as `+`, `%` or `&`, when it is sent as configured.
+In that case, either use `client_secret_post` or encode them, so that a secret such as `ab+c` is sent as `ab%2Bc`:
+
+[source,properties]
+----
+quarkus.oidc.auth-server-url=http://localhost:8180/realms/quarkus/
+quarkus.oidc.client-id=quarkus-app
+quarkus.oidc.credentials.client-secret.value=ab+c
+quarkus.oidc.credentials.client-secret.method=basic-url-encoded
+----
+
 .Example of `client_secret_post`
 
 [source,properties]
@@ -1313,6 +1325,24 @@ When an authorization code flow is started, Quarkus creates a state cookie and a
 When the user is redirected back to Quarkus to complete the authorization code flow, Quarkus expects the request URI to include the `state` query parameter that matches the current state cookie value.
 
 The default state cookie age is 5 minutes, and you can change it with a `quarkus.oidc.authentication.state-cookie-age` Duration property.
+
+Besides the state value, the state cookie can contain the original request path and query that must be restored after the authentication is complete, the Proof Key for Code Exchange (PKCE) code verifier, and the nonce.
+This state cookie content is encrypted by default.
+
+Configure the `quarkus.oidc.authentication.state-secret` property to set the state cookie encryption secret, which should be at least 32 characters long.
+If this secret is not configured, the client secret is used, provided that it is at least 32 characters long.
+Otherwise, a random key is generated.
+Be aware that generating an encryption secret can cause authentication failures in a multi-pod container deployment where one pod may not be able to decrypt a state cookie encrypted by the secret known to another pod only.
+
+You can disable the state cookie content encryption by setting `quarkus.oidc.authentication.state-cookie-encryption-required=false`.
+
+[NOTE]
+====
+Setting `quarkus.oidc.authentication.state-cookie-encryption-required=false` has no impact if either `quarkus.oidc.authentication.pkce-required=true` or `quarkus.oidc.authentication.nonce-required=true` is configured.
+The state cookie content is always encrypted in such cases because the PKCE code verifier and nonce must be encrypted.
+====
+
+Also consider a design where the user is redirected to a central callback endpoint configured with `quarkus.oidc.authentication.redirect-path`, representing a user account or dashboard, from where the user is redirected to other parts of the application, instead of expecting the original request path or query to be restored, thus also avoiding the state cookie encryption.
 
 Quarkus creates a unique state cookie name every time a new authorization code flow is started to support multi-tab authentication.
 Many concurrent authentication requests on behalf of the same user can cause multiple state cookies to be created.

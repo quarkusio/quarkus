@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 
 import org.junit.jupiter.api.Test;
@@ -117,6 +118,21 @@ public class LoopSectionTest {
 
         assertEquals("1:2:3:",
                 engine.parse("{#for i in total}{i}:{/for}").data("total", 3L).render());
+    }
+
+    @Test
+    public void testNegativeIntegerAndLong() {
+        Engine engine = Engine.builder().addDefaults().build();
+        Template template = engine.parse("{#for i in total}{i}:{/for}", null, "loop.html");
+        assertThatExceptionOfType(TemplateException.class)
+                .isThrownBy(() -> template.data("total", -1).render())
+                .withMessage(
+                        "Rendering error in template [loop.html:1]: Iteration error - {total} resolved to a negative number [-1]")
+                .extracting(TemplateException::getCodeName)
+                .isEqualTo(Optional.of("LOOP_NEGATIVE_NUMBER"));
+        assertThatExceptionOfType(TemplateException.class)
+                .isThrownBy(() -> template.data("total", -2L).render())
+                .withMessageContainingAll("[loop.html:1]", "{total} resolved to a negative number [-2]");
     }
 
     @Test

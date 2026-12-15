@@ -368,6 +368,23 @@ public class OidcClientTest {
                 .body(equalTo("access_token_exchanged"));
     }
 
+    @Order(21)
+    @Test
+    public void testClientSecretBasicIsRefusedWhenSecretNeedsEncoding() {
+        RestAssured.when().get("/frontend/echoTokenBasic")
+                .then()
+                .statusCode(401);
+    }
+
+    @Order(22)
+    @Test
+    public void testClientSecretBasicUrlEncodedIsAccepted() {
+        RestAssured.when().get("/frontend/echoTokenBasicUrlEncoded")
+                .then()
+                .statusCode(200)
+                .body(equalTo("access_token_basic_url_encoded"));
+    }
+
     @Order(16)
     @Test
     void testOidcClientHealthCheck() {

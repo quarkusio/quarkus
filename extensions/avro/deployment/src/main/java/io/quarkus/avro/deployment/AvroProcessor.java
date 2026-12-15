@@ -70,7 +70,10 @@ public class AvroProcessor {
         List<String> packages = List.copyOf(config.trustedPackages().orElse(List.of()));
         serviceRegistrar
                 .forService("io.quarkus.avro.class-security-validator")
-                .atPhase(Phase.INIT)
+                .atPhase(Phase.INFRASTRUCTURE)
+                // Starting before the beans service means stopping after it, so the validator is only reset
+                // once the beans are gone.
+                .before("io.quarkus.arc.beans")
                 .onStart(ctx -> {
                     AvroRecorder.setupClassSecurityValidator(classes, packages);
                     ctx.onStop(AvroRecorder::resetClassSecurityValidator);

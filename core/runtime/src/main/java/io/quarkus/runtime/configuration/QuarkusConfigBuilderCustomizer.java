@@ -5,6 +5,7 @@ import static io.smallrye.config.SmallRyeConfig.SMALLRYE_CONFIG_LOG_VALUES;
 import static io.smallrye.config.SmallRyeConfig.SMALLRYE_CONFIG_MAPPING_VALIDATE_UNKNOWN;
 import static io.smallrye.config.SmallRyeConfig.SMALLRYE_CONFIG_PROFILE;
 import static io.smallrye.config.SmallRyeConfig.SMALLRYE_CONFIG_PROFILE_PARENT;
+import static io.smallrye.config.common.utils.StringUtil.unindexed;
 
 import java.util.Iterator;
 import java.util.OptionalInt;
@@ -87,6 +88,14 @@ public class QuarkusConfigBuilderCustomizer implements SmallRyeConfigBuilderCust
                         if (name.startsWith("%") && name.endsWith(SMALLRYE_CONFIG_PROFILE_PARENT)) {
                             io.smallrye.config.NameIterator ni = new NameIterator(name);
                             return ni.getNextSegment() + "." + QUARKUS_CONFIG_PROFILE_PARENT;
+                        }
+
+                        // Indexed locations, like smallrye.config.locations[0] or %dev.smallrye.config.locations[0]
+                        if (name.endsWith("]") && name.contains(SMALLRYE_CONFIG_LOCATIONS)) {
+                            String unindexed = unindexed(name);
+                            if (unindexed.length() < name.length()) {
+                                return apply(unindexed) + name.substring(unindexed.length());
+                            }
                         }
 
                         return name;

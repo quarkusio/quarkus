@@ -210,7 +210,7 @@ public class ApplicationDependencyResolver {
         final Map<ArtifactKey, List<DependencyNode>> conditionalDeps = activateConditionalDeps();
         // resolve and inject deployment dependency branches for the top (first met) runtime extension nodes
         if (!runtimeModelOnly) {
-            injectDeploymentDeps();
+            injectDeploymentDeps(conditionalDeps);
         }
         DependencyTreeConflictResolver.resolveWithConditionalDeps(root, conditionalDeps);
         populateModelBuilder(root);
@@ -371,9 +371,9 @@ public class ApplicationDependencyResolver {
     /**
      * Collects and injects deployment dependencies into the application dependency graph
      */
-    private void injectDeploymentDeps() {
+    private void injectDeploymentDeps(Map<ArtifactKey, List<DependencyNode>> conditionalDeps) {
         for (var dep : collectDeploymentDeps()) {
-            dep.injectDeploymentDependency();
+            dep.injectDeploymentDependency(conditionalDeps);
         }
     }
 
@@ -863,8 +863,8 @@ public class ApplicationDependencyResolver {
             ext.collectDeploymentDeps();
         }
 
-        private void injectDeploymentDependency() {
-            ext.injectDeploymentDependency(parent);
+        private void injectDeploymentDependency(Map<ArtifactKey, List<DependencyNode>> conditionalDeps) {
+            ext.injectDeploymentDependency(parent, conditionalDeps);
         }
     }
 
@@ -1027,7 +1027,7 @@ public class ApplicationDependencyResolver {
             }
         }
 
-        private void injectDeploymentDependency(AppDep parent) {
+        private void injectDeploymentDependency(AppDep parent, Map<ArtifactKey, List<DependencyNode>> conditionalDeps) {
             // if the parent is an extension then add the deployment node as a dependency of the parent's deployment node
             // (that would happen when injecting conditional dependencies)
             // otherwise, the runtime module is going to be replaced with the deployment node
@@ -1041,7 +1041,11 @@ public class ApplicationDependencyResolver {
                     dependencyMap.getOrCreate(parent.node.getArtifact()).putDependency(deploymentNode.getDependency());
                 }
             } else {
-                parentDeploymentNode.getChildren().add(deploymentNode);
+                // Register as a conditional child of the parent deployment artifact key so that
+                // DependencyTreeConflictResolver attaches it to the winning occurrence of that
+                // deployment artifact (parentDeploymentNode itself may lose conflict resolution).
+                conditionalDeps.computeIfAbsent(getKey(parentDeploymentNode.getArtifact()),
+                        k -> new ArrayList<>(1)).add(deploymentNode);
                 dependencyMap.getOrCreate(parentDeploymentNode.getDependency()).putDependency(deploymentNode.getDependency());
             }
         }

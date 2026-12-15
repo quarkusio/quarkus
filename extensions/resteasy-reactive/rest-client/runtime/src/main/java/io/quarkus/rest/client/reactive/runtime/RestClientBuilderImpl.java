@@ -60,6 +60,7 @@ import io.quarkus.rest.client.reactive.ParamStyle;
 import io.quarkus.rest.client.reactive.runtime.context.HttpClientOptionsContextResolver;
 import io.quarkus.restclient.config.RestClientsConfig;
 import io.quarkus.tls.TlsConfiguration;
+import io.quarkus.vertx.core.runtime.config.VertxConfiguration;
 import io.smallrye.config.Config;
 import io.vertx.core.http.HttpClientOptions;
 import io.vertx.core.http.HttpClientRequest;
@@ -680,6 +681,9 @@ public class RestClientBuilderImpl implements RestClientBuilder, VertxRequestCus
         } else if (restClients.http2()) {
             clientBuilder.http2(true);
         }
+
+        clientBuilder.http2MultiplexImplementation(
+                Config.get().getConfigMapping(VertxConfiguration.class).useHttp2MultiplexImplementation());
 
         if (getConfiguration().hasProperty(QuarkusRestClientProperties.HTTP3)) {
             clientBuilder.http3((Boolean) getConfiguration().getProperty(QuarkusRestClientProperties.HTTP3));

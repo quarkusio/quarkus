@@ -37,7 +37,7 @@ final class Target_io_vertx_core_spi_dns_AddressResolverProvider {
 
     @Substitute
     public static AddressResolverProvider factory(Vertx vertx, AddressResolverOptions options) {
-        return new DefaultAddressResolverProvider();
+        return new DefaultAddressResolverProvider((VertxInternal) vertx);
     }
 }
 

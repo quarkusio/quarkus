@@ -18,7 +18,7 @@ import io.smallrye.mutiny.subscription.MultiEmitter;
 
 /**
  * The cancel action of a {@link MultiInvoker.MultiRequest} runs once, also when the subscriber cancels before the
- * action is registered.
+ * action is registered, and not when the request completes.
  */
 public class MultiRequestTest {
 
@@ -51,8 +51,12 @@ public class MultiRequestTest {
         assertEquals(1, calls.get());
     }
 
+    /**
+     * The connection of a response read to the end is back in the pool and may carry the next request: the action,
+     * which closes it, must not run.
+     */
     @Test
-    public void completeRunsTheActionAndDropsLaterItems() {
+    public void completeDoesNotRunTheActionAndDropsLaterItems() {
         AtomicReference<MultiInvoker.MultiRequest<String>> request = new AtomicReference<>();
         AtomicInteger calls = new AtomicInteger();
         AssertSubscriber<String> subscriber = Multi.createFrom().<String> emitter(e -> {
@@ -63,7 +67,7 @@ public class MultiRequestTest {
         request.get().complete();
         request.get().emit("b");
         subscriber.assertItems("a").assertCompleted();
-        assertEquals(1, calls.get());
+        assertEquals(0, calls.get());
     }
 
     @Test

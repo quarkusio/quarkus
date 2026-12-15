@@ -11,12 +11,16 @@ import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Root;
 
 import org.hibernate.Filter;
 import org.hibernate.SharedSessionContract;
 import org.hibernate.query.KeyedPage;
 import org.hibernate.query.KeyedResultList;
 import org.hibernate.query.SelectionQuery;
+import org.hibernate.query.restriction.Restriction;
 
 import io.quarkus.panache.common.Page;
 import io.quarkus.panache.common.Range;
@@ -68,6 +72,10 @@ public class CommonPanacheQueryImpl<Entity> {
      * Otherwise we do not use this, and rely on ORM to generate count queries
      */
     protected String customCountQueryForSpring;
+    /**
+     * Hibernate Restriction to apply to the query.
+     */
+    private Restriction<?> restriction;
     private Sort sort;
     private SharedSessionContract session;
     private Class<?> entityClass;
@@ -97,6 +105,14 @@ public class CommonPanacheQueryImpl<Entity> {
         this.paramsArrayOrMap = paramsArrayOrMap;
     }
 
+    public CommonPanacheQueryImpl(SharedSessionContract session, Class<?> entityClass, String query,
+            Restriction<?> restriction) {
+        this.session = session;
+        this.entityClass = entityClass;
+        this.query = query;
+        this.restriction = restriction;
+    }
+
     private CommonPanacheQueryImpl(CommonPanacheQueryImpl<?> previousQuery, String newQueryString,
             String customCountQueryForSpring,
             Class<?> projectionType) {
@@ -114,6 +130,7 @@ public class CommonPanacheQueryImpl<Entity> {
         this.lockModeType = previousQuery.lockModeType;
         this.hints = previousQuery.hints;
         this.filters = previousQuery.filters;
+        this.restriction = previousQuery.restriction;
         this.projectionType = projectionType;
     }
 
@@ -125,6 +142,12 @@ public class CommonPanacheQueryImpl<Entity> {
     }
 
     public <T> CommonPanacheQueryImpl<T> project(Class<T> type) {
+        if (restriction != null) {
+            throw new UnsupportedOperationException(
+                    "Projections are not yet supported with restriction-based queries. " +
+                            "Use either find(restriction) or project(type), but not both.");
+        }
+
         String selectQuery = query;
         if (PanacheJpaUtil.isNamedQuery(query)) {
             SelectionQuery<?> q = session.createNamedSelectionQuery(query.substring(1), Object.class);
@@ -441,7 +464,19 @@ public class CommonPanacheQueryImpl<Entity> {
     @SuppressWarnings("unchecked")
     private SelectionQuery createBaseQuery() {
         SelectionQuery hibernateQuery;
-        if (PanacheJpaUtil.isNamedQuery(query)) {
+
+        if (restriction != null) {
+            // There is no addRestriction() on SelectionQuery, so we build a criteria query
+            CriteriaBuilder builder = session.getCriteriaBuilder();
+            @SuppressWarnings("rawtypes")
+            CriteriaQuery criteria = builder.createQuery(entityClass);
+            Root<?> root = criteria.from(entityClass);
+            criteria.where(PanacheJpaUtil.toPredicate(restriction, root, builder));
+            if (sort != null) {
+                criteria.orderBy(PanacheJpaUtil.toCriteriaOrders(root, builder, sort, entityClass));
+            }
+            hibernateQuery = session.createQuery(criteria);
+        } else if (PanacheJpaUtil.isNamedQuery(query)) {
             String namedQuery = query.substring(1);
             hibernateQuery = session.createNamedSelectionQuery(namedQuery, projectionType);
         } else {

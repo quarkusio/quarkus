@@ -38,6 +38,14 @@ import io.quarkus.runtime.RuntimeValue;
  */
 public final class OpenTelemetrySdkBuildItem extends SimpleBuildItem {
 
+    /**
+     * The name of the {@code INFRASTRUCTURE} service that sets up the Vert.x tracer of the OpenTelemetry extension.
+     * <p>
+     * A service ordered after this one with {@code after(OpenTelemetrySdkBuildItem.VERTX_TRACER_SERVICE)} gets its
+     * Vert.x requests traced.
+     */
+    public static final String VERTX_TRACER_SERVICE = "io.quarkus.opentelemetry.setup-vertx-tracer";
+
     private final boolean tracingBuildTimeEnabled;
     private final boolean metricsBuildTimeEnabled;
     private final boolean loggingBuildTimeEnabled;

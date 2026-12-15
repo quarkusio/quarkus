@@ -155,8 +155,15 @@ public interface NativeConfig {
     boolean publishDebugBuildProcessPort();
 
     /**
-     * If isolates should be enabled
+     * If isolates should be enabled.
+     * <p>
+     * GraalVM 25.2 and later do not support disabling isolates. On these versions the value {@code false} is ignored
+     * and a warning is logged.
+     *
+     * @deprecated GraalVM deprecated {@code -H:-SpawnIsolates} in 24.0 and removed it in 25.2
+     *             (https://github.com/oracle/graal/commit/2ef43e94b2d).
      */
+    @Deprecated(since = "4.1", forRemoval = true)
     @WithDefault("true")
     boolean enableIsolates();
 
@@ -312,16 +319,21 @@ public interface NativeConfig {
     boolean reportExceptionStackTraces();
 
     /**
-     * If errors should be reported at runtime. This is a more relaxed setting, however it is not recommended as it
-     * means
-     * your application may fail at runtime if an unsupported feature is used by accident.
+     * If errors should be reported at runtime. This is the default behavior of GraalVM since 24.1 (GraalVM for JDK 23).
      * <p>
-     * Note that the use of this flag may result in build time failures due to {@code ClassNotFoundException}s.
+     * Set this to {@code false} to report the use of unsupported elements as an error during the native image build
+     * instead. Note that this may result in build time failures due to {@code ClassNotFoundException}s.
      * Reason most likely being that the Quarkus extension already optimized it away or do not actually need it.
      * In such cases you should explicitly add the corresponding dependency providing the missing classes as a
      * dependency to your project.
+     *
+     * @deprecated GraalVM reports the use of unsupported elements at runtime by default since 24.1 and deprecated
+     *             {@code --report-unsupported-elements-at-runtime} (https://github.com/oracle/graal/commit/2aeeff8080d).
+     *             To report them at build time, pass {@code -H:-ReportUnsupportedElementsAtRuntime} with
+     *             {@code quarkus.native.additional-build-args} instead.
      */
-    @WithDefault("false")
+    @Deprecated(since = "4.1", forRemoval = true)
+    @WithDefault("true")
     boolean reportErrorsAtRuntime();
 
     /**

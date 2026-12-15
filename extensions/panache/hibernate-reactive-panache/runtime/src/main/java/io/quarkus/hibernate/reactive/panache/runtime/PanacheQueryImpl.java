@@ -6,6 +6,7 @@ import java.util.Map;
 
 import jakarta.persistence.LockModeType;
 
+import org.hibernate.query.restriction.Restriction;
 import org.hibernate.reactive.mutiny.Mutiny;
 
 import io.quarkus.hibernate.reactive.panache.PanacheQuery;
@@ -23,6 +24,10 @@ public class PanacheQueryImpl<Entity> implements PanacheQuery<Entity> {
             Object paramsArrayOrMap) {
         this.delegate = new CommonManagedPanacheQueryImpl<Entity>(em, entityClass, query, originalQuery, sort,
                 paramsArrayOrMap);
+    }
+
+    PanacheQueryImpl(Uni<Mutiny.Session> em, Class<?> entityClass, String query, Restriction<?> restriction) {
+        this.delegate = new CommonManagedPanacheQueryImpl<Entity>(em, entityClass, query, restriction);
     }
 
     protected PanacheQueryImpl(CommonManagedPanacheQueryImpl<Entity> delegate) {

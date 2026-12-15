@@ -932,6 +932,13 @@ public class CodeAuthenticationMechanism extends AbstractOidcAuthenticationMecha
             }
         }
 
+        // The restore path is appended to the URI authority, it must be a relative path starting with '/'
+        if (userPath != null && !userPath.startsWith("/")) {
+            LOG.errorf("State cookie restore path for the %s tenant must start with '/'",
+                    configContext.oidcConfig().tenantId().get());
+            throw new AuthenticationCompletionException("Invalid state cookie restore path");
+        }
+
         final String finalUserPath = userPath;
         final String finalUserQuery = userQuery;
 
@@ -1105,10 +1112,9 @@ public class CodeAuthenticationMechanism extends AbstractOidcAuthenticationMecha
             TenantConfigContext configContext) {
         if (parsedStateCookieValue.length == 2) {
             CodeAuthenticationStateBean bean = new CodeAuthenticationStateBean();
-            Authentication authentication = configContext.oidcConfig().authentication();
 
-            boolean pkceRequired = authentication.pkceRequired().orElse(false);
-            if (!pkceRequired && !authentication.nonceRequired()) {
+            // The state cookie content is always encrypted if PKCE or nonce is required
+            if (!OidcUtils.isStateCookieEncryptionRequired(configContext.oidcConfig())) {
                 JsonObject json = new JsonObject(OidcCommonUtils.base64UrlDecode(parsedStateCookieValue[1]));
                 bean.setRestorePath(json.getString(OidcUtils.STATE_COOKIE_RESTORE_PATH));
                 return bean;
@@ -1385,7 +1391,8 @@ public class CodeAuthenticationMechanism extends AbstractOidcAuthenticationMecha
     private String encodeExtraStateValue(CodeAuthenticationStateBean extraStateValue, TenantConfigContext configContext) {
         JsonObject json = new JsonObject();
 
-        if (extraStateValue.getCodeVerifier() != null || extraStateValue.getNonce() != null) {
+        // The state cookie content is encrypted by default and it is always encrypted if PKCE or nonce is required
+        if (OidcUtils.isStateCookieEncryptionRequired(configContext.oidcConfig())) {
             if (extraStateValue.getCodeVerifier() != null) {
                 json.put(OidcConstants.PKCE_CODE_VERIFIER, extraStateValue.getCodeVerifier());
             }

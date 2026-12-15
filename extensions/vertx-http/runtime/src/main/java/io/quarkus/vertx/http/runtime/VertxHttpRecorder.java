@@ -364,6 +364,9 @@ public class VertxHttpRecorder {
             rootHandler = root;
 
             var insecureRequestStrategy = getInsecureRequestStrategy(httpConfig, httpBuildConfig, LaunchMode.DEVELOPMENT);
+            boolean useHttp2Multiplex = config
+                    .getConfigMapping(VertxConfiguration.class)
+                    .useHttp2MultiplexImplementation();
             doServerStart(vertx, httpBuildConfig, httpConfig, null, managementBuildTimeConfig, managementConfig,
                     LaunchMode.DEVELOPMENT,
                     new Supplier<Integer>() {
@@ -371,7 +374,7 @@ public class VertxHttpRecorder {
                         public Integer get() {
                             return ProcessorInfo.availableProcessors(); //this is dev mode, so the number of IO threads not always being 100% correct does not really matter in this case
                         }
-                    }, null, insecureRequestStrategy, false);
+                    }, null, insecureRequestStrategy, false, useHttp2Multiplex);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -424,10 +427,13 @@ public class VertxHttpRecorder {
             if (closeTask == null) {
                 clearBindings();
                 var insecureRequestStrategy = getInsecureRequestStrategy(httpConfiguration, httpBuildTimeConfig, launchMode);
+                boolean useHttp2Multiplex = Config.get()
+                        .getConfigMapping(VertxConfiguration.class)
+                        .useHttp2MultiplexImplementation();
                 doServerStart(vertx.get(), httpBuildTimeConfig, httpConfiguration, managementRouter, managementBuildTimeConfig,
                         managementConfig, launchMode, ioThreads, websocketSubProtocols,
                         insecureRequestStrategy,
-                        auxiliaryApplication);
+                        auxiliaryApplication, useHttp2Multiplex);
                 if (launchMode != LaunchMode.DEVELOPMENT) {
                     shutdown.addShutdownTask(closeTask);
                 } else {
@@ -947,8 +953,14 @@ public class VertxHttpRecorder {
                 address = SocketAddress.inetSocketAddress(httpManagementServerConfig.getTcpPort(),
                         httpManagementServerConfig.getTcpHost());
             }
-            createHttpServer(vertx, httpManagementServerConfig, httpManagementSslOptions, httpManagementSslEngineOptions)
-                    .requestHandler(managementRouter)
+            HttpServer managementServer = createHttpServer(vertx, httpManagementServerConfig, httpManagementSslOptions,
+                    httpManagementSslEngineOptions);
+            if (managementConfig.limits().maxConnections().isPresent()
+                    && managementConfig.limits().maxConnections().getAsInt() > 0) {
+                limitConnections(managementServer, managementConfig.limits().maxConnections().getAsInt(), new AtomicInteger(),
+                        ExtendedQuarkusVertxHttpMetrics.NOOP_CONNECTION_TRACKER);
+            }
+            managementServer.requestHandler(managementRouter)
                     .listen(address).onComplete(ar -> {
                         if (ar.failed()) {
                             managementInterfaceFuture.completeExceptionally(
@@ -1017,7 +1029,8 @@ public class VertxHttpRecorder {
             VertxHttpConfig httpConfig,
             LaunchMode launchMode,
             Supplier<Integer> eventLoops, List<String> websocketSubProtocols, InsecureRequests insecureRequestStrategy,
-            TlsConfigurationRegistry registry)
+            TlsConfigurationRegistry registry,
+            boolean useHttp2MultiplexImplementation)
             throws IOException {
 
         if (!httpConfig.hostEnabled() && !httpConfig.domainSocketEnabled()) {
@@ -1026,7 +1039,7 @@ public class VertxHttpRecorder {
 
         // Http server configuration
         httpMainServerConfig = HttpServerOptionsUtils.createHttpServerConfig(httpBuildTimeConfig, httpConfig, launchMode,
-                websocketSubProtocols);
+                websocketSubProtocols, useHttp2MultiplexImplementation);
         if (httpMainServerConfig != null) {
             int port = httpConfig.determinePort(launchMode);
             if (port <= 0) {
@@ -1035,7 +1048,7 @@ public class VertxHttpRecorder {
             }
         }
         httpMainDomainSocketConfig = HttpServerOptionsUtils.createDomainSocketConfig(httpBuildTimeConfig, httpConfig,
-                websocketSubProtocols);
+                websocketSubProtocols, useHttp2MultiplexImplementation);
         if (httpMainDomainSocketConfig != null) {
             File file = new File(httpConfig.domainSocket());
             if (!file.getParentFile().canWrite()) {
@@ -1046,7 +1059,7 @@ public class VertxHttpRecorder {
         }
 
         HttpServerOptionsUtils.ServerConfig tmpSslConfig = HttpServerOptionsUtils.createSslServerConfig(
-                httpBuildTimeConfig, httpConfig, launchMode, websocketSubProtocols, registry);
+                httpBuildTimeConfig, httpConfig, launchMode, websocketSubProtocols, registry, useHttp2MultiplexImplementation);
         httpMainSslServerConfig = tmpSslConfig != null ? tmpSslConfig.config() : null;
         ServerSSLOptions tmpSslOptions = tmpSslConfig != null ? tmpSslConfig.sslOptions() : null;
         httpMainSslEngineOptions = tmpSslConfig != null ? tmpSslConfig.sslEngineOptions() : null;
@@ -1150,7 +1163,8 @@ public class VertxHttpRecorder {
             Supplier<Integer> eventLoops,
             List<String> websocketSubProtocols,
             InsecureRequests insecureRequestStrategy,
-            boolean auxiliaryApplication) throws IOException {
+            boolean auxiliaryApplication,
+            boolean useHttp2MultiplexImplementation) throws IOException {
 
         TlsConfigurationRegistry registry = null;
         if (Arc.container() != null) {
@@ -1160,7 +1174,7 @@ public class VertxHttpRecorder {
         validateManagementPortDistinctFromMainServer(httpConfig, managementBuildTimeConfig, managementConfig, launchMode);
 
         var mainServerFuture = initializeMainHttpServer(vertx, httpBuildTimeConfig, httpConfig, launchMode,
-                eventLoops, websocketSubProtocols, insecureRequestStrategy, registry);
+                eventLoops, websocketSubProtocols, insecureRequestStrategy, registry, useHttp2MultiplexImplementation);
         var managementInterfaceFuture = initializeManagementInterface(vertx, managementRouter, managementBuildTimeConfig,
                 managementConfig, launchMode, websocketSubProtocols, registry);
         var managementInterfaceDomainSocketFuture = initializeManagementInterfaceWithDomainSocket(vertx,
@@ -1396,6 +1410,34 @@ public class VertxHttpRecorder {
         return vertx.createHttpServer(config, sslOptions);
     }
 
+    private static void limitConnections(HttpServer httpServer, int maxConnections, AtomicInteger currentConnectionCount,
+            ExtendedQuarkusVertxHttpMetrics.ConnectionTracker tracker) {
+        httpServer.connectionHandler(new Handler<HttpConnection>() {
+
+            @Override
+            public void handle(HttpConnection event) {
+                int current;
+                do {
+                    current = currentConnectionCount.get();
+                    if (current == maxConnections) {
+                        //just close the connection
+                        LOGGER.debug("Rejecting connection as there are too many active connections");
+                        tracker.onConnectionRejected();
+                        event.close();
+                        return;
+                    }
+                } while (!currentConnectionCount.compareAndSet(current, current + 1));
+                event.closeHandler(new Handler<Void>() {
+                    @Override
+                    public void handle(Void event) {
+                        LOGGER.debug("Connection closed");
+                        currentConnectionCount.decrementAndGet();
+                    }
+                });
+            }
+        });
+    }
+
     private static class WebDeploymentVerticle extends AbstractVerticle implements Resource {
         private final TlsConfigurationRegistry registry;
         private HttpServer httpServer;
@@ -1578,30 +1620,7 @@ public class VertxHttpRecorder {
 
                 final int maxConnections = httpConfig.limits().maxConnections().getAsInt();
                 tracker.initialize(maxConnections, currentConnectionCount);
-                httpServer.connectionHandler(new Handler<HttpConnection>() {
-
-                    @Override
-                    public void handle(HttpConnection event) {
-                        int current;
-                        do {
-                            current = currentConnectionCount.get();
-                            if (current == maxConnections) {
-                                //just close the connection
-                                LOGGER.debug("Rejecting connection as there are too many active connections");
-                                tracker.onConnectionRejected();
-                                event.close();
-                                return;
-                            }
-                        } while (!currentConnectionCount.compareAndSet(current, current + 1));
-                        event.closeHandler(new Handler<Void>() {
-                            @Override
-                            public void handle(Void event) {
-                                LOGGER.debug("Connection closed");
-                                currentConnectionCount.decrementAndGet();
-                            }
-                        });
-                    }
-                });
+                limitConnections(httpServer, maxConnections, currentConnectionCount, tracker);
             }
             SocketAddress address = config.getTcpPort() <= 0 ? SocketAddress.sharedRandomPort(
                     https ? HttpServerOptionsUtils.RANDOM_PORT_MAIN_TLS : HttpServerOptionsUtils.RANDOM_PORT_MAIN_HTTP,

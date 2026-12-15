@@ -166,6 +166,10 @@ class HeaderCloudEventImpl<T> extends AbstractCloudEvent<T> implements CloudEven
         if (data != null) {
             return data;
         }
+        // The buffer is null, or empty, when the request has no body: the event has no data
+        if (buffer == null || buffer.length() == 0) {
+            return null;
+        }
         if (dataContentType() != null && dataContentType().startsWith("application/json") && !byte[].class.equals(dataType)) {
             data = reader.readValue(buffer.getBytes());
             return data;

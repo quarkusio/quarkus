@@ -71,6 +71,7 @@ import io.quarkus.deployment.annotations.Produce;
 import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.ExtensionSslNativeSupportBuildItem;
+import io.quarkus.deployment.builditem.OpenTelemetrySdkBuildItem;
 import io.quarkus.deployment.builditem.RunTimeConfigBuilderBuildItem;
 import io.quarkus.deployment.builditem.RunTimeConfigurationDefaultBuildItem;
 import io.quarkus.deployment.builditem.ServiceStartBuildItem;
@@ -374,14 +375,12 @@ public class OidcBuildStep {
         final boolean userInfoInjectionPointDetected = detectUserInfoRequired(beanRegistration);
 
         // makes sure that config of static tenants is validated during app startup and create static tenant contexts
-        // TODO: nothing orders this after the OpenTelemetry Vert.x tracer setup, which currently runs later;
-        //      requests sent to the OIDC provider before it are not traced,
-        //      see https://github.com/quarkusio/quarkus/issues/39644
         serviceRegistrar.forService(TenantConfigBean.class)
                 .atPhase(Phase.DATA)
                 // the Oidc event observers and the beans used to create the static tenants, like the CredentialsProvider,
                 // can be, or can inject, synthetic beans initialized during the RUNTIME_INIT
                 .afterBuildItem(SyntheticBeansRuntimeInitBuildItem.class)
+                .after(OpenTelemetrySdkBuildItem.VERTX_TRACER_SERVICE)
                 .require(ProxyConfigurationRegistry.class)
                 .require(TlsConfigurationRegistry.class)
                 .require(Vertx.class)

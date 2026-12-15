@@ -9,6 +9,10 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.stream.Stream;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaDelete;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Root;
 import jakarta.transaction.SystemException;
 import jakarta.transaction.TransactionManager;
 
@@ -17,6 +21,7 @@ import org.hibernate.SharedSessionContract;
 import org.hibernate.query.CommonQueryContract;
 import org.hibernate.query.MutationQuery;
 import org.hibernate.query.SelectionQuery;
+import org.hibernate.query.restriction.Restriction;
 
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ArcContainer;
@@ -101,6 +106,9 @@ public abstract class AbstractJpaOperations<PanacheQueryType, SessionType extend
             String originalQuery,
             Sort sort,
             Object paramsArrayOrMap);
+
+    protected abstract PanacheQueryType createPanacheQuery(SessionType session, Class<?> entityClass, String query,
+            Restriction<?> restriction);
 
     public abstract List<?> list(PanacheQueryType query);
 
@@ -236,6 +244,12 @@ public abstract class AbstractJpaOperations<PanacheQueryType, SessionType extend
         return find(entityClass, panacheQuery, sort, params.map());
     }
 
+    public <T> PanacheQueryType find(Class<?> entityClass, Restriction<? super T> restriction) {
+        String query = "FROM " + PanacheJpaUtil.getEntityName(entityClass);
+        SessionType session = getSession(entityClass);
+        return createPanacheQuery(session, entityClass, query, restriction);
+    }
+
     public List<?> list(Class<?> entityClass, String panacheQuery, Object... params) {
         return list(find(entityClass, panacheQuery, params));
     }
@@ -258,6 +272,10 @@ public abstract class AbstractJpaOperations<PanacheQueryType, SessionType extend
 
     public List<?> list(Class<?> entityClass, String panacheQuery, Sort sort, Parameters params) {
         return list(find(entityClass, panacheQuery, sort, params));
+    }
+
+    public <T> List<?> list(Class<?> entityClass, Restriction<? super T> restriction) {
+        return list(find(entityClass, restriction));
     }
 
     public Stream<?> stream(Class<?> entityClass, String panacheQuery, Object... params) {
@@ -351,6 +369,17 @@ public abstract class AbstractJpaOperations<PanacheQueryType, SessionType extend
         return count(entityClass, query, params.map());
     }
 
+    @SuppressWarnings("unchecked")
+    public <T> long count(Class<?> entityClass, Restriction<? super T> restriction) {
+        SessionType session = getSession(entityClass);
+        CriteriaBuilder builder = session.getCriteriaBuilder();
+        CriteriaQuery<Long> criteria = builder.createQuery(Long.class);
+        Root<T> root = (Root<T>) criteria.from(entityClass);
+        criteria.select(builder.count(root));
+        criteria.where(PanacheJpaUtil.toPredicate(restriction, root, builder));
+        return session.createQuery(criteria).getSingleResult();
+    }
+
     private SelectionQuery<?> extractNamedSelectionQuery(Class<?> entityClass, String query) {
         String namedQueryName = extractNamedQueryName(entityClass, query);
         return getSession(entityClass).createNamedSelectionQuery(namedQueryName, Long.class);
@@ -426,6 +455,19 @@ public abstract class AbstractJpaOperations<PanacheQueryType, SessionType extend
 
     public long delete(Class<?> entityClass, String query, Parameters params) {
         return delete(entityClass, query, params.map());
+    }
+
+    /**
+     * Deletes the entities matching a restriction, using a bulk delete query.
+     */
+    @SuppressWarnings("unchecked")
+    public <T> long delete(Class<?> entityClass, Restriction<? super T> restriction) {
+        SessionType session = getSession(entityClass);
+        CriteriaBuilder builder = session.getCriteriaBuilder();
+        CriteriaDelete<T> criteria = (CriteriaDelete<T>) builder.createCriteriaDelete(entityClass);
+        Root<T> root = criteria.from((Class<T>) entityClass);
+        criteria.where(PanacheJpaUtil.toPredicate(restriction, root, builder));
+        return session.createMutationQuery(criteria).executeUpdate();
     }
 
     public static IllegalStateException implementationInjectionMissing() {

@@ -47,6 +47,9 @@ class Http3AltSvcEnabledTest {
     @Inject
     Vertx vertx;
 
+    record Result(int statusCode, String altSvc, String contentType, String body, HttpVersion version) {
+    }
+
     @Test
     void testAltSvcOnHttp1() throws Exception {
         int port = tlsUrl.getPort();
@@ -61,11 +64,17 @@ class Http3AltSvcEnabledTest {
         HttpClientAgent client = vertx.httpClientBuilder().with(clientConfig).with(sslOptions).build();
 
         try {
-            var resp = client.request(HttpMethod.GET, port, "localhost", "/hello")
+            var result = client.request(HttpMethod.GET, port, "localhost", "/hello")
                     .compose(HttpClientRequest::send)
+                    .compose(resp -> resp.body().map(body -> new Result(
+                            resp.statusCode(), resp.getHeader("Alt-Svc"),
+                            resp.getHeader("Content-Type"), body.toString(), resp.version())))
                     .await(5, TimeUnit.SECONDS);
 
-            assertThat(resp.getHeader("Alt-Svc")).isEqualTo("h3=\":" + port + "\"; ma=86400");
+            assertThat(result.altSvc()).isEqualTo("h3=\":" + port + "\"; ma=86400");
+            assertThat(result.statusCode()).isEqualTo(200);
+            assertThat(result.contentType()).isEqualTo("text/plain");
+            assertThat(result.body()).isEqualTo("hello");
         } finally {
             client.close().await(5, TimeUnit.SECONDS);
         }
@@ -85,12 +94,20 @@ class Http3AltSvcEnabledTest {
         HttpClientAgent client = vertx.httpClientBuilder().with(clientConfig).with(sslOptions).build();
 
         try {
-            var resp = client.request(HttpMethod.GET, port, "localhost", "/hello")
+            var result = client.request(HttpMethod.GET, port, "localhost", "/hello")
                     .compose(HttpClientRequest::send)
+                    .compose(resp -> resp.body().map(body -> new Result(
+                            resp.statusCode(), resp.getHeader("Alt-Svc"),
+                            resp.getHeader("Content-Type"), body.toString(), resp.version())))
                     .await(5, TimeUnit.SECONDS);
 
             // With writeAltSvc, HTTP/2 delivers Alt-Svc as an ALTSVC frame instead of a response header.
-            assertThat(resp.getHeader("Alt-Svc")).isNull();
+            assertThat(result.altSvc()).isNull();
+
+            // The Alt-Svc handler must not interfere with the application response
+            assertThat(result.statusCode()).isEqualTo(200);
+            assertThat(result.contentType()).isEqualTo("text/plain");
+            assertThat(result.body()).isEqualTo("hello");
         } finally {
             client.close().await(5, TimeUnit.SECONDS);
         }
@@ -131,11 +148,14 @@ class Http3AltSvcEnabledTest {
 
     private static HttpVersion get(HttpClientAgent client, int port) throws Exception {
         // Vert.x only follows Alt-Svc for hosts containing a dot, so "localhost" would never upgrade
-        var resp = client.request(HttpMethod.GET, port, "127.0.0.1", "/hello")
+        var result = client.request(HttpMethod.GET, port, "127.0.0.1", "/hello")
                 .compose(HttpClientRequest::send)
+                .compose(resp -> resp.body().map(body -> new Result(
+                        resp.statusCode(), null, null, body.toString(), resp.version())))
                 .await(10, TimeUnit.SECONDS);
-        resp.body().await(5, TimeUnit.SECONDS);
-        return resp.version();
+        assertThat(result.statusCode()).isEqualTo(200);
+        assertThat(result.body()).isEqualTo("hello");
+        return result.version();
     }
 
     @Test
@@ -152,11 +172,17 @@ class Http3AltSvcEnabledTest {
         HttpClientAgent client = vertx.httpClientBuilder().with(clientConfig).with(sslOptions).build();
 
         try {
-            var resp = client.request(HttpMethod.GET, port, "localhost", "/hello")
+            var result = client.request(HttpMethod.GET, port, "localhost", "/hello")
                     .compose(HttpClientRequest::send)
+                    .compose(resp -> resp.body().map(body -> new Result(
+                            resp.statusCode(), resp.getHeader("Alt-Svc"),
+                            resp.getHeader("Content-Type"), body.toString(), resp.version())))
                     .await(10, TimeUnit.SECONDS);
 
-            assertThat(resp.getHeader("Alt-Svc")).isNull();
+            assertThat(result.altSvc()).isNull();
+            assertThat(result.statusCode()).isEqualTo(200);
+            assertThat(result.contentType()).isEqualTo("text/plain");
+            assertThat(result.body()).isEqualTo("hello");
         } finally {
             client.close().await(5, TimeUnit.SECONDS);
         }
@@ -165,7 +191,9 @@ class Http3AltSvcEnabledTest {
     @ApplicationScoped
     static class MyBean {
         public void register(@Observes Router router) {
-            router.get("/hello").handler(rc -> rc.response().end("hello"));
+            router.get("/hello").handler(rc -> rc.response()
+                    .putHeader("Content-Type", "text/plain")
+                    .end("hello"));
         }
     }
 }

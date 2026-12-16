@@ -61,7 +61,7 @@ public class NewCookieHeaderDelegate implements RuntimeDelegate.HeaderDelegate {
             } else if (name.equalsIgnoreCase("HttpOnly")) {
                 httpOnly = true;
             } else if (name.equalsIgnoreCase("SameSite")) {
-                sameSite = NewCookie.SameSite.valueOf(value.toUpperCase());
+                sameSite = NewCookie.SameSite.valueOf(value.toUpperCase(Locale.ROOT));
             } else if (name.equalsIgnoreCase("Expires")) {
                 try {
                     expiry = new SimpleDateFormat(OLD_COOKIE_PATTERN, Locale.US).parse(value);

@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 
 import io.quarkus.redis.datasource.keys.CopyArgs;
@@ -276,7 +277,7 @@ class AbstractKeyCommands<K> extends AbstractRedisCommands {
     }
 
     RedisValueType decodeRedisType(Response r) {
-        return RedisValueType.valueOf(r.toString().toUpperCase());
+        return RedisValueType.valueOf(r.toString().toUpperCase(Locale.ROOT));
     }
 
     Uni<Response> _unlink(K... keys) {

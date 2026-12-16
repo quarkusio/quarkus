@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.hibernate.accessor.ValueReader;
 import org.hibernate.accessor.ValueWriter;
+import org.hibernate.accessor.asm.aot.AotFieldMetadata;
+import org.hibernate.accessor.asm.aot.AotMethodMetadata;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -23,14 +25,24 @@ public class HibernateAccessorMixedTest extends HibernateAccessorBaseTest {
             assertThat(lookup.getReturnType()).isEqualTo(int.class);
             assertThat(lookup.invoke(null, "missing")).isEqualTo(-1);
         }
+        String fieldKey = new AotFieldMetadata(
+                "name", String.class.descriptorString(), false,
+                MixedEntity.class.getName()).lookupKey();
+        String getterKey = new AotMethodMetadata(
+                "getDescription", "()Ljava/lang/String;", false,
+                MixedEntity.class.getName(), false, "Ljava/lang/String;").lookupKey();
+        String setterKey = new AotMethodMetadata(
+                "setDescription", "(Ljava/lang/String;)V", false,
+                MixedEntity.class.getName(), false, "V").lookupKey();
+
         assertThat((int) MixedEntity.class.getMethod("$$__hibernateAccessor_fieldReaderIndex", String.class)
-                .invoke(null, "name")).isGreaterThanOrEqualTo(0);
+                .invoke(null, fieldKey)).isGreaterThanOrEqualTo(0);
         assertThat((int) MixedEntity.class.getMethod("$$__hibernateAccessor_methodReaderIndex", String.class)
-                .invoke(null, "getDescription()Ljava/lang/String;")).isGreaterThanOrEqualTo(0);
+                .invoke(null, getterKey)).isGreaterThanOrEqualTo(0);
         assertThat((int) MixedEntity.class.getMethod("$$__hibernateAccessor_fieldWriterIndex", String.class)
-                .invoke(null, "name")).isGreaterThanOrEqualTo(0);
+                .invoke(null, fieldKey)).isGreaterThanOrEqualTo(0);
         assertThat((int) MixedEntity.class.getMethod("$$__hibernateAccessor_methodWriterIndex", String.class)
-                .invoke(null, "setDescription(Ljava/lang/String;)V")).isGreaterThanOrEqualTo(0);
+                .invoke(null, setterKey)).isGreaterThanOrEqualTo(0);
     }
 
     @Test

@@ -974,6 +974,35 @@ public class UriBuilderImpl extends UriBuilder {
         return this;
     }
 
+    /**
+     * Checks whether the query already contains a parameter with the given name, as added by
+     * {@link #clientQueryParam(String, Object...)}.
+     * <p>
+     * The name is compared exactly against the name of each query parameter. As
+     * {@code clientQueryParam()} writes the name encoded or as is depending on {@link #encode(boolean)},
+     * and {@code @Encoded} may only apply to some of the parameters, both forms are considered.
+     *
+     * @param name the name of the query parameter, in decoded format.
+     * @return {@code true} if the query contains a parameter with the given name.
+     */
+    public boolean hasClientQueryParam(String name) {
+        if (query == null) {
+            return false;
+        }
+
+        String encodedName = Encode.encodeQueryParamAsIs(name);
+
+        for (String paramNameAndValue : query.split("&")) {
+            String paramName = paramNameAndValue.split("=", 2)[0];
+
+            if (paramName.equals(name) || paramName.equals(encodedName)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public UriBuilder queryParam(String name, Object... values) throws IllegalArgumentException {
         StringBuilder sb = new StringBuilder();
         String prefix = "";

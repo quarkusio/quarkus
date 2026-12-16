@@ -68,6 +68,22 @@ public class ClientQueryParamFromMethodTest {
     }
 
     @Test
+    void shouldSendParamWhoseNameIsSuffixOfAnotherParam() {
+        Client client = RestClientBuilder.newBuilder().baseUri(baseUri)
+                .build(Client.class);
+
+        assertThat(client.setParamsWithOverlappingNames()).isEqualTo("1/2/3");
+    }
+
+    @Test
+    void shouldSendParamWhoseNameIsSuffixOfQueryParam() {
+        Client client = RestClientBuilder.newBuilder().baseUri(baseUri)
+                .build(Client.class);
+
+        assertThat(client.setParamBesideQueryParamWithOverlappingName("2")).isEqualTo("1/2/3");
+    }
+
+    @Test
     void shouldUseValuesFromSubclientAnnotations() {
         Client client = RestClientBuilder.newBuilder().baseUri(baseUri)
                 .build(Client.class);
@@ -82,6 +98,15 @@ public class ClientQueryParamFromMethodTest {
         public String returnQueryParamValues(@QueryParam("first") List<String> first,
                 @QueryParam("second") List<String> second) {
             return String.join(",", first) + "/" + String.join(",", second);
+        }
+
+        @GET
+        @Path("overlapping-names")
+        public String returnOverlappingQueryParamValues(@QueryParam("first") List<String> classLevelParam,
+                @QueryParam("anothercustomheader") List<String> anotherCustomHeader,
+                @QueryParam("customheader") List<String> customHeader) {
+            return String.join(",", classLevelParam) + "/" + String.join(",", anotherCustomHeader) + "/"
+                    + String.join(",", customHeader);
         }
     }
 
@@ -101,6 +126,17 @@ public class ClientQueryParamFromMethodTest {
         @GET
         @ClientQueryParam(name = "second", value = "{second}")
         String setFromQueryParams(@QueryParam("first") String first, @QueryParam("second") String second);
+
+        @GET
+        @Path("overlapping-names")
+        @ClientQueryParam(name = "anothercustomheader", value = "2")
+        @ClientQueryParam(name = "customheader", value = "3")
+        String setParamsWithOverlappingNames();
+
+        @GET
+        @Path("overlapping-names")
+        @ClientQueryParam(name = "customheader", value = "3")
+        String setParamBesideQueryParamWithOverlappingName(@QueryParam("anothercustomheader") String anotherCustomHeader);
 
         @GET
         @ClientQueryParam(name = "first", value = "{io.quarkus.rest.client.reactive.queries.ComputedParam.withParam}")

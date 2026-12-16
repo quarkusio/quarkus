@@ -9,7 +9,6 @@ public final class ClientQueryParamSupport {
     }
 
     public static boolean isQueryParamPresent(WebTargetImpl webTarget, String name) {
-        String query = webTarget.getUriBuilderUnsafe().getQuery();
-        return query != null && query.contains(name + "=");
+        return webTarget.getUriBuilderUnsafe().hasClientQueryParam(name);
     }
 }

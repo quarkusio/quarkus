@@ -32,6 +32,22 @@ public class AddExtensionToSingleModuleProjectTest extends QuarkusGradleDevTools
     }
 
     @Test
+    public void testAddExtensionAlreadyDeclaredForTests() throws IOException, URISyntaxException, InterruptedException {
+
+        final File projectDir = getProjectDir("add-remove-extension-single-module", "test-scoped");
+        final Path build = projectDir.toPath().resolve("build.gradle");
+        Files.writeString(build, Files.readString(build).replace(
+                "    testImplementation 'io.rest-assured:rest-assured'",
+                "    testImplementation 'io.rest-assured:rest-assured'\n    testImplementation 'io.quarkus:quarkus-openshift'"));
+
+        final BuildResult result = runGradleWrapper(projectDir, ":addExtension", "--extensions=openshift");
+
+        assertThat(result.getOutput()).contains("Extension io.quarkus:quarkus-openshift was already installed");
+        assertThat(Files.readAllLines(build))
+                .doesNotContain("    implementation 'io.quarkus:quarkus-openshift'");
+    }
+
+    @Test
     public void testRemoveNonExistentExtension() throws IOException, URISyntaxException, InterruptedException {
 
         final File projectDir = getProjectDir("add-remove-extension-single-module");

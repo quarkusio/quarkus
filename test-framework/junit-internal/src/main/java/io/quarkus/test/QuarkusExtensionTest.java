@@ -987,7 +987,7 @@ public class QuarkusExtensionTest
                         Path mismatchDumpPath = BytecodeTools.dumpReproducibilityMismatch(diff,
                                 referenceInMemoryClasses, currentInMemoryClasses, run, dumpDir);
                         throw new AssertionError("Build reproducibility check failed on run " + run + "/"
-                                + runs + ": " + diff + ". Dumped to " + mismatchDumpPath);
+                                + runs + ": " + diff + BytecodeTools.mismatchHint(mismatchDumpPath, run));
                     }
                 }
             } finally {
@@ -1076,7 +1076,7 @@ public class QuarkusExtensionTest
                     Path mismatchDir = baseDir.resolve("mismatch-run-" + run);
                     BytecodeTools.dumpReproducibilityMismatch(diff, referenceClasses, runClasses, run, mismatchDir);
                     throw new AssertionError("Reproducibility check failed on run " + run + "/"
-                            + runs + ": " + diff + ". Dumped to " + mismatchDir);
+                            + runs + ": " + diff + BytecodeTools.mismatchHint(mismatchDir, run));
                 }
             }
         }

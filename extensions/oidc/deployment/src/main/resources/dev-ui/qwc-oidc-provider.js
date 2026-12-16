@@ -302,7 +302,7 @@ export class QwcOidcProvider extends QwcHotReloadElement {
             }
         };
         window.addEventListener('vaadin-router-location-changed', this.routerLocationChangedListener);
-        
+
         super.connectedCallback();
         QwcOidcProvider._loadProperties(this.jsonRpc)
             .then(result => QwcOidcProvider._updateQueryParamsProperties(this.jsonRpc, result.onUpdateFinish));

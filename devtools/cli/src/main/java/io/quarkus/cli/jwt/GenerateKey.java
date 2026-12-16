@@ -30,6 +30,24 @@ public class GenerateKey extends BaseBuildCommand implements Callable<Integer> {
     @Option(names = { "-a", "--algo" }, description = "Key algorithm: RSA or EC (Defaults to RSA)")
     String algo;
 
+    @Option(names = {
+            "--signature" }, description = "Generate a key pair to sign and verify tokens (the default when --encryption is not set)")
+    boolean signature;
+
+    @Option(names = { "--enc",
+            "--encryption" }, description = "Generate a key pair to encrypt and decrypt token claims or already signed tokens")
+    boolean encryption;
+
+    private record KeyPairFiles(String privateKeyFile, String publicKeyFile, String privateKeyProperty,
+            String publicKeyProperty) {
+    }
+
+    private static final KeyPairFiles SIGNATURE_KEYS = new KeyPairFiles("privateKey.pem", "publicKey.pem",
+            "smallrye.jwt.sign.key.location", "mp.jwt.verify.publickey.location");
+
+    private static final KeyPairFiles ENCRYPTION_KEYS = new KeyPairFiles("encryptionPrivateKey.pem",
+            "encryptionPublicKey.pem", "mp.jwt.decrypt.key.location", "smallrye.jwt.encrypt.key.location");
+
     @Override
     public Integer call() throws Exception {
         if (algo != null) {
@@ -56,19 +74,21 @@ public class GenerateKey extends BaseBuildCommand implements Callable<Integer> {
         Path resourcesFolder = projectRoot().resolve("src/main/resources");
         if (!Files.exists(resourcesFolder))
             Files.createDirectories(resourcesFolder);
-        Path privateKey = resourcesFolder.resolve("privateKey.pem");
-        Path publicKey = resourcesFolder.resolve("publicKey.pem");
+        Path properties = resourcesFolder.resolve("application.properties");
 
-        if (!force) {
-            Path properties = projectRoot().resolve("src/main/resources/application.properties");
-            if (Files.exists(properties)) {
-                List<String> existingLines = Files.readAllLines(properties);
-                Map<String, String> expectedValues = Map.of(
-                        "mp.jwt.verify.publickey.location", "publicKey.pem",
-                        "mp.jwt.decrypt.key.location", "privateKey.pem",
-                        "smallrye.jwt.sign.key.location", "privateKey.pem",
-                        "smallrye.jwt.encrypt.key.location", "publicKey.pem");
-                for (Map.Entry<String, String> entry : expectedValues.entrySet()) {
+        // Signing and encryption each get their own key pair: sharing one pair is not recommended
+        List<KeyPairFiles> keyPairs = new ArrayList<>();
+        if (signature || !encryption) {
+            keyPairs.add(SIGNATURE_KEYS);
+        }
+        if (encryption) {
+            keyPairs.add(ENCRYPTION_KEYS);
+        }
+
+        if (!force && Files.exists(properties)) {
+            List<String> existingLines = Files.readAllLines(properties);
+            for (KeyPairFiles keyPair : keyPairs) {
+                for (Map.Entry<String, String> entry : config(keyPair).entrySet()) {
                     String existing = getProperty(existingLines, entry.getKey());
                     if (existing != null && !existing.equals(entry.getValue())) {
                         output.error(
@@ -80,40 +100,47 @@ public class GenerateKey extends BaseBuildCommand implements Callable<Integer> {
             }
         }
 
-        if (force || (!Files.exists(privateKey) && !Files.exists(publicKey))) {
-            KeyPairGenerator kpg = KeyPairGenerator.getInstance(algo);
-            kpg.initialize(size);
-            KeyPair kp = kpg.generateKeyPair();
+        List<KeyPairFiles> generated = new ArrayList<>();
+        for (KeyPairFiles keyPair : keyPairs) {
+            Path privateKey = resourcesFolder.resolve(keyPair.privateKeyFile());
+            Path publicKey = resourcesFolder.resolve(keyPair.publicKeyFile());
+            if (force || (!Files.exists(privateKey) && !Files.exists(publicKey))) {
+                KeyPairGenerator kpg = KeyPairGenerator.getInstance(algo);
+                kpg.initialize(size);
+                KeyPair kp = kpg.generateKeyPair();
 
-            try (FileWriter fw = new FileWriter(privateKey.toFile())) {
-                fw.append("-----BEGIN PRIVATE KEY-----\n");
-                fw.append(Base64.getMimeEncoder().encodeToString(kp.getPrivate().getEncoded()));
-                fw.append("\n");
-                fw.append("-----END PRIVATE KEY-----\n");
+                try (FileWriter fw = new FileWriter(privateKey.toFile())) {
+                    fw.append("-----BEGIN PRIVATE KEY-----\n");
+                    fw.append(Base64.getMimeEncoder().encodeToString(kp.getPrivate().getEncoded()));
+                    fw.append("\n");
+                    fw.append("-----END PRIVATE KEY-----\n");
+                }
+                try (FileWriter fw = new FileWriter(publicKey.toFile())) {
+                    fw.append("-----BEGIN PUBLIC KEY-----\n");
+                    fw.append(Base64.getMimeEncoder().encodeToString(kp.getPublic().getEncoded()));
+                    fw.append("\n");
+                    fw.append("-----END PUBLIC KEY-----\n");
+                }
+                output.info("Public and private keys created in %s and %s", publicKey, privateKey);
+                generated.add(keyPair);
+            } else {
+                output.info("Public and private keys already exist in %s and %s (use --force to overwrite them).",
+                        publicKey, privateKey);
             }
-            try (FileWriter fw = new FileWriter(publicKey.toFile())) {
-                fw.append("-----BEGIN PUBLIC KEY-----\n");
-                fw.append(Base64.getMimeEncoder().encodeToString(kp.getPublic().getEncoded()));
-                fw.append("\n");
-                fw.append("-----END PUBLIC KEY-----\n");
-            }
-            output.info("Public and private keys created in %s and %s", publicKey, privateKey);
+        }
 
-            Map<String, String> config = new LinkedHashMap<>();
-            config.put("mp.jwt.verify.publickey.location", "publicKey.pem");
-            config.put("mp.jwt.decrypt.key.location", "privateKey.pem");
-            config.put("smallrye.jwt.sign.key.location", "privateKey.pem");
-            config.put("smallrye.jwt.encrypt.key.location", "publicKey.pem");
-
-            Path properties = projectRoot().resolve("src/main/resources/application.properties");
+        if (!generated.isEmpty()) {
             if (!Files.exists(properties)) {
                 Files.createFile(properties);
             }
             List<String> lines = new ArrayList<>(Files.readAllLines(properties));
-            for (Map.Entry<String, String> entry : config.entrySet()) {
-                setProperty(lines, entry.getKey(), entry.getValue());
+            for (KeyPairFiles keyPair : generated) {
+                for (Map.Entry<String, String> entry : config(keyPair).entrySet()) {
+                    setProperty(lines, entry.getKey(), entry.getValue());
+                }
+                appendToProperty(lines, "quarkus.native.resources.includes", keyPair.publicKeyFile(),
+                        keyPair.privateKeyFile());
             }
-            appendToProperty(lines, "quarkus.native.resources.includes", "publicKey.pem", "privateKey.pem");
             try (BufferedWriter writer = Files.newBufferedWriter(properties)) {
                 for (String line : lines) {
                     writer.write(line);
@@ -121,12 +148,16 @@ public class GenerateKey extends BaseBuildCommand implements Callable<Integer> {
                 }
             }
             output.info("Configuration added to application.properties");
-        } else {
-            output.info("Public and private keys already exist in %s and %s (use --force to overwrite them).",
-                    publicKey, privateKey);
         }
 
         return CommandLine.ExitCode.OK;
+    }
+
+    private static Map<String, String> config(KeyPairFiles keyPair) {
+        Map<String, String> config = new LinkedHashMap<>();
+        config.put(keyPair.publicKeyProperty(), keyPair.publicKeyFile());
+        config.put(keyPair.privateKeyProperty(), keyPair.privateKeyFile());
+        return config;
     }
 
     private String getProperty(List<String> lines, String name) {

@@ -1,5 +1,6 @@
 package io.quarkus.deployment.steps;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.FileVisitResult;
@@ -21,6 +22,7 @@ import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.ApplicationIndexBuildItem;
 import io.quarkus.deployment.builditem.ArchiveRootBuildItem;
 import io.quarkus.deployment.configuration.ClassLoadingConfig;
+import io.quarkus.deployment.index.IndexingUtil;
 import io.quarkus.deployment.pkg.builditem.CurateOutcomeBuildItem;
 import io.quarkus.maven.dependency.ResolvedDependency;
 
@@ -41,7 +43,8 @@ public class ApplicationIndexBuildStep {
 
                 @Override
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-                    if (file.getFileName().toString().endsWith(".class")) {
+                    String relativePath = p.relativize(file).toString().replace(File.separatorChar, '/');
+                    if (IndexingUtil.isClassFile(relativePath)) {
                         classFilesToIndex.add(file);
                     }
                     return FileVisitResult.CONTINUE;

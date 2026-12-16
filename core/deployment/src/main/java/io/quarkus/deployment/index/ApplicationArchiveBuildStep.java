@@ -328,10 +328,11 @@ public class ApplicationArchiveBuildStep {
             public void visitPath(PathVisit visit) {
                 final Path path = visit.getPath();
                 final Path fileName = path.getFileName();
+                final String relativePath = visit.getRelativePath("/");
                 if (fileName == null
-                        || !fileName.toString().endsWith(".class")
+                        || !IndexingUtil.isClassFile(relativePath)
                         || Files.isDirectory(path)
-                        || removed != null && removed.contains(visit.getRelativePath("/"))) {
+                        || removed != null && removed.contains(relativePath)) {
                     return;
                 }
                 classFilesToIndex.add(path);

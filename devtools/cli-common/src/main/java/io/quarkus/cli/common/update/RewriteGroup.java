@@ -1,5 +1,7 @@
 package io.quarkus.cli.common.update;
 
+import java.util.List;
+
 import picocli.CommandLine;
 
 public class RewriteGroup {
@@ -18,6 +20,14 @@ public class RewriteGroup {
     @CommandLine.Option(order = 2, names = {
             "--additional-update-recipes" }, description = "Specify a list of additional artifacts (GAV) containing rewrite recipes.")
     public String additionalUpdateRecipes;
+
+    @CommandLine.Option(order = 3, names = {
+            "--migration" }, split = ",", paramLabel = "<id>", description = "Apply the given optional migrations (comma-separated) instead of updating the project. Migrations never run during a regular update. Use --list-migrations to see the ones available for this project.")
+    public List<String> migrations;
+
+    @CommandLine.Option(order = 4, names = {
+            "--list-migrations" }, description = "List the optional migrations available for this project, then exit.", defaultValue = "false")
+    public boolean listMigrations = false;
 
     public static class RewriteRun {
         @CommandLine.Option(order = 3, names = {

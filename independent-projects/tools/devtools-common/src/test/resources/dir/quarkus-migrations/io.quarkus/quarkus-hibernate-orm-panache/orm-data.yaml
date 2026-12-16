@@ -1,0 +1,15 @@
+type: specs.openrewrite.org/v1beta/recipe
+name: org.example.migration.OrmData
+displayName: Migrate to Data (ORM)
+description: >
+  Migrates the entities.
+  Second line.
+recipeList:
+  - org.example.migration.OrmDataHelper
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.example.migration.OrmDataHelper
+recipeList:
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.example.Old
+      newFullyQualifiedTypeName: org.example.New

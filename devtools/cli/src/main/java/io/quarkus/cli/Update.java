@@ -20,6 +20,12 @@ public class Update extends BaseBuildCommand implements Callable<Integer> {
     @Override
     public Integer call() throws Exception {
         try {
+            if ((rewrite.listMigrations || rewrite.migrations != null)
+                    && (targetQuarkusVersion.platformVersion != null || targetQuarkusVersion.streamId != null)) {
+                output.error("Migrations do not update the project: they cannot be combined with a target Quarkus version. "
+                        + "Update the project first, then run the migrations.");
+                return CommandLine.ExitCode.USAGE;
+            }
             final BuildSystemRunner runner = getRunner();
             return runner.updateProject(targetQuarkusVersion, rewrite);
         } catch (Exception e) {

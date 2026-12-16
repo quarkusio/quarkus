@@ -82,6 +82,19 @@ public class MavenProjectInfoAndUpdateTest extends RegistryClientBuilderTestBase
     }
 
     @Test
+    void testMigrationsCannotBeCombinedWithATargetVersion() throws Exception {
+        for (String targetVersion : new String[] { "--platform-version=1.0.0", "--stream=1.0" }) {
+            final CliDriver.Result result = run(workDir(), "update", "--migration=some-migration", targetVersion);
+            assertThat(result.getExitCode()).isEqualTo(CommandLine.ExitCode.USAGE);
+            assertThat(result.stdout + result.stderr)
+                    .contains("Migrations do not update the project: they cannot be combined with a target Quarkus version");
+
+            final CliDriver.Result listResult = run(workDir(), "update", "--list-migrations", targetVersion);
+            assertThat(listResult.getExitCode()).isEqualTo(CommandLine.ExitCode.USAGE);
+        }
+    }
+
+    @Test
     void testMisalignedPlatformExtensionVersion() throws Exception {
 
         final CliDriver.Result createResult = run(workDir(), "create", "app", "acme-misaligned-ext-version",

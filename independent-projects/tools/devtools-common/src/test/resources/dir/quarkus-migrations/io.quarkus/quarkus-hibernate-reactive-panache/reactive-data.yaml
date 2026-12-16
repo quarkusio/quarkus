@@ -1,0 +1,7 @@
+type: specs.openrewrite.org/v1beta/recipe
+name: org.example.migration.ReactiveData
+displayName: Migrate to Data (Reactive)
+recipeList:
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.example.OldReactive
+      newFullyQualifiedTypeName: org.example.NewReactive

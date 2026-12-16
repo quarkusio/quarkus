@@ -3,7 +3,10 @@ package io.quarkus.devtools.project.update.rewrite;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.Map;
 
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.devtools.messagewriter.MessageWriter;
@@ -50,6 +53,34 @@ class QuarkusUpdateRecipeIOTest {
                 .contains("org.apache.camel.upgrade.camel410.CamelMigrationRecipe");
         assertThat(log.getWarnings())
                 .contains("Duplicated recipes found:    - 'io.quarkus.updates.camel.camel410.CamelQuarkusMigrationRecipe'");
+    }
+
+    @Test
+    void shouldOnlyApplyTheEntryPointOfAMigration() throws IOException {
+        final QuarkusUpdateRecipe recipe = new QuarkusUpdateRecipe();
+
+        recipe.addMigrationRecipes(QuarkusUpdateRecipeIO.readRecipesYaml(
+                new String(QuarkusUpdateRecipeIOTest.class
+                        .getResourceAsStream("/dir/quarkus-migrations/io.quarkus/quarkus-hibernate-orm-panache/orm-data.yaml")
+                        .readAllBytes())));
+        recipe.addMigrationRecipes(QuarkusUpdateRecipeIO.readRecipesYaml(
+                new String(QuarkusUpdateRecipeIOTest.class
+                        .getResourceAsStream(
+                                "/dir/quarkus-migrations/io.quarkus/quarkus-hibernate-reactive-panache/reactive-data.yaml")
+                        .readAllBytes())));
+        final List<Object> output = QuarkusUpdateRecipeIO.readRecipesYaml(QuarkusUpdateRecipeIO.toYaml(new Log(), recipe));
+
+        // the root recipe only lists the entry point of each migration
+        assertThat(output.get(0)).asInstanceOf(InstanceOfAssertFactories.MAP)
+                .containsEntry("name", "io.quarkus.openrewrite.Quarkus")
+                .containsEntry("recipeList",
+                        List.of("org.example.migration.OrmData", "org.example.migration.ReactiveData"));
+        // but all the recipes are defined, so that the entry point can reference the helpers
+        assertThat(output).extracting(o -> (String) ((Map<?, ?>) o).get("name")).containsExactly(
+                "io.quarkus.openrewrite.Quarkus",
+                "org.example.migration.OrmData",
+                "org.example.migration.OrmDataHelper",
+                "org.example.migration.ReactiveData");
     }
 
     class Log implements MessageWriter {

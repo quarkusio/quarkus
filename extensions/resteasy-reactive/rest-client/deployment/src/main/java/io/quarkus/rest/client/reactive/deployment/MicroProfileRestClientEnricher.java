@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -504,9 +505,12 @@ class MicroProfileRestClientEnricher implements JaxrsClientReactiveEnricher {
 
         addJavaMethodToContext(javaMethodField, subMethodCreator, invocationBuilder);
 
-        Map<String, ParamData> headerFillersByName = new HashMap<>();
+        Map<String, ParamData> headerFillersByName = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         collectHeaderFillers(rootInterfaceClass, rootMethod, headerFillersByName);
-        collectHeaderFillers(subInterfaceClass, subMethod, headerFillersByName);
+        Map<String, ParamData> subHeadersByName = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        collectHeaderFillers(subInterfaceClass, subMethod, subHeadersByName);
+        headerFillersByName.putAll(subHeadersByName);
+
         String subHeaderFillerName = subInterfaceClass.name().toString() + sha1(rootInterfaceClass.name().toString()) +
                 "$$" + methodIndex + "$$" + subMethodIndex;
         createAndReturnHeaderFiller(subClassCreator, subClinit, subMethodCreator, subMethod,
@@ -524,7 +528,7 @@ class MicroProfileRestClientEnricher implements JaxrsClientReactiveEnricher {
 
         // header filler
 
-        Map<String, ParamData> headerFillersByName = new HashMap<>();
+        Map<String, ParamData> headerFillersByName = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
         collectHeaderFillers(interfaceClass, method, headerFillersByName);
 
@@ -696,7 +700,7 @@ class MicroProfileRestClientEnricher implements JaxrsClientReactiveEnricher {
                 interfaceClass,
                 extractAnnotations(interfaceClass.declaredAnnotation(CLIENT_HEADER_PARAMS)));
 
-        Map<String, ParamData> methodLevelHeadersByName = new HashMap<>();
+        Map<String, ParamData> methodLevelHeadersByName = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         AnnotationInstance methodLevelHeader = method.annotation(CLIENT_HEADER_PARAM);
         if (methodLevelHeader != null) {
             methodLevelHeadersByName.put(methodLevelHeader.value("name").asString(),

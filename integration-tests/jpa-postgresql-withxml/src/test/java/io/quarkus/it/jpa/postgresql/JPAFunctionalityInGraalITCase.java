@@ -26,7 +26,7 @@ public class JPAFunctionalityInGraalITCase extends JPAFunctionalityTest {
         // whose invocation gets triggered when io.quarkus.jdbc.postgresql.runtime.graal.SQLXLMFeature is enabled.
         // We cannot use class javax.xml.transform.TransformerFactory directly since delegation to
         // the implementation might get inlined, thus resulting in 'javax.xml.transform.TransformerFactory'
-        // not showing up as a used class in the reports (due to '-H:+InlineBeforeAnalysis').
+        // not showing up as a used class in the reports.
         report.assertContains("com.sun.org.apache.xalan.internal.xsltc.trax.TransformerFactoryImpl");
     }
 

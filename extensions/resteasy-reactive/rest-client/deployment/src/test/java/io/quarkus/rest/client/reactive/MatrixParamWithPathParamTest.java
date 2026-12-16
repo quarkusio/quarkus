@@ -30,6 +30,7 @@ public class MatrixParamWithPathParamTest {
     void clientSendsMatrixParamWithPathParam() {
         Client client = QuarkusRestClientBuilder.newBuilder().baseUri(baseUri).build(Client.class);
         assertThat(client.get("42", "full")).isEqualTo("42/full");
+        assertThat(client.get("4;2", "full")).isEqualTo("4;2/full");
         assertThat(client.getMulti("42", List.of("a", "b"))).isEqualTo("42/a,b");
     }
 

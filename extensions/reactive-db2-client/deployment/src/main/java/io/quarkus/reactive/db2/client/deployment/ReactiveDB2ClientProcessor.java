@@ -30,6 +30,7 @@ import io.quarkus.reactive.db2.client.runtime.DB2ServiceBindingConverter;
 import io.quarkus.reactive.db2.client.runtime.DataSourcesReactiveDB2Config;
 import io.quarkus.runtime.util.ProgrammingParadigm;
 import io.quarkus.tls.TlsConfigurationRegistry;
+import io.quarkus.vertx.deployment.spi.VertxServiceNames;
 import io.vertx.core.Vertx;
 import io.vertx.db2client.spi.DB2Driver;
 import io.vertx.sqlclient.Pool;
@@ -61,7 +62,7 @@ class ReactiveDB2ClientProcessor {
                     .require(DataSourcesReactiveRuntimeConfig.class)
                     .require(DataSourcesReactiveDB2Config.class)
                     .require(Vertx.class)
-                    .require(IntSupplier.class, "io.quarkus.vertx.event-loop-count")
+                    .require(IntSupplier.class, VertxServiceNames.EVENT_LOOP_COUNT)
                     .require(BeanContainer.class)
                     .request(TlsConfigurationRegistry.class)
                     .optional()

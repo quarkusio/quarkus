@@ -75,6 +75,7 @@ import io.quarkus.vertx.core.runtime.context.SafeVertxContextInterceptor;
 import io.quarkus.vertx.deployment.VertxBuildConfig;
 import io.quarkus.vertx.deployment.spi.VertxBootstrapConsumerBuildItem;
 import io.quarkus.vertx.deployment.spi.VertxOptionsConsumerBuildItem;
+import io.quarkus.vertx.deployment.spi.VertxServiceNames;
 import io.quarkus.vertx.mdc.provider.LateBoundMDCProvider;
 import io.quarkus.vertx.runtime.jackson.QuarkusJacksonFactory;
 import io.vertx.core.AbstractVerticle;
@@ -142,7 +143,7 @@ class VertxCoreProcessor {
     EventLoopCountBuildItem eventLoopCount(VertxCoreRecorder recorder, ServiceRegistrar reg) {
         // service registration for the dependency graph
         reg
-                .forService(IntSupplier.class, "io.quarkus.vertx.event-loop-count")
+                .forService(IntSupplier.class, VertxServiceNames.EVENT_LOOP_COUNT)
                 .atPhase(Phase.INFRASTRUCTURE)
                 .require(VertxConfiguration.class)
                 .onStart((ctx, config) -> {

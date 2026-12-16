@@ -143,6 +143,9 @@ class MicroProfileRestClientEnricher implements JaxrsClientReactiveEnricher {
     private static final MethodDescriptor QUARKUS_MULTIPART_FORM_ATTRIBUTE_METHOD = MethodDescriptor.ofMethod(
             ClientMultipartForm.class,
             "attribute", ClientMultipartForm.class, String.class, String.class, String.class);
+    private static final MethodDescriptor QUARKUS_MULTIPART_FORM_HAS_PART_METHOD = MethodDescriptor.ofMethod(
+            QuarkusMultipartForm.class,
+            "hasPart", boolean.class, String.class);
 
     private static final Type STRING_TYPE = Type.create(DotName.STRING_NAME, Type.Kind.CLASS);
     private static final MethodDescriptor CONFIG_UTILS_INTERPOLATE = MethodDescriptor.ofMethod(ConfigUtils.class, "interpolate",
@@ -302,8 +305,11 @@ class MicroProfileRestClientEnricher implements JaxrsClientReactiveEnricher {
 
         String paramName = paramData.annotation.value("name").asString();
 
-        Supplier<ResultHandle> existenceChecker = () -> methodCreator.invokeInterfaceMethod(MAP_CONTAINS_KEY_METHOD,
-                formParams, methodCreator.load(paramName));
+        Supplier<ResultHandle> existenceChecker = multipart
+                ? () -> methodCreator.invokeVirtualMethod(QUARKUS_MULTIPART_FORM_HAS_PART_METHOD, formParams,
+                        methodCreator.load(paramName))
+                : () -> methodCreator.invokeInterfaceMethod(MAP_CONTAINS_KEY_METHOD, formParams,
+                        methodCreator.load(paramName));
 
         BiConsumer<BytecodeCreator, ResultHandle> paramAdder = (creator, valuesList) -> {
             if (multipart) {
@@ -317,7 +323,7 @@ class MicroProfileRestClientEnricher implements JaxrsClientReactiveEnricher {
                 BytecodeCreator block = loop.block();
 
                 block.invokeVirtualMethod(QUARKUS_MULTIPART_FORM_ATTRIBUTE_METHOD, formParams, block.load(paramName),
-                        loop.element(), block.load(filename));
+                        loop.element(), filename == null ? block.loadNull() : block.load(filename));
             } else {
                 creator.invokeInterfaceMethod(
                         MULTIVALUED_MAP_ADD_ALL_METHOD, formParams, creator.load(paramName), valuesList);

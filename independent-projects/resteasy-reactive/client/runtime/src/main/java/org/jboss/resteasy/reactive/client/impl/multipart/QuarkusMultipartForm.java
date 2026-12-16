@@ -65,6 +65,26 @@ public class QuarkusMultipartForm extends ClientMultipartForm implements Iterabl
         }
     }
 
+    /**
+     * @param name the name of the part
+     * @return {@code true} if the form already contains a part with the given name
+     */
+    public boolean hasPart(String name) {
+        for (QuarkusMultipartFormDataPart part : parts) {
+            if (part != null && part.name().equals(name)) {
+                return true;
+            }
+        }
+
+        for (PojoFieldData pojo : pojos) {
+            if (pojo.name.equals(name)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static class PojoFieldData {
         private final String name;
         private final String filename;

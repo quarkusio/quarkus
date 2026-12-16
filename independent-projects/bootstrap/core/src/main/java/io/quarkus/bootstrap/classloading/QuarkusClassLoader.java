@@ -300,7 +300,8 @@ public class QuarkusClassLoader extends ClassLoader implements Closeable {
         //this approach makes sure that we don't load services that would result
         //in a ServiceConfigurationError
         //see https://github.com/quarkusio/quarkus/issues/7996
-        if (name.startsWith(META_INF_SERVICES)) {
+        //service files are never in subdirectories, see https://github.com/quarkusio/quarkus/issues/59090
+        if (name.startsWith(META_INF_SERVICES) && name.indexOf('/', META_INF_SERVICES.length()) == -1) {
             try {
                 Class<?> c = loadClass(name.substring(META_INF_SERVICES.length()));
                 if (c.getClassLoader() == this) {

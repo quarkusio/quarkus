@@ -20,4 +20,19 @@ public class BeanWithAndOrExpressions {
     public String allowedForAdminOrAnonymous() {
         return "allowedForAdminOrAnonymous";
     }
+
+    @PreAuthorize("hasAnyRole('user', 'admin') && #user == principal.username")
+    public String allowedForUserWithSymbolicAnd(String user) {
+        return "allowedForUserWithSymbolicAnd";
+    }
+
+    @PreAuthorize("hasRole('user')&&hasRole('admin')")
+    public String allowedForNobodyWithSymbolicAnd() {
+        return "allowedForNobodyWithSymbolicAnd";
+    }
+
+    @PreAuthorize("hasRole('superadmin1') || isAnonymous()||hasRole('admin')")
+    public String allowedForAdminOrAnonymousWithSymbolicOr() {
+        return "allowedForAdminOrAnonymousWithSymbolicOr";
+    }
 }

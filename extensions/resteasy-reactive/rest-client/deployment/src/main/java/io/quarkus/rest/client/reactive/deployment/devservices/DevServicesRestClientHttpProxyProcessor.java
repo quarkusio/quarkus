@@ -27,9 +27,10 @@ import io.quarkus.deployment.IsDevServicesSupportedByLaunchMode;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.BuildSteps;
-import io.quarkus.deployment.builditem.ApplicationInstanceIdBuildItem;
 import io.quarkus.deployment.builditem.CuratedApplicationShutdownBuildItem;
 import io.quarkus.deployment.builditem.DevServicesResultBuildItem;
+import io.quarkus.deployment.builditem.LaunchModeBuildItem;
+import io.quarkus.devservices.crossclassloader.runtime.DevServiceOwner;
 import io.quarkus.devservices.crossclassloader.runtime.RunningDevServicesRegistry;
 import io.quarkus.rest.client.reactive.spi.DevServicesRestClientProxyProvider;
 import io.quarkus.rest.client.reactive.spi.RegisteredRestClientBuildItem;
@@ -193,7 +194,7 @@ public class DevServicesRestClientHttpProxyProcessor {
     void publishOrigins(
             List<RestClientHttpProxyBuildItem> restClientHttpProxyBuildItems,
             List<RegisteredRestClientBuildItem> registeredRestClients,
-            ApplicationInstanceIdBuildItem applicationId,
+            LaunchModeBuildItem launchMode,
             ServiceRegistrar serviceRegistrar) {
         Map<String, String> annotationBaseUris = new HashMap<>();
         for (RegisteredRestClientBuildItem registeredRestClient : registeredRestClients) {
@@ -201,9 +202,10 @@ public class DevServicesRestClientHttpProxyProcessor {
                     baseUri -> annotationBaseUris.put(registeredRestClient.getClassInfo().name().toString(), baseUri));
         }
 
-        // Same id the Dev Services registry keys the running proxies with
-        String applicationInstanceId = applicationId.getUUID().toString();
+        // Same owner the Dev Services registry keys the running proxies with. Not the application instance id, which is
+        // random for each curated application and would make the generated service actions non-reproducible
         String feature = Feature.REST_CLIENT.getName();
+        String launchModeName = launchMode.getLaunchMode().name();
         for (RestClientHttpProxyBuildItem proxy : restClientHttpProxyBuildItems) {
             String restClient = proxy.getClassName();
             String annotationBaseUri = annotationBaseUris.getOrDefault(restClient, "");
@@ -223,7 +225,9 @@ public class DevServicesRestClientHttpProxyProcessor {
                                 .map(baseUri -> AddressResolver
                                         .resolve(name -> Optional.ofNullable(addresses.get(name)), baseUri).toString())
                                 .orElse("");
-                        registry.publish(applicationInstanceId, feature, restClient, RestClientProxyStartable.ORIGIN, resolved);
+                        registry.publish(new DevServiceOwner(feature, launchModeName, restClient),
+                                RestClientProxyStartable.ORIGIN,
+                                resolved);
                     });
         }
     }

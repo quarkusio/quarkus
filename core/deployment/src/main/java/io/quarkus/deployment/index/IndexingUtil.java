@@ -48,6 +48,60 @@ public class IndexingUtil {
     // At least Jandex 3.0 is needed
     private static final int REQUIRED_INDEX_VERSION = 11;
 
+    private static final String CLASS_SUFFIX = ".class";
+    private static final String META_INF = "META-INF/";
+    private static final String MULTI_RELEASE_VERSIONS = "META-INF/versions/";
+
+    /**
+     * Checks whether a file is a class file that should be indexed.
+     * <p>
+     * A file under {@code META-INF/} is not a class file, even if its name ends with {@code .class}. For example, the
+     * {@link java.util.ServiceLoader} provider configuration file of the service {@code demo.class} is
+     * {@code META-INF/services/demo.class}. Classes of a multi-release JAR under {@code META-INF/versions/<n>/} are class
+     * files, where {@code <n>} is a valid Java version as defined by the JAR specification: a decimal number of at least 9
+     * with no leading zeroes.
+     *
+     * @param relativePath the path of the file relative to the root of the archive or directory, with {@code /} as
+     *        separator
+     * @return {@code true} if the file is a class file to index
+     */
+    public static boolean isClassFile(String relativePath) {
+        String path = relativePath.startsWith("/") ? relativePath.substring(1) : relativePath;
+        if (!path.endsWith(CLASS_SUFFIX)) {
+            return false;
+        }
+        if (path.startsWith(MULTI_RELEASE_VERSIONS)) {
+            int versionEnd = path.indexOf('/', MULTI_RELEASE_VERSIONS.length());
+            if (versionEnd < 0 || !isMultiReleaseVersion(path, MULTI_RELEASE_VERSIONS.length(), versionEnd)) {
+                return false;
+            }
+            path = path.substring(versionEnd + 1);
+        }
+        return !path.startsWith(META_INF);
+    }
+
+    /**
+     * Checks whether {@code path.substring(start, end)} is a valid multi-release version: a decimal number of at least 9
+     * with no leading zeroes.
+     */
+    private static boolean isMultiReleaseVersion(String path, int start, int end) {
+        if (start >= end) {
+            return false;
+        }
+        for (int i = start; i < end; i++) {
+            char c = path.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        char first = path.charAt(start);
+        if (first == '0') {
+            return false;
+        }
+        // a single digit must be 9, any number with more digits and no leading zero is at least 10
+        return end - start > 1 || first == '9';
+    }
+
     public static Index indexTree(OpenPathTree tree, Set<String> removed) throws IOException {
         if (removed == null) {
             Index index = tree.apply(JANDEX_INDEX, new Function<PathVisit, Index>() {
@@ -88,10 +142,11 @@ public class IndexingUtil {
             @Override
             public void visitPath(PathVisit visit) {
                 Path fileName = visit.getPath().getFileName();
+                String relativePath = visit.getRelativePath("/");
                 if (fileName == null
-                        || !fileName.toString().endsWith(".class")
+                        || !isClassFile(relativePath)
                         || Files.isDirectory(visit.getPath())
-                        || removed != null && removed.contains(visit.getRelativePath("/"))) {
+                        || removed != null && removed.contains(relativePath)) {
                     return;
                 }
                 classFilesToIndex.add(visit.getPath());
@@ -156,7 +211,7 @@ public class IndexingUtil {
             if (removed != null && removed.contains(entry.getRealName())) {
                 continue;
             }
-            if (entry.getName().endsWith(".class")) {
+            if (isClassFile(entry.getName())) {
                 entriesToIndex.add(entry);
             }
         }

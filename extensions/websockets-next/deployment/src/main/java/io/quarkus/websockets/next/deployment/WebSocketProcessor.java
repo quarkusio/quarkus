@@ -153,9 +153,11 @@ import io.quarkus.websockets.next.runtime.HttpUpgradeSecurityInterceptor;
 import io.quarkus.websockets.next.runtime.JsonTextMessageCodec;
 import io.quarkus.websockets.next.runtime.SecurityHttpUpgradeCheck;
 import io.quarkus.websockets.next.runtime.SecuritySupport;
+import io.quarkus.websockets.next.runtime.WebSocketClientConnectionCreator;
 import io.quarkus.websockets.next.runtime.WebSocketClientRecorder;
 import io.quarkus.websockets.next.runtime.WebSocketClientRecorder.ClientEndpoint;
 import io.quarkus.websockets.next.runtime.WebSocketConnectionBase;
+import io.quarkus.websockets.next.runtime.WebSocketConnectionCreator;
 import io.quarkus.websockets.next.runtime.WebSocketConnectorImpl;
 import io.quarkus.websockets.next.runtime.WebSocketDuplicatedContextSecurityIdentityAssociation;
 import io.quarkus.websockets.next.runtime.WebSocketEndpoint;
@@ -706,8 +708,7 @@ public class WebSocketProcessor {
     }
 
     @BuildStep
-    @Record(RUNTIME_INIT)
-    void serverSyntheticBeans(WebSocketServerRecorder recorder, List<GeneratedEndpointBuildItem> generatedEndpoints,
+    void serverSyntheticBeans(List<GeneratedEndpointBuildItem> generatedEndpoints,
             BuildProducer<SyntheticBeanBuildItem> syntheticBeans) {
         List<GeneratedEndpointBuildItem> serverEndpoints = generatedEndpoints.stream()
                 .filter(GeneratedEndpointBuildItem::isServer).toList();
@@ -717,7 +718,7 @@ public class WebSocketProcessor {
         syntheticBeans.produce(SyntheticBeanBuildItem.configure(WebSocketConnection.class)
                 .scope(SessionScoped.class)
                 .setRuntimeInit()
-                .supplier(recorder.connectionSupplier())
+                .creator(WebSocketConnectionCreator.class)
                 .unremovable()
                 .done());
     }
@@ -732,7 +733,7 @@ public class WebSocketProcessor {
             syntheticBeans.produce(SyntheticBeanBuildItem.configure(WebSocketClientConnection.class)
                     .scope(SessionScoped.class)
                     .setRuntimeInit()
-                    .supplier(recorder.connectionSupplier())
+                    .creator(WebSocketClientConnectionCreator.class)
                     .unremovable()
                     .done());
         }

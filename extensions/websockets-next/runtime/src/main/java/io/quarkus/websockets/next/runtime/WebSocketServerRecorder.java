@@ -12,7 +12,6 @@ import java.util.Set;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import jakarta.enterprise.inject.Instance;
@@ -49,10 +48,8 @@ import io.quarkus.websockets.next.runtime.config.WebSocketsServerRuntimeConfig;
 import io.quarkus.websockets.next.runtime.spi.security.WebSocketIdentityUpdateRequest;
 import io.quarkus.websockets.next.runtime.telemetry.SendingInterceptor;
 import io.quarkus.websockets.next.runtime.telemetry.WebSocketTelemetryProvider;
-import io.smallrye.common.vertx.VertxContext;
 import io.smallrye.config.Config;
 import io.smallrye.mutiny.Uni;
-import io.vertx.core.Context;
 import io.vertx.core.Future;
 import io.vertx.core.Handler;
 import io.vertx.core.Vertx;
@@ -67,23 +64,6 @@ public class WebSocketServerRecorder {
 
     public WebSocketServerRecorder(final RuntimeValue<WebSocketsServerRuntimeConfig> runtimeConfig) {
         this.runtimeConfig = runtimeConfig;
-    }
-
-    public Supplier<Object> connectionSupplier() {
-        return new Supplier<Object>() {
-
-            @Override
-            public Object get() {
-                Context context = Vertx.currentContext();
-                if (context != null && VertxContext.isDuplicatedContext(context)) {
-                    Object connection = ContextSupport.WebSocketContextLocalsProvider.WEB_SOCKET_CONN_LOCAL.get(context);
-                    if (connection != null) {
-                        return connection;
-                    }
-                }
-                throw new WebSocketServerException("Unable to obtain the connection from the Vert.x duplicated context");
-            }
-        };
     }
 
     public Handler<RoutingContext> createEndpointHandler(String generatedEndpointClass, String endpointId,
@@ -287,7 +267,6 @@ public class WebSocketServerRecorder {
     }
 
     public Function<SyntheticCreationalContext<WebSocketSecurity>, WebSocketSecurity> createWebSocketSecurity() {
-        final Supplier<Object> connectionSupplier = connectionSupplier();
         return new Function<SyntheticCreationalContext<WebSocketSecurity>, WebSocketSecurity>() {
             @Override
             public WebSocketSecurity apply(SyntheticCreationalContext<WebSocketSecurity> ctx) {
@@ -312,7 +291,7 @@ public class WebSocketServerRecorder {
                 return new WebSocketSecurity() {
                     @Override
                     public CompletionStage<SecurityIdentity> updateSecurityIdentity(String accessToken) {
-                        if (connectionSupplier.get() instanceof WebSocketConnectionImpl connection) {
+                        if (WebSocketConnectionCreator.currentConnection() instanceof WebSocketConnectionImpl connection) {
                             SecuritySupport securitySupport = connection.securitySupport();
                             return securitySupport.updateSecurityIdentity(accessToken, connection, identityProviderManager);
                         }

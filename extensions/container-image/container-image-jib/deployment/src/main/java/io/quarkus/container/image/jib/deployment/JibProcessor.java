@@ -514,7 +514,7 @@ public class JibProcessor {
             }
             if (!containsAppCDSOptions) {
                 envVars.put("JAVA_TOOL_OPTIONS",
-                        appCDSResult.getType().getJvmFlag() + "=" + appCDSResult.getArchive().getFileName().toString());
+                        appCDSResult.getType().getJvmArgument(appCDSResult.getArchive().getFileName().toString()));
             }
         }
 

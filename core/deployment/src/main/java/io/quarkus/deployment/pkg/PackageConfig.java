@@ -243,6 +243,17 @@ public interface PackageConfig {
              */
             Optional<AotPhase> phase();
 
+            /**
+             * Whether an AOT file that is generated during the build should be generated in a container if a suitable container
+             * image can be determined automatically, which is the case when building a container image with Jib.
+             * <p>
+             * If set to {@code false}, the JDK used to build the application also generates the AOT file, which needs neither
+             * Docker nor Podman. Note that the application must then run on the exact same JDK version, operating system and
+             * architecture.
+             */
+            @WithDefault("true")
+            boolean useContainer();
+
             enum AotType {
                 AUTO,
                 AOT,

@@ -232,7 +232,7 @@ public class JvmStartupOptimizerArchiveBuildStep {
 
     private String determineContainerImage(PackageConfig packageConfig,
             Optional<JvmStartupOptimizerArchiveContainerImageBuildItem> jvmStartupOptimizerArchiveContainer) {
-        if (jvmStartupOptimizerArchiveContainer.isPresent()) {
+        if (packageConfig.jar().aot().useContainer() && jvmStartupOptimizerArchiveContainer.isPresent()) {
             return jvmStartupOptimizerArchiveContainer.get().getContainerImage();
         }
         return null;

@@ -147,6 +147,15 @@ The `quarkus.package.jar.aot.phase` configuration controls when training occurs:
 ./mvnw build -Dquarkus.package.jar.aot.enabled=true -Dquarkus.package.jar.aot.phase=build
 ----
 
+[NOTE]
+====
+When the cache is generated during the build and the container image is built with the `quarkus-container-image-jib` extension, Quarkus generates the cache in a container that uses the base image.
+This ensures that the Java version matches, but it requires Docker or Podman.
+
+To generate the cache with the JDK that runs the build instead, set `quarkus.package.jar.aot.use-container` to `false`.
+In that case, it is your responsibility to ensure that this JDK has exactly the same version, operating system and architecture as the one in the base image.
+====
+
 == Running with AOT cache
 
 Launch your application with the `-XX:AOTCache` JVM flag:

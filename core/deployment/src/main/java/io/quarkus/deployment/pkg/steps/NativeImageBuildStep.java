@@ -56,6 +56,7 @@ import io.quarkus.deployment.pkg.jar.LegacyThinJarFormat;
 import io.quarkus.deployment.steps.LocaleProcessor;
 import io.quarkus.deployment.steps.NativeImageFeatureStep;
 import io.quarkus.maven.dependency.ResolvedDependency;
+import io.quarkus.modular.spi.model.AppModuleModel;
 import io.quarkus.runtime.LocalesBuildTimeConfig;
 import io.quarkus.runtime.graal.DisableLoggingFeature;
 import io.quarkus.runtime.graal.GraalVM.Distribution;
@@ -773,12 +774,20 @@ public class NativeImageBuildStep {
         if (exports != null) {
             // The builder loads application libraries and generated features on the classpath.
             // Their expected module names are therefore mapped to ALL-UNNAMED, as for fast-jar runners.
+            // For the same reason, exports of library modules are skipped: these modules are not named in the
+            // builder, so the packages are accessible anyway and native-image warns about the unknown module.
             exports.stream()
+                    .filter(export -> isNativeImageBuilderModule(export.exportedModuleName()))
                     .flatMap(export -> export.packageNames().stream()
                             .map(packageName -> "-J--add-exports=" + export.exportedModuleName() + "/" + packageName
                                     + "=ALL-UNNAMED"))
                     .distinct().sorted().forEach(nativeImageArgs::add);
         }
+    }
+
+    // only the modules of the JDK and of GraalVM are named modules in the native-image builder
+    private static boolean isNativeImageBuilderModule(String moduleName) {
+        return AppModuleModel.isJdkModule(moduleName) || moduleName.startsWith("org.graalvm.");
     }
 
     static class NativeImageInvokerInfo {

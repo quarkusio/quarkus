@@ -24,9 +24,22 @@ class NativeImageModuleExportsTest {
     void includesExportsFromDifferentToolVersions() {
         List<String> args = new ArrayList<>();
         NativeImageBuildStep.addModuleExports(args, List.of(
-                new ModuleExportBuildItem("old.module", "app.module", "old.package"),
-                new ModuleExportBuildItem("new.module", "app.module", "new.package")));
-        assertThat(args).containsExactly("-J--add-exports=new.module/new.package=ALL-UNNAMED",
-                "-J--add-exports=old.module/old.package=ALL-UNNAMED");
+                new ModuleExportBuildItem("org.graalvm.old", "app.module", "old.package"),
+                new ModuleExportBuildItem("org.graalvm.new", "app.module", "new.package")));
+        assertThat(args).containsExactly("-J--add-exports=org.graalvm.new/new.package=ALL-UNNAMED",
+                "-J--add-exports=org.graalvm.old/old.package=ALL-UNNAMED");
+    }
+
+    @Test
+    void skipsLibraryModulesAsTheyAreOnTheBuilderClassPath() {
+        List<String> args = new ArrayList<>();
+        NativeImageBuildStep.addModuleExports(args, List.of(
+                new ModuleExportBuildItem("io.vertx.core", "io.quarkus.vertx.utils", "io.vertx.core.impl"),
+                new ModuleExportBuildItem("io.quarkus.resteasy.reactive.client", "io.quarkus.rest.client",
+                        "org.jboss.resteasy.reactive.client.impl"),
+                new ModuleExportBuildItem("org.graalvm.nativeimage.builder", "app.module", "com.oracle.svm.hosted"),
+                new ModuleExportBuildItem("java.base", "jcc", "sun.security.action")));
+        assertThat(args).containsExactly("-J--add-exports=java.base/sun.security.action=ALL-UNNAMED",
+                "-J--add-exports=org.graalvm.nativeimage.builder/com.oracle.svm.hosted=ALL-UNNAMED");
     }
 }

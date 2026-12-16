@@ -10,13 +10,13 @@ import java.util.List;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Dependency;
+import org.cyclonedx.model.ExternalReference;
 import org.cyclonedx.model.Property;
 import org.cyclonedx.model.component.evidence.Identity;
 import org.cyclonedx.parsers.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import io.quarkus.bootstrap.resolver.maven.EffectiveModelResolver;
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.maven.dependency.ResolvedDependency;
 import io.quarkus.maven.dependency.ResolvedDependencyBuilder;
@@ -25,6 +25,8 @@ import io.quarkus.sbom.ComponentDependencies;
 import io.quarkus.sbom.ComponentDescriptor;
 import io.quarkus.sbom.CoreSbomContributionConfig;
 import io.quarkus.sbom.LicenseInfo;
+import io.quarkus.sbom.PomMetadata;
+import io.quarkus.sbom.PomMetadataResolver;
 import io.quarkus.sbom.Purl;
 import io.quarkus.sbom.SbomContribution;
 
@@ -323,7 +325,7 @@ class CycloneDxSbomGeneratorTest {
                 .addComponent(nested)
                 .build();
 
-        EffectiveModelResolver resolver = (coords, repos) -> {
+        PomMetadataResolver resolver = coords -> {
             if (coords.getArtifactId().equals("org.jacoco.agent.rt")) {
                 throw new RuntimeException("Failed to resolve " + coords.toCompactCoords());
             }
@@ -332,7 +334,7 @@ class CycloneDxSbomGeneratorTest {
 
         Bom bom = parseBom(CycloneDxSbomGenerator.newInstance()
                 .setFormat("json")
-                .setEffectiveModelResolver(resolver)
+                .setPomMetadataResolver(resolver)
                 .setContributions(List.of(SbomContribution.ofComponents(List.of(parent))))
                 .generateText().get(0));
 
@@ -611,17 +613,17 @@ class CycloneDxSbomGeneratorTest {
                         .setDevelopmentScope())
                 .toSbomContribution();
 
-        // Model resolver returns a POM with Apache-2.0 license for the app artifact
-        EffectiveModelResolver resolver = (coords, repos) -> {
+        // POM metadata resolver returns a POM with Apache-2.0 license for the app artifact
+        PomMetadataResolver resolver = coords -> {
             if ("acme-app".equals(coords.getArtifactId())) {
-                return pomWithLicense("org.acme", "acme-app", "1.0.0", "Apache-2.0");
+                return pomWithLicense("Apache-2.0");
             }
             return null;
         };
 
         Bom bom = parseBom(CycloneDxSbomGenerator.newInstance()
                 .setFormat("json")
-                .setEffectiveModelResolver(resolver)
+                .setPomMetadataResolver(resolver)
                 .setContributions(List.of(coreContribution))
                 .generateText().get(0));
 
@@ -645,16 +647,16 @@ class CycloneDxSbomGeneratorTest {
                         .addLicense(new LicenseInfo("MIT")))
                 .toSbomContribution();
 
-        EffectiveModelResolver resolver = (coords, repos) -> {
+        PomMetadataResolver resolver = coords -> {
             if ("acme-app".equals(coords.getArtifactId())) {
-                return pomWithLicense("org.acme", "acme-app", "1.0.0", "Apache-2.0");
+                return pomWithLicense("Apache-2.0");
             }
             return null;
         };
 
         Bom bom = parseBom(CycloneDxSbomGenerator.newInstance()
                 .setFormat("json")
-                .setEffectiveModelResolver(resolver)
+                .setPomMetadataResolver(resolver)
                 .setContributions(List.of(coreContribution))
                 .generateText().get(0));
 
@@ -673,16 +675,16 @@ class CycloneDxSbomGeneratorTest {
                 .setMainPurl(Purl.generic("quarkus-run.jar", "1.0.0"))
                 .toSbomContribution();
 
-        EffectiveModelResolver resolver = (coords, repos) -> {
+        PomMetadataResolver resolver = coords -> {
             if ("acme-app".equals(coords.getArtifactId())) {
-                return pomWithLicense("org.acme", "acme-app", "1.0.0", "Apache-2.0");
+                return pomWithLicense("Apache-2.0");
             }
             return null;
         };
 
         Bom bom = parseBom(CycloneDxSbomGenerator.newInstance()
                 .setFormat("json")
-                .setEffectiveModelResolver(resolver)
+                .setPomMetadataResolver(resolver)
                 .setContributions(List.of(coreContribution))
                 .generateText().get(0));
 
@@ -712,16 +714,8 @@ class CycloneDxSbomGeneratorTest {
         assertThat(fileComp.getLicenses()).isNull();
     }
 
-    private static org.apache.maven.model.Model pomWithLicense(String groupId, String artifactId,
-            String version, String licenseName) {
-        org.apache.maven.model.Model model = new org.apache.maven.model.Model();
-        model.setGroupId(groupId);
-        model.setArtifactId(artifactId);
-        model.setVersion(version);
-        org.apache.maven.model.License license = new org.apache.maven.model.License();
-        license.setName(licenseName);
-        model.addLicense(license);
-        return model;
+    private static PomMetadata pomWithLicense(String licenseName) {
+        return PomMetadata.builder().addLicense(licenseName, null).build();
     }
 
     @Test
@@ -770,17 +764,16 @@ class CycloneDxSbomGeneratorTest {
                 .setDescription("Red Hat Build of Quarkus")
                 .build();
 
-        EffectiveModelResolver resolver = (coords, repos) -> {
+        PomMetadataResolver resolver = coords -> {
             if ("quarkus-bom".equals(coords.getArtifactId())) {
-                return pomWithDescription("com.redhat.quarkus.platform", "quarkus-bom",
-                        "3.33.3.SP1-redhat-00001", "Quarkus Universe platform aggregates extensions");
+                return pomWithDescription("Quarkus Universe platform aggregates extensions");
             }
             return null;
         };
 
         Bom bom = parseBom(CycloneDxSbomGenerator.newInstance()
                 .setFormat("json")
-                .setEffectiveModelResolver(resolver)
+                .setPomMetadataResolver(resolver)
                 .setContributions(List.of(SbomContribution.ofComponents(List.of(product))))
                 .generateText().get(0));
 
@@ -797,16 +790,16 @@ class CycloneDxSbomGeneratorTest {
                 .setPurl(Purl.maven("org.acme", "acme-lib", "1.0.0", "jar", null))
                 .build();
 
-        EffectiveModelResolver resolver = (coords, repos) -> {
+        PomMetadataResolver resolver = coords -> {
             if ("acme-lib".equals(coords.getArtifactId())) {
-                return pomWithDescription("org.acme", "acme-lib", "1.0.0", "A handy library");
+                return pomWithDescription("A handy library");
             }
             return null;
         };
 
         Bom bom = parseBom(CycloneDxSbomGenerator.newInstance()
                 .setFormat("json")
-                .setEffectiveModelResolver(resolver)
+                .setPomMetadataResolver(resolver)
                 .setContributions(List.of(SbomContribution.ofComponents(List.of(mavenComp))))
                 .generateText().get(0));
 
@@ -825,16 +818,16 @@ class CycloneDxSbomGeneratorTest {
                 .addLicense(new LicenseInfo("MIT"))
                 .build();
 
-        EffectiveModelResolver resolver = (coords, repos) -> {
+        PomMetadataResolver resolver = coords -> {
             if ("acme-lib".equals(coords.getArtifactId())) {
-                return pomWithLicense("org.acme", "acme-lib", "1.0.0", "Apache-2.0");
+                return pomWithLicense("Apache-2.0");
             }
             return null;
         };
 
         Bom bom = parseBom(CycloneDxSbomGenerator.newInstance()
                 .setFormat("json")
-                .setEffectiveModelResolver(resolver)
+                .setPomMetadataResolver(resolver)
                 .setContributions(List.of(SbomContribution.ofComponents(List.of(mavenComp))))
                 .generateText().get(0));
 
@@ -853,16 +846,16 @@ class CycloneDxSbomGeneratorTest {
                 .setPurl(Purl.maven("org.acme", "acme-lib", "1.0.0", "jar", null))
                 .build();
 
-        EffectiveModelResolver resolver = (coords, repos) -> {
+        PomMetadataResolver resolver = coords -> {
             if ("acme-lib".equals(coords.getArtifactId())) {
-                return pomWithLicense("org.acme", "acme-lib", "1.0.0", "Apache-2.0");
+                return pomWithLicense("Apache-2.0");
             }
             return null;
         };
 
         Bom bom = parseBom(CycloneDxSbomGenerator.newInstance()
                 .setFormat("json")
-                .setEffectiveModelResolver(resolver)
+                .setPomMetadataResolver(resolver)
                 .setContributions(List.of(SbomContribution.ofComponents(List.of(mavenComp))))
                 .generateText().get(0));
 
@@ -921,14 +914,77 @@ class CycloneDxSbomGeneratorTest {
         assertThat(bom.getComponents()).anyMatch(c -> "acme-app".equals(c.getName()));
     }
 
-    private static org.apache.maven.model.Model pomWithDescription(String groupId, String artifactId,
-            String version, String description) {
-        org.apache.maven.model.Model model = new org.apache.maven.model.Model();
-        model.setGroupId(groupId);
-        model.setArtifactId(artifactId);
-        model.setVersion(version);
-        model.setDescription(description);
-        return model;
+    @Test
+    void pomMetadataPopulatesPublisherAndExternalReferences() {
+        ComponentDescriptor mavenComp = ComponentDescriptor.builder()
+                .setPurl(Purl.maven("org.acme", "acme-lib", "1.0.0", "jar", null))
+                .build();
+
+        PomMetadata metadata = PomMetadata.builder()
+                .setPublisher("Acme Corp")
+                .setDescription("Acme library")
+                .addLicense("Apache-2.0", "https://www.apache.org/licenses/LICENSE-2.0")
+                .setUrl("https://acme.example.com")
+                .setCiManagementUrl("https://ci.acme.example.com")
+                .setDistributionDownloadUrl("https://downloads.acme.example.com")
+                .setDistributionRepositoryUrl("https://repo.acme.example.com/releases")
+                .setIssueManagementUrl("https://issues.acme.example.com")
+                .addMailingListUrl("https://lists.acme.example.com/dev")
+                .addMailingListUrl("mailto:users-subscribe@acme.example.com")
+                .setScmUrl("https://github.com/acme/acme-lib")
+                .build();
+
+        PomMetadataResolver resolver = coords -> "acme-lib".equals(coords.getArtifactId()) ? metadata : null;
+
+        // Schema 1.5+: distributionRepositoryUrl maps to DISTRIBUTION_INTAKE
+        Bom bom15 = parseBom(CycloneDxSbomGenerator.newInstance()
+                .setFormat("json")
+                .setSchemaVersion("1.5")
+                .setPomMetadataResolver(resolver)
+                .setContributions(List.of(SbomContribution.ofComponents(List.of(mavenComp))))
+                .generateText().get(0));
+
+        Component comp15 = findComponent(bom15, "acme-lib");
+        assertThat(comp15.getPublisher()).isEqualTo("Acme Corp");
+        assertThat(comp15.getDescription()).isEqualTo("Acme library");
+        assertThat(comp15.getExternalReferences())
+                .extracting(ExternalReference::getType, ExternalReference::getUrl)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple(ExternalReference.Type.WEBSITE, "https://acme.example.com"),
+                        org.assertj.core.groups.Tuple.tuple(ExternalReference.Type.BUILD_SYSTEM,
+                                "https://ci.acme.example.com"),
+                        org.assertj.core.groups.Tuple.tuple(ExternalReference.Type.DISTRIBUTION,
+                                "https://downloads.acme.example.com"),
+                        org.assertj.core.groups.Tuple.tuple(ExternalReference.Type.DISTRIBUTION_INTAKE,
+                                "https://repo.acme.example.com/releases"),
+                        org.assertj.core.groups.Tuple.tuple(ExternalReference.Type.ISSUE_TRACKER,
+                                "https://issues.acme.example.com"),
+                        org.assertj.core.groups.Tuple.tuple(ExternalReference.Type.MAILING_LIST,
+                                "https://lists.acme.example.com/dev"),
+                        org.assertj.core.groups.Tuple.tuple(ExternalReference.Type.MAILING_LIST,
+                                "mailto:users-subscribe@acme.example.com"),
+                        org.assertj.core.groups.Tuple.tuple(ExternalReference.Type.VCS,
+                                "https://github.com/acme/acme-lib"));
+
+        // Schema < 1.5: distributionRepositoryUrl maps to DISTRIBUTION
+        Bom bom14 = parseBom(CycloneDxSbomGenerator.newInstance()
+                .setFormat("json")
+                .setSchemaVersion("1.4")
+                .setPomMetadataResolver(resolver)
+                .setContributions(List.of(SbomContribution.ofComponents(List.of(mavenComp))))
+                .generateText().get(0));
+
+        Component comp14 = findComponent(bom14, "acme-lib");
+        assertThat(comp14.getExternalReferences())
+                .extracting(ExternalReference::getType, ExternalReference::getUrl)
+                .contains(org.assertj.core.groups.Tuple.tuple(ExternalReference.Type.DISTRIBUTION,
+                        "https://repo.acme.example.com/releases"))
+                .doesNotContain(org.assertj.core.groups.Tuple.tuple(ExternalReference.Type.DISTRIBUTION_INTAKE,
+                        "https://repo.acme.example.com/releases"));
+    }
+
+    private static PomMetadata pomWithDescription(String description) {
+        return PomMetadata.builder().setDescription(description).build();
     }
 
     private static Bom parseBom(String json) {

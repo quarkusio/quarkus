@@ -335,7 +335,8 @@ public class QuarkusBootstrapProvider implements Closeable {
                     .setTargetDirectory(mojo.buildDir().toPath())
                     .setForcedDependencies(forcedDependencies)
                     .setDependencyInfoProvider(() -> DependencyInfoProvider.builder()
-                            .setMavenModelResolver(EffectiveModelResolver.of(artifactResolver(mojo, mode)))
+                            .setPomMetadataResolver(
+                                    EffectiveModelResolver.of(artifactResolver(mojo, mode)).asPomMetadataResolver())
                             .build());
 
             try {

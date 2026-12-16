@@ -25,8 +25,6 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
 
-import org.apache.maven.model.MailingList;
-import org.apache.maven.model.Model;
 import org.cyclonedx.Format;
 import org.cyclonedx.Version;
 import org.cyclonedx.exception.GeneratorException;
@@ -52,12 +50,13 @@ import org.cyclonedx.util.LicenseResolver;
 import org.jboss.logging.Logger;
 
 import io.quarkus.bootstrap.app.SbomResult;
-import io.quarkus.bootstrap.resolver.maven.EffectiveModelResolver;
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.paths.PathTree;
 import io.quarkus.sbom.ComponentDependencies;
 import io.quarkus.sbom.ComponentDescriptor;
 import io.quarkus.sbom.LicenseInfo;
+import io.quarkus.sbom.PomMetadata;
+import io.quarkus.sbom.PomMetadataResolver;
 import io.quarkus.sbom.Purl;
 import io.quarkus.sbom.SbomContribution;
 
@@ -81,7 +80,7 @@ public class CycloneDxSbomGenerator {
     private Path outputFile;
     private String schemaVersion;
     private String format;
-    private EffectiveModelResolver modelResolver;
+    private PomMetadataResolver pomMetadataResolver;
     private boolean includeLicenseText;
     private boolean prettyPrint;
     private boolean librariesOnly;
@@ -123,9 +122,9 @@ public class CycloneDxSbomGenerator {
         return this;
     }
 
-    public CycloneDxSbomGenerator setEffectiveModelResolver(EffectiveModelResolver modelResolver) {
+    public CycloneDxSbomGenerator setPomMetadataResolver(PomMetadataResolver pomMetadataResolver) {
         ensureNotGenerated();
-        this.modelResolver = modelResolver;
+        this.pomMetadataResolver = pomMetadataResolver;
         return this;
     }
 
@@ -533,7 +532,7 @@ public class CycloneDxSbomGenerator {
         if (main != null && hasLicenses(main)) {
             return main.getLicenses();
         }
-        if (modelResolver != null) {
+        if (pomMetadataResolver != null) {
             for (SbomContribution contribution : contributions) {
                 ArtifactCoords appArtifact = contribution.appArtifact();
                 if (appArtifact != null) {
@@ -734,16 +733,16 @@ public class CycloneDxSbomGenerator {
     }
 
     private void addPomMetadata(ArtifactCoords dep, org.cyclonedx.model.Component component, boolean bundled) {
-        if (modelResolver == null) {
+        if (pomMetadataResolver == null) {
             return;
         }
-        final Model model;
+        final PomMetadata pomMetadata;
         if (bundled) {
             // Bundled (shaded) components are discovered from pom.properties entries found inside JARs.
             // Their POMs may not be available in any configured repository (e.g. build-time-only artifacts
             // that were shaded into a published JAR), so a resolution failure must not fail the build.
             try {
-                model = modelResolver.resolveEffectiveModel(dep);
+                pomMetadata = pomMetadataResolver.resolvePomMetadata(dep);
             } catch (Exception e) {
                 log.warnf(
                         "Failed to resolve the effective model of the bundled component %s; "
@@ -753,79 +752,60 @@ public class CycloneDxSbomGenerator {
                 return;
             }
         } else {
-            model = modelResolver.resolveEffectiveModel(dep);
+            pomMetadata = pomMetadataResolver.resolvePomMetadata(dep);
         }
-        if (model != null) {
-            extractComponentMetadata(model, component);
+        if (pomMetadata != null) {
+            extractComponentMetadata(pomMetadata, component);
         }
     }
 
-    private void extractComponentMetadata(Model model, org.cyclonedx.model.Component component) {
+    private void extractComponentMetadata(PomMetadata pom, org.cyclonedx.model.Component component) {
         if (component.getPublisher() == null) {
-            if (model.getOrganization() != null) {
-                component.setPublisher(model.getOrganization().getName());
-            }
+            component.setPublisher(pom.publisher());
         }
         if (component.getDescription() == null) {
-            component.setDescription(model.getDescription());
+            component.setDescription(pom.description());
         }
         var schemaVersion = getSchemaVersion();
         if (component.getLicenses() == null || component.getLicenses().getLicenses().isEmpty()) {
-            if (model.getLicenses() != null) {
-                component.setLicenses(resolveMavenLicenses(model.getLicenses(), schemaVersion, includeLicenseText));
-            }
+            component.setLicenses(resolvePomLicenses(pom.licenses(), schemaVersion, includeLicenseText));
         }
         if (Version.VERSION_10 != schemaVersion) {
-            addExternalReference(ExternalReference.Type.WEBSITE, model.getUrl(), component);
-            if (model.getCiManagement() != null) {
-                addExternalReference(ExternalReference.Type.BUILD_SYSTEM, model.getCiManagement().getUrl(), component);
+            addExternalReference(ExternalReference.Type.WEBSITE, pom.url(), component);
+            addExternalReference(ExternalReference.Type.BUILD_SYSTEM, pom.ciManagementUrl(), component);
+            addExternalReference(ExternalReference.Type.DISTRIBUTION, pom.distributionDownloadUrl(), component);
+            if (pom.distributionRepositoryUrl() != null) {
+                ExternalReference.Type type = (schemaVersion.getVersion() < 1.5) ? ExternalReference.Type.DISTRIBUTION
+                        : ExternalReference.Type.DISTRIBUTION_INTAKE;
+                addExternalReference(type, pom.distributionRepositoryUrl(), component);
             }
-            if (model.getDistributionManagement() != null) {
-                addExternalReference(ExternalReference.Type.DISTRIBUTION, model.getDistributionManagement().getDownloadUrl(),
-                        component);
-                if (model.getDistributionManagement().getRepository() != null) {
-                    ExternalReference.Type type = (schemaVersion.getVersion() < 1.5) ? ExternalReference.Type.DISTRIBUTION
-                            : ExternalReference.Type.DISTRIBUTION_INTAKE;
-                    addExternalReference(type, model.getDistributionManagement().getRepository().getUrl(), component);
-                }
+            addExternalReference(ExternalReference.Type.ISSUE_TRACKER, pom.issueManagementUrl(), component);
+            for (String url : pom.mailingListUrls()) {
+                addExternalReference(ExternalReference.Type.MAILING_LIST, url, component);
             }
-            if (model.getIssueManagement() != null) {
-                addExternalReference(ExternalReference.Type.ISSUE_TRACKER, model.getIssueManagement().getUrl(), component);
-            }
-            if (model.getMailingLists() != null && !model.getMailingLists().isEmpty()) {
-                for (MailingList list : model.getMailingLists()) {
-                    String url = list.getArchive();
-                    if (url == null) {
-                        url = list.getSubscribe();
-                    }
-                    addExternalReference(ExternalReference.Type.MAILING_LIST, url, component);
-                }
-            }
-            if (model.getScm() != null) {
-                addExternalReference(ExternalReference.Type.VCS, model.getScm().getUrl(), component);
-            }
+            addExternalReference(ExternalReference.Type.VCS, pom.scmUrl(), component);
         }
     }
 
-    private LicenseChoice resolveMavenLicenses(final List<org.apache.maven.model.License> projectLicenses,
+    private LicenseChoice resolvePomLicenses(final List<PomMetadata.PomLicense> pomLicenses,
             final Version schemaVersion, boolean includeLicenseText) {
         final LicenseChoice licenseChoice = new LicenseChoice();
-        for (org.apache.maven.model.License artifactLicense : projectLicenses) {
+        for (PomMetadata.PomLicense pomLicense : pomLicenses) {
             boolean resolved = false;
-            if (artifactLicense.getName() != null) {
-                final LicenseChoice resolvedByName = LicenseResolver.resolve(artifactLicense.getName(), includeLicenseText);
+            if (pomLicense.name() != null) {
+                final LicenseChoice resolvedByName = LicenseResolver.resolve(pomLicense.name(), includeLicenseText);
                 resolved = resolveLicenseInfo(licenseChoice, resolvedByName, schemaVersion);
             }
-            if (artifactLicense.getUrl() != null && !resolved) {
-                final LicenseChoice resolvedByUrl = LicenseResolver.resolve(artifactLicense.getUrl(), includeLicenseText);
+            if (pomLicense.url() != null && !resolved) {
+                final LicenseChoice resolvedByUrl = LicenseResolver.resolve(pomLicense.url(), includeLicenseText);
                 resolved = resolveLicenseInfo(licenseChoice, resolvedByUrl, schemaVersion);
             }
-            if (artifactLicense.getName() != null && !resolved) {
+            if (pomLicense.name() != null && !resolved) {
                 final License license = new License();
-                license.setName(artifactLicense.getName().trim());
-                if (isNotBlank(artifactLicense.getUrl())) {
+                license.setName(pomLicense.name().trim());
+                if (isNotBlank(pomLicense.url())) {
                     try {
-                        final URI uri = new URI(artifactLicense.getUrl().trim());
+                        final URI uri = new URI(pomLicense.url().trim());
                         license.setUrl(uri.toString());
                     } catch (URISyntaxException e) {
                         // throw it away

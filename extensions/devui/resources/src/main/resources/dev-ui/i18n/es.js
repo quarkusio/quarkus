@@ -132,6 +132,7 @@ export const templates = {
     'welcome-code': 'Código',
     'welcome-selected-extensions': 'Extensiones seleccionadas',
     'external-loading': 'Cargando contenido...',
+    'external-unavailable': 'Esta página no está disponible, porque el servidor no tiene una URL que el navegador pueda cargar.',
     'external-download': 'Descargar',
     'extensions-favorites': 'Favoritos',
     'extensions-active': 'Activo',

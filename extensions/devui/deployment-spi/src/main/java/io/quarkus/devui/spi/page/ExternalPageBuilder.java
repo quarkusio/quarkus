@@ -6,6 +6,8 @@ import java.util.Map;
 
 import org.jboss.logging.Logger;
 
+import io.quarkus.runtime.AddressResolver;
+
 public class ExternalPageBuilder extends PageBuilder<ExternalPageBuilder> {
     private static final Logger log = Logger.getLogger(ExternalPageBuilder.class);
 
@@ -13,6 +15,7 @@ public class ExternalPageBuilder extends PageBuilder<ExternalPageBuilder> {
     private static final String EXTERNAL_URL = "externalUrl";
     private static final String DYNAMIC_URL = "dynamicUrlMethodName";
     private static final String MIME_TYPE = "mimeType";
+    private static final String RESOLVE_URL_METHOD = "devui-address:resolve";
 
     public static final String MIME_TYPE_HTML = "text/html";
     public static final String MIME_TYPE_JSON = "application/json";
@@ -26,13 +29,34 @@ public class ExternalPageBuilder extends PageBuilder<ExternalPageBuilder> {
         super.internalComponent = true;// As external page runs on "internal" namespace
     }
 
+    /**
+     * Sets the URL of the page.
+     * <p>
+     * The URL can refer to a server of the application, such as {@code quarkus://vertx-management/q/health}. The Dev UI
+     * resolves it at runtime, when the host and port of the server are known.
+     *
+     * @param url the URL of the page
+     * @return this builder
+     * @see AddressResolver
+     */
     public ExternalPageBuilder url(String url) {
         return url(url, null);
     }
 
+    /**
+     * Sets the URL of the page, and the URL to open the page in a new tab.
+     *
+     * @param url the URL of the page. See {@link #url(String)}
+     * @param externalLink the URL to open in a new tab. Not used if {@code url} is a {@code quarkus://} URL, because the
+     *        Dev UI links to the resolved URL
+     * @return this builder
+     */
     public ExternalPageBuilder url(String url, String externalLink) {
         if (url == null || url.isEmpty()) {
             throw new RuntimeException("Invalid external URL, can not be empty");
+        }
+        if (url.startsWith(AddressResolver.SCHEME + "://")) {
+            return dynamicUrlJsonRPCMethodName(RESOLVE_URL_METHOD, Map.of("url", url));
         }
         super.metadata.put(EXTERNAL_URL, url);
         if (externalLink != null) {

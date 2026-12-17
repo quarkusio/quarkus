@@ -132,6 +132,7 @@ export const templates = {
     'welcome-code': '代码',
     'welcome-selected-extensions': '已选扩展',
     'external-loading': '正在加载内容...',
+    'external-unavailable': '此页面不可用，因为服务器没有浏览器可以加载的 URL。',
     'external-download': '下载',
     'extensions-favorites': '收藏夹',
     'extensions-active': '活动',

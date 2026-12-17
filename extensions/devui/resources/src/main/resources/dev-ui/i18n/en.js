@@ -159,6 +159,7 @@ export const templates = {
     
     // External page (embedded)
     'external-loading': 'Loading content...',
+    'external-unavailable': 'This page is not available, because the server has no URL that the browser can load.',
     'external-download': 'Download',
     
     // Extensions (Menu)

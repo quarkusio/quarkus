@@ -301,10 +301,15 @@ public class ApplicationDeploymentClasspathBuilder {
                     ? ApplicationDeploymentClasspathBuilder.getBaseRuntimeConfigName(mode)
                     : QuarkusComponentVariants.getConditionalConfigurationName(mode);
 
+            // The configuration extended below has to exist first: a plugin that calls configurations.all(...), such
+            // as eclipse, realizes configurations as soon as they are registered.
+            if (!disableComponentVariants) {
+                QuarkusComponentVariants.registerConditionalConfiguration(project, mode);
+            }
+
             // This configuration is the resolution root used by the application tasks. It is registered before the
             // variants are configured, so that the metadata rules backing its conditional and deployment variants
-            // can be registered from its beforeResolve hook. Looking up the base configuration happens lazily, when
-            // this configuration is realized, by which time the conditional one has been registered.
+            // can be registered from its beforeResolve hook.
             final NamedDomainObjectProvider<Configuration> runtimeConfig = project.getConfigurations()
                     .register(this.runtimeConfigurationName, configuration -> {
                         configuration.setCanBeConsumed(false);

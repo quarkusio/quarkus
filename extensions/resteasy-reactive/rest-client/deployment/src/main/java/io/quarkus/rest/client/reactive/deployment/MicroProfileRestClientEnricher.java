@@ -212,8 +212,10 @@ class MicroProfileRestClientEnricher implements JaxrsClientReactiveEnricher {
         Map<String, ParamData> queryParamsByName = new HashMap<>();
         collectClientParamData(rootInterfaceClass, rootMethod, queryParamsByName,
                 CLIENT_QUERY_PARAM, CLIENT_QUERY_PARAMS, ClientQueryParam.class.getSimpleName());
-        collectClientParamData(subInterfaceClass, subMethod, queryParamsByName,
+        Map<String, ParamData> subQueryParamsByName = new HashMap<>();
+        collectClientParamData(subInterfaceClass, subMethod, subQueryParamsByName,
                 CLIENT_QUERY_PARAM, CLIENT_QUERY_PARAMS, ClientQueryParam.class.getSimpleName());
+        queryParamsByName.putAll(subQueryParamsByName);
 
         for (var headerEntry : queryParamsByName.entrySet()) {
             addQueryParam(subMethod, methodCreator, headerEntry.getValue(), webTarget, generatedClasses, index);
@@ -249,8 +251,10 @@ class MicroProfileRestClientEnricher implements JaxrsClientReactiveEnricher {
         Map<String, ParamData> formParamsByName = new HashMap<>();
         collectClientParamData(rootInterfaceClass, rootMethod, formParamsByName,
                 CLIENT_FORM_PARAM, CLIENT_FORM_PARAMS, ClientFormParam.class.getSimpleName());
-        collectClientParamData(subInterfaceClass, subMethod, formParamsByName,
+        Map<String, ParamData> subFormParamsByName = new HashMap<>();
+        collectClientParamData(subInterfaceClass, subMethod, subFormParamsByName,
                 CLIENT_FORM_PARAM, CLIENT_FORM_PARAMS, ClientFormParam.class.getSimpleName());
+        formParamsByName.putAll(subFormParamsByName);
 
         if (!formParamsByName.isEmpty() && formParams == null) {
             formParams = createFormData(methodCreator, multipart);

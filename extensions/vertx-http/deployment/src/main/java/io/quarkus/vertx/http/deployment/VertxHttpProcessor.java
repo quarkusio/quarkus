@@ -91,8 +91,10 @@ import io.quarkus.vertx.http.runtime.VertxHttpConfig;
 import io.quarkus.vertx.http.runtime.VertxHttpConfig.InsecureRequests;
 import io.quarkus.vertx.http.runtime.VertxHttpRecorder;
 import io.quarkus.vertx.http.runtime.attribute.ExchangeAttributeBuilder;
+import io.quarkus.vertx.http.runtime.cors.AdditionalOriginCORSConfig;
 import io.quarkus.vertx.http.runtime.cors.CORSConfig;
 import io.quarkus.vertx.http.runtime.cors.CORSFilter;
+import io.quarkus.vertx.http.runtime.cors.ManagementOrigin;
 import io.quarkus.vertx.http.runtime.filters.Filter;
 import io.quarkus.vertx.http.runtime.filters.GracefulShutdownFilter;
 import io.quarkus.vertx.http.runtime.management.ManagementInterfaceBuildTimeConfig;
@@ -175,10 +177,15 @@ class VertxHttpProcessor {
         serviceRegistrar.forService(RouteHandler.class, CORS_FILTER)
                 .request(HttpSecurityConfiguration.class)
                 .require(VertxHttpConfig.class)
+                // only available if an extension allows it
+                .request(ManagementOrigin.class)
                 .optional()
-                .onStart((ctx, optionalHttpSecurityConfig, vertxHttpConfig) -> {
+                .onStart((ctx, optionalHttpSecurityConfig, vertxHttpConfig, managementOrigin) -> {
                     CORSConfig corsConfig = optionalHttpSecurityConfig.map(HttpSecurityConfiguration::getCorsConfig)
                             .orElseGet(vertxHttpConfig::cors);
+                    if (managementOrigin.isPresent()) {
+                        corsConfig = new AdditionalOriginCORSConfig(corsConfig, managementOrigin.get());
+                    }
                     if (!corsConfig.enabled()) {
                         return Optional.empty();
                     }
@@ -205,6 +212,20 @@ class VertxHttpProcessor {
                 });
         return new FilterBuildItem(serviceRegistrar.getRecorderProxy(RouteHandler.class, CORS_FILTER),
                 SecurityHandlerPriorities.CORS);
+    }
+
+    @BuildStep
+    void managementOrigin(
+            ServiceRegistrar serviceRegistrar,
+            List<AllowManagementOriginBuildItem> allowManagementOrigin) {
+        if (allowManagementOrigin.isEmpty()) {
+            return;
+        }
+        serviceRegistrar.forService(ManagementOrigin.class)
+                .require(ArcContainer.class)
+                // the ValueRegistry is a synthetic bean
+                .afterBuildItem(SyntheticBeansRuntimeInitBuildItem.class)
+                .onStart((ctx, container) -> new ManagementOrigin(container.instance(ValueRegistry.class).get()));
     }
 
     @BuildStep

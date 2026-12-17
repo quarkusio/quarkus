@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.data.hibernate.blocking.BlockingDataQuery;
+import io.quarkus.data.hibernate.deployment.QuarkusDataHibernateProcessor;
 import io.quarkus.test.QuarkusExtensionTest;
 
 public class PagingTest {
@@ -22,6 +23,8 @@ public class PagingTest {
     @RegisterExtension
     static QuarkusExtensionTest runner = new QuarkusExtensionTest()
             .withApplicationRoot((jar) -> jar
+                    // the marker written by quarkus-data-processor, checked at build time
+                    .addAsResource(QuarkusDataHibernateProcessor.PROCESSOR_MARKER)
                     .addAsResource("application-test.properties", "application.properties")
                     .addClasses(MyEntity.class, MyEntity_.class, _MyEntity.class,
                             _MyEntity._ManagedBlockingQueries.class, _MyEntity._FindOnlyRepo.class));

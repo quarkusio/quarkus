@@ -81,7 +81,6 @@ import io.quarkus.deployment.builditem.GeneratedResourceBuildItem;
 import io.quarkus.deployment.builditem.HotDeploymentWatchedFileBuildItem;
 import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.deployment.builditem.ShutdownContextBuildItem;
-import io.quarkus.deployment.builditem.SystemPropertyBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveHierarchyBuildItem;
@@ -118,6 +117,7 @@ import io.quarkus.smallrye.openapi.runtime.filter.AutoBearerTokenSecurityFilter;
 import io.quarkus.smallrye.openapi.runtime.filter.AutoSecurityFilter;
 import io.quarkus.smallrye.openapi.runtime.filter.AutoUrl;
 import io.quarkus.smallrye.openapi.runtime.filter.OpenIDConnectSecurityFilter;
+import io.quarkus.vertx.http.deployment.AllowManagementOriginBuildItem;
 import io.quarkus.vertx.http.deployment.FilterBuildItem;
 import io.quarkus.vertx.http.deployment.HttpRootPathBuildItem;
 import io.quarkus.vertx.http.deployment.NonApplicationRootPathBuildItem;
@@ -257,13 +257,12 @@ public class SmallRyeOpenApiProcessor {
     @Record(ExecutionTime.RUNTIME_INIT)
     void handler(LaunchModeBuildItem launch,
             BuildProducer<RouteBuildItem> routes,
-            BuildProducer<SystemPropertyBuildItem> systemProperties,
             OpenApiRecorder recorder,
             NonApplicationRootPathBuildItem nonApplicationRootPathBuildItem,
             ShutdownContextBuildItem shutdownContext,
             SmallRyeOpenApiConfig openApiConfig,
             List<FilterBuildItem> filterBuildItems,
-            ManagementInterfaceBuildTimeConfig managementBuildTimeConfig, DocumentFiltersBuildItem documentFiltersBuildItem) {
+            DocumentFiltersBuildItem documentFiltersBuildItem) {
         /*
          * <em>Ugly Hack</em>
          * In dev mode, we pass a classloader to load the up to date OpenAPI document.
@@ -337,30 +336,16 @@ public class SmallRyeOpenApiProcessor {
                             .build());
 
         }
+    }
 
+    @BuildStep
+    void allowManagementOrigin(LaunchModeBuildItem launch,
+            SmallRyeOpenApiConfig openApiConfig,
+            ManagementInterfaceBuildTimeConfig managementBuildTimeConfig,
+            BuildProducer<AllowManagementOriginBuildItem> allowManagementOrigin) {
         // If management is enabled and swagger-ui is part of management, we need to add CORS so that swagger can hit the endpoint
         if (isManagement(managementBuildTimeConfig, openApiConfig, launch)) {
-            Config c = Config.get();
-
-            // quarkus.http.cors.enabled=true
-            // quarkus.http.cors.origins
-            Optional<Boolean> maybeCors = c.getOptionalValue("quarkus.http.cors.enabled", Boolean.class);
-            if (maybeCors.isEmpty() || !maybeCors.get()) {
-                // We need to set quarkus.http.cors.enabled=true
-                systemProperties.produce(new SystemPropertyBuildItem("quarkus.http.cors.enabled", "true"));
-            }
-
-            String managementUrl = getManagementRoot(launch, nonApplicationRootPathBuildItem, openApiConfig,
-                    managementBuildTimeConfig);
-
-            List<String> origins = c.getOptionalValues("quarkus.http.cors.origins", String.class)
-                    .orElse(new ArrayList<>());
-            if (!origins.contains(managementUrl)) {
-                // We need to set quarkus.http.cors.origins
-                origins.add(managementUrl);
-                String originConfigValue = String.join(",", origins);
-                systemProperties.produce(new SystemPropertyBuildItem("quarkus.http.cors.origins", originConfigValue));
-            }
+            allowManagementOrigin.produce(new AllowManagementOriginBuildItem());
         }
     }
 
@@ -378,17 +363,6 @@ public class SmallRyeOpenApiProcessor {
         } else {
             return securitySetting.get();
         }
-    }
-
-    private String getManagementRoot(LaunchModeBuildItem launch,
-            NonApplicationRootPathBuildItem nonApplicationRootPathBuildItem,
-            SmallRyeOpenApiConfig documentConfig,
-            ManagementInterfaceBuildTimeConfig managementBuildTimeConfig) {
-        String managementRoot = nonApplicationRootPathBuildItem.resolveManagementPath("/",
-                managementBuildTimeConfig, launch, documentConfig.managementEnabled());
-
-        return managementRoot.split(managementBuildTimeConfig.rootPath())[0];
-
     }
 
     @BuildStep

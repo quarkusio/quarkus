@@ -21,6 +21,9 @@ public interface CORSConfig {
      * <p>
      * A comma-separated list of valid URLs, such as `http://www.quarkus.io,http://localhost:3000`.
      * URLs enclosed in forward slashes are interpreted as regular expressions.
+     * <p>
+     * In dev mode, an extension can also allow the origin of the management interface in the CORS filter of the main HTTP
+     * server.
      */
     Optional<List<@WithConverter(TrimmedStringConverter.class) String>> origins();
 

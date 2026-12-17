@@ -56,7 +56,7 @@ public class FormUrlEncodedProvider implements MessageBodyWriter<Form>, MessageB
                     sb.append("&");
                 }
                 value = URLEncoder.encode(value, charset);
-                sb.append(entry.getKey());
+                sb.append(URLEncoder.encode(entry.getKey(), charset));
                 sb.append("=");
                 sb.append(value);
                 first = false;

@@ -56,7 +56,7 @@ public class FormParamStyleTest {
     @Test
     void arrayPairs() {
         Client client = createClient(ParamStyle.ARRAY_PAIRS);
-        assertThat(client.list(List.of("QUARKUS", "HELIDON"))).isEqualTo("frameworks[]=QUARKUS&frameworks[]=HELIDON");
+        assertThat(client.list(List.of("QUARKUS", "HELIDON"))).isEqualTo("frameworks%5B%5D=QUARKUS&frameworks%5B%5D=HELIDON");
         assertThat(client.list(List.of("QUARKUS"))).isEqualTo("frameworks=QUARKUS");
     }
 

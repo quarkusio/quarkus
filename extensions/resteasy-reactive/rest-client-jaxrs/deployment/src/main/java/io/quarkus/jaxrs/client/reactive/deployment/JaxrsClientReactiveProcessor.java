@@ -1971,9 +1971,18 @@ public class JaxrsClientReactiveProcessor {
                             invocationBuilderEnrichers.put(handleCookieDescriptor, paramValue);
                         } else if (param.parameterType == ParameterType.FORM) {
                             formParams = createFormDataIfAbsent(subMethodCreator, formParams, multipart);
-                            // FIXME: this is weird, it doesn't go via converter nor multipart, looks like a bug
-                            subMethodCreator.invokeInterfaceMethod(MULTIVALUED_MAP_ADD, formParams,
-                                    subMethodCreator.load(param.name), paramValue);
+                            addFormParam(jandexMethod, subMethodCreator, param.name, paramValue,
+                                    subParamField.type, param.signature, index,
+                                    interfaceClass.name().toString(),
+                                    subMethodCreator.readInstanceField(clientField, subMethodCreator.getThis()),
+                                    formParams,
+                                    getGenericTypeFromArray(subMethodCreator, subParamField.genericsParametersField,
+                                            subParamField.paramIndex),
+                                    getAnnotationsFromArray(subMethodCreator, subParamField.paramAnnotationsField,
+                                            subParamField.paramIndex),
+                                    multipart,
+                                    param.mimeType, param.partFileName, param.separator,
+                                    jandexMethod.declaringClass().name() + "." + jandexMethod.name());
                         } else if (isClientRequestOptions(param)) {
                             clientRequestOptions = paramValue;
                         }
@@ -2126,10 +2135,17 @@ public class JaxrsClientReactiveProcessor {
                                     subMethodCreator.getMethodParam(paramIdx));
                         } else if (param.parameterType == ParameterType.FORM) {
                             formParams = createFormDataIfAbsent(subMethodCreator, formParams, multipart);
-                            // FIXME: this is weird, it doesn't go via converter nor multipart, looks like a bug
-                            subMethodCreator.invokeInterfaceMethod(MULTIVALUED_MAP_ADD, formParams,
-                                    subMethodCreator.load(param.name),
-                                    subMethodCreator.getMethodParam(paramIdx));
+                            addFormParam(jandexSubMethod, subMethodCreator, param.name,
+                                    subMethodCreator.getMethodParam(paramIdx),
+                                    jandexSubMethod.parameterType(paramIdx), param.signature, index,
+                                    interfaceClass.name().toString(),
+                                    subMethodCreator.readInstanceField(clientField, subMethodCreator.getThis()),
+                                    formParams,
+                                    getGenericTypeFromArray(subMethodCreator, subMethodGenericParametersField, paramIdx),
+                                    getAnnotationsFromArray(subMethodCreator, subMethodParamAnnotationsField, paramIdx),
+                                    multipart,
+                                    param.mimeType, param.partFileName, param.separator,
+                                    jandexSubMethod.declaringClass().name() + "." + jandexSubMethod.name());
                         } else if (isClientRequestOptions(param)) {
                             clientRequestOptions = subMethodCreator.getMethodParam(paramIdx);
                         }

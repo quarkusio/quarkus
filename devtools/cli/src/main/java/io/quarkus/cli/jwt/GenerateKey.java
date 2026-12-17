@@ -164,7 +164,8 @@ public class GenerateKey extends BaseBuildCommand implements Callable<Integer> {
         String prefix = name + "=";
         for (String line : lines) {
             if (line.startsWith(prefix)) {
-                return line.substring(prefix.length());
+                // ignore surrounding whitespace, such as the trailing space of a value pasted from documentation
+                return line.substring(prefix.length()).trim();
             }
         }
         return null;
@@ -186,7 +187,10 @@ public class GenerateKey extends BaseBuildCommand implements Callable<Integer> {
         for (int i = 0; i < lines.size(); i++) {
             if (lines.get(i).startsWith(prefix)) {
                 String existing = lines.get(i).substring(prefix.length());
-                List<String> entries = new ArrayList<>(List.of(existing.split(",")));
+                List<String> entries = new ArrayList<>();
+                for (String entry : existing.split(",")) {
+                    entries.add(entry.trim());
+                }
                 for (String v : values) {
                     if (!entries.contains(v)) {
                         entries.add(v);

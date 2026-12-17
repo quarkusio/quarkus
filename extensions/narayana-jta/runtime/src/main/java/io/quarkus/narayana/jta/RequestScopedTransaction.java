@@ -25,8 +25,8 @@ import io.quarkus.narayana.jta.runtime.TransactionManagerConfiguration;
 class RequestScopedTransaction {
 
     private static final Logger log = Logger.getLogger(RequestScopedTransaction.class);
-    public static final Function<Throwable, RunOptions.ExceptionResult> DEFAULT_HANDLER = (
-            e) -> RunOptions.ExceptionResult.ROLLBACK;
+    public static final Function<Throwable, TransactionExceptionResult> DEFAULT_HANDLER = (
+            e) -> TransactionExceptionResult.ROLLBACK;
 
     private final UserTransaction userTransaction;
     private final TransactionManager transactionManager;

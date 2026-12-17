@@ -120,7 +120,6 @@ public class OneShotTestingProcessor {
                         return CompletableFuture.completedFuture(null);
                     }
                     return CompletableFuture.supplyAsync(() -> {
-                        compileTestSources();
                         TestSupport testSupport = ts.get();
                         boolean usageDataAvailable = testSupport.hasTestClassUsageData();
                         TestRunResults results = testSupport.runAffectedTestsSynchronously();

@@ -85,6 +85,11 @@ public final class RouteBuildItem extends MultiBuildItem {
         return absolutePath;
     }
 
+    /**
+     * @deprecated Not used by Quarkus. Use {@link NonApplicationRootPathBuildItem#resolvePath(String)} or
+     *             {@link NonApplicationRootPathBuildItem#resolveManagementUrl(String)} to resolve the path of an endpoint.
+     */
+    @Deprecated(since = "4.1", forRemoval = true)
     public ConfiguredPathInfo getConfiguredPathInfo() {
         return configuredPathInfo;
     }
@@ -256,6 +261,10 @@ public final class RouteBuildItem extends MultiBuildItem {
             return new RouteBuildItem(this, APPLICATION_ROUTE, APPLICATION_ROUTE, isManagement);
         }
 
+        /**
+         * @deprecated Only used by {@link RouteBuildItem#getConfiguredPathInfo()}.
+         */
+        @Deprecated(since = "4.1", forRemoval = true)
         protected ConfiguredPathInfo getRouteConfigInfo() {
             if (routeConfigKey == null) {
                 return null;

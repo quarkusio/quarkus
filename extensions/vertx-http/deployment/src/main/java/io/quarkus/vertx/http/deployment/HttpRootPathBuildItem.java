@@ -216,6 +216,10 @@ public final class HttpRootPathBuildItem extends SimpleBuildItem {
             return new RouteBuildItem(this, routeType, routerType, isManagement);
         }
 
+        /**
+         * @deprecated Only used by {@link RouteBuildItem#getConfiguredPathInfo()}.
+         */
+        @Deprecated(since = "4.1", forRemoval = true)
         @Override
         protected ConfiguredPathInfo getRouteConfigInfo() {
             return super.getRouteConfigInfo();

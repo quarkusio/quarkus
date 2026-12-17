@@ -211,6 +211,25 @@ public class CliJwtGenerateKeyTest {
         Assertions.assertEquals(config, Files.readString(appProps));
     }
 
+    @Test
+    public void testCommandTrailingWhitespace() throws Exception {
+        // a value pasted from documentation can end with a space, which is not a conflicting configuration
+        Files.createDirectories(appProps.getParent());
+        Files.writeString(appProps, "mp.jwt.verify.publickey.location=publicKey.pem \n"
+                + "quarkus.native.resources.includes=publicKey.pem \n");
+        CliDriver.Result result = CliDriver.execute(workspaceRoot, "jwt", "generate-key");
+        Assertions.assertFalse(result.stdout.contains("already points to"),
+                "Should ignore trailing whitespace in the existing config, got: " + result.stdout);
+        Assertions.assertTrue(Files.exists(privateKey));
+        Assertions.assertTrue(Files.exists(publicKey));
+        String config = Files.readString(appProps);
+        Assertions.assertTrue(Files.readAllLines(appProps).contains("mp.jwt.verify.publickey.location=publicKey.pem"),
+                "Should rewrite the existing value without the trailing space, got: " + config);
+        Assertions.assertTrue(config.contains("smallrye.jwt.sign.key.location=privateKey.pem"));
+        Assertions.assertTrue(config.contains("quarkus.native.resources.includes=publicKey.pem,privateKey.pem"),
+                "Should not add an existing include again, got: " + config);
+    }
+
     private void verifyKeyParameters(List<String> privateKeyContents, String algo, int keySize) {
         StringBuilder key = new StringBuilder();
         for (int i = 1; i < privateKeyContents.size() - 1; i++) {

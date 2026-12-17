@@ -51,13 +51,6 @@ public class ReactiveTransactionalListCommandsImpl<K, V> extends AbstractTransac
         return this.reactive._brpop(timeout, keys).invoke(this::queuedOrDiscard).replaceWithVoid();
     }
 
-    @Deprecated
-    @Override
-    public Uni<Void> brpoplpush(Duration timeout, K source, K destination) {
-        this.tx.enqueue(this.reactive::decodeV);
-        return this.reactive._brpoplpush(timeout, source, destination).invoke(this::queuedOrDiscard).replaceWithVoid();
-    }
-
     @Override
     public Uni<Void> lindex(K key, long index) {
         this.tx.enqueue(this.reactive::decodeV);
@@ -183,13 +176,6 @@ public class ReactiveTransactionalListCommandsImpl<K, V> extends AbstractTransac
     public Uni<Void> rpop(K key, int count) {
         this.tx.enqueue(this.reactive::decodeListV);
         return this.reactive._rpop(key, count).invoke(this::queuedOrDiscard).replaceWithVoid();
-    }
-
-    @Deprecated
-    @Override
-    public Uni<Void> rpoplpush(K source, K destination) {
-        this.tx.enqueue(this.reactive::decodeV);
-        return this.reactive._rpoplpush(source, destination).invoke(this::queuedOrDiscard).replaceWithVoid();
     }
 
     @Override

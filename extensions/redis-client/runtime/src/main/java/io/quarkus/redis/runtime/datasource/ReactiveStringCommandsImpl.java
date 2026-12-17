@@ -5,13 +5,12 @@ import java.util.Map;
 import java.util.Objects;
 
 import io.quarkus.redis.datasource.ReactiveRedisDataSource;
-import io.quarkus.redis.datasource.string.ReactiveStringCommands;
 import io.quarkus.redis.datasource.value.ReactiveValueCommands;
 import io.smallrye.mutiny.Uni;
 import io.vertx.redis.client.Response;
 
 public class ReactiveStringCommandsImpl<K, V> extends AbstractStringCommands<K, V>
-        implements ReactiveStringCommands<K, V>, ReactiveValueCommands<K, V> {
+        implements ReactiveValueCommands<K, V> {
 
     private final ReactiveRedisDataSource reactive;
 
@@ -28,12 +27,6 @@ public class ReactiveStringCommandsImpl<K, V> extends AbstractStringCommands<K, 
     @Override
     public Uni<Void> set(K key, V value) {
         return super._set(key, value)
-                .replaceWithVoid();
-    }
-
-    @Override
-    public Uni<Void> set(K key, V value, io.quarkus.redis.datasource.string.SetArgs setArgs) {
-        return super._set(key, value, setArgs)
                 .replaceWithVoid();
     }
 
@@ -58,12 +51,6 @@ public class ReactiveStringCommandsImpl<K, V> extends AbstractStringCommands<K, 
     @Override
     public Uni<V> setGet(K key, V value) {
         return super._setGet(key, value)
-                .map(this::decodeV);
-    }
-
-    @Override
-    public Uni<V> setGet(K key, V value, io.quarkus.redis.datasource.string.SetArgs setArgs) {
-        return super._setGet(key, value, setArgs)
                 .map(this::decodeV);
     }
 
@@ -124,12 +111,6 @@ public class ReactiveStringCommandsImpl<K, V> extends AbstractStringCommands<K, 
     @Override
     public Uni<V> getdel(K key) {
         return super._getdel(key)
-                .map(this::decodeV);
-    }
-
-    @Override
-    public Uni<V> getex(K key, io.quarkus.redis.datasource.string.GetExArgs args) {
-        return super._getex(key, args)
                 .map(this::decodeV);
     }
 

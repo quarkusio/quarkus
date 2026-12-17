@@ -5,8 +5,6 @@ import java.time.Duration;
 import io.quarkus.redis.datasource.geo.GeoAddArgs;
 import io.quarkus.redis.datasource.geo.GeoItem;
 import io.quarkus.redis.datasource.geo.GeoPosition;
-import io.quarkus.redis.datasource.geo.GeoRadiusArgs;
-import io.quarkus.redis.datasource.geo.GeoRadiusStoreArgs;
 import io.quarkus.redis.datasource.geo.GeoSearchArgs;
 import io.quarkus.redis.datasource.geo.GeoSearchStoreArgs;
 import io.quarkus.redis.datasource.geo.GeoUnit;
@@ -73,61 +71,6 @@ public class BlockingTransactionalGeoCommandsImpl<K, V> extends AbstractTransact
     @Override
     public void geopos(K key, V... members) {
         this.reactive.geopos(key, members).await().atMost(this.timeout);
-    }
-
-    @Deprecated
-    @Override
-    public void georadius(K key, double longitude, double latitude, double radius, GeoUnit unit) {
-        this.reactive.georadius(key, longitude, latitude, radius, unit).await().atMost(this.timeout);
-    }
-
-    @Deprecated
-    @Override
-    public void georadius(K key, GeoPosition position, double radius, GeoUnit unit) {
-        this.reactive.georadius(key, position, radius, unit).await().atMost(this.timeout);
-    }
-
-    @Deprecated
-    @Override
-    public void georadius(K key, double longitude, double latitude, double radius, GeoUnit unit, GeoRadiusArgs geoArgs) {
-        this.reactive.georadius(key, longitude, latitude, radius, unit, geoArgs).await().atMost(this.timeout);
-    }
-
-    @Deprecated
-    @Override
-    public void georadius(K key, GeoPosition position, double radius, GeoUnit unit, GeoRadiusArgs geoArgs) {
-        this.reactive.georadius(key, position, radius, unit, geoArgs).await().atMost(this.timeout);
-    }
-
-    @Deprecated
-    @Override
-    public void georadius(K key, double longitude, double latitude, double radius, GeoUnit unit,
-            GeoRadiusStoreArgs<K> geoArgs) {
-        this.reactive.georadius(key, longitude, latitude, radius, unit, geoArgs).await().atMost(this.timeout);
-    }
-
-    @Deprecated
-    @Override
-    public void georadius(K key, GeoPosition position, double radius, GeoUnit unit, GeoRadiusStoreArgs<K> geoArgs) {
-        this.reactive.georadius(key, position, radius, unit, geoArgs).await().atMost(this.timeout);
-    }
-
-    @Deprecated
-    @Override
-    public void georadiusbymember(K key, V member, double distance, GeoUnit unit) {
-        this.reactive.georadiusbymember(key, member, distance, unit).await().atMost(this.timeout);
-    }
-
-    @Deprecated
-    @Override
-    public void georadiusbymember(K key, V member, double distance, GeoUnit unit, GeoRadiusArgs geoArgs) {
-        this.reactive.georadiusbymember(key, member, distance, unit, geoArgs).await().atMost(this.timeout);
-    }
-
-    @Deprecated
-    @Override
-    public void georadiusbymember(K key, V member, double distance, GeoUnit unit, GeoRadiusStoreArgs<K> geoArgs) {
-        this.reactive.georadiusbymember(key, member, distance, unit, geoArgs).await().atMost(this.timeout);
     }
 
     @Override

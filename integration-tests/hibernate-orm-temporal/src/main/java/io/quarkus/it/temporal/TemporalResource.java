@@ -23,7 +23,6 @@ public class TemporalResource {
 
     private volatile Instant snapshotInstant;
 
-    @Transactional
     public void startup(@Observes StartupEvent event) throws InterruptedException {
         sessionFactory.inTransaction(session -> {
             var product = new TemporalProduct();

@@ -6,15 +6,18 @@ import java.net.URI;
 import java.util.List;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.ws.rs.Encoded;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.QueryParam;
 
 import org.eclipse.microprofile.rest.client.RestClientBuilder;
+import org.eclipse.microprofile.rest.client.ext.QueryParamStyle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.rest.client.reactive.ClientQueryParam;
+import io.quarkus.rest.client.reactive.QuarkusRestClientBuilder;
 import io.quarkus.test.QuarkusExtensionTest;
 import io.quarkus.test.common.http.TestHTTPResource;
 
@@ -84,11 +87,55 @@ public class ClientQueryParamFromMethodTest {
     }
 
     @Test
+    void shouldDetectQueryParamWithMultipleValuesAsMultiPairs() {
+        Client client = clientWithQueryParamStyle(QueryParamStyle.MULTI_PAIRS);
+
+        assertThat(client.setFromQueryParamWithMultipleValues(List.of("2", "22"))).isEqualTo("1//2,22");
+        assertThat(client.setFromQueryParamWithMultipleValues(List.of("22"))).isEqualTo("1//22");
+    }
+
+    @Test
+    void shouldDetectQueryParamWithMultipleValuesAsCommaSeparated() {
+        Client client = clientWithQueryParamStyle(QueryParamStyle.COMMA_SEPARATED);
+
+        assertThat(client.setFromQueryParamWithMultipleValues(List.of("2", "22"))).isEqualTo("1//2,22");
+        assertThat(client.setFromQueryParamWithMultipleValues(List.of("22"))).isEqualTo("1//22");
+    }
+
+    @Test
+    void shouldDetectQueryParamWithMultipleValuesAsArrayPairs() {
+        Client client = clientWithQueryParamStyle(QueryParamStyle.ARRAY_PAIRS);
+
+        assertThat(client.setFromQueryParamWithMultipleValues(List.of("2", "22"))).isEqualTo("1/2,22/");
+        assertThat(client.setFromQueryParamWithMultipleValues(List.of("22"))).isEqualTo("1//22");
+    }
+
+    @Test
+    void shouldTreatLiteralArrayNameAsDistinctParamAsMultiPairs() {
+        Client client = clientWithQueryParamStyle(QueryParamStyle.MULTI_PAIRS);
+
+        assertThat(client.setLiteralArrayNameFromQueryParam("22")).isEqualTo("1/22/2");
+    }
+
+    @Test
+    void shouldTreatLiteralArrayNameAsDistinctParamAsCommaSeparated() {
+        Client client = clientWithQueryParamStyle(QueryParamStyle.COMMA_SEPARATED);
+
+        assertThat(client.setLiteralArrayNameFromQueryParam("22")).isEqualTo("1/22/2");
+    }
+
+    @Test
     void shouldUseValuesFromSubclientAnnotations() {
         Client client = RestClientBuilder.newBuilder().baseUri(baseUri)
                 .build(Client.class);
 
         assertThat(client.sub().sub("22")).isEqualTo("11/22");
+    }
+
+    private Client clientWithQueryParamStyle(QueryParamStyle queryParamStyle) {
+        return QuarkusRestClientBuilder.newBuilder().baseUri(baseUri)
+                .queryParamStyle(queryParamStyle)
+                .build(Client.class);
     }
 
     @Path("/")
@@ -107,6 +154,15 @@ public class ClientQueryParamFromMethodTest {
                 @QueryParam("customheader") List<String> customHeader) {
             return String.join(",", classLevelParam) + "/" + String.join(",", anotherCustomHeader) + "/"
                     + String.join(",", customHeader);
+        }
+
+        @GET
+        @Path("array-pairs")
+        public String returnArrayPairsQueryParamValues(@QueryParam("first") List<String> classLevelParam,
+                @QueryParam("second[]") List<String> secondAsArray,
+                @QueryParam("second") List<String> second) {
+            return String.join(",", classLevelParam) + "/" + String.join(",", secondAsArray) + "/"
+                    + String.join(",", second);
         }
     }
 
@@ -137,6 +193,18 @@ public class ClientQueryParamFromMethodTest {
         @Path("overlapping-names")
         @ClientQueryParam(name = "customheader", value = "3")
         String setParamBesideQueryParamWithOverlappingName(@QueryParam("anothercustomheader") String anotherCustomHeader);
+
+        @GET
+        @Path("array-pairs")
+        @ClientQueryParam(name = "second", value = "{second}")
+        String setFromQueryParamWithMultipleValues(@QueryParam("second") List<String> second);
+
+        @GET
+        @Path("array-pairs")
+        @Encoded
+        @ClientQueryParam(name = "second[]", value = "fallback")
+        @ClientQueryParam(name = "second", value = "{second}")
+        String setLiteralArrayNameFromQueryParam(@QueryParam("second[]") String secondAsArray);
 
         @GET
         @ClientQueryParam(name = "first", value = "{io.quarkus.rest.client.reactive.queries.ComputedParam.withParam}")

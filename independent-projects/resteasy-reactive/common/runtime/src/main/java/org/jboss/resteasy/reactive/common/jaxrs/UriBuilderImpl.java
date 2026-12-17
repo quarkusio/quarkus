@@ -981,6 +981,8 @@ public class UriBuilderImpl extends UriBuilder {
      * The name is compared exactly against the name of each query parameter. As
      * {@code clientQueryParam()} writes the name encoded or as is depending on {@link #encode(boolean)},
      * and {@code @Encoded} may only apply to some of the parameters, both forms are considered.
+     * In {@link MultiQueryParamMode#ARRAY_PAIRS} mode, a name followed by {@code []} also matches, as
+     * {@code queryParam()} appends {@code []} to the name in that mode.
      *
      * @param name the name of the query parameter, in decoded format.
      * @return {@code true} if the query contains a parameter with the given name.
@@ -997,6 +999,14 @@ public class UriBuilderImpl extends UriBuilder {
 
             if (paramName.equals(name) || paramName.equals(encodedName)) {
                 return true;
+            }
+
+            if (queryParamMode == MultiQueryParamMode.ARRAY_PAIRS && paramName.endsWith("[]")) {
+                String arrayParamName = paramName.substring(0, paramName.length() - 2);
+
+                if (arrayParamName.equals(name) || arrayParamName.equals(encodedName)) {
+                    return true;
+                }
             }
         }
 

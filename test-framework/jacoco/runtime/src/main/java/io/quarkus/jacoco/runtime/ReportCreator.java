@@ -9,6 +9,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import javax.management.InstanceNotFoundException;
 import javax.management.MalformedObjectNameException;
@@ -27,6 +28,8 @@ import org.jacoco.report.csv.CSVFormatter;
 import org.jacoco.report.html.HTMLFormatter;
 import org.jacoco.report.xml.XMLFormatter;
 import org.jboss.logging.Logger;
+
+import io.quarkus.jacoco.runtime.JacocoConfig.ReportFormat;
 
 public class ReportCreator implements Runnable {
 
@@ -54,6 +57,10 @@ public class ReportCreator implements Runnable {
     }
 
     private void doRun() {
+        final Set<ReportFormat> formats = config.formats();
+        if (formats.isEmpty()) {
+            return;
+        }
         Path targetDir = Paths.get(reportInfo.reportDir);
         try {
             Files.createDirectories(targetDir);
@@ -86,10 +93,16 @@ public class ReportCreator implements Runnable {
             }
 
             List<IReportVisitor> formatters = new ArrayList<>();
-            addXmlFormatter(targetDir.resolve("jacoco.xml"), config.outputEncoding(), formatters);
-            addCsvFormatter(targetDir.resolve("jacoco.csv"), config.outputEncoding(), formatters);
-            addHtmlFormatter(targetDir, config.outputEncoding(), config.footer().orElse(""), Locale.getDefault(),
-                    formatters);
+            if (formats.contains(ReportFormat.XML)) {
+                addXmlFormatter(targetDir.resolve("jacoco.xml"), config.outputEncoding(), formatters);
+            }
+            if (formats.contains(ReportFormat.CSV)) {
+                addCsvFormatter(targetDir.resolve("jacoco.csv"), config.outputEncoding(), formatters);
+            }
+            if (formats.contains(ReportFormat.HTML)) {
+                addHtmlFormatter(targetDir, config.outputEncoding(), config.footer().orElse(""), Locale.getDefault(),
+                        formatters);
+            }
 
             //now for the hacky bit
 

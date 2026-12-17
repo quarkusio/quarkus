@@ -205,6 +205,10 @@ public final class HttpRootPathBuildItem extends SimpleBuildItem {
             return this;
         }
 
+        /**
+         * @deprecated The configuration key is not used by Quarkus. There is no replacement.
+         */
+        @Deprecated(since = "4.1", forRemoval = true)
         @Override
         public Builder routeConfigKey(String attributeName) {
             super.routeConfigKey(attributeName);

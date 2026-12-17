@@ -395,7 +395,6 @@ class HibernateSearchElasticsearchProcessor {
 
         routes.produce(RouteBuildItem.newManagementRoute(
                 managementRootPath + (managementRootPath.endsWith("/") ? "" : "/") + "reindex")
-                .withRoutePathConfigKey("quarkus.hibernate-search-orm.management.root-path")
                 .withRequestHandler(recorder.managementHandler())
                 .displayOnNotFoundPage()
                 .build());

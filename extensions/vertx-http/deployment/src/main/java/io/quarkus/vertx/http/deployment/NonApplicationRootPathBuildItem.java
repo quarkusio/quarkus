@@ -344,7 +344,6 @@ public final class NonApplicationRootPathBuildItem extends SimpleBuildItem {
         private final NonApplicationRootPathBuildItem buildItem;
         private RouteBuildItem.RouteType routeType = RouteBuildItem.RouteType.FRAMEWORK_ROUTE;
         private RouteBuildItem.RouteType routerType = RouteBuildItem.RouteType.FRAMEWORK_ROUTE;
-        private String name;
         private String path;
 
         Builder(NonApplicationRootPathBuildItem buildItem) {
@@ -462,6 +461,10 @@ public final class NonApplicationRootPathBuildItem extends SimpleBuildItem {
             return this;
         }
 
+        /**
+         * @deprecated The configuration key is not used by Quarkus. There is no replacement.
+         */
+        @Deprecated(since = "4.1", forRemoval = true)
         @Override
         public Builder routeConfigKey(String attributeName) {
             super.routeConfigKey(attributeName);

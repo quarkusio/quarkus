@@ -134,7 +134,6 @@ public class PrometheusRegistryProcessor {
         routes.produce(nonApplicationRootPathBuildItem.routeBuilder()
                 .management()
                 .routeFunction(pConfig.path(), recorder.route())
-                .routeConfigKey("quarkus.micrometer.export.prometheus.path")
                 .handler(recorder.getHandler())
                 .displayOnNotFoundPage("Metrics")
                 .blockingRoute()

@@ -153,9 +153,7 @@ class VertxHttpProcessor {
     }
 
     @BuildStep
-    FrameworkEndpointsBuildItem frameworkEndpoints(NonApplicationRootPathBuildItem nonApplicationRootPath,
-            ManagementInterfaceBuildTimeConfig managementBuildTimeConfig, LaunchModeBuildItem launchModeBuildItem,
-            List<RouteBuildItem> routes) {
+    FrameworkEndpointsBuildItem frameworkEndpoints(List<RouteBuildItem> routes) {
         Set<String> frameworkEndpoints = new HashSet<>();
         for (RouteBuildItem route : routes) {
             if (FRAMEWORK_ROUTE.equals(route.getRouteType())) {

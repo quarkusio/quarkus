@@ -128,7 +128,7 @@ class VertxHttpClientMetrics extends VertxTcpClientMetrics
                 if (bytesWritten > 0) {
                     sent.record(bytesWritten);
                 }
-                if (!shouldTrack(tracker)) {
+                if (!started(tracker)) {
                     return;
                 }
                 if (tracker.requestEnded()) {
@@ -138,7 +138,7 @@ class VertxHttpClientMetrics extends VertxTcpClientMetrics
 
             @Override
             public void requestReset(RequestTracker tracker) {
-                if (!shouldTrack(tracker)) {
+                if (!started(tracker)) {
                     return;
                 }
                 pending.decrement();
@@ -158,13 +158,15 @@ class VertxHttpClientMetrics extends VertxTcpClientMetrics
                 if (bytesRead > 0) {
                     received.record(bytesRead);
                 }
-                if (!shouldTrack(tracker)) {
+                if (!started(tracker)) {
                     return;
                 }
                 if (tracker.responseEnded()) {
                     pending.decrement();
                 }
-                if (restClient) {
+                // Ignored requests still balance the pending gauge. Skip only the timer:
+                // the REST Client records http.client.requests itself.
+                if (restClient || tracker.isIgnored()) {
                     return;
                 }
                 long duration = tracker.timer.end();
@@ -194,14 +196,12 @@ class VertxHttpClientMetrics extends VertxTcpClientMetrics
         };
     }
 
-    private boolean shouldTrack(RequestTracker tracker) {
-        if ((tracker == null) || tracker.timer == null) {
-            return false;
-        }
-        if (tracker.isIgnored()) {
-            return false;
-        }
-        return true;
+    /**
+     * {@code requestBegin} incremented {@code pending} for this request.
+     * The ignored flag suppresses the timer only.
+     */
+    private boolean started(RequestTracker tracker) {
+        return tracker != null && tracker.timer != null;
     }
 
     public static class RequestTracker extends RequestMetricInfo implements IgnorableMetric {

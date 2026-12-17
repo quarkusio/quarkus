@@ -8,6 +8,11 @@ service SecuredService {
   rpc streamCall(stream Container) returns (stream ThreadInfo);
   rpc unaryCallBlocking(Container) returns (ThreadInfo);
   rpc streamCallBlocking(stream Container) returns (stream ThreadInfo);
+  rpc authenticatedCall(Container) returns (ThreadInfo);
+}
+
+service StreamObserverSecuredService {
+  rpc authenticatedCall(Container) returns (ThreadInfo);
 }
 
 message ThreadInfo {

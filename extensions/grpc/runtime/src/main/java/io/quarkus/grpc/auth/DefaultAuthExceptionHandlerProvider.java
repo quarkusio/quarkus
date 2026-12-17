@@ -8,6 +8,7 @@ import io.grpc.Status;
 import io.grpc.StatusException;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.security.AuthenticationException;
+import io.quarkus.security.UnauthorizedException;
 
 @Singleton
 public class DefaultAuthExceptionHandlerProvider implements AuthExceptionHandlerProvider {
@@ -40,7 +41,7 @@ public class DefaultAuthExceptionHandlerProvider implements AuthExceptionHandler
     }
 
     static Status transformToStatusException(boolean addExceptionMessage, Throwable exception) {
-        if (exception instanceof AuthenticationException) {
+        if (exception instanceof AuthenticationException || exception instanceof UnauthorizedException) {
             if (addExceptionMessage) {
                 return Status.UNAUTHENTICATED.withDescription(exception.getMessage());
             } else {

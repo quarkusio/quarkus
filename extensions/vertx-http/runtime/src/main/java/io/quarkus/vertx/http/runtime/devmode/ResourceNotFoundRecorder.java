@@ -17,14 +17,14 @@ public class ResourceNotFoundRecorder {
             RuntimeValue<Router> mainRouter,
             RuntimeValue<Router> managementRouter,
             BeanContainer beanContainer,
-            String baseUrl,
+            boolean remote,
             String httpRoot,
             List<RouteDescription> endpointRoutes,
             Set<String> staticRoots,
             List<AdditionalRouteDescription> additionalEndpoints) {
 
         ResourceNotFoundData resourceNotFoundData = beanContainer.beanInstance(ResourceNotFoundData.class);
-        resourceNotFoundData.setBaseUrl(baseUrl);
+        resourceNotFoundData.setRemote(remote);
         resourceNotFoundData.setHttpRoot(httpRoot);
         resourceNotFoundData.setEndpointRoutes(endpointRoutes);
         resourceNotFoundData.setStaticRoots(staticRoots);

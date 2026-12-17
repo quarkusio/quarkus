@@ -6,6 +6,11 @@ import io.quarkus.vertx.http.deployment.HttpRootPathBuildItem;
 import io.quarkus.vertx.http.deployment.NonApplicationRootPathBuildItem;
 import io.quarkus.vertx.http.runtime.management.ManagementInterfaceBuildTimeConfig;
 
+/**
+ * @deprecated Not used by Quarkus. Use {@link NonApplicationRootPathBuildItem#resolvePath(String)} or
+ *             {@link NonApplicationRootPathBuildItem#resolveManagementUrl(String)} to resolve the path of an endpoint.
+ */
+@Deprecated(since = "4.1", forRemoval = true)
 public class ConfiguredPathInfo {
     private final String name;
     private final String endpointPath;
@@ -31,7 +36,13 @@ public class ConfiguredPathInfo {
         }
     }
 
-    public String getEndpointPath(NonApplicationRootPathBuildItem nonAppRoot,
+    /**
+     * @deprecated This method reads runtime configuration at build time. Use
+     *             {@link NonApplicationRootPathBuildItem#resolveManagementUrl(String)}.
+     */
+    @Deprecated(since = "4.1", forRemoval = true)
+    public String getEndpointPath(
+            NonApplicationRootPathBuildItem nonAppRoot,
             ManagementInterfaceBuildTimeConfig managementBuildTimeConfig,
             LaunchModeBuildItem mode) {
         if (absolutePath) {

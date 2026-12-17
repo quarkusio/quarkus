@@ -22,13 +22,16 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 import org.jboss.logging.Logger;
 
+import io.quarkus.runtime.AddressResolver;
 import io.quarkus.runtime.TemplateHtmlBuilder;
 import io.quarkus.runtime.annotations.DevMCPEnableByDefault;
 import io.quarkus.runtime.annotations.JsonRpcDescription;
 import io.quarkus.runtime.util.ClassPathUtils;
+import io.quarkus.vertx.http.HttpServer;
 import io.smallrye.common.annotation.NonBlocking;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
@@ -39,15 +42,19 @@ public class ResourceNotFoundData {
     private static volatile List<RouteDescription> runtimeRoutes = null;
     private static volatile List<String> servletMappings = new ArrayList<>();
     private static final String META_INF_RESOURCES = "META-INF/resources";
+    private static final String ADDRESS_PREFIX = AddressResolver.SCHEME + "://";
 
-    private String baseUrl;
+    private boolean remote;
     private String httpRoot;
     private List<RouteDescription> endpointRoutes = Collections.emptyList();
     private Set<String> staticRoots = Collections.emptySet();
     private List<AdditionalRouteDescription> additionalEndpoints = Collections.emptyList();
 
-    public void setBaseUrl(String baseUrl) {
-        this.baseUrl = baseUrl;
+    @Inject
+    HttpServer httpServer;
+
+    public void setRemote(boolean remote) {
+        this.remote = remote;
     }
 
     public void setHttpRoot(String httpRoot) {
@@ -77,7 +84,7 @@ public class ResourceNotFoundData {
     public String getHTMLContent() {
 
         List<RouteDescription> combinedRoutes = getCombinedRoutes();
-        TemplateHtmlBuilder builder = new TemplateHtmlBuilder(this.baseUrl,
+        TemplateHtmlBuilder builder = new TemplateHtmlBuilder(getBaseUrl(),
                 HEADING, "", "Resources overview", List.of());
 
         builder.resourcesStart(RESOURCE_ENDPOINTS);
@@ -129,7 +136,13 @@ public class ResourceNotFoundData {
         if (!this.additionalEndpoints.isEmpty()) {
             builder.resourcesStart(ADDITIONAL_ENDPOINTS, "sortable");
             for (AdditionalRouteDescription additionalEndpoint : this.additionalEndpoints) {
-                builder.staticResourcePath(additionalEndpoint.getUri(), additionalEndpoint.getDescription());
+                String url = getUrl(additionalEndpoint);
+                if (isReference(additionalEndpoint) && url.startsWith("/")) {
+                    // Could not be resolved, and a link with only the path would be to the main HTTP server
+                    builder.unlinkedResourcePath(url, additionalEndpoint.getDescription());
+                } else {
+                    builder.staticResourcePath(url, additionalEndpoint.getDescription());
+                }
             }
             builder.resourcesEnd();
         }
@@ -195,7 +208,7 @@ public class ResourceNotFoundData {
         if (!this.additionalEndpoints.isEmpty()) {
             JsonArray ae = new JsonArray();
             for (AdditionalRouteDescription additionalEndpoint : this.additionalEndpoints) {
-                ae.add(JsonObject.of(URI, additionalEndpoint.getUri(), DESCRIPTION, additionalEndpoint.getDescription()));
+                ae.add(JsonObject.of(URI, getUrl(additionalEndpoint), DESCRIPTION, additionalEndpoint.getDescription()));
             }
             infoMap.put(ADDITIONAL_ENDPOINTS, ae);
         }
@@ -256,7 +269,7 @@ public class ResourceNotFoundData {
             if (!this.additionalEndpoints.isEmpty()) {
                 sw.write(ADDITIONAL_ENDPOINTS + NL);
                 for (AdditionalRouteDescription additionalEndpoint : this.additionalEndpoints) {
-                    sw.write(TAB + "- " + additionalEndpoint.getUri() + NL);
+                    sw.write(TAB + "- " + getUrl(additionalEndpoint) + NL);
                     sw.write(TAB + TAB + "- " + additionalEndpoint.getDescription() + NL);
                 }
                 sw.write(NL);
@@ -265,6 +278,43 @@ public class ResourceNotFoundData {
             return sw.toString();
         } catch (IOException ex) {
             throw new UncheckedIOException(ex);
+        }
+    }
+
+    /**
+     * @return the URL of the main HTTP server without the root path, or {@code null} if it is not known
+     */
+    private String getBaseUrl() {
+        // The local URL is not reachable from the developer machine in remote dev mode
+        if (remote) {
+            return null;
+        }
+        if (httpServer.getPort() == -1 && httpServer.getSecurePort() == -1) {
+            return null;
+        }
+        // The paths of the endpoints already include the root path
+        return httpServer.getLocalBaseUri().resolve("/").toString();
+    }
+
+    private static boolean isReference(AdditionalRouteDescription endpoint) {
+        return endpoint.getUri().startsWith(ADDRESS_PREFIX);
+    }
+
+    private String getUrl(AdditionalRouteDescription endpoint) {
+        String uri = endpoint.getUri();
+        if (!isReference(endpoint)) {
+            String rootUrl = getBaseUrl();
+            if (rootUrl == null || uri.startsWith("http://") || uri.startsWith("https://")) {
+                return uri;
+            }
+            return rootUrl + (uri.startsWith("/") ? uri.substring(1) : uri);
+        }
+        try {
+            return AddressResolver.resolve(uri).toString();
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            // The server is not listening on a TCP port. Show only the path, so the other endpoints are still listed
+            LOG.debugf(e, "Could not resolve %s", uri);
+            return uri.substring(uri.indexOf('/', ADDRESS_PREFIX.length()));
         }
     }
 

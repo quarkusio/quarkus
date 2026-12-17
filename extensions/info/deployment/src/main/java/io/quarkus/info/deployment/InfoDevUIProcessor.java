@@ -1,15 +1,14 @@
 package io.quarkus.info.deployment;
 
+import java.util.Optional;
+
 import io.quarkus.deployment.IsDevelopment;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
-import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.devui.spi.page.CardPageBuildItem;
 import io.quarkus.devui.spi.page.ExternalPageBuilder;
 import io.quarkus.devui.spi.page.Page;
 import io.quarkus.devui.spi.page.WebComponentPageBuilder;
-import io.quarkus.vertx.http.deployment.NonApplicationRootPathBuildItem;
-import io.quarkus.vertx.http.runtime.management.ManagementInterfaceBuildTimeConfig;
 
 /**
  * This processor is responsible for the dev ui widget.
@@ -17,14 +16,14 @@ import io.quarkus.vertx.http.runtime.management.ManagementInterfaceBuildTimeConf
 public class InfoDevUIProcessor {
 
     @BuildStep(onlyIf = IsDevelopment.class)
-    void create(BuildProducer<CardPageBuildItem> cardPageProducer,
-            NonApplicationRootPathBuildItem nonApplicationRootPathBuildItem,
-            InfoBuildTimeConfig config,
-            ManagementInterfaceBuildTimeConfig managementBuildTimeConfig,
-            LaunchModeBuildItem launchModeBuildItem) {
+    void create(
+            BuildProducer<CardPageBuildItem> cardPageProducer,
+            Optional<InfoEndpointBuildItem> infoEndpoint) {
 
-        var path = nonApplicationRootPathBuildItem.resolveManagementPath(config.path(),
-                managementBuildTimeConfig, launchModeBuildItem);
+        // Both pages show data that is only available if the endpoint is enabled
+        if (infoEndpoint.isEmpty()) {
+            return;
+        }
 
         WebComponentPageBuilder infoPage = Page.webComponentPageBuilder()
                 .title("Information")
@@ -32,7 +31,7 @@ public class InfoDevUIProcessor {
                 .componentLink("qwc-info.js");
 
         ExternalPageBuilder rawPage = Page.externalPageBuilder("Raw")
-                .url(path)
+                .url(infoEndpoint.get().getUrl())
                 .icon("font-awesome-solid:circle-info")
                 .isJsonContent();
 

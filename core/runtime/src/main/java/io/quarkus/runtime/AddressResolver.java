@@ -7,6 +7,7 @@ import java.net.URISyntaxException;
 import java.util.Optional;
 import java.util.function.Function;
 
+import jakarta.enterprise.inject.CreationException;
 import jakarta.enterprise.inject.Instance;
 import jakarta.enterprise.inject.spi.CDI;
 
@@ -118,8 +119,12 @@ public final class AddressResolver {
         }
         try {
             return Optional.of(instance.get());
-        } catch (IllegalStateException e) {
-            return Optional.empty();
+        } catch (CreationException e) {
+            // ArC wraps the exception of a service without a value
+            if (e.getCause() instanceof IllegalStateException) {
+                return Optional.empty();
+            }
+            throw e;
         }
     }
 

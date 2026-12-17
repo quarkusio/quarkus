@@ -10,7 +10,8 @@ public class ContinuousTestingSharedStateListener implements TestListener {
 
     @Override
     public void listenerRegistered(TestController testController) {
-
+        // Run IDs restart for each dev mode session, even if the previous augment class loader is still open.
+        ContinuousTestingSharedStateManager.reset();
     }
 
     @Override

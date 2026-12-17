@@ -165,6 +165,7 @@ import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.Feature;
 import io.quarkus.deployment.GeneratedClassGizmo2Adaptor;
 import io.quarkus.deployment.GeneratedClassGizmoAdaptor;
+import io.quarkus.deployment.IsTest;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.ExecutionTime;
@@ -211,6 +212,7 @@ import io.quarkus.resteasy.reactive.server.EndpointDisabled;
 import io.quarkus.resteasy.reactive.server.runtime.QuarkusResteasyReactiveRequestContext;
 import io.quarkus.resteasy.reactive.server.runtime.QuarkusServerFileBodyHandler;
 import io.quarkus.resteasy.reactive.server.runtime.QuarkusServerPathBodyHandler;
+import io.quarkus.resteasy.reactive.server.runtime.ResourceClassTracingHandler;
 import io.quarkus.resteasy.reactive.server.runtime.ResteasyReactiveInitialiser;
 import io.quarkus.resteasy.reactive.server.runtime.ResteasyReactiveRecorder;
 import io.quarkus.resteasy.reactive.server.runtime.ResteasyReactiveRuntimeRecorder;
@@ -1528,6 +1530,15 @@ public class ResteasyReactiveProcessor {
     @BuildStep
     public GlobalHandlerCustomizerBuildItem securityContextOverrideHandler() {
         return new GlobalHandlerCustomizerBuildItem(new SecurityContextOverrideHandler.Customizer());
+    }
+
+    @BuildStep(onlyIf = IsTest.class)
+    public void resourceClassTracingHandler(LaunchModeBuildItem launchMode,
+            BuildProducer<GlobalHandlerCustomizerBuildItem> globalHandlerCustomizers) {
+        if (launchMode.isAuxiliaryApplication()) {
+            globalHandlerCustomizers
+                    .produce(new GlobalHandlerCustomizerBuildItem(new ResourceClassTracingHandler.Customizer()));
+        }
     }
 
     /**

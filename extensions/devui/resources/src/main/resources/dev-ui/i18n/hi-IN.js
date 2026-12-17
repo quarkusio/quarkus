@@ -132,6 +132,7 @@ export const templates = {
     'welcome-code': 'कोड',
     'welcome-selected-extensions': 'चुने गए विस्तारीकरण',
     'external-loading': 'सामग्री लोड हो रही है...',
+    'external-unavailable': 'यह पृष्ठ उपलब्ध नहीं है, क्योंकि सर्वर का कोई ऐसा URL नहीं है जिसे ब्राउज़र लोड कर सके।',
     'external-download': 'डाउनलोड करें',
     'extensions-favorites': 'पसंदीदा',
     'extensions-active': 'सक्रिय',

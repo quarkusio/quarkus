@@ -1,9 +1,11 @@
 package io.quarkus.devtools.project.update.rewrite;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import io.quarkus.devtools.project.BuildTool;
@@ -22,6 +24,8 @@ public class QuarkusUpdateRecipe {
     private BuildTool buildTool = BuildTool.MAVEN;
     private final List<RewriteOperation> operations = new ArrayList<>();
     private final List<Map<String, Object>> recipes = new ArrayList<>();
+    // recipes that are only defined so that other recipes can reference them: they are not applied on their own
+    private final Set<String> helperRecipeNames = new HashSet<>();
 
     public QuarkusUpdateRecipe() {
     }
@@ -59,6 +63,32 @@ public class QuarkusUpdateRecipe {
         return this;
     }
 
+    /**
+     * Adds the recipes of a migration file. Only the first recipe of the file is the entry point of the migration and is
+     * applied; the other recipes of the file are definitions it may reference and are not applied on their own.
+     */
+    @SuppressWarnings("unchecked")
+    public QuarkusUpdateRecipe addMigrationRecipes(List<Object> migrationRecipes) {
+        boolean entryPointAdded = false;
+        for (Object r : migrationRecipes) {
+            if (!(r instanceof Map)) {
+                continue;
+            }
+            final Map<String, Object> recipe = (Map<String, Object>) r;
+            final int sizeBefore = recipes.size();
+            addRecipe(recipe);
+            if (recipes.size() == sizeBefore) {
+                // not a recipe
+                continue;
+            }
+            if (entryPointAdded) {
+                helperRecipeNames.add((String) recipe.get("name"));
+            }
+            entryPointAdded = true;
+        }
+        return this;
+    }
+
     public BuildTool getBuildTool() {
         return buildTool;
     }
@@ -72,7 +102,9 @@ public class QuarkusUpdateRecipe {
     }
 
     public List<String> getOtherRecipeNames() {
-        return recipes.stream().map(r -> (String) r.get("name")).collect(Collectors.toList());
+        return recipes.stream().map(r -> (String) r.get("name"))
+                .filter(name -> !helperRecipeNames.contains(name))
+                .collect(Collectors.toList());
     }
 
 }

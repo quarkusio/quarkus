@@ -80,6 +80,19 @@ public class UpdateMojo extends QuarkusProjectStateMojoBase {
     private String rewriteAdditionalUpdateRecipes;
 
     /**
+     * Optional migrations to apply instead of updating the project (comma-separated ids). Migrations never run as part of
+     * a regular update. Use {@code -DlistMigrations} to see the migrations available for this project.
+     */
+    @Parameter(property = "migration", required = false)
+    private List<String> migration;
+
+    /**
+     * List the optional migrations available for this project, instead of updating it.
+     */
+    @Parameter(property = "listMigrations", required = false, defaultValue = "false")
+    private boolean listMigrations;
+
+    /**
      * Target stream (e.g: 2.0)
      */
     @Parameter(property = "stream", required = false)
@@ -94,6 +107,22 @@ public class UpdateMojo extends QuarkusProjectStateMojoBase {
     @Override
     protected void processProjectState(QuarkusProject quarkusProject) throws MojoExecutionException {
         QuarkusProjectHelper.setArtifactResolver(artifactResolver());
+        if (listMigrations || (migration != null && !migration.isEmpty())) {
+            if (platformVersion != null || stream != null) {
+                throw new MojoExecutionException(
+                        "Migrations do not update the project: they cannot be combined with a target Quarkus version. "
+                                + "Update the project first, then run the migrations.");
+            }
+            final UpdateProject invoker = new UpdateProject(quarkusProject);
+            invoker.appModel(resolveApplicationModel());
+            invoker.listMigrations(listMigrations);
+            if (migration != null) {
+                invoker.migrations(migration);
+            }
+            configureRewrite(invoker);
+            execute(invoker);
+            return;
+        }
         final ExtensionCatalog targetCatalog;
         try {
             if (platformVersion != null) {
@@ -124,6 +153,11 @@ public class UpdateMojo extends QuarkusProjectStateMojoBase {
         invoker.targetCatalog(targetCatalog);
         invoker.targetPlatformVersion(platformVersion);
         invoker.appModel(resolveApplicationModel());
+        configureRewrite(invoker);
+        execute(invoker);
+    }
+
+    private void configureRewrite(UpdateProject invoker) {
         if (rewritePluginVersion != null) {
             invoker.rewritePluginVersion(rewritePluginVersion);
         }
@@ -143,7 +177,9 @@ public class UpdateMojo extends QuarkusProjectStateMojoBase {
         if (rewrite != null) {
             invoker.rewrite(rewrite);
         }
+    }
 
+    private static void execute(UpdateProject invoker) throws MojoExecutionException {
         try {
             final QuarkusCommandOutcome result = invoker.execute();
             if (!result.isSuccess()) {

@@ -1,5 +1,6 @@
 package io.quarkus.gradle.tasks;
 
+import java.util.Arrays;
 import java.util.List;
 
 import org.gradle.api.GradleException;
@@ -10,6 +11,7 @@ import org.gradle.api.tasks.options.Option;
 import org.gradle.work.DisableCachingByDefault;
 
 import io.quarkus.devtools.commands.UpdateProject;
+import io.quarkus.devtools.commands.data.QuarkusCommandOutcome;
 import io.quarkus.devtools.project.QuarkusProject;
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.registry.RegistryResolutionException;
@@ -31,6 +33,9 @@ public abstract class QuarkusUpdate extends QuarkusPlatformTask {
 
     private String rewriteQuarkusUpdateRecipes = null;
     private String rewriteAdditionalUpdateRecipes = null;
+
+    private String migration = null;
+    private Boolean listMigrations = false;
 
     @Input
     @Optional
@@ -117,6 +122,28 @@ public abstract class QuarkusUpdate extends QuarkusPlatformTask {
 
     @Input
     @Optional
+    public String getMigration() {
+        return migration;
+    }
+
+    @Option(description = "Apply the given optional migrations (comma-separated ids) instead of updating the project. Migrations never run as part of a regular update. Use --listMigrations to see the ones available for this project.", option = "migration")
+    public void setMigration(String migration) {
+        this.migration = migration;
+    }
+
+    @Input
+    @Optional
+    public Boolean getListMigrations() {
+        return listMigrations;
+    }
+
+    @Option(description = "List the optional migrations available for this project, instead of updating it.", option = "listMigrations")
+    public void setListMigrations(Boolean listMigrations) {
+        this.listMigrations = listMigrations;
+    }
+
+    @Input
+    @Optional
     public String getTargetStreamId() {
         return targetStreamId;
     }
@@ -145,6 +172,57 @@ public abstract class QuarkusUpdate extends QuarkusPlatformTask {
     public void logUpdates() {
         getLogger().warn(getName() + " is experimental, its options and output might change in future versions");
         final QuarkusProject quarkusProject = getQuarkusProject(false);
+        final List<String> migrations = migration == null ? List.of()
+                : Arrays.stream(migration.split(",")).map(String::strip).filter(m -> !m.isEmpty()).toList();
+        final boolean migrating = Boolean.TRUE.equals(listMigrations) || !migrations.isEmpty();
+        if (migrating && (targetPlatformVersion != null || targetStreamId != null)) {
+            throw new GradleException(
+                    "Migrations do not update the project: they cannot be combined with a target Quarkus version. "
+                            + "Update the project first, then run the migrations.");
+        }
+
+        final UpdateProject invoker = new UpdateProject(quarkusProject);
+        if (migrating) {
+            // migrations do not update the project, there is no need to resolve a target catalog
+            invoker.listMigrations(Boolean.TRUE.equals(listMigrations));
+            invoker.migrations(migrations);
+        } else {
+            invoker.targetCatalog(resolveTargetCatalog(quarkusProject));
+            invoker.targetPlatformVersion(targetPlatformVersion);
+        }
+        if (rewriteQuarkusUpdateRecipes != null) {
+            invoker.rewriteQuarkusUpdateRecipes(rewriteQuarkusUpdateRecipes);
+        }
+        if (rewriteAdditionalUpdateRecipes != null) {
+            invoker.rewriteAdditionalUpdateRecipes(rewriteAdditionalUpdateRecipes);
+        }
+        if (rewritePluginVersion != null) {
+            invoker.rewritePluginVersion(rewritePluginVersion);
+        }
+        invoker.rewriteDryRun(rewriteDryRun);
+
+        // backward compat
+        if (noRewrite != null && noRewrite) {
+            rewrite = false;
+        }
+
+        if (rewrite != null) {
+            invoker.rewrite(rewrite);
+        }
+        invoker.appModel(extension().getApplicationModel());
+        try {
+            final QuarkusCommandOutcome<?> outcome = invoker.execute();
+            if (migrating && !outcome.isSuccess()) {
+                throw new GradleException("Failed to apply the migrations: " + outcome.getMessage());
+            }
+        } catch (GradleException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new GradleException("Failed to apply recommended updates", e);
+        }
+    }
+
+    private ExtensionCatalog resolveTargetCatalog(QuarkusProject quarkusProject) {
         final ExtensionCatalog targetCatalog;
         try {
             if (targetPlatformVersion != null) {
@@ -165,35 +243,7 @@ public abstract class QuarkusUpdate extends QuarkusPlatformTask {
             throw new RuntimeException(
                     "Failed to resolve the recommended Quarkus extension catalog from the configured extension registries", e);
         }
-
-        final UpdateProject invoker = new UpdateProject(quarkusProject);
-        invoker.targetCatalog(targetCatalog);
-        if (rewriteQuarkusUpdateRecipes != null) {
-            invoker.rewriteQuarkusUpdateRecipes(rewriteQuarkusUpdateRecipes);
-        }
-        if (rewriteAdditionalUpdateRecipes != null) {
-            invoker.rewriteAdditionalUpdateRecipes(rewriteAdditionalUpdateRecipes);
-        }
-        if (rewritePluginVersion != null) {
-            invoker.rewritePluginVersion(rewritePluginVersion);
-        }
-        invoker.targetPlatformVersion(targetPlatformVersion);
-        invoker.rewriteDryRun(rewriteDryRun);
-
-        // backward compat
-        if (noRewrite != null && noRewrite) {
-            rewrite = false;
-        }
-
-        if (rewrite != null) {
-            invoker.rewrite(rewrite);
-        }
-        invoker.appModel(extension().getApplicationModel());
-        try {
-            invoker.execute();
-        } catch (Exception e) {
-            throw new GradleException("Failed to apply recommended updates", e);
-        }
+        return targetCatalog;
     }
 
     private static ArtifactCoords getPrimaryBom(ExtensionCatalog c) {

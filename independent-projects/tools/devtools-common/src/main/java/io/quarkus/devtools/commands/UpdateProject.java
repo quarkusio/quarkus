@@ -3,6 +3,7 @@ package io.quarkus.devtools.commands;
 import static java.util.Objects.requireNonNull;
 
 import java.util.HashMap;
+import java.util.List;
 
 import io.quarkus.bootstrap.model.ApplicationModel;
 import io.quarkus.devtools.commands.data.QuarkusCommandException;
@@ -26,6 +27,8 @@ public class UpdateProject {
     public static final String REWRITE_QUARKUS_UPDATE_RECIPES = "quarkus.update-project.rewrite.quarkus-update-recipes";
     public static final String REWRITE_ADDITIONAL_UPDATE_RECIPES = "quarkus.update-project.rewrite.additional-update-recipes";
     public static final String REWRITE_DRY_RUN = "quarkus.update-project.rewrite.dry-run";
+    public static final String MIGRATIONS = "quarkus.update-project.migrations";
+    public static final String LIST_MIGRATIONS = "quarkus.update-project.list-migrations";
 
     private final QuarkusCommandInvocation invocation;
     private final UpdateProjectCommandHandler handler = new UpdateProjectCommandHandler();
@@ -71,6 +74,28 @@ public class UpdateProject {
 
     public UpdateProject rewriteDryRun(boolean rewriteDryRun) {
         invocation.setValue(REWRITE_DRY_RUN, rewriteDryRun);
+        return this;
+    }
+
+    /**
+     * Applies the given optional migrations instead of updating the project: no version is updated.
+     *
+     * @param migrations the ids of the migrations to apply
+     * @return this instance
+     */
+    public UpdateProject migrations(List<String> migrations) {
+        invocation.setValue(MIGRATIONS, List.copyOf(requireNonNull(migrations, "migrations is required")));
+        return this;
+    }
+
+    /**
+     * Lists the optional migrations available for the project instead of updating it.
+     *
+     * @param listMigrations whether to list the migrations
+     * @return this instance
+     */
+    public UpdateProject listMigrations(boolean listMigrations) {
+        invocation.setValue(LIST_MIGRATIONS, listMigrations);
         return this;
     }
 

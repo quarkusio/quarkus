@@ -18,10 +18,10 @@ class DependencyInfoTest {
 
     @Test
     void constructorMakesDefensiveCopyOfPackageAccesses() {
-        HashMap<String, PackageAccess> original = new HashMap<>();
-        original.put("com.foo", PackageAccess.EXPORTED);
+        HashMap<String, PackageAccess.Set> original = new HashMap<>();
+        original.put("com.foo", PackageAccess.Set.of(PackageAccess.EXPORTED));
         DependencyInfo info = new DependencyInfo("mod.a", Dependency.Modifier.Set.of(), original);
-        original.put("com.bar", PackageAccess.OPEN);
+        original.put("com.bar", PackageAccess.Set.of(PackageAccess.OPEN));
         assertThat(info.packageAccesses()).doesNotContainKey("com.bar");
     }
 
@@ -78,24 +78,27 @@ class DependencyInfoTest {
     }
 
     @Test
-    void mergePackageAccessesTakesMax() {
+    void mergePackageAccessesCombinesFlags() {
         DependencyInfo a = new DependencyInfo("mod.a", Dependency.Modifier.Set.of(),
-                Map.of("com.foo", PackageAccess.PRIVATE));
+                Map.of("com.foo", PackageAccess.Set.of(),
+                        "com.shared", PackageAccess.Set.of(PackageAccess.EXPORTED)));
         DependencyInfo b = new DependencyInfo("mod.a", Dependency.Modifier.Set.of(),
-                Map.of("com.foo", PackageAccess.EXPORTED));
+                Map.of("com.foo", PackageAccess.Set.of(PackageAccess.EXPORTED),
+                        "com.shared", PackageAccess.Set.of(PackageAccess.OPEN)));
         DependencyInfo merged = DependencyInfo.merge(a, b);
-        assertThat(merged.packageAccesses().get("com.foo")).isEqualTo(PackageAccess.EXPORTED);
+        assertThat(merged.packageAccesses().get("com.foo")).isEqualTo(PackageAccess.Set.of(PackageAccess.EXPORTED));
+        assertThat(merged.packageAccesses().get("com.shared")).isEqualTo(PackageAccess.Set.ofAll());
     }
 
     @Test
     void mergePackageAccessesUnionsDisjointKeys() {
         DependencyInfo a = new DependencyInfo("mod.a", Dependency.Modifier.Set.of(),
-                Map.of("com.foo", PackageAccess.EXPORTED));
+                Map.of("com.foo", PackageAccess.Set.of(PackageAccess.EXPORTED)));
         DependencyInfo b = new DependencyInfo("mod.a", Dependency.Modifier.Set.of(),
-                Map.of("com.bar", PackageAccess.OPEN));
+                Map.of("com.bar", PackageAccess.Set.of(PackageAccess.OPEN)));
         DependencyInfo merged = DependencyInfo.merge(a, b);
-        assertThat(merged.packageAccesses()).containsEntry("com.foo", PackageAccess.EXPORTED);
-        assertThat(merged.packageAccesses()).containsEntry("com.bar", PackageAccess.OPEN);
+        assertThat(merged.packageAccesses()).containsEntry("com.foo", PackageAccess.Set.of(PackageAccess.EXPORTED));
+        assertThat(merged.packageAccesses()).containsEntry("com.bar", PackageAccess.Set.of(PackageAccess.OPEN));
     }
 
     @Test

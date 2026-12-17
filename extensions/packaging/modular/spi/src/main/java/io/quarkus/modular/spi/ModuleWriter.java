@@ -261,11 +261,19 @@ public final class ModuleWriter {
                             continue;
                         }
                         PackageInfo info = e.getValue();
-                        switch (info.packageAccess()) {
-                            case EXPORTED -> mab.exports(PackageDesc.of(pn), Set.of(),
+                        if (info.isExported()) {
+                            mab.exports(PackageDesc.of(pn), Set.of());
+                        } else if (!info.exportTargets().isEmpty()) {
+                            mab.exports(PackageDesc.of(pn), Set.of(),
                                     info.exportTargets().stream().map(ModuleDesc::of).toArray(ModuleDesc[]::new));
-                            case OPEN -> mab.opens(PackageDesc.of(pn), Set.of(),
-                                    info.openTargets().stream().map(ModuleDesc::of).toArray(ModuleDesc[]::new));
+                        }
+                        if (!open) {
+                            if (info.isOpen()) {
+                                mab.opens(PackageDesc.of(pn), Set.of());
+                            } else if (!info.openTargets().isEmpty()) {
+                                mab.opens(PackageDesc.of(pn), Set.of(),
+                                        info.openTargets().stream().map(ModuleDesc::of).toArray(ModuleDesc[]::new));
+                            }
                         }
                     }
                     if (automatic) {
@@ -361,12 +369,14 @@ public final class ModuleWriter {
         List<String> opens = new ArrayList<>();
         List<String> exports = new ArrayList<>();
         String moduleName = depInfo.moduleName();
-        for (Map.Entry<String, PackageAccess> e : depInfo.packageAccesses().entrySet()) {
+        for (Map.Entry<String, PackageAccess.Set> e : depInfo.packageAccesses().entrySet()) {
             String pn = e.getKey();
-            PackageAccess access = e.getValue();
-            switch (access) {
-                case EXPORTED -> exports.add(pn);
-                case OPEN -> opens.add(pn);
+            PackageAccess.Set access = e.getValue();
+            if (access.contains(PackageAccess.EXPORTED)) {
+                exports.add(pn);
+            }
+            if (access.contains(PackageAccess.OPEN)) {
+                opens.add(pn);
             }
         }
         if (!exports.isEmpty()) {
@@ -445,42 +455,44 @@ public final class ModuleWriter {
                     continue;
                 }
                 PackageInfo pi = packages.get(pkg);
-                switch (pi.packageAccess()) {
-                    case PRIVATE -> {
-                        if (pi.openTargets().isEmpty() && pi.exportTargets().isEmpty()) {
-                            xml.writeEmptyElement("private");
-                            xml.writeAttribute("package", pkg);
-                        } else {
-                            xml.writeStartElement("export");
-                            xml.writeAttribute("package", pkg);
-                            for (String exportTarget : pi.exportTargets()) {
-                                xml.writeEmptyElement("export-to");
-                                xml.writeAttribute("module", exportTarget);
-                            }
-                            for (String openTarget : pi.openTargets()) {
-                                xml.writeEmptyElement("open-to");
-                                xml.writeAttribute("module", openTarget);
-                            }
-                            xml.writeEndElement();
-                        }
-                    }
-                    case EXPORTED -> {
-                        if (pi.openTargets().isEmpty()) {
-                            xml.writeEmptyElement("export");
-                            xml.writeAttribute("package", pkg);
-                        } else {
-                            xml.writeStartElement("export");
-                            xml.writeAttribute("package", pkg);
-                            for (String openTarget : pi.openTargets()) {
-                                xml.writeEmptyElement("open-to");
-                                xml.writeAttribute("module", openTarget);
-                            }
-                            xml.writeEndElement();
-                        }
-                    }
-                    case OPEN -> {
-                        xml.writeEmptyElement("open");
+                if (pi.isExported()) {
+                    if (pi.openTargets().isEmpty()) {
+                        xml.writeEmptyElement("export");
                         xml.writeAttribute("package", pkg);
+                        if (pi.isOpen()) {
+                            xml.writeAttribute("open", "true");
+                        }
+                    } else {
+                        xml.writeStartElement("export");
+                        xml.writeAttribute("package", pkg);
+                        for (String openTarget : pi.openTargets()) {
+                            xml.writeEmptyElement("open-to");
+                            xml.writeAttribute("module", openTarget);
+                        }
+                        xml.writeEndElement();
+                    }
+                } else {
+                    if (pi.openTargets().isEmpty() && pi.exportTargets().isEmpty()) {
+                        xml.writeEmptyElement("private");
+                        xml.writeAttribute("package", pkg);
+                        if (pi.isOpen()) {
+                            xml.writeAttribute("open", "true");
+                        }
+                    } else {
+                        xml.writeStartElement("private");
+                        xml.writeAttribute("package", pkg);
+                        if (pi.isOpen()) {
+                            xml.writeAttribute("open", "true");
+                        }
+                        for (String exportTarget : pi.exportTargets()) {
+                            xml.writeEmptyElement("export-to");
+                            xml.writeAttribute("module", exportTarget);
+                        }
+                        for (String openTarget : pi.openTargets()) {
+                            xml.writeEmptyElement("open-to");
+                            xml.writeAttribute("module", openTarget);
+                        }
+                        xml.writeEndElement();
                     }
                 }
             }
@@ -517,9 +529,9 @@ public final class ModuleWriter {
 
     private static void writeDependencyElement(final XMLStreamWriter xml, final DependencyInfo depInfo)
             throws XMLStreamException {
-        Map<String, PackageAccess> accesses = depInfo.packageAccesses();
+        Map<String, PackageAccess.Set> accesses = depInfo.packageAccesses();
         String depName = depInfo.moduleName();
-        boolean empty = accesses.isEmpty();
+        boolean empty = accesses.values().stream().allMatch(PackageAccess.Set::isEmpty);
         if (depName.equals("java.base") && empty) {
             // skip it (it's implied)
             return;
@@ -543,16 +555,17 @@ public final class ModuleWriter {
             xml.writeAttribute("read", "false");
         }
         if (!empty) {
-            for (String pn : accesses.keySet()) {
-                switch (accesses.get(pn)) {
-                    case EXPORTED -> xml.writeEmptyElement("add-exports");
-                    case OPEN -> xml.writeEmptyElement("add-opens");
-                    default -> {
-                        // do not emit
-                        continue;
-                    }
+            for (Map.Entry<String, PackageAccess.Set> entry : accesses.entrySet()) {
+                String pn = entry.getKey();
+                PackageAccess.Set access = entry.getValue();
+                if (access.contains(PackageAccess.EXPORTED)) {
+                    xml.writeEmptyElement("add-exports");
+                    xml.writeAttribute("name", pn);
                 }
-                xml.writeAttribute("name", pn);
+                if (access.contains(PackageAccess.OPEN)) {
+                    xml.writeEmptyElement("add-opens");
+                    xml.writeAttribute("name", pn);
+                }
             }
             xml.writeEndElement(); // dependency
         }

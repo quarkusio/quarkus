@@ -456,7 +456,8 @@ public final class ModularitySteps {
                                             e.getKey(),
                                             Modifier.Set.of(Modifier.READ, Modifier.OPTIONAL),
                                             e.getValue().stream().collect(
-                                                    Collectors.toMap(Function.identity(), ignored -> PackageAccess.OPEN))))
+                                                    Collectors.toMap(Function.identity(),
+                                                            ignored -> PackageAccess.Set.of(PackageAccess.OPEN)))))
                                     .toList());
                         }
                         // Add extra exports from build items.
@@ -469,7 +470,8 @@ public final class ModularitySteps {
                                             e.getKey(),
                                             Modifier.Set.of(Modifier.READ, Modifier.OPTIONAL),
                                             e.getValue().stream().collect(
-                                                    Collectors.toMap(Function.identity(), ignored -> PackageAccess.EXPORTED))))
+                                                    Collectors.toMap(Function.identity(),
+                                                            ignored -> PackageAccess.Set.of(PackageAccess.EXPORTED)))))
                                     .toList());
                         }
                         // tabulate any used JDK modules (skipped when tree-shaking recomputes them).
@@ -597,7 +599,8 @@ public final class ModularitySteps {
                                         e.getKey(),
                                         Modifier.Set.of(Modifier.READ, Modifier.OPTIONAL),
                                         e.getValue().stream().collect(
-                                                Collectors.toMap(Function.identity(), ignored -> PackageAccess.EXPORTED))))
+                                                Collectors.toMap(Function.identity(),
+                                                        ignored -> PackageAccess.Set.of(PackageAccess.EXPORTED)))))
                                 .toList());
                     }
                     // tabulate any used JDK modules (skipped when tree-shaking recomputes them).
@@ -881,7 +884,7 @@ public final class ModularitySteps {
         Set<String> uses;
         Map<String, List<String>> provides;
         List<DependencyInfo> requires = new ArrayList<>();
-        Map<String, Map<String, PackageAccess>> depAccesses = new HashMap<>();
+        Map<String, Map<String, PackageAccess.Set>> depAccesses = new HashMap<>();
         List<AutoDependencyGroup> autoDeps = List.of();
 
         // This temporary measure patches modules which have dependency issues
@@ -890,71 +893,73 @@ public final class ModularitySteps {
         switch (moduleName) {
             case "io.quarkus.vertx" -> {
                 depAccesses.computeIfAbsent("io.vertx.core", ModularitySteps::newMap)
-                        .put("io.vertx.core.impl", PackageAccess.EXPORTED);
+                        .put("io.vertx.core.impl", PackageAccess.Set.of(PackageAccess.EXPORTED));
             }
             case "io.quarkus.resteasy.reactive.server.vertx" -> {
                 depAccesses.computeIfAbsent("io.vertx.core", ModularitySteps::newMap)
-                        .putAll(Map.of("io.vertx.core.impl", PackageAccess.EXPORTED,
-                                "io.vertx.core.impl.buffer", PackageAccess.EXPORTED,
-                                "io.vertx.core.buffer.impl", PackageAccess.EXPORTED,
-                                "io.vertx.core.http.impl", PackageAccess.EXPORTED,
-                                "io.vertx.core.net.impl", PackageAccess.EXPORTED));
+                        .putAll(Map.of("io.vertx.core.impl", PackageAccess.Set.of(PackageAccess.EXPORTED),
+                                "io.vertx.core.impl.buffer", PackageAccess.Set.of(PackageAccess.EXPORTED),
+                                "io.vertx.core.buffer.impl", PackageAccess.Set.of(PackageAccess.EXPORTED),
+                                "io.vertx.core.http.impl", PackageAccess.Set.of(PackageAccess.EXPORTED),
+                                "io.vertx.core.net.impl", PackageAccess.Set.of(PackageAccess.EXPORTED)));
             }
             case "io.smallrye.common.vertx" -> {
                 depAccesses.computeIfAbsent("io.vertx.core", ModularitySteps::newMap)
-                        .put("io.vertx.core.impl", PackageAccess.EXPORTED);
+                        .put("io.vertx.core.impl", PackageAccess.Set.of(PackageAccess.EXPORTED));
             }
             case "io.quarkus.rest.client.jaxrs" -> {
                 depAccesses.computeIfAbsent("io.quarkus.resteasy.reactive.client", ModularitySteps::newMap)
-                        .put("org.jboss.resteasy.reactive.client.impl", PackageAccess.EXPORTED);
+                        .put("org.jboss.resteasy.reactive.client.impl", PackageAccess.Set.of(PackageAccess.EXPORTED));
             }
             case "io.quarkus.smallrye.context.propagation" -> {
                 depAccesses.computeIfAbsent("io.smallrye.context.propagation", ModularitySteps::newMap)
-                        .put("io.smallrye.context.impl", PackageAccess.EXPORTED);
+                        .put("io.smallrye.context.impl", PackageAccess.Set.of(PackageAccess.EXPORTED));
             }
             case "io.smallrye.mutiny.vertx.core" -> {
                 depAccesses.computeIfAbsent("io.vertx.core", ModularitySteps::newMap)
-                        .put("io.vertx.core.shareddata.impl", PackageAccess.EXPORTED);
+                        .put("io.vertx.core.shareddata.impl", PackageAccess.Set.of(PackageAccess.EXPORTED));
             }
             case "io.quarkus.oidc" -> {
                 depAccesses.computeIfAbsent("io.vertx.web", ModularitySteps::newMap)
-                        .put("io.vertx.ext.web.impl", PackageAccess.EXPORTED);
+                        .put("io.vertx.ext.web.impl", PackageAccess.Set.of(PackageAccess.EXPORTED));
                 depAccesses.computeIfAbsent("io.vertx.core", ModularitySteps::newMap)
                         .putAll(Map.of(
-                                "io.vertx.core.impl", PackageAccess.EXPORTED,
-                                "io.vertx.core.http.impl", PackageAccess.EXPORTED));
+                                "io.vertx.core.impl", PackageAccess.Set.of(PackageAccess.EXPORTED),
+                                "io.vertx.core.http.impl", PackageAccess.Set.of(PackageAccess.EXPORTED)));
             }
             case "io.quarkus.vertx.http" -> {
                 depAccesses.computeIfAbsent("io.vertx.web", ModularitySteps::newMap)
-                        .put("io.vertx.ext.web.impl", PackageAccess.EXPORTED);
+                        .put("io.vertx.ext.web.impl", PackageAccess.Set.of(PackageAccess.EXPORTED));
                 depAccesses.computeIfAbsent("io.vertx.core", ModularitySteps::newMap)
                         .putAll(Map.of(
-                                "io.vertx.core.impl", PackageAccess.EXPORTED,
-                                "io.vertx.core.http.impl", PackageAccess.EXPORTED));
+                                "io.vertx.core.impl", PackageAccess.Set.of(PackageAccess.EXPORTED),
+                                "io.vertx.core.http.impl", PackageAccess.Set.of(PackageAccess.EXPORTED)));
             }
             case "io.vertx.web" -> {
+                PackageAccess.Set exported = PackageAccess.Set.of(PackageAccess.EXPORTED);
                 depAccesses.computeIfAbsent("io.vertx.core", ModularitySteps::newMap)
                         .putAll(Map.of(
-                                "io.vertx.core.impl", PackageAccess.EXPORTED,
-                                "io.vertx.core.http.impl", PackageAccess.EXPORTED,
-                                "io.vertx.core.net.impl", PackageAccess.EXPORTED));
+                                "io.vertx.core.impl", exported,
+                                "io.vertx.core.http.impl", exported,
+                                "io.vertx.core.net.impl", exported));
             }
             case "io.vertx.web.client" -> {
+                PackageAccess.Set exported = PackageAccess.Set.of(PackageAccess.EXPORTED);
                 depAccesses.computeIfAbsent("io.vertx.core", ModularitySteps::newMap)
                         .putAll(Map.of(
-                                "io.vertx.core.impl.launcher.commands", PackageAccess.EXPORTED,
-                                "io.vertx.core.impl", PackageAccess.EXPORTED,
-                                "io.vertx.core.http.impl", PackageAccess.EXPORTED));
+                                "io.vertx.core.impl.launcher.commands", exported,
+                                "io.vertx.core.impl", exported,
+                                "io.vertx.core.http.impl", exported));
                 depAccesses.computeIfAbsent("io.vertx.web.common", ModularitySteps::newMap)
-                        .put("io.vertx.ext.web.codec.impl", PackageAccess.EXPORTED);
+                        .put("io.vertx.ext.web.codec.impl", exported);
             }
             case "org.jboss.threads" -> {
                 depAccesses.computeIfAbsent("java.base", ModularitySteps::newMap)
-                        .put("java.lang", PackageAccess.OPEN);
+                        .put("java.lang", PackageAccess.Set.of(PackageAccess.OPEN));
             }
             case "org.resteasy.core" -> {
                 depAccesses.computeIfAbsent("com.fasterxml.jackson.jakarta.rs.json", ModularitySteps::newMap)
-                        .put("com.fasterxml.jackson.jakarta.rs.json", PackageAccess.OPEN);
+                        .put("com.fasterxml.jackson.jakarta.rs.json", PackageAccess.Set.of(PackageAccess.OPEN));
             }
         }
 
@@ -1005,8 +1010,11 @@ public final class ModularitySteps {
             // compute a PackageInfo for every package, merging in exported and opened package information
             cm.findAttribute(Attributes.modulePackages()).ifPresentOrElse(a -> a.packages().forEach(pe -> {
                 String pn = pe.name().stringValue().replace('/', '.');
-                PackageInfo info = openedPackages.contains(pn) ? PackageInfo.OPEN
-                        : exportedPackages.contains(pn) ? PackageInfo.EXPORTED : PackageInfo.PRIVATE;
+                boolean isOpened = openedPackages.contains(pn);
+                boolean isExported = exportedPackages.contains(pn);
+                PackageInfo info = isOpened && isExported ? PackageInfo.EXPORTED_AND_OPEN
+                        : isOpened ? PackageInfo.OPEN
+                                : isExported ? PackageInfo.EXPORTED : PackageInfo.PRIVATE;
                 packages.compute(pn, (ignored, old) -> PackageInfo.merge(info, old));
             }), () -> indexPackages(packages, contentTree));
             // find the set of used services
@@ -1046,14 +1054,16 @@ public final class ModularitySteps {
                 // the main class
                 mainClass = manifestAttributes.mainClassName();
                 // add-opens
+                PackageAccess.Set openFlag = PackageAccess.Set.of(PackageAccess.OPEN);
                 manifestAttributes.addOpens().forEach((mn, pl) -> {
-                    Map<String, PackageAccess> subMap = depAccesses.computeIfAbsent(mn, ModularitySteps::newMap);
-                    pl.forEach(pn -> subMap.put(pn, PackageAccess.OPEN));
+                    Map<String, PackageAccess.Set> subMap = depAccesses.computeIfAbsent(mn, ModularitySteps::newMap);
+                    pl.forEach(pn -> subMap.merge(pn, openFlag, PackageAccess.Set::mergedWith));
                 });
                 // add-exports
+                PackageAccess.Set exportedFlag = PackageAccess.Set.of(PackageAccess.EXPORTED);
                 manifestAttributes.addExports().forEach((mn, pl) -> {
-                    Map<String, PackageAccess> subMap = depAccesses.computeIfAbsent(mn, ModularitySteps::newMap);
-                    pl.forEach(pn -> subMap.putIfAbsent(pn, PackageAccess.EXPORTED));
+                    Map<String, PackageAccess.Set> subMap = depAccesses.computeIfAbsent(mn, ModularitySteps::newMap);
+                    pl.forEach(pn -> subMap.merge(pn, exportedFlag, PackageAccess.Set::mergedWith));
                 });
                 // enable-native-access
                 if (manifestAttributes.enableNativeAccess()) {
@@ -1132,7 +1142,7 @@ public final class ModularitySteps {
      */
     private static List<AutoDependencyGroup> computeAutomaticDependencies(String moduleName, ResolvedDependency rootArtifact,
             final Map<ArtifactKey, ResolvedDependency> allDeps,
-            final Map<String, Map<String, PackageAccess>> depAccesses) {
+            final Map<String, Map<String, PackageAccess.Set>> depAccesses) {
         HashSet<ArtifactKey> visited = new HashSet<>();
         // ignore any cyclic reference
         visited.add(keyOf(rootArtifact));
@@ -1170,7 +1180,7 @@ public final class ModularitySteps {
             Map<ArtifactKey, ResolvedDependency> allDeps,
             Set<ArtifactKey> visited, ArrayDeque<WorkListItem> workList,
             ArrayList<AutoDependencyGroup> groups, int depth, boolean optional,
-            Map<String, Map<String, PackageAccess>> depAccesses) {
+            Map<String, Map<String, PackageAccess.Set>> depAccesses) {
 
         Collection<Dependency> deps = artifact.getDirectDependencies();
         // map and sort dependencies
@@ -1301,7 +1311,7 @@ public final class ModularitySteps {
      * @param depAccesses the writable map of package accesses (must not be {@code null})
      * @param access the access to grant (must not be {@code null}; based on the annotation type)
      */
-    private static void processAccessAnnotation(Annotation ann, Map<String, Map<String, PackageAccess>> depAccesses,
+    private static void processAccessAnnotation(Annotation ann, Map<String, Map<String, PackageAccess.Set>> depAccesses,
             PackageAccess access) {
         String moduleName = null;
         Set<String> packages = null;
@@ -1317,11 +1327,9 @@ public final class ModularitySteps {
             // ignore invalid annotation
             return;
         }
-        Map<String, PackageAccess> accesses = depAccesses.computeIfAbsent(moduleName, ModularitySteps::newMap);
-        switch (access) {
-            case OPEN -> packages.forEach(pn -> accesses.put(pn, PackageAccess.OPEN));
-            case EXPORTED -> packages.forEach(pn -> accesses.putIfAbsent(pn, PackageAccess.EXPORTED));
-        }
+        Map<String, PackageAccess.Set> accesses = depAccesses.computeIfAbsent(moduleName, ModularitySteps::newMap);
+        PackageAccess.Set flag = PackageAccess.Set.of(access);
+        packages.forEach(pn -> accesses.merge(pn, flag, PackageAccess.Set::mergedWith));
     }
 
     /**
@@ -1345,7 +1353,7 @@ public final class ModularitySteps {
      * @param depAccesses the writable map of package accesses (must not be {@code null})
      * @param access the access to grant (must not be {@code null}; based on the annotation type)
      */
-    private static void processAccessAnnotationList(Annotation ann, Map<String, Map<String, PackageAccess>> depAccesses,
+    private static void processAccessAnnotationList(Annotation ann, Map<String, Map<String, PackageAccess.Set>> depAccesses,
             PackageAccess access) {
         for (AnnotationElement element : ann.elements()) {
             switch (element.name().stringValue()) {

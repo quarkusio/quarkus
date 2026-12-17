@@ -225,13 +225,13 @@ class ModuleInfoTest {
                 List.of());
         DependencyInfo incoming = new DependencyInfo("dep.a",
                 Dependency.Modifier.Set.of(Dependency.Modifier.READ),
-                Map.of("dep.a.impl", PackageAccess.EXPORTED));
+                Map.of("dep.a.impl", PackageAccess.Set.of(PackageAccess.EXPORTED)));
         ModuleInfo result = info.withMoreDependencies(List.of(incoming));
         // no separate entry that would hide the automatic one
         assertThat(result.dependencies()).isEmpty();
         DependencyInfo merged = result.autoDependencies().get(0).dependencies().get(0);
         assertThat(merged.modifiers().contains(Dependency.Modifier.LINKED)).isTrue();
-        assertThat(merged.packageAccesses()).containsEntry("dep.a.impl", PackageAccess.EXPORTED);
+        assertThat(merged.packageAccesses()).containsEntry("dep.a.impl", PackageAccess.Set.of(PackageAccess.EXPORTED));
     }
 
     @Test

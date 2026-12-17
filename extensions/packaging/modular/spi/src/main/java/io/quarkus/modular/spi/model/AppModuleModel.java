@@ -223,7 +223,7 @@ public final class AppModuleModel {
                     filtered.add(dep);
                     continue;
                 }
-                Map<String, PackageAccess> cleanedAccesses = null;
+                Map<String, PackageAccess.Set> cleanedAccesses = null;
                 for (String pkg : dep.packageAccesses().keySet()) {
                     if (!targetModule.packages().containsKey(pkg)) {
                         if (cleanedAccesses == null) {

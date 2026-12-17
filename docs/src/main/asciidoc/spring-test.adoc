@@ -150,12 +150,12 @@ See the <<differences,differences table>> below for the Quarkus equivalents.
 |xref:dev-services.adoc[Quarkus Dev Services] — zero configuration required
 
 |MockBean
-|`@MockBean`
+|`@MockBean` (`@MockitoBean` in Spring Boot 4)
 |xref:getting-started-testing.adoc#mock-support[`@InjectMock`] from `quarkus-junit-mockito`
 
 |SpyBean
-|`@SpyBean`
-|Not supported
+|`@SpyBean` (`@MockitoSpyBean` in Spring Boot 4)
+|Not supported, but xref:getting-started-testing.adoc#mock-support[`@InjectSpy`] from `quarkus-junit-mockito` can be used instead
 
 |Test profiles
 |Spring profiles via `@ActiveProfiles`

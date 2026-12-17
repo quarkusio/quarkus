@@ -6,15 +6,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.devtools.testing.codestarts.QuarkusCodestartTest;
-import io.quarkus.maven.ArtifactKey;
+import io.quarkus.maven.dependency.ArtifactKey;
 
 public class HibernateOrmPanacheCodestartIT {
 
     @RegisterExtension
     public static QuarkusCodestartTest codestartTest = QuarkusCodestartTest.builder()
             .codestarts("hibernate-orm")
-            .extension(new ArtifactKey("io.quarkus", "quarkus-jdbc-h2"))
-            .extension(new ArtifactKey("io.quarkus", "quarkus-hibernate-orm-panache"))
+            .extension(ArtifactKey.ga("io.quarkus", "quarkus-jdbc-h2"))
+            .extension(ArtifactKey.ga("io.quarkus", "quarkus-hibernate-orm-panache"))
             .languages(JAVA)
             .build();
 

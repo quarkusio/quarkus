@@ -1022,9 +1022,6 @@ public class LibraryResource {
 }
 ----
 
-`Library` is an abstract class, so a JSON provider such as Jackson cannot create it from the request body on its own.
-To call these endpoints, tell the provider which subclass to create, for example, with type information in the JSON document or with a custom deserializer.
-
 Similarly to the `CRUDResource` example, the following example shows how you can grant a user with the `admin` role permissions to update `MediaLibrary`:
 
 [source,java]

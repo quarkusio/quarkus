@@ -109,6 +109,15 @@ public class MultipartOutputResource {
     }
 
     @GET
+    @Path("/with-single-file-download-properties")
+    @Produces(MediaType.MULTIPART_FORM_DATA)
+    public MultipartOutputSingleFileDownloadResponse singleDownloadFileWithProperties() {
+        MultipartOutputSingleFileDownloadResponse response = new MultipartOutputSingleFileDownloadResponse();
+        response.file = new PathFileDownload("one", XML_FILE, "report.xml", MediaType.APPLICATION_XML, "UTF-16");
+        return response;
+    }
+
+    @GET
     @Path("/with-multiple-file-download")
     @Produces(MediaType.MULTIPART_FORM_DATA)
     public MultipartOutputMultipleFileDownloadResponse multipleDownloadFile() {

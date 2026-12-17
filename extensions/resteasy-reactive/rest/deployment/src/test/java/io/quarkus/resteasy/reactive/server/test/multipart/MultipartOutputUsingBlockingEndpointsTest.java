@@ -123,6 +123,19 @@ public class MultipartOutputUsingBlockingEndpointsTest extends AbstractMultipart
     }
 
     @Test
+    public void testWithSingleFileDownloadProperties() {
+        String response = RestAssured
+                .given()
+                .get("/multipart/output/with-single-file-download-properties")
+                .then()
+                .contentType(ContentType.MULTIPART)
+                .statusCode(200)
+                .extract().asString();
+
+        assertContainsFile(response, "one", MediaType.APPLICATION_XML + ";charset=UTF-16", "report.xml");
+    }
+
+    @Test
     public void testWithMultipleFiles() {
         String response = RestAssured
                 .given()

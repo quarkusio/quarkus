@@ -10,14 +10,24 @@ import org.jboss.resteasy.reactive.multipart.FileDownload;
 public class PathFileDownload implements FileDownload {
     private final String partName;
     private final File file;
+    private final String fileName;
+    private final String contentType;
+    private final String charSet;
 
     public PathFileDownload(File file) {
         this(null, file);
     }
 
     public PathFileDownload(String partName, File file) {
+        this(partName, file, file.getName(), null, null);
+    }
+
+    public PathFileDownload(String partName, File file, String fileName, String contentType, String charSet) {
         this.partName = partName;
         this.file = file;
+        this.fileName = fileName;
+        this.contentType = contentType;
+        this.charSet = charSet;
     }
 
     @Override
@@ -32,7 +42,7 @@ public class PathFileDownload implements FileDownload {
 
     @Override
     public String fileName() {
-        return file.getName();
+        return fileName;
     }
 
     @Override
@@ -46,11 +56,11 @@ public class PathFileDownload implements FileDownload {
 
     @Override
     public String contentType() {
-        return null;
+        return contentType;
     }
 
     @Override
     public String charSet() {
-        return null;
+        return charSet;
     }
 }

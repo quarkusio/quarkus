@@ -21,7 +21,7 @@ public final class HeaderFillerUtil {
             return true;
         }
 
-        if (HttpHeaders.CONTENT_TYPE.equals(name)) {
+        if (HttpHeaders.CONTENT_TYPE.equalsIgnoreCase(name)) {
             Object defaultContentType = context.getProperty(DEFAULT_CONTENT_TYPE_PROP);
             if (defaultContentType == null) {
                 return true;
@@ -29,7 +29,7 @@ public final class HeaderFillerUtil {
                 // if the header is the Content-Type, then we should update if its current value equals what determined at build time (and therefore no other code has changed it)
                 return existingValue.equals(defaultContentType);
             }
-        } else if (HttpHeaders.USER_AGENT.equals(name)) {
+        } else if (HttpHeaders.USER_AGENT.equalsIgnoreCase(name)) {
             return RestClientRequestContext.DEFAULT_USER_AGENT_VALUE.equals(existingValue);
         } else {
             return false;

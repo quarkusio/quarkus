@@ -16,6 +16,7 @@ import org.eclipse.microprofile.rest.client.ext.ClientHeadersFactory;
 import org.jboss.resteasy.reactive.client.spi.ResteasyReactiveClientRequestContext;
 import org.jboss.resteasy.reactive.client.spi.ResteasyReactiveClientRequestFilter;
 import org.jboss.resteasy.reactive.common.jaxrs.ConfigurationImpl;
+import org.jboss.resteasy.reactive.common.util.CaseInsensitiveMap;
 
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ArcContainer;
@@ -39,8 +40,8 @@ public class MicroProfileRestClientRequestFilter implements ResteasyReactiveClie
     public void filter(ResteasyReactiveClientRequestContext requestContext) {
         HeaderFiller headerFiller = (HeaderFiller) requestContext.getProperty(HeaderFiller.class.getName());
 
-        // mutable collection of headers
-        MultivaluedMap<String, String> headers = new MultivaluedHashMap<>();
+        // mutable collection of headers, case-insensitive like the request headers it is copied from
+        MultivaluedMap<String, String> headers = new CaseInsensitiveMap<>();
 
         // gather original headers
         for (Map.Entry<String, List<Object>> headerEntry : requestContext.getHeaders().entrySet()) {

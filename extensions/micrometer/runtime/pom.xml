@@ -85,12 +85,6 @@
         </dependency>
 
         <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-undertow</artifactId>
-            <optional>true</optional>
-        </dependency>
-
-        <dependency>
             <groupId>io.smallrye.reactive</groupId>
             <artifactId>smallrye-reactive-messaging-api</artifactId>
             <optional>true</optional>
@@ -166,6 +160,16 @@
                     <capabilities>
                         <provides>io.quarkus.metrics</provides>
                     </capabilities>
+                    <!--
+                        The Undertow support is a conditional extension activated when the quarkus-undertow
+                        extension is present. It is a separate extension rather than an optional dependency
+                        because its build step signature references the Undertow deployment SPI, which would
+                        otherwise have to be on the augmentation classpath of every application using
+                        Micrometer, servlet container or not.
+                    -->
+                    <conditionalDependencies>
+                        <artifact>${project.groupId}:quarkus-micrometer-undertow:${project.version}</artifact>
+                    </conditionalDependencies>
                     <conditionalDevDependencies>
                         <artifact>${project.groupId}:${project.artifactId}-dev:${project.version}</artifact>
                     </conditionalDevDependencies>

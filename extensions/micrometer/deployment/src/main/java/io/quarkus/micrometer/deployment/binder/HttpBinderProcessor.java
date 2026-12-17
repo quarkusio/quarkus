@@ -3,7 +3,6 @@ package io.quarkus.micrometer.deployment.binder;
 import java.util.function.BooleanSupplier;
 
 import jakarta.inject.Singleton;
-import jakarta.servlet.DispatcherType;
 
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
@@ -27,14 +26,11 @@ public class HttpBinderProcessor {
     // Common MeterFilter (uri variation limiter)
     static final String HTTP_METER_FILTER_CONFIGURATION = "io.quarkus.micrometer.runtime.binder.HttpMeterFilterProvider";
 
-    // JAX-RS, Servlet Filters
-    static final String UNDERTOW_SERVLET_FILTER_CLASS_NAME = "io.quarkus.micrometer.runtime.binder.vertx.VertxMeterBinderUndertowServletFilter";
-
     private static final String JAKARTA_REST_CLIENT_REQUEST_FILTER = "jakarta.ws.rs.client.ClientRequestFilter";
     private static final String RESTEASY_CLIENT_METRICS_FILTER = "io.quarkus.micrometer.runtime.binder.ResteasyClientMetricsFilter";
     private static final String REST_CLIENT_METRICS_FILTER = "io.quarkus.micrometer.runtime.binder.vertx.RestClientMetricsFilter";
 
-    static class HttpServerBinderEnabled implements BooleanSupplier {
+    public static class HttpServerBinderEnabled implements BooleanSupplier {
         MicrometerConfig mConfig;
 
         public boolean getAsBoolean() {
@@ -74,26 +70,6 @@ public class HttpBinderProcessor {
                 .unremovable()
                 .runtimeValue(recorder.configureHttpMetrics(serverEnabled, clientEnabled))
                 .done();
-    }
-
-    @BuildStep(onlyIf = HttpServerBinderEnabled.class)
-    void enableHttpServerSupport(Capabilities capabilities,
-            BuildProducer<io.quarkus.undertow.deployment.FilterBuildItem> servletFilters,
-            BuildProducer<AdditionalBeanBuildItem> additionalBeans) {
-
-        // But this might be present as well (fallback. Rest URI processing preferred)
-        if (capabilities.isPresent(Capability.SERVLET)) {
-            servletFilters.produce(
-                    io.quarkus.undertow.deployment.FilterBuildItem.builder("metricsFilter", UNDERTOW_SERVLET_FILTER_CLASS_NAME)
-                            .setAsyncSupported(true)
-                            .addFilterUrlMapping("*", DispatcherType.FORWARD)
-                            .addFilterUrlMapping("*", DispatcherType.INCLUDE)
-                            .addFilterUrlMapping("*", DispatcherType.REQUEST)
-                            .addFilterUrlMapping("*", DispatcherType.ASYNC)
-                            .addFilterUrlMapping("*", DispatcherType.ERROR)
-                            .build());
-            createAdditionalBean(additionalBeans, UNDERTOW_SERVLET_FILTER_CLASS_NAME);
-        }
     }
 
     @BuildStep(onlyIf = RestClientBinderEnabled.class)

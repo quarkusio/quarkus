@@ -20,7 +20,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.micrometer.core.instrument.MeterRegistry;
-import io.quarkus.micrometer.test.ServletEndpoint;
 import io.quarkus.micrometer.test.Util;
 import io.quarkus.micrometer.test.VertxWebEndpoint;
 import io.quarkus.test.QuarkusExtensionTest;
@@ -42,7 +41,6 @@ public class UriTagWithHttpApplicationRootTest {
                     .addClasses(Util.class,
                             PingPongResource.class,
                             PingPongResource.PingPongRestClient.class,
-                            ServletEndpoint.class,
                             VertxWebEndpoint.class,
                             BarApp.class));
 
@@ -59,7 +57,6 @@ public class UriTagWithHttpApplicationRootTest {
         // Application path (/bar) only impacts REST endpoints
 
         when().get("/foo/vertx/item/123").then().statusCode(200);
-        when().get("/foo/servlet/12345").then().statusCode(200);
 
         // Server -> Rest client -> Server (templated)
         when().get("/foo/bar/ping/one").then().statusCode(200);
@@ -69,18 +66,16 @@ public class UriTagWithHttpApplicationRootTest {
         when().get("/foo/bar/async-ping/two").then().statusCode(200);
         when().get("/foo/bar/async-ping/three").then().statusCode(200);
 
-        Util.waitForMeters(registry.find("http.server.requests").timers(), 5);
+        Util.waitForMeters(registry.find("http.server.requests").timers(), 4);
         Util.waitForMeters(registry.find("http.client.requests").timers(), 1);
 
         System.out.println("Server paths\n" + Util.listMeters(registry, "http.server.requests"));
         System.out.println("Client paths\n" + Util.listMeters(registry, "http.client.requests"));
 
-        // Application Path does not apply to non-rest endpoints: /vertx/item/{id}, /servlet
+        // Application Path does not apply to non-rest endpoints: /vertx/item/{id}
         Assertions.assertEquals(1, registry.find("http.server.requests").tag("uri", "/vertx/item/{id}").timers().size(),
                 Util.foundServerRequests(registry,
                         "Vert.x Web template path (/vertx/item/:id) should be detected/translated to /vertx/item/{id}."));
-        Assertions.assertEquals(1, registry.find("http.server.requests").tag("uri", "/servlet").timers().size(),
-                Util.foundServerRequests(registry, "Servlet path (/servlet) should be used for servlet"));
 
         // URIs for server should include Application Path: /bar/ping/{message}, /bar/async-ping/{message}
         // URIs for inbound rest client request should include Application Path: /bar/pong/{message}

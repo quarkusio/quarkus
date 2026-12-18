@@ -16,6 +16,7 @@ import io.vertx.core.buffer.Buffer;
 import io.vertx.core.http.HttpConnection;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.http.HttpVersion;
+import io.vertx.core.net.impl.ConnectionBase;
 
 public class GracefulShutdownFilter implements ShutdownListener, Handler<HttpServerRequest> {
 
@@ -115,7 +116,14 @@ public class GracefulShutdownFilter implements ShutdownListener, Handler<HttpSer
         // maximum stream identifier: Vert.x does not allow to set it with the multiplex implementation.
         connection.ping(Buffer.buffer(new byte[PING_PAYLOAD_SIZE]))
                 .timeout(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .onComplete(ignored -> connection.shutdown(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+                .onComplete(ignored -> {
+                    // If the client disconnects before acknowledging the PING, Vert.x may have already
+                    // removed the HTTP/2 codec by the time the PING times out.
+                    if (connection instanceof ConnectionBase cb && !cb.channel().isOpen()) {
+                        return;
+                    }
+                    connection.shutdown(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                });
     }
 
     private static final int PING_PAYLOAD_SIZE = 8; // required by RFC 9113, section 6.7

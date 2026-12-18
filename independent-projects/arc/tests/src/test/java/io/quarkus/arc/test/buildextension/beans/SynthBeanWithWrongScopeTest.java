@@ -10,14 +10,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
-import java.util.Map;
-
-import jakarta.enterprise.context.spi.CreationalContext;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.arc.BeanCreator;
+import io.quarkus.arc.SyntheticCreationalContext;
 import io.quarkus.arc.processor.BeanRegistrar;
 import io.quarkus.arc.test.ArcTestContainer;
 
@@ -42,7 +40,7 @@ public class SynthBeanWithWrongScopeTest {
     public static class MyBeanCreator implements BeanCreator<BeanifyMe> {
 
         @Override
-        public BeanifyMe create(CreationalContext<BeanifyMe> creationalContext, Map<String, Object> params) {
+        public BeanifyMe create(SyntheticCreationalContext<BeanifyMe> context) {
             return new BeanifyMe();
         }
     }

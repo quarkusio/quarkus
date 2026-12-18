@@ -5,7 +5,5 @@
     # Public X.509 certificates (PEM) of Android key attestation chains, used as
     # fixtures by the WebAuthn attestation trust anchor tests. Not secrets.
     - "extensions/security-webauthn/deployment/src/test/resources/attestation/android/*.pem"
-    # Just an example, not real keys supposed to be used by anyone for security purposes
-    - "docs/src/main/asciidoc/security-jwt.adoc"
     # Just an example password
     - "extensions/reactive-mssql-client/deployment/pom.xml"

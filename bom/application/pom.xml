@@ -5322,6 +5322,11 @@
                 <artifactId>shrinkwrap-api</artifactId>
                 <version>${shrinkwrap.version}</version>
             </dependency>
+            <dependency>
+                <groupId>org.jboss.shrinkwrap</groupId>
+                <artifactId>shrinkwrap-impl-base</artifactId>
+                <version>${shrinkwrap.version}</version>
+            </dependency>
 
             <dependency>
                 <groupId>org.jboss.marshalling</groupId>

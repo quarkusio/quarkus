@@ -1154,6 +1154,13 @@ public class MemorySizeTestCase {
     }
 
     @Test
+    public void testMulPowerOf2NegativeJustInsideRange() {
+        BigInteger a = BigInteger.ONE.subtract(BigInteger.ONE.shiftLeft(126));
+        BigInteger expected = a.multiply(BigInteger.valueOf(2));
+        assertEquals(expected, MemorySize.mul(MemorySize.of(a), 2).asBigInteger());
+    }
+
+    @Test
     public void testMulPowerOf2LargeValueValid() {
         // (2^64 + 1) * 2 = 2^65 + 2, fits in 128 bits
         BigInteger a = BigInteger.ONE.shiftLeft(64).add(BigInteger.ONE);

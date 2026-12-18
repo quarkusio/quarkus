@@ -211,7 +211,7 @@ public final class MemorySize implements Comparable<MemorySize> {
         } else if (Long.bitCount(b) == 1 && b > 0) {
             int n = Long.numberOfTrailingZeros(b);
             if (a.isNegative()) {
-                if (n >= a.numberOfLeadingOnes() - 1) {
+                if (n >= a.numberOfLeadingOnes()) {
                     throw integerOverflow();
                 }
             } else {

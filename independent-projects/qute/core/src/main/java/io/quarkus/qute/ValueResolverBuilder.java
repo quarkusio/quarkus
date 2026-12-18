@@ -1,5 +1,7 @@
 package io.quarkus.qute;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -11,6 +13,7 @@ public final class ValueResolverBuilder {
 
     private int priority;
     private Predicate<EvalContext> appliesTo;
+    private List<Class<?>> baseClasses;
     private Function<EvalContext, CompletionStage<Object>> resolve;
 
     ValueResolverBuilder() {
@@ -43,6 +46,10 @@ public final class ValueResolverBuilder {
         } else {
             appliesTo = p;
         }
+        if (baseClasses == null) {
+            baseClasses = new ArrayList<>(1);
+        }
+        baseClasses.add(baseClass);
         return this;
     }
 
@@ -125,6 +132,7 @@ public final class ValueResolverBuilder {
      */
     public ValueResolverBuilder appliesTo(Predicate<EvalContext> predicate) {
         this.appliesTo = predicate;
+        this.baseClasses = null;
         return this;
     }
 
@@ -148,19 +156,22 @@ public final class ValueResolverBuilder {
     }
 
     public ValueResolver build() {
-        return new ValueResolverImpl(priority, appliesTo, resolve);
+        return new ValueResolverImpl(priority, appliesTo, baseClasses != null ? baseClasses.toArray(Class[]::new) : null,
+                resolve);
     }
 
     private static final class ValueResolverImpl implements ValueResolver {
 
         private final int priority;
         private final Predicate<EvalContext> appliesTo;
+        private final Class<?>[] baseClasses;
         private final Function<EvalContext, CompletionStage<Object>> resolve;
 
-        public ValueResolverImpl(int priority, Predicate<EvalContext> appliesTo,
+        public ValueResolverImpl(int priority, Predicate<EvalContext> appliesTo, Class<?>[] baseClasses,
                 Function<EvalContext, CompletionStage<Object>> resolve) {
             this.priority = priority;
             this.appliesTo = appliesTo;
+            this.baseClasses = baseClasses;
             this.resolve = resolve;
         }
 
@@ -172,6 +183,22 @@ public final class ValueResolverBuilder {
         @Override
         public boolean appliesTo(EvalContext context) {
             return appliesTo != null ? appliesTo.test(context) : true;
+        }
+
+        @Override
+        public boolean appliesToBaseClass(Class<?> baseClass) {
+            if (baseClasses == null) {
+                return true;
+            }
+            if (baseClass == null) {
+                return false;
+            }
+            for (Class<?> clazz : baseClasses) {
+                if (clazz == null || !clazz.isAssignableFrom(baseClass)) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         @Override

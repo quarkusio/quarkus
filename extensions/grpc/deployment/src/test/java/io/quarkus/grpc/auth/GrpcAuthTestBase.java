@@ -4,6 +4,7 @@ import static com.example.security.Security.ThreadInfo.newBuilder;
 import static io.quarkus.grpc.auth.BlockingHttpSecurityPolicy.BLOCK_REQUEST;
 import static io.quarkus.security.spi.runtime.AuthorizationSuccessEvent.AUTHORIZATION_CONTEXT;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -11,7 +12,9 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -30,15 +33,21 @@ import org.junit.jupiter.api.Test;
 
 import com.example.security.SecuredService;
 import com.example.security.Security;
+import com.example.security.StreamObserverSecuredService;
+import com.example.security.StreamObserverSecuredServiceGrpc;
 
 import io.grpc.Metadata;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
+import io.grpc.stub.StreamObserver;
 import io.quarkus.grpc.GrpcClient;
 import io.quarkus.grpc.GrpcClientUtils;
 import io.quarkus.grpc.GrpcService;
+import io.quarkus.security.Authenticated;
 import io.quarkus.security.AuthenticationFailedException;
+import io.quarkus.security.ForbiddenException;
 import io.quarkus.security.UnauthorizedException;
+import io.quarkus.security.runtime.interceptor.check.AuthenticatedCheck;
 import io.quarkus.security.runtime.interceptor.check.RolesAllowedCheck;
 import io.quarkus.security.spi.runtime.AuthenticationFailureEvent;
 import io.quarkus.security.spi.runtime.AuthenticationSuccessEvent;
@@ -72,7 +81,8 @@ public abstract class GrpcAuthTestBase {
                         props += extraProperty;
                     }
                     var jar = ShrinkWrap.create(JavaArchive.class)
-                            .addClasses(Service.class, BlockingHttpSecurityPolicy.class, SecurityEventObserver.class)
+                            .addClasses(Service.class, StreamObserverService.class, BlockingHttpSecurityPolicy.class,
+                                    SecurityEventObserver.class)
                             .addPackage(SecuredService.class.getPackage())
                             .add(new StringAsset(props), "application.properties");
                     return useGrpcAuthMechanism ? jar.addClass(BasicGrpcSecurityMechanism.class) : jar;
@@ -84,6 +94,9 @@ public abstract class GrpcAuthTestBase {
 
     @GrpcClient
     SecuredService securityClient;
+
+    @GrpcClient("securityClient")
+    StreamObserverSecuredService streamObserverSecurityClient;
 
     @Inject
     SecurityEventObserver securityEventObserver;
@@ -214,7 +227,7 @@ public abstract class GrpcAuthTestBase {
     }
 
     @Test
-    void shouldFailWithInvalidInsufficientRole() {
+    void shouldFailWithUnauthenticatedWhenAnonymousCallsRolesAllowedMethod() {
         Metadata headers = new Metadata();
         headers.put(AUTHORIZATION, PAUL_BASIC_CREDS);
         SecuredService client = GrpcClientUtils.attachHeaders(securityClient, headers);
@@ -229,7 +242,7 @@ public abstract class GrpcAuthTestBase {
         await().atMost(10, TimeUnit.SECONDS)
                 .until(() -> error.get() != null);
         StatusRuntimeException statusRuntimeException = (StatusRuntimeException) error.get();
-        Assertions.assertEquals(Status.PERMISSION_DENIED, statusRuntimeException.getStatus());
+        assertThat(statusRuntimeException.getStatus().getCode()).isEqualTo(Status.Code.UNAUTHENTICATED);
 
         // we don't check exact count as HTTP Security policies are not supported when gRPC is running on separate server
         assertFalse(securityEventObserver.getStorage().isEmpty());
@@ -240,6 +253,53 @@ public abstract class GrpcAuthTestBase {
         assertTrue(event.getSecurityIdentity().isAnonymous());
         assertInstanceOf(UnauthorizedException.class, event.getAuthorizationFailure());
         assertEquals(RolesAllowedCheck.class.getName(), event.getAuthorizationContext());
+    }
+
+    @Test
+    void shouldFailWithPermissionDeniedWhenRoleIsMissing() {
+        // paul is authenticated, but the method requires the 'employees' role and paul only has the 'interns' role
+        Metadata headers = new Metadata();
+        headers.put(AUTHORIZATION, "Basic " + PAUL_BASIC_CREDS);
+        SecuredService client = GrpcClientUtils.attachHeaders(securityClient, headers);
+
+        StatusRuntimeException failure = assertCallFails(
+                client.unaryCall(Security.Container.newBuilder().setText("woo-hoo").build()));
+
+        AuthorizationFailureEvent event = awaitAuthorizationFailureEvent();
+        assertThat(event.getSecurityIdentity().getPrincipal().getName()).isEqualTo("paul");
+        assertThat(event.getAuthorizationFailure()).isInstanceOf(ForbiddenException.class);
+        assertThat(event.getAuthorizationContext()).isEqualTo(RolesAllowedCheck.class.getName());
+        assertThat(failure.getStatus().getCode()).isEqualTo(Status.Code.PERMISSION_DENIED);
+    }
+
+    @Test
+    void shouldFailWithUnauthenticatedWhenAnonymousCallsAuthenticatedMethod() {
+        StatusRuntimeException failure = assertCallFails(
+                securityClient.authenticatedCall(Security.Container.newBuilder().setText("woo-hoo").build()));
+
+        assertAnonymousIdentityFailedAuthenticatedCheck();
+        assertThat(failure.getStatus().getCode()).isEqualTo(Status.Code.UNAUTHENTICATED);
+    }
+
+    @Test
+    void shouldFailWithUnauthenticatedWhenAnonymousCallsAuthenticatedStreamObserverMethod() {
+        StatusRuntimeException failure = assertCallFails(
+                streamObserverSecurityClient.authenticatedCall(Security.Container.newBuilder().setText("woo-hoo").build()));
+
+        assertAnonymousIdentityFailedAuthenticatedCheck();
+        assertThat(failure.getStatus().getCode()).isEqualTo(Status.Code.UNAUTHENTICATED);
+    }
+
+    @Test
+    void shouldSecureAuthenticatedMethods() {
+        Metadata headers = new Metadata();
+        headers.put(AUTHORIZATION, "Basic " + PAUL_BASIC_CREDS);
+        Security.Container request = Security.Container.newBuilder().setText("woo-hoo").build();
+
+        assertThat(GrpcClientUtils.attachHeaders(securityClient, headers).authenticatedCall(request)
+                .await().atMost(Duration.ofSeconds(10))).isNotNull();
+        assertThat(GrpcClientUtils.attachHeaders(streamObserverSecurityClient, headers).authenticatedCall(request)
+                .await().atMost(Duration.ofSeconds(10))).isNotNull();
     }
 
     @Test
@@ -332,6 +392,27 @@ public abstract class GrpcAuthTestBase {
         assertEquals(RolesAllowedCheck.class.getName(), event.getEventProperties().get(AUTHORIZATION_CONTEXT));
     }
 
+    private static StatusRuntimeException assertCallFails(Uni<Security.ThreadInfo> call) {
+        StatusRuntimeException failure = catchThrowableOfType(StatusRuntimeException.class,
+                () -> call.await().atMost(Duration.ofSeconds(10)));
+        assertThat(failure).as("gRPC call failure").isNotNull();
+        return failure;
+    }
+
+    private AuthorizationFailureEvent awaitAuthorizationFailureEvent() {
+        return await().atMost(10, TimeUnit.SECONDS).until(() -> securityEventObserver.getStorage().stream()
+                .filter(e -> e instanceof AuthorizationFailureEvent)
+                .map(e -> (AuthorizationFailureEvent) e)
+                .findFirst().orElse(null), Objects::nonNull);
+    }
+
+    private void assertAnonymousIdentityFailedAuthenticatedCheck() {
+        AuthorizationFailureEvent event = awaitAuthorizationFailureEvent();
+        assertThat(event.getSecurityIdentity().isAnonymous()).as("anonymous identity").isTrue();
+        assertThat(event.getAuthorizationFailure()).isInstanceOf(UnauthorizedException.class);
+        assertThat(event.getAuthorizationContext()).isEqualTo(AuthenticatedCheck.class.getName());
+    }
+
     private static void addBlockingHeaders(Metadata headers) {
         headers.put(BLOCK_REQUEST_KEY, "ignored");
     }
@@ -368,6 +449,26 @@ public abstract class GrpcAuthTestBase {
             return Multi.createBy()
                     .repeating().supplier(() -> newBuilder().setIsOnEventLoop(Context.isOnEventLoopThread()).build())
                     .atMost(5);
+        }
+
+        @Override
+        @Authenticated
+        public Uni<Security.ThreadInfo> authenticatedCall(Security.Container request) {
+            return Uni.createFrom()
+                    .item(newBuilder().setIsOnEventLoop(Context.isOnEventLoopThread()).build());
+        }
+    }
+
+    @GrpcService
+    public static class StreamObserverService
+            extends StreamObserverSecuredServiceGrpc.StreamObserverSecuredServiceImplBase {
+
+        @Blocking
+        @Override
+        @Authenticated
+        public void authenticatedCall(Security.Container request, StreamObserver<Security.ThreadInfo> responseObserver) {
+            responseObserver.onNext(newBuilder().setIsOnEventLoop(Context.isOnEventLoopThread()).build());
+            responseObserver.onCompleted();
         }
     }
 }

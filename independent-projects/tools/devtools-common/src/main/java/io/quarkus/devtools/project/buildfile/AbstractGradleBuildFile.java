@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 
 import org.codejive.properties.Properties;
 
+import io.quarkus.devtools.project.extensions.ExtensionScope;
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.maven.dependency.ArtifactKey;
 import io.quarkus.registry.catalog.ExtensionCatalog;
@@ -83,6 +84,16 @@ abstract class AbstractGradleBuildFile extends BuildFile {
             return String.format("enforcedPlatform(%s)", newDependency.append(quoteChar).toString());
         }
         return newDependency.append(quoteChar).toString();
+    }
+
+    /**
+     * @return the Gradle dependency configuration to declare a dependency with the given scope in
+     */
+    static String getConfigurationName(ExtensionScope scope) {
+        return switch (scope) {
+            case ALL -> "implementation";
+            case TEST -> "testImplementation";
+        };
     }
 
     static boolean addDependencyInModel(Model model, String newDependency) {

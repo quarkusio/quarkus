@@ -3,6 +3,7 @@ package io.quarkus.devtools.project.buildfile;
 import org.gradle.api.Project;
 
 import io.quarkus.devtools.project.BuildTool;
+import io.quarkus.devtools.project.extensions.ExtensionScope;
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.registry.catalog.ExtensionCatalog;
 
@@ -31,8 +32,8 @@ public class GradleKotlinProjectBuildFile extends GradleProjectBuildFile {
     }
 
     @Override
-    protected boolean addDependency(ArtifactCoords coords, boolean managed) {
-        return addDependencyInModel(getModel(), coords, managed);
+    protected boolean addDependency(ArtifactCoords coords, boolean managed, ExtensionScope scope) {
+        return addDependencyInModel(getModel(), coords, managed, scope);
     }
 
     @Override
@@ -46,8 +47,9 @@ public class GradleKotlinProjectBuildFile extends GradleProjectBuildFile {
                         createDependencyCoordinatesString(coords, false, '"')));
     }
 
-    static boolean addDependencyInModel(Model model, ArtifactCoords coords, boolean managed) {
+    static boolean addDependencyInModel(Model model, ArtifactCoords coords, boolean managed, ExtensionScope scope) {
         return addDependencyInModel(model,
-                String.format("    implementation(%s)%n", createDependencyCoordinatesString(coords, managed, '"')));
+                String.format("    %s(%s)%n", getConfigurationName(scope),
+                        createDependencyCoordinatesString(coords, managed, '"')));
     }
 }

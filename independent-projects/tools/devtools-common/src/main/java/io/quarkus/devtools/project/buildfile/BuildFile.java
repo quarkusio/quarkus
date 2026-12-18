@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
 
 import io.quarkus.devtools.project.extensions.ExtensionInstallPlan;
 import io.quarkus.devtools.project.extensions.ExtensionManager;
+import io.quarkus.devtools.project.extensions.ExtensionScope;
 import io.quarkus.devtools.project.extensions.Extensions;
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.maven.dependency.ArtifactKey;
@@ -60,12 +61,12 @@ public abstract class BuildFile implements ExtensionManager {
             }
         }
         for (ArtifactCoords managedExtension : withoutAlreadyInstalled(alreadyInstalled, plan.getManagedExtensions())) {
-            if (addDependency(managedExtension, true)) {
+            if (addDependency(managedExtension, true, plan.getScope(managedExtension))) {
                 installedManagedExtensions.add(managedExtension);
             }
         }
         for (ArtifactCoords independentExtension : withoutAlreadyInstalled(alreadyInstalled, plan.getIndependentExtensions())) {
-            if (addDependency(independentExtension, false)) {
+            if (addDependency(independentExtension, false, plan.getScope(independentExtension))) {
                 installedIndependentExtensions.add(independentExtension);
             }
         }
@@ -125,7 +126,15 @@ public abstract class BuildFile implements ExtensionManager {
 
     protected abstract boolean importBom(ArtifactCoords coords);
 
-    protected abstract boolean addDependency(ArtifactCoords coords, boolean managed);
+    /**
+     * Adds a dependency available in the launch modes described by {@code scope}.
+     *
+     * @param coords the dependency to add
+     * @param managed whether the dependency version is managed by an imported platform
+     * @param scope the launch modes the dependency should be available in
+     * @return true if the dependency was added, false if it was already present
+     */
+    protected abstract boolean addDependency(ArtifactCoords coords, boolean managed, ExtensionScope scope);
 
     protected abstract void removeDependency(ArtifactKey key) throws IOException;
 

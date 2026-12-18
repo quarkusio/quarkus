@@ -7,8 +7,11 @@ import java.io.OutputStream;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Type;
 import java.time.Duration;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -35,9 +38,11 @@ import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpClient;
 import io.vertx.core.http.HttpClientOptions;
 import io.vertx.core.http.HttpClientRequest;
+import io.vertx.core.http.HttpConnection;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.HttpVersion;
 import io.vertx.core.http.PoolOptions;
+import io.vertx.core.http.StreamResetException;
 
 public class DrainTest {
 
@@ -82,13 +87,20 @@ public class DrainTest {
     private void runTest(String path, HttpClientOptions options) throws Exception {
         int num = 10_000;
         Vertx vertx = Vertx.vertx();
-        HttpClient client = vertx.createHttpClient(options, new PoolOptions().setHttp1MaxSize(64));
+        Diagnostics diagnostics = new Diagnostics();
+        HttpClient client = vertx.httpClientBuilder()
+                .with(options)
+                .with(new PoolOptions().setHttp1MaxSize(64))
+                .withConnectHandler(diagnostics::connected)
+                .build();
         try {
             CountDownLatch latch = new CountDownLatch(num);
             AtomicLong sum = new AtomicLong();
             AtomicReference<Throwable> failure = new AtomicReference<>();
 
             for (int i = 0; i < num; i++) {
+                int id = i;
+                diagnostics.requestStarted(id);
                 client.request(HttpMethod.GET, path)
                         .compose(HttpClientRequest::send)
                         .compose(resp -> {
@@ -100,10 +112,12 @@ public class DrainTest {
                             return promise.future();
                         })
                         .onSuccess(length -> {
+                            diagnostics.requestSucceeded();
                             sum.addAndGet(length);
                             latch.countDown();
                         })
                         .onFailure(err -> {
+                            diagnostics.requestFailed(id, err);
                             if (!failure.compareAndSet(null, err)) {
                                 failure.get().addSuppressed(err);
                             }
@@ -111,7 +125,13 @@ public class DrainTest {
                         });
             }
 
-            Assertions.assertThat(latch.await(RUN_TIMEOUT, TimeUnit.SECONDS)).isTrue();
+            boolean completed = latch.await(RUN_TIMEOUT, TimeUnit.SECONDS);
+            if (!completed || failure.get() != null) {
+                // The events are printed first, so that they are available even if the assertions below are not enough
+                // to understand the failure.
+                System.err.println(diagnostics.report());
+            }
+            Assertions.assertThat(completed).isTrue();
             if (failure.get() != null) {
                 Assertions.fail("Request failed", failure.get());
             }
@@ -119,6 +139,88 @@ public class DrainTest {
         } finally {
             client.shutdown().await();
             vertx.close().await();
+        }
+    }
+
+    /**
+     * Records what happens on the client side, to be able to tell in which order things fail and why when a request
+     * fails. Nothing is printed when the test passes.
+     * <p>
+     * The first failures are what matters: they show how many requests were in flight, what the server announced as
+     * {@code SETTINGS_MAX_CONCURRENT_STREAMS} at that time, and whether the connection had received a GOAWAY or was
+     * closed before.
+     */
+    private static class Diagnostics {
+
+        private static final int MAX_EVENTS = 200;
+
+        private final long start = System.nanoTime();
+        private final Queue<String> events = new ConcurrentLinkedQueue<>();
+        private final AtomicInteger eventCount = new AtomicInteger();
+        private final AtomicInteger started = new AtomicInteger();
+        private final AtomicInteger succeeded = new AtomicInteger();
+        private final AtomicInteger failed = new AtomicInteger();
+        private final AtomicInteger peakPending = new AtomicInteger();
+        private volatile HttpConnection lastConnection;
+
+        void connected(HttpConnection connection) {
+            lastConnection = connection;
+            record("connection opened: " + connection.remoteAddress() + ", remote settings at connect: "
+                    + connection.remoteSettings());
+            connection.remoteSettingsHandler(settings -> record("remote settings received (started=" + started.get()
+                    + ", pending=" + pending() + "): " + settings));
+            connection.goAwayHandler(goAway -> record("GOAWAY received (errorCode=" + goAway.getErrorCode()
+                    + ", lastStreamId=" + goAway.getLastStreamId() + ", pending=" + pending() + ")"));
+            connection.shutdownHandler(v -> record("connection shutdown (pending=" + pending() + ")"));
+            connection.exceptionHandler(t -> record("connection exception (pending=" + pending() + "): " + t));
+            connection.closeHandler(v -> record("connection closed (pending=" + pending() + ")"));
+        }
+
+        void requestStarted(int id) {
+            started.incrementAndGet();
+            peakPending.accumulateAndGet(pending(), Math::max);
+        }
+
+        void requestSucceeded() {
+            succeeded.incrementAndGet();
+        }
+
+        void requestFailed(int id, Throwable t) {
+            int count = failed.incrementAndGet();
+            if (count <= 20) {
+                String code = t instanceof StreamResetException reset ? " (RST_STREAM code " + reset.getCode() + ")" : "";
+                record("request #" + id + " failed" + code + " [started=" + started.get() + ", succeeded=" + succeeded.get()
+                        + ", failed=" + count + ", pending=" + pending() + "]: " + t);
+            }
+        }
+
+        private int pending() {
+            // Not exact, as the counters are not read atomically, but good enough to see the order of magnitude.
+            return started.get() - succeeded.get() - failed.get();
+        }
+
+        private void record(String message) {
+            if (eventCount.incrementAndGet() <= MAX_EVENTS) {
+                events.add(String.format("[+%6d ms] [%s] %s", (System.nanoTime() - start) / 1_000_000,
+                        Thread.currentThread().getName(), message));
+            }
+        }
+
+        String report() {
+            StringBuilder sb = new StringBuilder("DrainTest diagnostics: started=").append(started.get())
+                    .append(", succeeded=").append(succeeded.get())
+                    .append(", failed=").append(failed.get())
+                    .append(", peak pending requests when sending=").append(peakPending.get());
+            HttpConnection connection = lastConnection;
+            if (connection != null) {
+                sb.append(", last connection remote settings=").append(connection.remoteSettings());
+            }
+            sb.append(System.lineSeparator());
+            events.forEach(e -> sb.append("  ").append(e).append(System.lineSeparator()));
+            if (eventCount.get() > MAX_EVENTS) {
+                sb.append("  ... ").append(eventCount.get() - MAX_EVENTS).append(" more events not recorded");
+            }
+            return sb.toString();
         }
     }
 

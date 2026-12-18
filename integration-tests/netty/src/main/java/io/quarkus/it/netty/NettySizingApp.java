@@ -8,10 +8,12 @@ import jakarta.inject.Inject;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
+import io.netty.channel.SingleThreadIoEventLoop;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.handler.codec.compression.Zstd;
 import io.netty.handler.codec.http.HttpContentCompressor;
 import io.netty.util.NettyRuntime;
+import io.netty.util.concurrent.EventExecutor;
 import io.quarkus.netty.MainEventLoopGroup;
 import io.quarkus.runtime.QuarkusApplication;
 import io.quarkus.runtime.annotations.QuarkusMain;
@@ -51,9 +53,11 @@ public class NettySizingApp implements QuarkusApplication {
         print("netty.availableProcessors", NettyRuntime.availableProcessors());
         print("netty.allocator", ByteBufAllocator.DEFAULT.getClass().getName());
         print("netty.mainEventLoopGroup.executors", executors(mainEventLoopGroup));
+        print("netty.mainEventLoopGroup.ioRatio", ioRatio(mainEventLoopGroup));
         EventLoopGroup defaultSizedGroup = new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory());
         try {
             print("netty.defaultSizedEventLoopGroup.executors", executors(defaultSizedGroup));
+            print("netty.defaultSizedEventLoopGroup.ioRatio", ioRatio(defaultSizedGroup));
         } finally {
             defaultSizedGroup.shutdownGracefully(0, 0, TimeUnit.MILLISECONDS);
         }
@@ -77,6 +81,14 @@ public class NettySizingApp implements QuarkusApplication {
             executors++;
         }
         return executors;
+    }
+
+    private static String ioRatio(EventLoopGroup group) {
+        EventExecutor executor = group.next();
+        if (executor instanceof SingleThreadIoEventLoop eventLoop) {
+            return String.valueOf(eventLoop.getIoRatio());
+        }
+        return executor.getClass().getName();
     }
 
     private static Object staticField(Class<?> clazz, String name) throws ReflectiveOperationException {

@@ -54,7 +54,7 @@ public class RequestMetricInfo {
         return path;
     }
 
-    static String applyMatchPatterns(String path, Map<Pattern, String> matchPatterns) {
+    public static String applyMatchPatterns(String path, Map<Pattern, String> matchPatterns) {
         if (!matchPatterns.isEmpty()) {
             for (Map.Entry<Pattern, String> mp : matchPatterns.entrySet()) {
                 if (mp.getKey().matcher(path).matches()) {
@@ -67,7 +67,7 @@ public class RequestMetricInfo {
     }
 
     /** Return path or null if it should be ignored */
-    protected static String filterIgnored(String path, List<Pattern> ignorePatterns) {
+    public static String filterIgnored(String path, List<Pattern> ignorePatterns) {
         if (!ignorePatterns.isEmpty()) {
             for (Pattern p : ignorePatterns) {
                 if (p.matcher(path).matches()) {

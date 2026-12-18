@@ -63,6 +63,18 @@ public class VertxBinderProcessor {
                         "micrometer.vertx.metrics"));
     }
 
+    /**
+     * The event bus address configuration must be in place before the first handler is registered, which can happen
+     * while Vert.x is created. Producing a Vert.x options consumer makes this step run before Vert.x is created.
+     */
+    @BuildStep
+    @Record(ExecutionTime.RUNTIME_INIT)
+    void configureEventBusAddresses(VertxMeterBinderRecorder recorder,
+            BuildProducer<VertxOptionsConsumerBuildItem> options) {
+        options.produce(new VertxOptionsConsumerBuildItem(recorder.configureEventBusAddresses(),
+                Interceptor.Priority.LIBRARY_AFTER, "micrometer.vertx.event-bus-addresses"));
+    }
+
     @BuildStep
     @Record(value = ExecutionTime.RUNTIME_INIT)
     @Consume(SyntheticBeansRuntimeInitBuildItem.class)

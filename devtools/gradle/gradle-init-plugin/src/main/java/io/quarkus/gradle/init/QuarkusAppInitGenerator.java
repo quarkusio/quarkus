@@ -18,6 +18,8 @@ import io.quarkus.devtools.commands.data.QuarkusCommandException;
 import io.quarkus.devtools.project.BuildTool;
 import io.quarkus.devtools.project.QuarkusProject;
 import io.quarkus.devtools.project.QuarkusProjectHelper;
+import io.quarkus.registry.RegistryResolutionException;
+import io.quarkus.registry.catalog.ExtensionCatalog;
 
 public class QuarkusAppInitGenerator implements BuildInitGenerator {
 
@@ -35,12 +37,8 @@ public class QuarkusAppInitGenerator implements BuildInitGenerator {
      * Always skips this project's own build tool wrapper: {@code gradle init} generates its own wrapper into
      * {@code targetDirectory} right after this method returns, regardless of what a spec generator produced, so
      * generating one here would only be overwritten.
-     * <p>
-     * The project is resolved through the {@code quarkusVersion} overload of {@link QuarkusProjectHelper} because it
-     * is the one honoring the {@code quarkusRegistryClient} property.
      */
     @Override
-    @SuppressWarnings("deprecation")
     public void generate(BuildInitConfig config, Directory targetDirectory) {
         String projectName = stringArgument(config, StringInitParameter.PROJECT_NAME, DEFAULT_PROJECT_NAME);
         String groupId = stringArgument(config, StringInitParameter.GROUP_ID, DEFAULT_GROUP_ID);
@@ -51,7 +49,10 @@ public class QuarkusAppInitGenerator implements BuildInitGenerator {
         Path targetPath = targetDirectory.getAsFile().toPath();
 
         try {
-            QuarkusProject quarkusProject = QuarkusProjectHelper.getProject(targetPath, buildTool, quarkusVersion);
+            ExtensionCatalog catalog = quarkusVersion == null
+                    ? QuarkusProjectHelper.getCatalogResolver().resolveExtensionCatalog()
+                    : QuarkusProjectHelper.getCatalogResolver().resolveExtensionCatalog(quarkusVersion);
+            QuarkusProject quarkusProject = QuarkusProjectHelper.getProject(targetPath, catalog, buildTool);
             new CreateProject(quarkusProject)
                     .groupId(groupId)
                     .artifactId(projectName)
@@ -64,7 +65,7 @@ public class QuarkusAppInitGenerator implements BuildInitGenerator {
                     .noBuildToolWrapper(true)
                     .noCode(booleanArgument(config, BooleanInitParameter.NO_CODE))
                     .execute();
-        } catch (QuarkusCommandException | RuntimeException e) {
+        } catch (QuarkusCommandException | RegistryResolutionException | RuntimeException e) {
             throw new GradleException("Failed to generate the Quarkus project", e);
         }
     }

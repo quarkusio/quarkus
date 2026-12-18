@@ -34,11 +34,6 @@ public final class Extensions {
         return ArtifactCoords.of(k.getGroupId(), k.getArtifactId(), k.getClassifier(), k.getType(), version);
     }
 
-    @Deprecated
-    public static ArtifactCoords toCoords(final Extension e) {
-        return e.getArtifact();
-    }
-
     public static ArtifactCoords toCoords(final Dependency d, final String overrideVersion) {
         return overrideVersion(toCoords(d), overrideVersion);
     }

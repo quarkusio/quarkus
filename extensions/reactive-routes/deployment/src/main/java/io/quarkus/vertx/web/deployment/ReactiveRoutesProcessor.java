@@ -831,7 +831,6 @@ class ReactiveRoutesProcessor {
                             getUniOnFailureCallback(b0, routingContext));
                     registerForReflection(descriptor.getPayloadType(), reflectiveHierarchy);
                 } else if (descriptor.isReturningMulti()) {
-                    // 3 cases - regular multi vs. sse multi vs. json array multi, we need to check the type.
                     // Let's check if we have a content type and use that one to decide which serialization we need to apply.
                     String contentType = descriptor.getFirstContentType();
                     if (contentType != null) {
@@ -846,21 +845,7 @@ class ReactiveRoutesProcessor {
                             handleRegularMulti(descriptor, b0, routingContext, result);
                         }
                     } else {
-                        // No content type, use the Multi Type - this approach does not work when using Quarkus security
-                        // (as it wraps the produced Multi).
-                        b0.ifElse(b0.invokeStatic(Methods.IS_SSE, result), b1 -> {
-                            handleSSEMulti(descriptor, b1, routingContext, result);
-                        }, b1 -> {
-                            b1.ifElse(b1.invokeStatic(Methods.IS_NDJSON, result), b2 -> {
-                                handleNdjsonMulti(descriptor, b2, routingContext, result);
-                            }, b2 -> {
-                                b2.ifElse(b2.invokeStatic(Methods.IS_JSON_ARRAY, result), b3 -> {
-                                    handleJsonArrayMulti(descriptor, b3, routingContext, result);
-                                }, b3 -> {
-                                    handleRegularMulti(descriptor, b3, routingContext, result);
-                                });
-                            });
-                        });
+                        handleRegularMulti(descriptor, b0, routingContext, result);
                     }
                     registerForReflection(descriptor.getPayloadType(), reflectiveHierarchy);
                 } else if (descriptor.isReturningCompletionStage()) {

@@ -70,11 +70,6 @@
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-keycloak-admin-client-common</artifactId>
         </dependency>
-        <!-- Required because deployment module depends on quarkus-devservices-keycloak -->
-        <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-devservices</artifactId>
-        </dependency>
     </dependencies>
 
     <build>
@@ -82,6 +77,11 @@
             <plugin>
                 <groupId>io.quarkus</groupId>
                 <artifactId>quarkus-extension-maven-plugin</artifactId>
+                <configuration>
+                    <conditionalDependencies>
+                        <artifact>${project.groupId}:quarkus-devservices:${project.version}</artifact>
+                    </conditionalDependencies>
+                </configuration>
             </plugin>
             <plugin>
                 <artifactId>maven-compiler-plugin</artifactId>

@@ -10,6 +10,7 @@ import org.eclipse.aether.artifact.Artifact;
 
 import io.quarkus.bootstrap.BootstrapConstants;
 import io.quarkus.bootstrap.BootstrapDependencyProcessingException;
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 import io.quarkus.bootstrap.model.ApplicationModelBuilder;
 import io.quarkus.bootstrap.model.CapabilityContract;
 import io.quarkus.bootstrap.util.BootstrapUtils;
@@ -36,12 +37,13 @@ class ExtensionInfo {
         dependencyCondition = null;
     }
 
-    ExtensionInfo(Artifact runtimeArtifact, Properties props, boolean devMode) throws BootstrapDependencyProcessingException {
+    ExtensionInfo(Artifact runtimeArtifact, Properties props, AppModelLaunchMode launchMode)
+            throws BootstrapDependencyProcessingException {
         this.runtimeArtifact = runtimeArtifact;
         this.props = props;
         this.deploymentArtifact = initDeploymentArtifact(props.getProperty(BootstrapConstants.PROP_DEPLOYMENT_ARTIFACT),
                 runtimeArtifact);
-        this.conditionalDeps = initConditionalDeps(devMode);
+        this.conditionalDeps = initConditionalDeps(launchMode);
         dependencyCondition = BootstrapUtils
                 .parseDependencyCondition(props.getProperty(BootstrapConstants.DEPENDENCY_CONDITION));
     }
@@ -73,14 +75,13 @@ class ExtensionInfo {
                 : deploymentArtifact;
     }
 
-    private Artifact[] initConditionalDeps(boolean devMode) throws BootstrapDependencyProcessingException {
-        return devMode
-                ? toArtifactArray(
-                        joinAndDedupe(splitConditionalDeps(props.getProperty(BootstrapConstants.CONDITIONAL_DEPENDENCIES)),
-                                splitConditionalDeps(props.getProperty(BootstrapConstants.CONDITIONAL_DEV_DEPENDENCIES))),
-                        runtimeArtifact)
-                : toArtifactArray(splitConditionalDeps(props.getProperty(BootstrapConstants.CONDITIONAL_DEPENDENCIES)),
-                        runtimeArtifact);
+    private Artifact[] initConditionalDeps(AppModelLaunchMode launchMode) throws BootstrapDependencyProcessingException {
+        final String modeProp = launchMode == null ? null
+                : props.getProperty(launchMode.getConditionalDependenciesProperty());
+        return toArtifactArray(
+                joinAndDedupe(splitConditionalDeps(props.getProperty(BootstrapConstants.CONDITIONAL_DEPENDENCIES)),
+                        splitConditionalDeps(modeProp)),
+                runtimeArtifact);
     }
 
     private static Artifact[] toArtifactArray(String[] strArr, Artifact runtimeArtifact)

@@ -26,6 +26,7 @@
         <module>quarkus-ext-b</module>
         <module>quarkus-ext-c</module>
         <module>quarkus-ext-d</module>
+        <module>quarkus-ext-e</module>
         <module>runner</module>
     </modules>
 
@@ -95,6 +96,16 @@
             <dependency>
                 <groupId>org.acme</groupId>
                 <artifactId>acme-quarkus-ext-d-deployment</artifactId>
+                <version>1.0-SNAPSHOT</version>
+            </dependency>
+            <dependency>
+                <groupId>org.acme</groupId>
+                <artifactId>acme-quarkus-ext-e</artifactId>
+                <version>1.0-SNAPSHOT</version>
+            </dependency>
+            <dependency>
+                <groupId>org.acme</groupId>
+                <artifactId>acme-quarkus-ext-e-deployment</artifactId>
                 <version>1.0-SNAPSHOT</version>
             </dependency>
         </dependencies>

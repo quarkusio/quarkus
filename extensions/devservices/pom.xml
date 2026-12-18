@@ -18,6 +18,7 @@
     </description>
     <packaging>pom</packaging>
     <modules>
+        <module>bootstrap</module>
         <module>postgresql</module>
         <module>mysql</module>
         <module>mariadb</module>

@@ -21,10 +21,6 @@
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-core</artifactId>
         </dependency>
-        <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-devservices</artifactId>
-        </dependency>
 
         <dependency>
             <groupId>io.quarkus</groupId>
@@ -71,6 +67,9 @@
                         </goals>
                         <phase>process-resources</phase>
                         <configuration>
+                            <conditionalDependencies>
+                                <artifact>${project.groupId}:quarkus-devservices:${project.version}</artifact>
+                            </conditionalDependencies>
                             <deployment>${project.groupId}:${project.artifactId}-deployment:${project.version}</deployment>
                         </configuration>
                     </execution>

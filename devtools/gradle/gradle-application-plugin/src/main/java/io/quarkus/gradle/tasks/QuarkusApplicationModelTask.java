@@ -283,7 +283,7 @@ public abstract class QuarkusApplicationModelTask extends DefaultTask {
             if (d instanceof ResolvedDependencyResult resolved) {
                 byte flags = (byte) (COLLECT_TOP_EXTENSION_RUNTIME_NODES | COLLECT_DIRECT_DEPS);
                 final LaunchMode launchMode = getLaunchMode().get();
-                if (!launchMode.equals(LaunchMode.NORMAL)) {
+                if (launchMode.isLiveReloadSupported()) {
                     flags |= COLLECT_RELOADABLE_MODULES;
                 }
                 collectDependencies(resolved, modelBuilder, artifacts, wsModule, alreadyCollectedFiles,

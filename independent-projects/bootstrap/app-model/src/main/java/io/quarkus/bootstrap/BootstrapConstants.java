@@ -11,6 +11,9 @@ public interface BootstrapConstants {
     String DESCRIPTOR_FILE_NAME = "quarkus-extension.properties";
     String CONDITIONAL_DEPENDENCIES = "conditional-dependencies";
     String CONDITIONAL_DEV_DEPENDENCIES = "conditional-dev-dependencies";
+    String CONDITIONAL_TEST_DEPENDENCIES = "conditional-test-dependencies";
+    String CONDITIONAL_RUN_DEPENDENCIES = "conditional-run-dependencies";
+    String CONDITIONAL_PROD_DEPENDENCIES = "conditional-prod-dependencies";
     String DEPENDENCY_CONDITION = "dependency-condition";
 
     /**

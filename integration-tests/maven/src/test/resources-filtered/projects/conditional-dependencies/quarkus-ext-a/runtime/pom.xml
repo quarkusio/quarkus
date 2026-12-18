@@ -44,6 +44,14 @@
                         <phase>compile</phase>
                         <configuration>
                             <deployment>org.acme:acme-quarkus-ext-a-deployment:1.0-SNAPSHOT</deployment>
+                            <launchModeConditionalDependencies>
+                                <conditionalDependency>
+                                    <artifact>org.acme:acme-quarkus-ext-e:1.0-SNAPSHOT</artifact>
+                                    <launchModes>
+                                        <mode>test</mode>
+                                    </launchModes>
+                                </conditionalDependency>
+                            </launchModeConditionalDependencies>
                         </configuration>
                     </execution>
                 </executions>

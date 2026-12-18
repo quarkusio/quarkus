@@ -14,6 +14,7 @@ import org.gradle.api.artifacts.Dependency;
 import org.gradle.api.artifacts.ModuleVersionIdentifier;
 import org.gradle.api.artifacts.ResolvedArtifact;
 
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 import io.quarkus.gradle.tooling.dependency.DependencyUtils;
 import io.quarkus.gradle.tooling.dependency.ExtensionDependency;
 import io.quarkus.maven.dependency.ArtifactCoords;
@@ -39,11 +40,13 @@ public class ConditionalDependenciesEnabler {
     private final Configuration enforcedPlatforms;
     private final Set<ArtifactKey> existingArtifacts = new HashSet<>();
     private final List<Dependency> unsatisfiedConditionalDeps = new ArrayList<>();
+    private final AppModelLaunchMode appModelLaunchMode;
 
     public ConditionalDependenciesEnabler(Project project, LaunchMode mode,
             Configuration platforms) {
         this.project = project;
         this.enforcedPlatforms = platforms;
+        this.appModelLaunchMode = DependencyUtils.toAppModelLaunchMode(mode);
 
         // Get runtimeClasspath (quarkusProdBaseRuntimeClasspathConfiguration to be exact)
         Configuration baseRuntimeConfig = project.getConfigurations()
@@ -106,9 +109,8 @@ public class ConditionalDependenciesEnabler {
 
     private void queueConditionalDependencies(ExtensionDependency<?> extension, LaunchMode mode) {
         queueConditionalDependencies(extension, extension.getConditionalDependencies());
-        if (LaunchMode.DEVELOPMENT.equals(mode)) {
-            queueConditionalDependencies(extension, extension.getConditionalDevDependencies());
-        }
+        queueConditionalDependencies(extension,
+                extension.getConditionalDependencies(DependencyUtils.toAppModelLaunchMode(mode)));
     }
 
     private void queueConditionalDependencies(ExtensionDependency<?> extension, Collection<Dependency> conditionalDeps) {
@@ -201,7 +203,7 @@ public class ConditionalDependenciesEnabler {
         if (extensions == null) {
             return;
         }
-        extensions.forEach(e -> e.importConditionalDependency(project.getDependencies(), dependency));
+        extensions.forEach(e -> e.importConditionalDependency(project.getDependencies(), appModelLaunchMode, dependency));
     }
 
     private boolean exist(List<ArtifactKey> dependencies) {

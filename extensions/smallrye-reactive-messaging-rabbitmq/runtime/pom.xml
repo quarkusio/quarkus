@@ -56,10 +56,6 @@
             <groupId>jakarta.annotation</groupId>
             <artifactId>jakarta.annotation-api</artifactId>
         </dependency>
-        <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-devservices</artifactId>
-        </dependency>
     </dependencies>
 
     <build>
@@ -74,6 +70,9 @@
                             <goal>extension-descriptor</goal>
                         </goals>
                         <configuration>
+                            <conditionalDependencies>
+                                <artifact>${project.groupId}:quarkus-devservices:${project.version}</artifact>
+                            </conditionalDependencies>
                             <conditionalDevDependencies>
                                 <artifact>${project.groupId}:${project.artifactId}-dev:${project.version}</artifact>
                             </conditionalDevDependencies>

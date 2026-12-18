@@ -20,10 +20,6 @@
             <artifactId>quarkus-arc</artifactId>
         </dependency>
         <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-devservices</artifactId>
-        </dependency>
-        <dependency>
             <groupId>org.jboss.narayana.lra</groupId>
             <artifactId>narayana-lra</artifactId>
         </dependency>
@@ -86,6 +82,9 @@
                 <groupId>io.quarkus</groupId>
                 <artifactId>quarkus-extension-maven-plugin</artifactId>
                 <configuration>
+                    <conditionalDependencies>
+                        <artifact>${project.groupId}:quarkus-devservices:${project.version}</artifact>
+                    </conditionalDependencies>
                     <removedResources>
                         <artifact>
                             <key>org.jboss.narayana.lra:narayana-lra</key>

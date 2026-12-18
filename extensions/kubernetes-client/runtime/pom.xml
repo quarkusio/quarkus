@@ -20,10 +20,6 @@
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-devservices</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>io.quarkus</groupId>
             <artifactId>quarkus-kubernetes-client-internal</artifactId>
         </dependency>
         <dependency>
@@ -76,6 +72,9 @@
                 <groupId>io.quarkus</groupId>
                 <artifactId>quarkus-extension-maven-plugin</artifactId>
                 <configuration>
+                    <conditionalDependencies>
+                        <artifact>${project.groupId}:quarkus-devservices:${project.version}</artifact>
+                    </conditionalDependencies>
                     <capabilities>
                         <provides>io.quarkus.kubernetes.client</provides>
                     </capabilities>

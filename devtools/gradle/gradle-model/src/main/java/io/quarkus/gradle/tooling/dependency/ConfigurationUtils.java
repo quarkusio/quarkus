@@ -2,9 +2,11 @@ package io.quarkus.gradle.tooling.dependency;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.List;
 
 import org.gradle.api.GradleException;
 import org.gradle.api.provider.ListProperty;
+import org.gradle.api.provider.MapProperty;
 import org.gradle.api.provider.Property;
 import org.jetbrains.annotations.NotNull;
 
@@ -48,5 +50,12 @@ public class ConfigurationUtils {
     @SuppressWarnings("unchecked")
     public static ListProperty<String> getDependencyConditions(@NotNull Object extensionConfiguration) {
         return (ListProperty<String>) callGetter(extensionConfiguration, "getDependencyConditions");
+    }
+
+    @SuppressWarnings("unchecked")
+    public static MapProperty<String, List<String>> getLaunchModeConditionalDependencies(
+            @NotNull Object extensionConfiguration) {
+        return (MapProperty<String, List<String>>) callGetter(extensionConfiguration,
+                "getLaunchModeConditionalDependencies");
     }
 }

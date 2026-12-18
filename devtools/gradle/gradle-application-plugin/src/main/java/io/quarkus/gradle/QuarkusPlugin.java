@@ -195,6 +195,10 @@ public class QuarkusPlugin implements Plugin<Project> {
                 LaunchMode.TEST);
         ApplicationDeploymentClasspathBuilder devClasspath = new ApplicationDeploymentClasspathBuilder(project,
                 LaunchMode.DEVELOPMENT);
+        // The run launch mode uses the production classpath, extended with the extensions that enable
+        // themselves when the application is launched by the build tool, such as dev services.
+        ApplicationDeploymentClasspathBuilder runClasspath = new ApplicationDeploymentClasspathBuilder(project,
+                LaunchMode.RUN);
 
         Provider<DefaultProjectDescriptor> projectDescriptor = ProjectDescriptorBuilder.buildForApp(project);
         DependencyDataCollector depDataCollector = new DependencyDataCollector(project);
@@ -251,6 +255,13 @@ public class QuarkusPlugin implements Plugin<Project> {
                     configureApplicationModelTask(project, task, projectDescriptor,
                             normalClasspath, depDataCollector, LaunchMode.NORMAL,
                             "quarkus/application-model/quarkus-app-model-build.dat");
+                });
+        TaskProvider<QuarkusApplicationModelTask> quarkusRunAppModelTask = tasks.register("quarkusRunAppModel",
+                QuarkusApplicationModelTask.class, task -> {
+                    task.dependsOn(tasks.named(JavaPlugin.CLASSES_TASK_NAME));
+                    configureApplicationModelTask(project, task, projectDescriptor,
+                            runClasspath, depDataCollector, LaunchMode.RUN,
+                            "quarkus/application-model/quarkus-app-model-run.dat");
                 });
         TaskProvider<QuarkusShowEffectiveConfig> quarkusShowEffectiveConfig = tasks.register(
                 QUARKUS_SHOW_EFFECTIVE_CONFIG_TASK_NAME,
@@ -356,8 +367,8 @@ public class QuarkusPlugin implements Plugin<Project> {
                 quarkusDev));
         TaskProvider<QuarkusRun> quarkusRun = tasks.register(QUARKUS_RUN_TASK_NAME, QuarkusRun.class,
                 build -> {
-                    configureQuarkusBuildTask(project, build, quarkusBuildAppModelTask,
-                            normalClasspath.getDeploymentConfiguration(), serviceProvider, customFs, quarkusExt);
+                    configureQuarkusBuildTask(project, build, quarkusRunAppModelTask,
+                            runClasspath.getDeploymentConfiguration(), serviceProvider, customFs, quarkusExt);
                     build.dependsOn(quarkusBuild);
 
                 });

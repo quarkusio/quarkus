@@ -35,6 +35,7 @@ import io.quarkus.bootstrap.BootstrapException;
 import io.quarkus.bootstrap.app.CuratedApplication;
 import io.quarkus.bootstrap.app.DependencyInfoProvider;
 import io.quarkus.bootstrap.app.QuarkusBootstrap;
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 import io.quarkus.bootstrap.model.ApplicationModel;
 import io.quarkus.bootstrap.resolver.AppModelResolverException;
 import io.quarkus.bootstrap.resolver.BootstrapAppModelResolver;
@@ -286,14 +287,34 @@ public class QuarkusBootstrapProvider implements Closeable {
             return workspaceProvider.createArtifactResolver(prodConfig);
         }
 
+        /**
+         * Maps a runtime launch mode to the one the application model resolver understands. The
+         * resolver lives in the bootstrap, which cannot see the Quarkus core runtime, so the two
+         * enums are distinct.
+         *
+         * @param mode runtime launch mode
+         * @return the corresponding application model launch mode
+         */
+        private AppModelLaunchMode toAppModelLaunchMode(LaunchMode mode) {
+            switch (mode) {
+                case DEVELOPMENT:
+                    return AppModelLaunchMode.DEV;
+                case TEST:
+                    return AppModelLaunchMode.TEST;
+                case RUN:
+                    return AppModelLaunchMode.RUN;
+                default:
+                    return AppModelLaunchMode.PROD;
+            }
+        }
+
         private CuratedApplication doBootstrap(QuarkusBootstrapMojo mojo, LaunchMode mode,
                 Consumer<QuarkusBootstrap.Builder> builderCustomizer) throws MojoExecutionException {
 
             final BootstrapAppModelResolver modelResolver = new BootstrapAppModelResolver(artifactResolver(mojo, mode))
                     .setLegacyModelResolver(
                             BootstrapAppModelResolver.isLegacyModelResolver(mojo.mavenProject().getProperties()))
-                    .setDevMode(mode == LaunchMode.DEVELOPMENT)
-                    .setTest(mode == LaunchMode.TEST)
+                    .setLaunchMode(toAppModelLaunchMode(mode))
                     .setCollectReloadableDependencies(mode == LaunchMode.DEVELOPMENT || mode == LaunchMode.TEST);
 
             final ResolvedDependencyBuilder appArtifact = getApplicationArtifactBuilder(mojo);

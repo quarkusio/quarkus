@@ -1,11 +1,13 @@
 package io.quarkus.gradle.tooling.dependency;
 
 import java.util.List;
+import java.util.Map;
 
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.Dependency;
 import org.gradle.api.internal.artifacts.DefaultModuleVersionIdentifier;
 
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 import io.quarkus.maven.dependency.ArtifactKey;
 
 public class ProjectExtensionDependency extends ExtensionDependency<Project> {
@@ -16,7 +18,7 @@ public class ProjectExtensionDependency extends ExtensionDependency<Project> {
             Project deploymentModule,
             Boolean isIncludedBuild,
             List<Dependency> conditionalDependencies,
-            List<Dependency> conditionalDevDeps,
+            Map<AppModelLaunchMode, List<Dependency>> launchModeConditionalDeps,
             List<ArtifactKey> dependencyConditions) {
         super(DefaultModuleVersionIdentifier.newId(
                 extensionProject.getGroup().toString(),
@@ -24,7 +26,7 @@ public class ProjectExtensionDependency extends ExtensionDependency<Project> {
                 extensionProject.getVersion().toString()),
                 deploymentModule,
                 conditionalDependencies,
-                conditionalDevDeps,
+                launchModeConditionalDeps,
                 dependencyConditions);
 
         this.isIncludedBuild = isIncludedBuild;

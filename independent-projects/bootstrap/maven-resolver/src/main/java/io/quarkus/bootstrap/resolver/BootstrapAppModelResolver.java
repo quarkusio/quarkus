@@ -33,6 +33,7 @@ import org.eclipse.aether.util.graph.visitor.TreeDependencyVisitor;
 import org.eclipse.aether.version.Version;
 
 import io.quarkus.bootstrap.BootstrapDependencyProcessingException;
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 import io.quarkus.bootstrap.model.ApplicationModel;
 import io.quarkus.bootstrap.model.ApplicationModelBuilder;
 import io.quarkus.bootstrap.resolver.maven.ApplicationDependencyResolver;
@@ -92,6 +93,7 @@ public class BootstrapAppModelResolver implements AppModelResolver {
     private DependencyLoggingConfig depLogConfig;
     protected boolean devmode;
     protected boolean test;
+    protected AppModelLaunchMode launchMode;
     private boolean collectReloadableDeps = true;
     private boolean legacyModelResolver;
     private boolean runtimeModelOnly;
@@ -121,21 +123,79 @@ public class BootstrapAppModelResolver implements AppModelResolver {
     }
 
     /**
-     * Indicates whether application should be resolved to set up the dev mode.
-     * The important difference between the dev mode and the usual build is that
-     * in the dev mode the user application will have to be compiled, so the classpath
-     * will have to include dependencies of scope provided.
+     * Indicates whether the application should be resolved to set up dev mode.
+     * The important difference between dev mode and a production build is that
+     * in dev mode the user application will have to be compiled, so the classpath
+     * will have to include dependencies of scope {@code provided}, and dev-mode
+     * conditional dependencies are enabled.
+     * <p>
+     * Calling {@link #setLaunchMode(AppModelLaunchMode)} with {@link AppModelLaunchMode#DEV}
+     * sets this flag automatically. This method may also be combined with {@link #setTest(boolean)}
+     * when {@code test}-scoped dependencies are needed in dev mode.
      *
-     * @param devmode whether the resolver is going to be used to set up the dev mode
+     * @param devmode whether the resolver is going to be used to set up dev mode
+     * @return self
      */
     public BootstrapAppModelResolver setDevMode(boolean devmode) {
         this.devmode = devmode;
         return this;
     }
 
+    /**
+     * Indicates whether {@code test}-scoped dependencies should be included in the resolved
+     * application model. When {@link #setLaunchMode(AppModelLaunchMode)} is not set and
+     * {@link #setDevMode(boolean)} is {@code false}, setting this to {@code true} also resolves
+     * the model for {@link AppModelLaunchMode#TEST}.
+     * <p>
+     * Calling {@link #setLaunchMode(AppModelLaunchMode)} with {@link AppModelLaunchMode#TEST}
+     * sets this flag automatically. This method may also be combined with
+     * {@link AppModelLaunchMode#DEV} (or {@link #setDevMode(boolean)}) when
+     * {@code test}-scoped dependencies are needed alongside dev mode.
+     *
+     * @param test whether {@code test}-scoped dependencies should be included
+     * @return self
+     */
     public BootstrapAppModelResolver setTest(boolean test) {
         this.test = test;
         return this;
+    }
+
+    /**
+     * Sets the launch mode to resolve the application model for, determining which launch mode
+     * conditional dependencies are enabled.
+     * <p>
+     * Setting {@link AppModelLaunchMode#DEV} also enables {@link #setDevMode(boolean) dev mode},
+     * and setting {@link AppModelLaunchMode#TEST} also enables {@link #setTest(boolean) test} scope
+     * inclusion.
+     * <p>
+     * If not set explicitly, the launch mode is derived from {@link #setDevMode(boolean)} and
+     * {@link #setTest(boolean)}. That derivation cannot distinguish {@link AppModelLaunchMode#RUN}
+     * from {@link AppModelLaunchMode#PROD}, since both are production builds, so callers that launch
+     * the application themselves, such as the {@code quarkus:run} goal, have to set it.
+     *
+     * @param launchMode launch mode to resolve the application model for
+     * @return self
+     */
+    public BootstrapAppModelResolver setLaunchMode(AppModelLaunchMode launchMode) {
+        this.launchMode = launchMode;
+        if (launchMode == AppModelLaunchMode.DEV) {
+            this.devmode = true;
+        } else if (launchMode == AppModelLaunchMode.TEST) {
+            this.test = true;
+        }
+        return this;
+    }
+
+    private AppModelLaunchMode getLaunchMode() {
+        if (launchMode != null) {
+            return launchMode;
+        }
+        // Check devmode before test: QuarkusDevModeTest sets both test=true (to include
+        // test-scoped dependencies) and devMode=true (to launch in dev mode).
+        if (devmode) {
+            return AppModelLaunchMode.DEV;
+        }
+        return test ? AppModelLaunchMode.TEST : AppModelLaunchMode.PROD;
     }
 
     public BootstrapAppModelResolver setCollectReloadableDependencies(boolean collectReloadableDeps) {
@@ -403,7 +463,7 @@ public class BootstrapAppModelResolver implements AppModelResolver {
                         .setCollectCompileOnly(filteredProvidedDeps)
                         .setBuildTreeConsumer(depLogConfig == null ? null : depLogConfig.getMessageConsumer())
                         .setRuntimeModelOnly(runtimeModelOnly)
-                        .setDevMode(devmode)
+                        .setLaunchMode(getLaunchMode())
                         .setManagedDependencies(managedDeps)
                         .resolve(collectRtDepsRequest);
             } else {
@@ -414,7 +474,7 @@ public class BootstrapAppModelResolver implements AppModelResolver {
                         .setCollectCompileOnly(filteredProvidedDeps)
                         .setDependencyLogging(depLogConfig)
                         .setRuntimeModelOnly(runtimeModelOnly)
-                        .setDevMode(devmode)
+                        .setLaunchMode(getLaunchMode())
                         .setManagedDependencies(managedDeps)
                         .resolve(collectRtDepsRequest);
             }

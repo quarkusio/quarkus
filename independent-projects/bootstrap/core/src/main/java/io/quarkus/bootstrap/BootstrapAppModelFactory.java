@@ -15,6 +15,7 @@ import org.jboss.logging.Logger;
 
 import io.quarkus.bootstrap.app.ApplicationModelSerializer;
 import io.quarkus.bootstrap.app.CurationResult;
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 import io.quarkus.bootstrap.model.ApplicationModel;
 import io.quarkus.bootstrap.resolver.AppModelResolver;
 import io.quarkus.bootstrap.resolver.AppModelResolverException;
@@ -72,17 +73,53 @@ public class BootstrapAppModelFactory {
 
     private Collection<io.quarkus.maven.dependency.Dependency> forcedDependencies = List.of();
     private Set<ArtifactKey> excludedDependencies = Set.of();
+    private AppModelLaunchMode launchMode;
 
     private BootstrapAppModelFactory() {
     }
 
+    /**
+     * Sets whether {@code test}-scoped dependencies should be included in the resolved application
+     * model. Calling {@link #setLaunchMode(AppModelLaunchMode)} with {@link AppModelLaunchMode#TEST}
+     * sets this flag automatically.
+     *
+     * @param test whether {@code test}-scoped dependencies should be included
+     * @return self
+     */
     public BootstrapAppModelFactory setTest(boolean test) {
         this.test = test;
         return this;
     }
 
+    /**
+     * Sets whether the application model should be resolved for dev mode. Calling
+     * {@link #setLaunchMode(AppModelLaunchMode)} with {@link AppModelLaunchMode#DEV} sets
+     * this flag automatically.
+     *
+     * @param devMode whether the application model should be resolved for dev mode
+     * @return self
+     */
     public BootstrapAppModelFactory setDevMode(boolean devMode) {
         this.devMode = devMode;
+        return this;
+    }
+
+    /**
+     * Sets the launch mode to resolve the application model for. Setting
+     * {@link AppModelLaunchMode#DEV} also enables {@link #setDevMode(boolean) dev mode},
+     * and setting {@link AppModelLaunchMode#TEST} also enables {@link #setTest(boolean) test} scope
+     * inclusion.
+     *
+     * @param launchMode launch mode to resolve the application model for
+     * @return self
+     */
+    public BootstrapAppModelFactory setLaunchMode(AppModelLaunchMode launchMode) {
+        this.launchMode = launchMode;
+        if (launchMode == AppModelLaunchMode.DEV) {
+            this.devMode = true;
+        } else if (launchMode == AppModelLaunchMode.TEST) {
+            this.test = true;
+        }
         return this;
     }
 
@@ -171,7 +208,8 @@ public class BootstrapAppModelFactory {
     private BootstrapAppModelResolver initAppModelResolver(MavenArtifactResolver artifactResolver) {
         var appModelResolver = new BootstrapAppModelResolver(artifactResolver)
                 .setTest(test)
-                .setDevMode(devMode);
+                .setDevMode(devMode)
+                .setLaunchMode(launchMode);
         var project = artifactResolver.getMavenContext().getCurrentProject();
         if (project != null) {
             final Properties modelProps = project.getEffectiveModel() == null

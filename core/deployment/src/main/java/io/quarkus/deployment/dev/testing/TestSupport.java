@@ -29,6 +29,7 @@ import io.quarkus.bootstrap.app.QuarkusBootstrap;
 import io.quarkus.bootstrap.app.QuarkusBootstrap.Mode;
 import io.quarkus.bootstrap.classloading.ClassPathElement;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
+import io.quarkus.bootstrap.model.AppModelLaunchMode;
 import io.quarkus.bootstrap.model.ApplicationModel;
 import io.quarkus.bootstrap.utils.BuildToolHelper;
 import io.quarkus.deployment.dev.ClassScanResult;
@@ -205,7 +206,8 @@ public class TestSupport implements TestController {
                         // so that they are not loaded by augment and base runtime classloaders.
                         var appModelFactory = curatedApplication.getQuarkusBootstrap().newAppModelFactory();
                         appModelFactory.setBootstrapAppModelResolver(null);
-                        appModelFactory.setTest(true);
+                        appModelFactory.setDevMode(false);
+                        appModelFactory.setLaunchMode(AppModelLaunchMode.TEST);
                         appModelFactory.setLocalArtifacts(Set.of());
                         if (!mainModule) {
                             appModelFactory.setAppArtifact(null);

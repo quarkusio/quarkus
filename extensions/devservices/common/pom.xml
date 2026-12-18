@@ -33,6 +33,17 @@
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-datasource-common</artifactId>
         </dependency>
+        <!--
+            Only DatasourceStartableContainer needs the datasource dev services SPI. Keeping the
+            dependency non-transitive keeps that SPI off the deployment classpath of the dev services
+            that have nothing to do with datasources. The six per-database dev services modules, which
+            are the only users of that class, all declare the SPI themselves.
+        -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-devservices-datasource-common</artifactId>
+            <scope>provided</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

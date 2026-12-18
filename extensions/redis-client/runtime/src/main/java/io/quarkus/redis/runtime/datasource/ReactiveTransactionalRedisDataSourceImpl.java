@@ -159,7 +159,7 @@ public class ReactiveTransactionalRedisDataSourceImpl implements ReactiveTransac
     @Override
     public <K> ReactiveTransactionalSearchCommands search(Class<K> redisKeyType) {
         return new ReactiveTransactionalSearchCommandsImpl<>(this,
-                (ReactiveSearchCommandsImpl<K>) this.reactive.search(redisKeyType), tx);
+                new ReactiveSearchCommandsImpl<>(this.reactive, redisKeyType), tx);
     }
 
     @Override

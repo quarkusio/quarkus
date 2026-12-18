@@ -451,8 +451,8 @@ public class BlockingRedisDataSourceImpl implements RedisDataSource {
     }
 
     @Override
-    public <K> SearchCommands<K> search(Class<K> redisKeyType) {
-        return new BlockingSearchCommandsImpl<>(this, reactive.search(redisKeyType), timeout);
+    public SearchCommands<String> search() {
+        return new BlockingSearchCommandsImpl<>(this, reactive.search(), timeout);
     }
 
     @Override

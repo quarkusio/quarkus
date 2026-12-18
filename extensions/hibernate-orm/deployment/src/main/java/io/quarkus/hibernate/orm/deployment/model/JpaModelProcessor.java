@@ -30,6 +30,7 @@ import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.BuildSteps;
 import io.quarkus.deployment.builditem.AdditionalApplicationArchiveMarkerBuildItem;
 import io.quarkus.deployment.builditem.AdditionalIndexedClassesBuildItem;
+import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.HotDeploymentWatchedFileBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
@@ -226,7 +227,7 @@ final class JpaModelProcessor {
             List<AdditionalJpaModelBuildItem> additionalJpaModelBuildItems,
             List<AdditionalPersistenceUnitBuildItem> additionalPersistenceUnits,
             JpaModelBuildItem jpaModel,
-            CombinedIndexBuildItem indexBuildItem) {
+            CombinedIndexBuildItem indexBuildItem, ApplicationArchivesBuildItem archives) {
         IndexView index = indexBuildItem.getIndex();
         Map<String, JpaPersistenceUnitModel> modelPerPersistenceUnit = new HashMap<>();
 
@@ -323,11 +324,7 @@ final class JpaModelProcessor {
             if (classPersistenceUnits != null) {
                 persistenceUnits.addAll(classPersistenceUnits);
             } else {
-                for (Entry<String, Set<String>> packageRuleEntry : packageRules.entrySet()) {
-                    if (modelClassName.startsWith(packageRuleEntry.getKey())) {
-                        persistenceUnits.addAll(packageRuleEntry.getValue());
-                    }
-                }
+                addMatchingPersistenceUnits(persistenceUnits, packageRules, modelClassName);
             }
 
             for (String persistenceUnitName : persistenceUnits) {
@@ -389,10 +386,8 @@ final class JpaModelProcessor {
 
         for (String modelPackageName : jpaModel.getAllModelPackageNames()) {
             // Package rules keys are "normalized" package names, so we want to normalize the package on lookup:
-            Set<String> persistenceUnitNames = packageRules.get(normalizePackage(modelPackageName));
-            if (persistenceUnitNames == null) {
-                continue;
-            }
+            Set<String> persistenceUnitNames = new HashSet<>();
+            addMatchingPersistenceUnits(persistenceUnitNames, packageRules, normalizePackage(modelPackageName));
             for (String persistenceUnitName : persistenceUnitNames) {
                 var model = modelPerPersistenceUnit.computeIfAbsent(persistenceUnitName,
                         ignored -> new JpaPersistenceUnitModel());
@@ -455,6 +450,11 @@ final class JpaModelProcessor {
                 LOG.warnf("Could not find a suitable persistence unit for model classes/packages:\n\t- %s",
                         String.join("\n\t- ", unaffectedModelClassAndPackageNames));
             }
+        }
+
+        if (!jpaModel.getAllModelModuleNames().isEmpty()) {
+            assignModuleDescriptors(jpaModel.getAllModelModuleNames(), archives, modelPerPersistenceUnit, packageRules,
+                    !hasPackagesInQuarkusConfig && packageLevelPersistenceUnitAnnotations.isEmpty());
         }
 
         return new JpaModelPerPersistenceUnitBuildItem(modelPerPersistenceUnit,
@@ -623,6 +623,51 @@ final class JpaModelProcessor {
             }
         }
         return result;
+    }
+
+    private static void assignModuleDescriptors(Set<String> discoveredModules, ApplicationArchivesBuildItem archives,
+            Map<String, JpaPersistenceUnitModel> modelPerPU, Map<String, Set<String>> packageRules, boolean useDefaultPU) {
+        // Module names need not resemble package names. Use the archive that owns the descriptor
+        // to resolve package rules and explicit assignments of model classes.
+        for (var archive : archives.getAllArchives()) {
+            var index = archive.getIndex();
+            var moduleNames = index.getKnownModules().stream().map(module -> module.name().toString())
+                    .filter(discoveredModules::contains).toList();
+            if (moduleNames.isEmpty()) {
+                continue;
+            }
+
+            Set<String> units = new HashSet<>();
+            for (var entry : modelPerPU.entrySet()) {
+                var model = entry.getValue();
+                if (model.allModelClassNames().stream().anyMatch(name -> index.getClassByName(name) != null)
+                        || model.modelPackageNames().stream()
+                                .anyMatch(name -> index.getClassByName(name + ".package-info") != null)) {
+                    units.add(entry.getKey());
+                }
+            }
+            if (!packageRules.isEmpty()) {
+                for (var type : index.getKnownClasses()) {
+                    addMatchingPersistenceUnits(units, packageRules, type.name().toString());
+                }
+            }
+            if (units.isEmpty() && useDefaultPU) {
+                units.add(PersistenceUnitUtil.DEFAULT_PERSISTENCE_UNIT_NAME);
+            }
+            for (String unit : units) {
+                modelPerPU.computeIfAbsent(unit, ignored -> new JpaPersistenceUnitModel()).modelModuleNames()
+                        .addAll(moduleNames);
+            }
+        }
+    }
+
+    private static void addMatchingPersistenceUnits(Set<String> units, Map<String, Set<String>> packageRules,
+            String qualifiedName) {
+        for (var rule : packageRules.entrySet()) {
+            if (qualifiedName.startsWith(rule.getKey())) {
+                units.addAll(rule.getValue());
+            }
+        }
     }
 
     private static String normalizePackage(String pakkage) {

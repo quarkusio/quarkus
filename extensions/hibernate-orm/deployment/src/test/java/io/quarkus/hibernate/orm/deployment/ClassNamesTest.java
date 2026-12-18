@@ -25,6 +25,7 @@ import jakarta.persistence.EntityManager;
 import org.geolatte.geom.codec.WkbEncoder;
 import org.hibernate.Hibernate;
 import org.jboss.jandex.AnnotationInstance;
+import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.Index;
@@ -206,6 +207,51 @@ public class ClassNamesTest {
 
         assertThat(ClassNames.PACKAGE_ANNOTATIONS)
                 .containsExactlyInAnyOrderElementsOf(packageLevelHibernateAnnotations);
+    }
+
+    @Test
+    public void testNoMissingDiscoverableAnnotation() {
+        Set<DotName> discoverableAnnotations = findDiscoverableAnnotations(jpaIndex);
+        discoverableAnnotations.addAll(findDiscoverableAnnotations(hibernateIndex));
+
+        assertThat(ClassNames.DISCOVERABLE_ANNOTATIONS)
+                .containsExactlyInAnyOrderElementsOf(discoverableAnnotations);
+    }
+
+    @Test
+    public void testNoMissingDiscoverableAnnotationContainer() {
+        Set<DotName> discoverableAnnotations = new HashSet<>(ClassNames.DISCOVERABLE_ANNOTATIONS);
+        Set<DotName> nonDiscoverableContainers = new TreeSet<>();
+        for (Index index : List.of(jpaIndex, hibernateIndex)) {
+            for (DotName discoverableAnnotation : discoverableAnnotations) {
+                ClassInfo annotation = index.getClassByName(discoverableAnnotation);
+                if (annotation == null) {
+                    continue;
+                }
+                AnnotationInstance repeatable = annotation.declaredAnnotation(ClassNames.REPEATABLE);
+                if (repeatable == null) {
+                    continue;
+                }
+                DotName container = repeatable.value().asClass().name();
+                if (!discoverableAnnotations.contains(container)) {
+                    nonDiscoverableContainers.add(container);
+                }
+            }
+        }
+
+        assertThat(ClassNames.DISCOVERABLE_ANNOTATION_CONTAINERS)
+                .containsExactlyInAnyOrderElementsOf(nonDiscoverableContainers);
+    }
+
+    private Set<DotName> findDiscoverableAnnotations(Index index) {
+        Set<DotName> annotations = new TreeSet<>();
+        for (AnnotationInstance discoverable : index.getAnnotations(ClassNames.DISCOVERABLE)) {
+            AnnotationTarget target = discoverable.target();
+            if (target.kind() == AnnotationTarget.Kind.CLASS && target.asClass().isAnnotation()) {
+                annotations.add(target.asClass().name());
+            }
+        }
+        return annotations;
     }
 
     @Test

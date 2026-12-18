@@ -300,8 +300,9 @@ public final class HibernateReactiveProcessor {
                 persistenceUnitName,
                 new HibernateReactivePersistenceUnitProviderHelper(),
                 PersistenceUnitTransactionType.RESOURCE_LOCAL,
-                new ArrayList<>(model == null ? Collections.emptySet() : model.allModelClassNames()),
+                model == null ? new ArrayList<>() : model.allModelClassNamesInBindingOrder(),
                 new ArrayList<>(model == null ? Collections.emptySet() : model.modelPackageNames()),
+                model == null ? List.of() : new ArrayList<>(model.modelModuleNames()),
                 new Properties(),
                 true);
 

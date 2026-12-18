@@ -5317,6 +5317,11 @@
                 <version>${shrinkwrap.version}</version>
                 <type>pom</type>
             </dependency>
+            <dependency>
+                <groupId>org.jboss.shrinkwrap</groupId>
+                <artifactId>shrinkwrap-api</artifactId>
+                <version>${shrinkwrap.version}</version>
+            </dependency>
 
             <dependency>
                 <groupId>org.jboss.marshalling</groupId>

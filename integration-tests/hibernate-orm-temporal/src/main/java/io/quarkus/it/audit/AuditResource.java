@@ -22,7 +22,6 @@ public class AuditResource {
     @PersistenceUnit("audit")
     SessionFactory sessionFactory;
 
-    @Transactional
     public void startup(@Observes StartupEvent event) {
         sessionFactory.inTransaction(session -> {
             var order = new AuditedOrder();

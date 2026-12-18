@@ -1114,6 +1114,41 @@ public class BearerTokenAuthorizationTest {
     }
 
     @Test
+    public void testEncodedSlashInMatrixParamMustNotChangeTenantResolution() {
+        // %2F at the start of the matrix value decodes to /, exiting matrix mode.
+        // normalizePath() turns /api/tenant-paths/tenant-b;x=%2F..%2Ftenant-c/public-key
+        // into /api/tenant-paths/tenant-c/public-key, which matches tenant-public-key
+        // instead of tenant-b. An encoded slash combined with matrix parameters is an ambiguous path,
+        // rejected with 400 before any tenant is selected.
+        Vertx vertx = Vertx.vertx();
+        HttpClient httpClient = null;
+        try {
+            httpClient = vertx.createHttpClient();
+            // tenant-b token, the path is rejected before the tenant is selected
+            httpClient
+                    .request(HttpMethod.GET, RestAssured.port, URI.create(RestAssured.baseURI).getHost(),
+                            "/api/tenant-paths/tenant-b;x=%2F..%2Ftenant-c/public-key")
+                    .flatMap(r -> r.putHeader("Authorization", "Bearer " + getAccessToken("b")).send())
+                    .invoke(r -> assertEquals(400, r.statusCode(),
+                            "ambiguous path must be rejected with the tenant-b token"))
+                    .await().indefinitely();
+            // public-key token on the same crafted path must be rejected as well
+            httpClient
+                    .request(HttpMethod.GET, RestAssured.port, URI.create(RestAssured.baseURI).getHost(),
+                            "/api/tenant-paths/tenant-b;x=%2F..%2Ftenant-c/public-key")
+                    .flatMap(r -> r.putHeader("Authorization", "Bearer " + getAccessToken("public-key")).send())
+                    .invoke(r -> assertEquals(400, r.statusCode(),
+                            "ambiguous path must be rejected with the public-key token"))
+                    .await().indefinitely();
+        } finally {
+            if (httpClient != null) {
+                httpClient.close().await().indefinitely();
+            }
+            vertx.closeAndAwait();
+        }
+    }
+
+    @Test
     public void testResolveTenantsByIssuer() {
         assertStaticTenantSuccess("e", "tenant-e", "tenant-by-issuer");
         assertStaticTenantSuccess("f", "tenant-f", "tenant-by-issuer");

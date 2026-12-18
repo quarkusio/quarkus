@@ -32,13 +32,14 @@ import io.vertx.ext.web.client.HttpResponse;
 import io.vertx.ext.web.client.WebClient;
 
 /**
- * Tests that aggressive path normalization cannot cause cross-policy confusion.
+ * Tests that the HTTP path policies apply to the path the router dispatches to.
  * <p>
- * When both /admin/* (authenticated) and /public/* (permit) are configured,
- * an attacker could use /admin/..;/public/data which normalizes to /public/data,
- * matching the permit policy while the router still dispatches into /admin/*.
+ * When both /admin/* (authenticated) and /public/* (permit) are configured, a path such as
+ * /admin/..;/public/data normalizes to /public/data while the router still dispatches into /admin/*.
+ * Such ambiguous paths are rejected before authentication. A matrix parameter alone, as in
+ * /admin/health;x, is not ambiguous, and the policies of the router path still apply.
  * <p>
- * Both normalization forms must be matched and their policies combined.
+ * A policy that two path patterns select for the same request must still run only once.
  */
 public class CrossPolicyNormalizationBypassTest {
 
@@ -103,8 +104,9 @@ public class CrossPolicyNormalizationBypassTest {
             "/admin/..;x=1/public/data",
             "/admin/sub/..;/..;/public/data",
     })
-    public void testCrossPolicyBypass(String path) {
-        assurePath(path, 401, null);
+    public void testCrossPolicyPathRejected(String path) {
+        assurePath(path, 400, null);
+        assurePath(path, 400, "admin");
     }
 
     @Test
@@ -114,12 +116,18 @@ public class CrossPolicyNormalizationBypassTest {
         assurePath("/public/secret", 200, "admin");
         // other paths under /public/* remain permitted
         assurePath("/public/data", 200, null);
-
         // /admin/health is permit even though /admin/* is authenticated
         assurePath("/admin/health", 200, null);
         // other paths under /admin/* remain protected
         assurePath("/admin/other", 401, null);
         assurePath("/admin/other", 200, "admin");
+    }
+
+    @Test
+    public void testMatrixParamMustNotHideRouterPath() {
+        // The security path is the permitted /admin/health, while the router runs the /admin/* route.
+        assurePath("/admin/health;x", 401, null);
+        assurePath("/admin/health;x", 200, "admin");
     }
 
     @ParameterizedTest
@@ -128,22 +136,25 @@ public class CrossPolicyNormalizationBypassTest {
             "/admin/..;/public/secret",
             "/public/sub/..;/secret",
     })
-    public void testOverlappingPolicyBypass(String path) {
-        // normalization must not weaken the specific /public/secret authenticated policy
-        assurePath(path, 401, null);
+    public void testOverlappingPolicyPathRejected(String path) {
+        assurePath(path, 400, null);
+        assurePath(path, 400, "admin");
     }
 
-    @Test
-    void testPolicyRegisteredUnderTwoPathsRunsOncePerRequest() {
-        HttpResponse<Buffer> response = assurePath("/alpha/..;/beta/data", 200, null);
-        String policyInvocationCount = response.getHeader(CountingPolicySetup.POLICY_INVOCATION_COUNT_HEADER);
+    @ParameterizedTest
+    @ValueSource(strings = {
+            // the security path /alpha/beta matches /alpha/beta/*, the router path /alpha/beta;x matches /alpha/*
+            "/alpha/beta;x",
+            // the security path keeps %2F and matches /alpha/*, the path with %2F decoded matches /alpha/beta/*
+            "/alpha/beta%2Fdata",
+            // the same, but /alpha/gamma/* is registered in a separate path() call, so the matches come from two permissions
+            "/alpha/gamma%2Fdata",
+    })
+    public void testPolicyRegisteredUnderTwoPathsRunsOncePerRequest(String path) {
+        HttpResponse<Buffer> response = assurePath(path, 200, null);
         assertEquals("ok", response.bodyAsString());
-        assertEquals("1", policyInvocationCount, "A security policy registered under two paths must run once per request");
-
-        response = assurePath("/beta/..;/gama/data", 200, null);
-        policyInvocationCount = response.getHeader(CountingPolicySetup.POLICY_INVOCATION_COUNT_HEADER);
-        assertEquals("ok", response.bodyAsString());
-        assertEquals("1", policyInvocationCount, "A security policy registered under two paths must run once per request");
+        assertEquals("1", response.getHeader(CountingPolicySetup.POLICY_INVOCATION_COUNT_HEADER),
+                "A security policy registered under two paths must run once per request");
     }
 
     private HttpResponse<Buffer> assurePath(String path, int expectedStatusCode, String auth) {
@@ -171,14 +182,12 @@ public class CrossPolicyNormalizationBypassTest {
         };
 
         void registerSharedPolicy(@Observes HttpSecurity httpSecurity) {
-            httpSecurity.path("/alpha/*", "/beta/*").policy(COUNTING_POLICY);
-            httpSecurity.path("/gama/*").policy(COUNTING_POLICY);
+            httpSecurity.path("/alpha/*", "/alpha/beta/*").policy(COUNTING_POLICY);
+            httpSecurity.path("/alpha/gamma/*").policy(COUNTING_POLICY);
         }
 
         void registerRoute(@Observes Router router) {
             router.route("/alpha/*").order(-1).handler(rc -> rc.response().end("ok"));
-            router.route("/beta/*").order(-1).handler(rc -> rc.response().end("ok"));
-            router.route("/gama/*").order(-1).handler(rc -> rc.response().end("ok"));
         }
     }
 

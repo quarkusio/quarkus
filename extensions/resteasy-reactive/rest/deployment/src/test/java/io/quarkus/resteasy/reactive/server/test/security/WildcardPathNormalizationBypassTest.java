@@ -26,9 +26,8 @@ import io.vertx.ext.web.Router;
 import io.vertx.ext.web.client.WebClient;
 
 /**
- * Tests that path normalization bypass vectors using matrix-param + dot-segment
- * combinations do not bypass security on wildcard routes when RESTEasy Reactive
- * is present.
+ * Tests that ambiguous paths using matrix-param + dot-segment combinations are rejected
+ * before authentication when RESTEasy Reactive is present.
  */
 public class WildcardPathNormalizationBypassTest {
 
@@ -84,8 +83,8 @@ public class WildcardPathNormalizationBypassTest {
             "/admin/sub/..;/data",
             "/admin/sub/..;/..;/outside",
     })
-    public void testMatrixDotSegmentBypass(String path) {
-        assurePath(path, 401, null);
+    public void testMatrixDotSegmentRejected(String path) {
+        assurePath(path, 400, null);
     }
 
     @ParameterizedTest
@@ -93,8 +92,8 @@ public class WildcardPathNormalizationBypassTest {
             "/admin/%252e%252e;/secret",
             "/admin/%25252e%25252e;/secret",
     })
-    public void testDoubleEncodedMatrixDotSegmentBypass(String path) {
-        assurePath(path, 401, null);
+    public void testDoubleEncodedMatrixDotSegmentRejected(String path) {
+        assurePath(path, 400, null);
     }
 
     private void assurePath(String path, int expectedStatusCode, String auth) {

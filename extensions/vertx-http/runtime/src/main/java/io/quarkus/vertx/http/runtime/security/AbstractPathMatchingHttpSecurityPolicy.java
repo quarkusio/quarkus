@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Stream;
 
 import jakarta.enterprise.inject.Instance;
 
@@ -207,38 +206,85 @@ public class AbstractPathMatchingHttpSecurityPolicy {
         return list;
     }
 
-    private static List<HttpMatcher> findHttpMatchers(RoutingContext context,
+    static List<HttpMatcher> findHttpMatchers(RoutingContext context,
             ImmutablePathMatcher<List<HttpMatcher>> pathMatcher) {
         String normalizedPath = context.normalizedPath();
         String securityPath = HttpSecurityUtils.normalizePath(normalizedPath);
-        PathMatch<List<HttpMatcher>> toCheck = pathMatcher.match(securityPath);
+        String method = context.request().method().toString();
+
+        // Run method filtering independently for each path variant so that a
+        // method-specific policy from one path cannot shadow a catch-all policy
+        // from another path.
+        PathMatch<List<HttpMatcher>> primaryMatch = pathMatcher.match(securityPath);
+        List<HttpMatcher> result = selectByMethod(primaryMatch, method);
+        boolean copied = false;
+        String lastAddedMatch = primaryMatch.getMatched();
+
         if (!securityPath.equals(normalizedPath)) {
             // Aggressive normalization may map the request path into a different policy prefix.
             // For example /admin/..;/public/data normalizes to /public/data, matching a permit
             // policy while the router still dispatches into /admin/*.
-            // Match the router's own normalized path too and combine all matched policies
-            // so that neither normalization form can weaken the other.
-            PathMatch<List<HttpMatcher>> routerCheck = pathMatcher.match(normalizedPath);
-            if (toCheck.getValue() == null || toCheck.getValue().isEmpty()) {
-                toCheck = routerCheck;
-            } else if (routerCheck.getValue() != null && !routerCheck.getValue().isEmpty()
-                    && !toCheck.getMatched().equals(routerCheck.getMatched())) {
-                List<HttpMatcher> merged = Stream.concat(
-                        toCheck.getValue().stream(),
-                        routerCheck.getValue().stream())
-                        .distinct().toList();
-                toCheck = new PathMatch<>(toCheck.getMatched(), merged);
+            // Match the router's own normalized path too so that neither normalization form
+            // can weaken the other.
+            PathMatch<List<HttpMatcher>> routerMatch = pathMatcher.match(normalizedPath);
+            if (routerMatch.getValue() != null && !routerMatch.getValue().isEmpty()
+                    && !primaryMatch.getMatched().equals(routerMatch.getMatched())) {
+                result = new ArrayList<>(result);
+                copied = true;
+                addDistinct(result, selectByMethod(routerMatch, method));
+                lastAddedMatch = routerMatch.getMatched();
             }
         }
-        if (toCheck.getValue() == null || toCheck.getValue().isEmpty()) {
+
+        // The REST layers strip matrix parameters from every segment before dispatching, so a ;x in a parent
+        // segment, as in /api;x/users/1, makes the router path above miss every prefix policy. So, match the
+        // router path without matrix parameters too.
+        String routerPathWithoutMatrixParams = HttpSecurityUtils.pathWithoutMatrixParams(normalizedPath);
+        if (!routerPathWithoutMatrixParams.equals(securityPath) && !routerPathWithoutMatrixParams.equals(normalizedPath)) {
+            PathMatch<List<HttpMatcher>> matrixMatch = pathMatcher.match(routerPathWithoutMatrixParams);
+            if (matrixMatch.getValue() != null && !matrixMatch.getValue().isEmpty()
+                    && !primaryMatch.getMatched().equals(matrixMatch.getMatched())
+                    && !lastAddedMatch.equals(matrixMatch.getMatched())) {
+                if (!copied) {
+                    result = new ArrayList<>(result);
+                    copied = true;
+                }
+                addDistinct(result, selectByMethod(matrixMatch, method));
+                lastAddedMatch = matrixMatch.getMatched();
+            }
+        }
+
+        // %2F in the request path means downstream handlers may decode it to '/'
+        // and resolve a different resource. So, match the decoded-slash variant so that
+        // policies like /secret/* catch requests for /secret%2Fconfidential.html.
+        String decodedSlashPath = HttpSecurityUtils.decodedSlashPath(normalizedPath);
+        if (decodedSlashPath != null) {
+            if (!decodedSlashPath.equals(securityPath) && !decodedSlashPath.equals(normalizedPath)) {
+                PathMatch<List<HttpMatcher>> slashMatch = pathMatcher.match(decodedSlashPath);
+                if (slashMatch.getValue() != null && !slashMatch.getValue().isEmpty()
+                        && !primaryMatch.getMatched().equals(slashMatch.getMatched())
+                        && !lastAddedMatch.equals(slashMatch.getMatched())) {
+                    if (!copied) {
+                        result = new ArrayList<>(result);
+                    }
+                    addDistinct(result, selectByMethod(slashMatch, method));
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private static List<HttpMatcher> selectByMethod(PathMatch<List<HttpMatcher>> match, String method) {
+        if (match.getValue() == null || match.getValue().isEmpty()) {
             return List.of();
         }
         List<HttpMatcher> methodMatch = new ArrayList<>();
         List<HttpMatcher> noMethod = new ArrayList<>();
-        for (HttpMatcher i : toCheck.getValue()) {
+        for (HttpMatcher i : match.getValue()) {
             if (i.methods == null || i.methods.isEmpty()) {
                 noMethod.add(i);
-            } else if (i.methods.contains(context.request().method().toString())) {
+            } else if (i.methods.contains(method)) {
                 methodMatch.add(i);
             }
         }
@@ -247,7 +293,6 @@ public class AbstractPathMatchingHttpSecurityPolicy {
         } else if (!noMethod.isEmpty()) {
             return noMethod;
         } else {
-            //we deny if we did not match due to method filtering
             return List.of(HttpMatcher.DENY);
         }
     }
@@ -429,5 +474,13 @@ public class AbstractPathMatchingHttpSecurityPolicy {
 
     record HttpMatcher(AuthenticationMechanisms authMechanisms, Set<String> methods, HttpSecurityPolicy checker) {
         private static final HttpMatcher DENY = new HttpMatcher(null, Set.of(), DenySecurityPolicy.INSTANCE);
+    }
+
+    private static void addDistinct(List<HttpMatcher> result, List<HttpMatcher> additional) {
+        for (HttpMatcher matcher : additional) {
+            if (!result.contains(matcher)) {
+                result.add(matcher);
+            }
+        }
     }
 }

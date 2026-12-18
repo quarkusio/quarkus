@@ -4,6 +4,7 @@ import static io.vertx.core.http.HttpMethod.POST;
 import static io.vertx.mutiny.core.Vertx.newInstance;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import java.net.URI;
 import java.security.Signature;
@@ -32,6 +33,7 @@ import io.quarkus.spiffe.svid.x509.WorkloadCertificateDocument;
 import io.quarkus.test.QuarkusExtensionTest;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.smallrye.config.Config;
+import io.smallrye.mutiny.subscription.Cancellable;
 import io.vertx.core.Vertx;
 import io.vertx.core.buffer.Buffer;
 import io.vertx.core.http.HttpMethod;
@@ -45,7 +47,9 @@ class SpiffeX509SvidTest {
 
     @RegisterExtension
     static final QuarkusExtensionTest CONFIG = new QuarkusExtensionTest()
-            .overrideRuntimeConfigKey("quarkus.spiffe-client.endpoint-socket", "${x509.quarkus.spiffe-client.endpoint-socket}");
+            .overrideRuntimeConfigKey("quarkus.spiffe-client.endpoint-socket", "${x509.quarkus.spiffe-client.endpoint-socket}")
+            // these tests are about the answer of the Workload API to a single request, so every call must reach it
+            .overrideRuntimeConfigKey("quarkus.spiffe-client.svid-reload-interval", "0");
 
     @Inject
     Vertx vertx;
@@ -123,6 +127,28 @@ class SpiffeX509SvidTest {
     void getWorkloadCertificateServerUnavailable() {
         setMode("UNAVAILABLE");
         assertThatThrownBy(this::fetchCert).hasCauseInstanceOf(SpiffeConnectionException.class);
+    }
+
+    @Test
+    void getWorkloadCertificateCancelledSubscriptionCancelsRequest() {
+        // the agent accepts the stream and never answers
+        setMode("STALLED");
+        int stalledRequests = stalledRequests();
+        Cancellable subscription = spiffeClient.getWorkloadCertificate().subscribe().with(cert -> {
+        }, failure -> {
+        });
+        await().atMost(TIMEOUT).pollInterval(Duration.ofMillis(100)).until(() -> stalledRequests() == stalledRequests + 1);
+        subscription.cancel();
+        await().atMost(TIMEOUT).pollInterval(Duration.ofMillis(100)).until(() -> stalledRequests() == stalledRequests);
+    }
+
+    @Test
+    void getWorkloadCertificateRequestsTheWorkloadApiOnEveryCallWhenCachingIsOff() {
+        // the fake Workload API issues a new leaf certificate on every request
+        WorkloadCertificateDocument first = fetchCert();
+        WorkloadCertificateDocument second = fetchCert();
+
+        assertThat(second.certificateChain().chain().get(0)).isNotEqualTo(first.certificateChain().chain().get(0));
     }
 
     @Test
@@ -289,6 +315,10 @@ class SpiffeX509SvidTest {
 
     private void setMode(String mode) {
         adminRequest(POST, MODE_PATH, Buffer.buffer(mode));
+    }
+
+    private int stalledRequests() {
+        return Integer.parseInt(adminRequest(HttpMethod.GET, SpiffeX509TestResource.STALLED_REQUESTS_PATH, null));
     }
 
     private String adminRequest(HttpMethod method, String path, Buffer body) {

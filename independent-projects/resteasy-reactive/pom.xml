@@ -292,7 +292,7 @@
                 <artifactId>shrinkwrap-depchain</artifactId>
                 <type>pom</type>
                 <scope>test</scope>
-                <version>1.2.6</version>
+                <version>2.0.1.Final</version>
             </dependency>
 
             <dependency>

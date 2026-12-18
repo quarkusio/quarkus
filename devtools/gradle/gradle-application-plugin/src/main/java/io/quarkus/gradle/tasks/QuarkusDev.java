@@ -589,6 +589,10 @@ public abstract class QuarkusDev extends QuarkusTask {
                         configuration.getDependencies().add(getQuarkusGradleBootstrapResolver());
                         configuration.getDependencies().add(getQuarkusMavenBootstrapResolver());
                         configuration.getDependencies().add(getQuarkusCoreDeployment(appModel));
+                        Dependency coreDevDeployment = getQuarkusCoreDevDeployment(appModel);
+                        if (coreDevDeployment != null) {
+                            configuration.getDependencies().add(coreDevDeployment);
+                        }
                         if (!disableComponentVariants) {
                             configuration.attributes(
                                     attrs -> QuarkusComponentVariants.setCommonAttributes(attrs, objectFactory));
@@ -665,6 +669,17 @@ public abstract class QuarkusDev extends QuarkusTask {
         return project.getDependencies()
                 .create(String.format("%s:%s:%s", coreDeployment.getGroupId(), coreDeployment.getArtifactId(),
                         coreDeployment.getVersion()));
+    }
+
+    private Dependency getQuarkusCoreDevDeployment(ApplicationModel appModel) {
+        for (ResolvedDependency d : appModel.getDependencies()) {
+            if (d.isDeploymentCp() && d.getArtifactId().equals("quarkus-core-dev-deployment")
+                    && d.getGroupId().equals("io.quarkus")) {
+                return project.getDependencies()
+                        .create(String.format("%s:%s:%s", d.getGroupId(), d.getArtifactId(), d.getVersion()));
+            }
+        }
+        return null;
     }
 
     private void addLocalProject(ResolvedDependency project, DevModeCommandLineBuilder builder, Set<ArtifactKey> addeDeps,

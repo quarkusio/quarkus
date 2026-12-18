@@ -1700,11 +1700,14 @@ public class DevMojo extends AbstractMojo {
             throws MojoExecutionException, DependencyResolutionException {
 
         ResolvedDependency coreDeployment = null;
+        ResolvedDependency coreDevDeployment = null;
         for (ResolvedDependency d : appModel.getDependencies()) {
-            if (d.isDeploymentCp() && d.getArtifactId().equals("quarkus-core-deployment")
-                    && d.getGroupId().equals(IO_QUARKUS)) {
-                coreDeployment = d;
-                break;
+            if (d.isDeploymentCp() && d.getGroupId().equals(IO_QUARKUS)) {
+                if (d.getArtifactId().equals("quarkus-core-deployment")) {
+                    coreDeployment = d;
+                } else if (d.getArtifactId().equals("quarkus-core-dev-deployment")) {
+                    coreDevDeployment = d;
+                }
             }
         }
         if (coreDeployment == null) {
@@ -1738,6 +1741,19 @@ public class DevMojo extends AbstractMojo {
 
         final DefaultArtifact devModeJar = new DefaultArtifact(devModeGroupId, devModeArtifactId, ArtifactCoords.TYPE_JAR,
                 devModeVersion);
+        final List<org.eclipse.aether.graph.Dependency> devModeDeps = new ArrayList<>(3);
+        devModeDeps.add(new org.eclipse.aether.graph.Dependency(devModeJar, JavaScopes.RUNTIME));
+        devModeDeps.add(new org.eclipse.aether.graph.Dependency(new DefaultArtifact(
+                coreDeployment.getGroupId(), coreDeployment.getArtifactId(),
+                coreDeployment.getClassifier(), coreDeployment.getType(),
+                coreDeployment.getVersion()), JavaScopes.RUNTIME));
+        if (coreDevDeployment != null) {
+            devModeDeps.add(new org.eclipse.aether.graph.Dependency(new DefaultArtifact(
+                    coreDevDeployment.getGroupId(), coreDevDeployment.getArtifactId(),
+                    coreDevDeployment.getClassifier(), coreDevDeployment.getType(),
+                    coreDevDeployment.getVersion()), JavaScopes.RUNTIME));
+        }
+
         final DependencyResult cpRes = repoSystem.resolveDependencies(repoSession,
                 new DependencyRequest()
                         .setCollectRequest(
@@ -1746,12 +1762,7 @@ public class DevMojo extends AbstractMojo {
                                         .setRootArtifact(new DefaultArtifact(IO_QUARKUS, "quarkus-devmode-alias",
                                                 ArtifactCoords.TYPE_JAR, "1.0"))
                                         .setManagedDependencies(getProjectAetherDependencyManagement())
-                                        .setDependencies(List.of(
-                                                new org.eclipse.aether.graph.Dependency(devModeJar, JavaScopes.RUNTIME),
-                                                new org.eclipse.aether.graph.Dependency(new DefaultArtifact(
-                                                        coreDeployment.getGroupId(), coreDeployment.getArtifactId(),
-                                                        coreDeployment.getClassifier(), coreDeployment.getType(),
-                                                        coreDeployment.getVersion()), JavaScopes.RUNTIME)))
+                                        .setDependencies(devModeDeps)
                                         .setRepositories(repos)));
 
         for (ArtifactResult appDep : cpRes.getArtifactResults()) {

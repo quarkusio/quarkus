@@ -24,6 +24,9 @@ dependencies {
 
     testFixturesApi(platform("io.quarkus:quarkus-bom:$version"))
     testFixturesApi(libs.getLibrary("quarkus-devtools-testing"))
+
+    testRuntimeOnly(libs.getLibrary("junit-engine"))
+    testRuntimeOnly(libs.getLibrary("junit-platform-launcher"))
 }
 
 tasks.withType<JavaCompile>().configureEach {

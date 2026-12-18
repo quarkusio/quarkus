@@ -17,6 +17,7 @@
         <module>service-types-maker</module>
         <module>deployment</module>
         <module>runtime</module>
+        <module>dev</module>
         <module>processor</module>
         <module>builder</module>
         <module>devmode-spi</module>

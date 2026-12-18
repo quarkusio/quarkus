@@ -446,6 +446,13 @@ public class MemorySizeTestCase {
         assertEquals(MemorySize.of("1M"), MemorySize.shr(ms, -10));
     }
 
+    @Test
+    public void testShrMinusOneNegativeReversesDirection() {
+        MemorySize ms = MemorySize.of(-1L);
+        assertEquals(MemorySize.of(-2L), MemorySize.shr(ms, -1));
+        assertEquals(MemorySize.ZERO, MemorySize.shr(ms, Integer.MIN_VALUE));
+    }
+
     // ── Shift boundary tests (exercise satShl*/satShr* helper transitions) ──
 
     @Test

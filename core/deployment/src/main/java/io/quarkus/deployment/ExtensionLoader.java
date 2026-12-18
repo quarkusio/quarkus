@@ -113,8 +113,6 @@ public final class ExtensionLoader {
     }
 
     private static final Logger loadLog = Logger.getLogger("io.quarkus.deployment");
-    @SuppressWarnings("unchecked")
-    private static final Class<? extends BooleanSupplier>[] EMPTY_BOOLEAN_SUPPLIER_CLASS_ARRAY = new Class[0];
 
     private static boolean isRecorder(AnnotatedElement element) {
         return element.isAnnotationPresent(Recorder.class);
@@ -158,11 +156,12 @@ public final class ExtensionLoader {
             }
         }).produces(BooleanSupplierFactoryBuildItem.class).build());
 
-        for (Class<?> clazz : ServiceUtil.classesNamedIn(classLoader, "META-INF/quarkus-build-steps.list")) {
+        for (String className : ServiceUtil.classNamesNamedIn(classLoader, "META-INF/quarkus-build-steps.list")) {
             try {
+                Class<?> clazz = Class.forName(className, false, classLoader);
                 result = result.andThen(ExtensionLoader.loadStepsFromClass(clazz, bsf));
             } catch (Throwable e) {
-                throw new RuntimeException("Failed to load steps from " + clazz, e);
+                throw new RuntimeException("Failed to load steps from " + className, e);
             }
         }
 
@@ -256,14 +255,27 @@ public final class ExtensionLoader {
      * @return a consumer which adds the steps to the given chain builder
      */
     @SuppressWarnings("unchecked")
-    private static Consumer<BuildChainBuilder> loadStepsFromClass(Class<?> clazz,
+    static Consumer<BuildChainBuilder> loadStepsFromClass(Class<?> clazz,
             BooleanSupplierFactoryBuildItem supplierFactory) {
-        final Constructor<?>[] constructors = clazz.getDeclaredConstructors();
         // this is the chain configuration that will contain all steps on this class and be returned
         Consumer<BuildChainBuilder> chainConfig = Functions.discardingConsumer();
         if (Modifier.isAbstract(clazz.getModifiers())) {
             return chainConfig;
         }
+
+        // get class-level configuration, if any, and skip disabled classes before reflecting
+        // constructors, fields, or methods (and without triggering class initialization)
+        final BuildSteps buildSteps = clazz.getAnnotation(BuildSteps.class);
+        if (buildSteps != null) {
+            BooleanSupplier classAddStep = () -> true;
+            classAddStep = and(classAddStep, supplierFactory, buildSteps.onlyIf(), false);
+            classAddStep = and(classAddStep, supplierFactory, buildSteps.onlyIfNot(), true);
+            if (!classAddStep.getAsBoolean()) {
+                return chainConfig;
+            }
+        }
+
+        final Constructor<?>[] constructors = clazz.getDeclaredConstructors();
         // this is the step configuration that applies to all steps on this class
         Consumer<BuildStepBuilder> stepConfig = Functions.discardingConsumer();
         // this is the build step instance setup that applies to all steps on this class
@@ -420,13 +432,6 @@ public final class ExtensionLoader {
             }
         }
 
-        // get class-level configuration, if any
-        final BuildSteps buildSteps = clazz.getAnnotation(BuildSteps.class);
-        final Class<? extends BooleanSupplier>[] classOnlyIf = buildSteps == null ? EMPTY_BOOLEAN_SUPPLIER_CLASS_ARRAY
-                : buildSteps.onlyIf();
-        final Class<? extends BooleanSupplier>[] classOnlyIfNot = buildSteps == null ? EMPTY_BOOLEAN_SUPPLIER_CLASS_ARRAY
-                : buildSteps.onlyIfNot();
-
         // now iterate the methods
         final List<Method> methods = nonAbstractBuildStepMethods(clazz);
         final Map<String, List<Method>> nameToMethods = methods.stream().collect(Collectors.groupingBy(Method::getName));
@@ -462,8 +467,6 @@ public final class ExtensionLoader {
             final List<Runnable> deferredActionProductions = new ArrayList<>();
             Consumer<BuildStepBuilder> methodStepConfig = Functions.discardingConsumer();
             BooleanSupplier addStep = () -> true;
-            addStep = and(addStep, supplierFactory, classOnlyIf, false);
-            addStep = and(addStep, supplierFactory, classOnlyIfNot, true);
             addStep = and(addStep, supplierFactory, onlyIf, false);
             addStep = and(addStep, supplierFactory, onlyIfNot, true);
             final BooleanSupplier finalAddStep = addStep;

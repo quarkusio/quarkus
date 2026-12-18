@@ -519,6 +519,7 @@ quarkus.mailer.aws.port=587
 quarkus.mailer.sendgrid.from=your-from-address@gmail.com <3>
 quarkus.mailer.sendgrid.host=${sendgrid.smtp-host}
 quarkus.mailer.sendgrid.port=465
+quarkus.mailer.sendgrid.tls=true
 ----
 <1> Configuration for the default mailer.
 <2> Configuration for a mailer named `aws`.

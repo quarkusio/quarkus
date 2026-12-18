@@ -13,12 +13,14 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.fabric8.kubernetes.api.model.HasMetadata;
 import io.fabric8.kubernetes.api.model.apps.Deployment;
+import io.fabric8.openshift.api.model.BuildConfig;
 import io.fabric8.openshift.api.model.ImageStream;
 import io.quarkus.builder.Version;
 import io.quarkus.maven.dependency.Dependency;
 import io.quarkus.test.ProdBuildResults;
 import io.quarkus.test.ProdModeTestResults;
 import io.quarkus.test.QuarkusProdModeTest;
+import tools.jackson.databind.json.JsonMapper;
 
 //
 // The purpose of this test is to assert that
@@ -58,7 +60,13 @@ public class OpenshiftWithDeploymentResourceAndLocalLookupTest {
         List<HasMetadata> kubernetesList = DeserializationUtil
                 .deserializeAsList(kubernetesDir.resolve("openshift.yml"));
 
-        assertThat(kubernetesList).filteredOn(h -> "BuildConfig".equals(h.getKind())).hasSize(1);
+        List<BuildConfig> buildConfigs = kubernetesList.stream().filter(BuildConfig.class::isInstance)
+                .map(BuildConfig.class::cast).toList();
+        assertThat(buildConfigs).hasSize(1);
+        BuildConfig buildConfig = buildConfigs.getFirst();
+        var buildOutput = buildConfig.getSpec().getOutput().getTo();
+        assertThat(buildOutput.getKind()).isEqualTo("ImageStreamTag");
+        assertThat(buildOutput.getName()).isEqualTo(NAME + ":0.1-SNAPSHOT");
         assertThat(kubernetesList).filteredOn(h -> "ImageStream".equals(h.getKind())).hasSize(2);
         assertThat(kubernetesList).filteredOn(h -> "ImageStream".equals(h.getKind())
                 && h.getMetadata().getName().equals(NAME)).hasSize(1);
@@ -67,6 +75,14 @@ public class OpenshiftWithDeploymentResourceAndLocalLookupTest {
             assertThat(i).isInstanceOfSatisfying(Deployment.class, d -> {
                 assertThat(d.getMetadata()).satisfies(m -> {
                     assertThat(m.getName()).isEqualTo(NAME);
+                    assertThat(m.getAnnotations()).containsKey("image.openshift.io/triggers");
+                    var triggers = JsonMapper.shared().readTree(m.getAnnotations().get("image.openshift.io/triggers"));
+                    assertThat(triggers.size()).isEqualTo(1);
+                    var trigger = triggers.get(0);
+                    assertThat(trigger.path("from").path("kind").asString()).isEqualTo(buildOutput.getKind());
+                    assertThat(trigger.path("from").path("name").asString()).isEqualTo(buildOutput.getName());
+                    assertThat(trigger.path("fieldPath").asString())
+                            .isEqualTo("spec.template.spec.containers[?(@.name==\"" + NAME + "\")].image");
                 });
 
                 assertThat(d.getSpec()).satisfies(deploymentSpec -> {

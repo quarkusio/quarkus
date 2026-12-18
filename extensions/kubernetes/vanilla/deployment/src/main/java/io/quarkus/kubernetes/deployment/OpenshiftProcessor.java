@@ -23,6 +23,7 @@ import io.dekorate.s2i.config.S2iBuildConfig;
 import io.dekorate.s2i.config.S2iBuildConfigBuilder;
 import io.dekorate.s2i.decorator.AddBuilderImageStreamResourceDecorator;
 import io.dekorate.s2i.decorator.AddDockerImageStreamResourceDecorator;
+import io.dekorate.utils.Serialization;
 import io.quarkus.container.image.deployment.ContainerImageConfig;
 import io.quarkus.container.image.deployment.util.ImageUtil;
 import io.quarkus.container.spi.BaseImageInfoBuildItem;
@@ -68,6 +69,7 @@ import io.quarkus.kubernetes.spi.KubernetesServiceAccountBuildItem;
 public class OpenshiftProcessor extends BaseKubeProcessor<AddPortToOpenshiftConfig, OpenShiftConfig> {
     private static final String DOCKERIO_REGISTRY = "docker.io";
     private static final String OPENSHIFT_V3_APP = "app";
+    private static final String IMAGE_TRIGGERS_ANNOTATION = "image.openshift.io/triggers";
     private OpenShiftConfig config;
 
     @Override
@@ -259,6 +261,20 @@ public class OpenshiftProcessor extends BaseKubeProcessor<AddPortToOpenshiftConf
             context.add(new RemoveDeploymentTriggerDecorator(name));
             // re-add the trigger with the correct version
             context.add(new ChangeDeploymentTriggerDecorator(name, imageStreamWithTag));
+
+            if (config.flavor() == OpenShiftConfig.OpenshiftFlavor.v4
+                    && deploymentResourceKind(capabilities) == DeploymentResourceKind.Deployment
+                    && OpenShiftConfig.isOpenshiftBuildEnabled(containerImageConfig, capabilities)
+                    && i.getRegistry().isEmpty() && i.getRepository().equals(name)
+                    && annotations.stream().filter(annotation -> context.isValidTarget(annotation.getTarget()))
+                            .noneMatch(annotation -> IMAGE_TRIGGERS_ANNOTATION.equals(annotation.getKey()))) {
+                String containerName = config.containerName().orElse(name);
+                var trigger = Map.of(
+                        "from", Map.of("kind", "ImageStreamTag", "name", imageStreamWithTag),
+                        "fieldPath", "spec.template.spec.containers[?(@.name==\"" + containerName + "\")].image");
+                context.add(new AddAnnotationDecorator(name, IMAGE_TRIGGERS_ANNOTATION,
+                        Serialization.asJson(List.of(trigger)), DEPLOYMENT));
+            }
         });
 
         if (config.flavor() == v3) {

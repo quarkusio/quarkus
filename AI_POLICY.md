@@ -17,6 +17,8 @@ However, recent patterns of use have led to increased moderation burden, low-val
 - Posting **large volumes of low-effort suggestions, vague issues, or links with no context** — even if technically accurate — is considered spam.
 - Submitting **AI-generated tests that do not validate actual behavior** or meaningfully cover functionality is not helpful and will be rejected.
 - Using bots, agents, or automated tools to open PRs, file issues, or post content **without human authorship and responsibility** is not allowed.
+- **Contributions from bot or AI accounts are refused.** Issues and pull requests opened by a bot or AI account (that is, an account that is not operated by a human who takes responsibility for it, including accounts of autonomous agents), and commits whose author or co-author is a bot or AI account, will not be accepted.
+  - Commits must be authored by a human who is accountable for them. AI tools may assist, but they must not appear as the author of a commit, nor as a co-author (for example through `Co-Authored-By: Claude` or `Co-Authored-By: Copilot` trailers).
 
 ## Signal-to-Noise Ratio
 
@@ -26,7 +28,7 @@ Furthermore, developers usually try to introduce focused tests that follow the p
 
 ## Consequences
 
-- We may close issues, PRs, or discussions that violate this policy without detailed explanation.
+- We may close issues, PRs, or discussions that violate this policy without detailed explanation. This applies in particular to issues and PRs opened by bot or AI accounts, and to PRs containing commits authored by such accounts.
 - Repeated violations may result in temporary or permanent restrictions from participating in the project.
 
 ## If in Doubt

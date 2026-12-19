@@ -3,10 +3,7 @@ package io.quarkus.arc.test.buildextension.beans;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Map;
-
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.context.spi.CreationalContext;
 import jakarta.enterprise.inject.CreationException;
 
 import org.junit.jupiter.api.Test;
@@ -14,6 +11,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.BeanCreator;
+import io.quarkus.arc.SyntheticCreationalContext;
 import io.quarkus.arc.processor.BeanRegistrar;
 import io.quarkus.arc.test.ArcTestContainer;
 
@@ -46,7 +44,7 @@ public class NormalScopedSyntheticBeanProducedNullTest {
     public static class CharSequenceCreator implements BeanCreator<CharSequence> {
 
         @Override
-        public CharSequence create(CreationalContext<CharSequence> creationalContext, Map<String, Object> params) {
+        public CharSequence create(SyntheticCreationalContext<CharSequence> context) {
             return null;
         }
 

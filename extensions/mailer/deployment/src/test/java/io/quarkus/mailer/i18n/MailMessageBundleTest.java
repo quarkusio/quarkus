@@ -39,7 +39,7 @@ public class MailMessageBundleTest {
 
         Templates.hello("Lu").to("quarkus@quarkus.io").subject("Test").send().await().indefinitely();
 
-        List<Mail> sent = mailbox.getMessagesSentTo("quarkus@quarkus.io");
+        List<Mail> sent = mailbox.getMailsSentTo("quarkus@quarkus.io");
         assertEquals(1, sent.size());
         Mail english = sent.get(0);
         assertEquals("Test", english.getSubject());

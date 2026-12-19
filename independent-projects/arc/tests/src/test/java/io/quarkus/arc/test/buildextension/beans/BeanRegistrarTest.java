@@ -230,8 +230,8 @@ public class BeanRegistrarTest {
     public static class StringCreator implements BeanCreator<String> {
 
         @Override
-        public String create(CreationalContext<String> creationalContext, Map<String, Object> params) {
-            return "Hello " + params.get("name") + "!";
+        public String create(SyntheticCreationalContext<String> context) {
+            return "Hello " + context.getParams().get("name") + "!";
         }
 
     }

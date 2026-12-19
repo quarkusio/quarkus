@@ -54,11 +54,6 @@ public class MockMailboxImpl implements MockMailbox {
     }
 
     @Override
-    public List<Mail> getMessagesSentTo(String address) {
-        return sentMails.getOrDefault(address, List.of());
-    }
-
-    @Override
     public List<Mail> getMailsSentTo(String address) {
         return sentMails.getOrDefault(address, List.of());
     }

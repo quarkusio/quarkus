@@ -49,11 +49,6 @@ class HibernateSearchElasticsearchDevInfo {
             this.indexedEntities = indexedEntities;
         }
 
-        @Deprecated // Only useful for the legacy Dev UI
-        public String getPersistenceUnitName() {
-            return name;
-        }
-
         @Override
         public int compareTo(PersistenceUnit o) {
             return this.name.compareTo(o.name);

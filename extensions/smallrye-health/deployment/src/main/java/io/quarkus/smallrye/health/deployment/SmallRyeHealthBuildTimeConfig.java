@@ -26,7 +26,9 @@ public interface SmallRyeHealthBuildTimeConfig {
     boolean extensionsEnabled();
 
     /**
-     * Whether to include the Liveness and Readiness Health endpoints in the generated OpenAPI document
+     * Whether to include the Liveness and Readiness Health endpoints in the generated OpenAPI document.
+     * <p>
+     * This has no effect if the Health endpoints are exposed on the management interface.
      */
     @WithName("openapi.included")
     @WithDefault("false")

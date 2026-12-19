@@ -39,11 +39,13 @@ public class OidcRecorder {
 
     public static TenantConfigBean createTenantConfigBean(Vertx vertx, TlsConfigurationRegistry tlsConfigurationRegistry,
             ProxyConfigurationRegistry proxyConfigurationRegistry, OidcConfig oidcConfig, SecurityConfig securityConfig,
-            ArcContainer container, List<OidcRoute> allowedRoutes, boolean userInfoInjectionPointDetected) {
+            ArcContainer container, List<OidcRoute> allowedRoutes, boolean userInfoInjectionPointDetected,
+            boolean defaultTokenCacheEnabled) {
         final OidcImpl oidc = new OidcImpl(oidcConfig);
         container.beanManager().getEvent().select(Oidc.class).fire(oidc);
         return new TenantConfigBean(vertx, tlsConfigurationRegistry, oidc, securityConfig.events().enabled(),
-                proxyConfigurationRegistry, Set.copyOf(allowedRoutes), userInfoInjectionPointDetected);
+                proxyConfigurationRegistry, Set.copyOf(allowedRoutes), userInfoInjectionPointDetected,
+                defaultTokenCacheEnabled && oidcConfig.tokenCache().maxSize() > 0);
     }
 
     public static Function<String, Consumer<RoutingContext>> tenantResolverInterceptorCreator() {

@@ -373,6 +373,7 @@ public class OidcBuildStep {
             ServiceRegistrar serviceRegistrar) {
         List<OidcRoute> allowedRoutes = buildTimeConfig.allowedRoutes().stream().sorted().toList();
         final boolean userInfoInjectionPointDetected = detectUserInfoRequired(beanRegistration);
+        final boolean defaultTokenCacheEnabled = buildTimeConfig.defaultTokenCacheEnabled();
 
         // makes sure that config of static tenants is validated during app startup and create static tenant contexts
         serviceRegistrar.forService(TenantConfigBean.class)
@@ -390,7 +391,7 @@ public class OidcBuildStep {
                 .onStart((ctx, proxyRegistry, tlsRegistry, vertx, securityConfig, arcContainer, oidcConfig) -> {
                     TenantConfigBean tenantConfigBean = OidcRecorder.createTenantConfigBean(vertx, tlsRegistry,
                             proxyRegistry, oidcConfig, securityConfig, arcContainer, allowedRoutes,
-                            userInfoInjectionPointDetected);
+                            userInfoInjectionPointDetected, defaultTokenCacheEnabled);
                     ctx.onStop(tenantConfigBean::close);
                     return tenantConfigBean;
                 });

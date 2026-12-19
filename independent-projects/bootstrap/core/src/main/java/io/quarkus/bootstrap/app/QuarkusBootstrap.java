@@ -176,6 +176,10 @@ public class QuarkusBootstrap implements Serializable {
         appModelFactory.setLaunchMode(toAppModelLaunchMode(mode));
         if (test) {
             appModelFactory.setTest(true);
+        } else if (mode == Mode.CONTINUOUS_TEST) {
+            // quarkus:test passes its model, which is resolved for the TEST launch mode, using the same system property
+            // as quarkus:dev. The test flag enabled by the TEST launch mode would make the factory look for a different one.
+            appModelFactory.setTest(false);
         }
         if ((mode == Mode.TEST || test || mode == Mode.DEV) && !disableClasspathCache) {
             appModelFactory.setEnableClasspathCache(true);

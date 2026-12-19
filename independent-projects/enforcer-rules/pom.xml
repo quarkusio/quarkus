@@ -32,7 +32,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
-        <enforcer-api.version>3.6.2</enforcer-api.version>
+        <enforcer-api.version>${version.enforcer.plugin}</enforcer-api.version>
         <maven-invoker-plugin.version>3.10.1</maven-invoker-plugin.version>
         <maven-core.version>3.10.3</maven-core.version>
         <aether.version>1.1.0</aether.version>

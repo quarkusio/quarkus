@@ -233,6 +233,13 @@ final class TenantContextFactory {
             throw new ConfigurationException(
                     "UserInfo is not required but UserInfo is expected to be the source of authorization roles");
         }
+        if (oidcConfig.roles().source().orElse(null) == io.quarkus.oidc.runtime.OidcTenantConfig.Roles.Source.introspection
+                && !oidcConfig.token().requireJwtIntrospectionOnly()) {
+            LOG.debugf("Token introspection response is the source of roles for the tenant '%s' but '%s' is not enabled,"
+                    + " this source of roles is only effective for opaque access tokens and for JWT access tokens"
+                    + " whose verification has to fall back to the remote introspection", tenantId,
+                    getConfigPropertyForTenant(tenantId, "token.require-jwt-introspection-only"));
+        }
         if (oidcConfig.token().verifyAccessTokenWithUserInfo().orElse(false) && !OidcUtils.isWebApp(oidcConfig)
                 && !oidcConfig.authentication().userInfoRequired().orElse(false)) {
             String propertyName = getConfigPropertyForTenant(tenantId, "token.verify-access-token-with-user-info");
@@ -342,6 +349,11 @@ final class TenantContextFactory {
             if (oidcConfig.roles().source().orElse(null) == io.quarkus.oidc.runtime.OidcTenantConfig.Roles.Source.accesstoken) {
                 throw new ConfigurationException(
                         "Access token is required to check the roles but DefaultTokenStateManager is configured to not keep the access token");
+            }
+            if (oidcConfig.roles().source()
+                    .orElse(null) == io.quarkus.oidc.runtime.OidcTenantConfig.Roles.Source.introspection) {
+                throw new ConfigurationException(
+                        "Access token is required to introspect it and check the roles but DefaultTokenStateManager is configured to not keep the access token");
             }
         }
 

@@ -809,6 +809,57 @@ public class BearerTokenAuthorizationTest {
                 .header("WWW-Authenticate", equalTo("Bearer"));
     }
 
+    @Test
+    public void testJwtTokenIntrospectionAsSourceOfRoles() {
+        // JWT token has only the 'user' group, the 'admin' group is returned in the introspection response
+        String token = getAccessToken("alice", Set.of("user"));
+        defineIntrospectionStubWithGroups(token, "alice", "admin");
+
+        RestAssured.given().auth().oauth2(token)
+                .when().get("/api/admin/bearer-introspection-roles")
+                .then()
+                .statusCode(200)
+                .body(Matchers.containsString("admin"))
+                .body(Matchers.not(Matchers.containsString("user")));
+
+        // JWT token has the 'admin' group but the introspection response has only the `user` group
+        token = getAccessToken("bob", Set.of("admin"));
+        defineIntrospectionStubWithGroups(token, "bob", "user");
+
+        RestAssured.given().auth().oauth2(token)
+                .when().get("/api/admin/bearer-introspection-roles")
+                .then()
+                .statusCode(403);
+    }
+
+    @Test
+    public void testOpaqueTokenIntrospectionAsSourceOfRoles() {
+        defineIntrospectionStubWithGroups("opaque_admin_groups", "alice", "admin");
+
+        RestAssured.given().auth().oauth2("opaque_admin_groups")
+                .when().get("/api/admin/bearer-introspection-roles")
+                .then()
+                .statusCode(200)
+                .body(Matchers.containsString("admin"));
+
+        // 'quarkus.oidc.token.require-jwt-introspection-only' is not required for opaque tokens
+        RestAssured.given().auth().oauth2("opaque_admin_groups")
+                .when().get("/api/admin/bearer-introspection-roles-local-jwt")
+                .then()
+                .statusCode(200)
+                .body(Matchers.containsString("admin"));
+    }
+
+    private void defineIntrospectionStubWithGroups(String token, String user, String group) {
+        long exp = System.currentTimeMillis() / 1000 + 300;
+        wireMockServer.stubFor(WireMock.post("/auth/realms/quarkus/protocol/openid-connect/token/introspect")
+                .withRequestBody(matching("token=" + token + "&token_type_hint=access_token"))
+                .willReturn(WireMock.aResponse()
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{\"active\":true,\"username\":\"" + user + "\",\"groups\":[\"" + group
+                                + "\"],\"exp\":" + exp + ",\"client_id\":\"quarkus-app\"}")));
+    }
+
     // point of this test method mainly to test native mode
     @Test
     public void testJwtClaimPermissionChecker() {

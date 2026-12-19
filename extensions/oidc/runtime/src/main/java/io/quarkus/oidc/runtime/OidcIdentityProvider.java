@@ -508,7 +508,7 @@ public class OidcIdentityProvider implements IdentityProvider<TokenAuthenticatio
             return ((AccessTokenCredential) request.getToken()).isOpaque();
         } else if (request.getToken() instanceof IdTokenCredential
                 && (resolvedContext.oidcConfig().authentication().verifyAccessToken()
-                        || resolvedContext.oidcConfig().roles().source().orElse(null) == Source.accesstoken)) {
+                        || isCodeFlowAccessTokenSourceOfRoles(resolvedContext.oidcConfig()))) {
             final String codeAccessToken = (String) requestData.get(OidcConstants.ACCESS_TOKEN_VALUE);
             return OidcUtils.isOpaqueToken(codeAccessToken);
         }
@@ -550,7 +550,7 @@ public class OidcIdentityProvider implements IdentityProvider<TokenAuthenticatio
                     }
                 }
                 JsonObject rolesJson = getRolesJson(requestData, resolvedContext, tokenCred, tokenJson,
-                        userInfo);
+                        userInfo, result.introspectionResult());
                 SecurityIdentity securityIdentity = validateAndCreateIdentity(requestData, tokenCred,
                         resolvedContext, tokenJson, rolesJson, userInfo, result.introspectionResult(), request);
                 // If the primary token is a bearer access token then there's no point of checking if
@@ -611,7 +611,14 @@ public class OidcIdentityProvider implements IdentityProvider<TokenAuthenticatio
                     return userName != null ? userName : "";
                 }
             });
-            if (userInfo != null) {
+            if (resolvedContext.oidcConfig().roles().source().orElse(null) == Source.introspection) {
+                if (result.introspectionResult() != null) {
+                    var rolesJson = new JsonObject(result.introspectionResult().getIntrospectionString());
+                    OidcUtils.setSecurityIdentityRoles(builder, resolvedContext.oidcConfig(), rolesJson);
+                } else {
+                    LOG.debug("Token introspection response is the source of roles but it is not available");
+                }
+            } else if (userInfo != null) {
                 var rolesJson = new JsonObject(userInfo.getJsonObject().toString());
                 OidcUtils.setSecurityIdentityRoles(builder, resolvedContext.oidcConfig(), rolesJson);
                 OidcUtils.setSecurityIdentityPermissions(builder, resolvedContext.oidcConfig(), rolesJson);
@@ -692,11 +699,25 @@ public class OidcIdentityProvider implements IdentityProvider<TokenAuthenticatio
 
     private static JsonObject getRolesJson(Map<String, Object> requestData, TenantConfigContext resolvedContext,
             TokenCredential tokenCred,
-            JsonObject tokenJson, UserInfo userInfo) {
+            JsonObject tokenJson, UserInfo userInfo, TokenIntrospection introspectionResult) {
         JsonObject rolesJson = tokenJson;
         if (resolvedContext.oidcConfig().roles().source().isPresent()) {
             if (resolvedContext.oidcConfig().roles().source().get() == Source.userinfo) {
                 rolesJson = new JsonObject(userInfo.getJsonObject().toString());
+            } else if (resolvedContext.oidcConfig().roles().source().get() == Source.introspection) {
+                if (tokenCred instanceof IdTokenCredential) {
+                    // The code flow access token introspection response is the source of roles
+                    TokenVerificationResult codeAccessTokenResult = (TokenVerificationResult) requestData
+                            .get(OidcUtils.CODE_ACCESS_TOKEN_RESULT);
+                    introspectionResult = codeAccessTokenResult == null ? null : codeAccessTokenResult.introspectionResult();
+                }
+                if (introspectionResult != null) {
+                    rolesJson = new JsonObject(introspectionResult.getIntrospectionString());
+                } else {
+                    // JWT token has been verified locally, the introspection response is not available
+                    LOG.debug("Token introspection response is the source of roles but it is not available");
+                    rolesJson = null;
+                }
             } else if (tokenCred instanceof IdTokenCredential
                     && resolvedContext.oidcConfig().roles().source().get() == Source.accesstoken) {
                 rolesJson = ((TokenVerificationResult) requestData
@@ -712,12 +733,21 @@ public class OidcIdentityProvider implements IdentityProvider<TokenAuthenticatio
         return rolesJson;
     }
 
+    private static boolean isCodeFlowAccessTokenSourceOfRoles(OidcTenantConfig oidcConfig) {
+        // The `introspection` source of roles only applies to access tokens: the bearer access token
+        // or the authorization code flow access token. The ID token introspection response can not be currently used
+        // as the source of roles. Therefore, the code flow access token must be verified if the source of roles
+        // is either `accesstoken` (roles are in the token) or `introspection` (roles are in its introspection response).
+        final Source source = oidcConfig.roles().source().orElse(null);
+        return source == Source.accesstoken || source == Source.introspection;
+    }
+
     private Uni<TokenVerificationResult> verifyCodeFlowAccessTokenUni(Map<String, Object> requestData,
             TokenAuthenticationRequest request,
             TenantConfigContext resolvedContext, UserInfo userInfo) {
         if (isIdToken(request)
                 && (resolvedContext.oidcConfig().authentication().verifyAccessToken()
-                        || resolvedContext.oidcConfig().roles().source().orElse(null) == Source.accesstoken)) {
+                        || isCodeFlowAccessTokenSourceOfRoles(resolvedContext.oidcConfig()))) {
             String codeAccessToken = (String) requestData.get(OidcConstants.ACCESS_TOKEN_VALUE);
             if (resolvedContext.oidcConfig().token().decryptAccessToken()) {
                 codeAccessToken = OidcUtils.decryptToken(resolvedContext, codeAccessToken);

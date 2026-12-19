@@ -183,14 +183,26 @@ public class OidcClientRecorder {
                                 tokenGrantParams.add(entry.getKey(), entry.getValue());
                             }
                         }
+                    } else if (oidcConfig.grant().type() == Grant.Type.EXCHANGE) {
+                        // The reserved subject token options configure how the subject token is loaded,
+                        // they are not grant parameters
+                        for (Map.Entry<String, String> entry : grantOptions.entrySet()) {
+                            if (!OidcClientUtils.EXCHANGE_GRANT_SUBJECT_TOKEN_SOURCE.equals(entry.getKey())
+                                    && !OidcClientUtils.EXCHANGE_GRANT_SUBJECT_TOKEN_PATH.equals(entry.getKey())) {
+                                tokenGrantParams.add(entry.getKey(), entry.getValue());
+                            }
+                        }
                     } else {
                         tokenGrantParams.addAll(grantOptions);
                     }
                 }
                 if (oidcConfig.grant().type() == Grant.Type.EXCHANGE
                         && !tokenGrantParams.contains(OidcConstants.EXCHANGE_GRANT_SUBJECT_TOKEN_TYPE)) {
+                    // The loaded JWT bearer or SPIFFE JWT-SVID subject token is a JWT
                     tokenGrantParams.add(OidcConstants.EXCHANGE_GRANT_SUBJECT_TOKEN_TYPE,
-                            OidcConstants.EXCHANGE_GRANT_SUBJECT_ACCESS_TOKEN_TYPE);
+                            OidcClientUtils.isSubjectTokenProvided(oidcConfig)
+                                    ? OidcConstants.EXCHANGE_GRANT_SUBJECT_JWT_TOKEN_TYPE
+                                    : OidcConstants.EXCHANGE_GRANT_SUBJECT_ACCESS_TOKEN_TYPE);
                 }
             }
         }

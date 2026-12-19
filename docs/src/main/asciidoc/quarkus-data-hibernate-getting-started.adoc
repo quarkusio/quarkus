@@ -3,8 +3,10 @@ This guide is maintained in the main Quarkus repository
 and pull requests should be submitted there:
 https://github.com/quarkusio/quarkus/tree/main/docs/src/main/asciidoc
 ////
+[id="quarkus-data-hibernate-getting-started"]
 = Getting Started with Quarkus Data Hibernate
 include::_attributes.adoc[]
+:diataxis-type: tutorial
 :categories: data
 :summary: A step-by-step guide to database access in Quarkus
 :topics: data,hibernate-orm,hibernate-reactive,panache,getting-started
@@ -13,15 +15,17 @@ include::_attributes.adoc[]
 
 include::{includes}/extension-status.adoc[]
 
-== Overview
-
+[[overview]]
 Most applications require database access to persist or query data.
 Use Quarkus Data for database access through entity mapping, compile-time validated repositories, and reactive APIs.
 
 == Prerequisites
 
+:prerequisites-docker:
 :prerequisites-no-graalvm:
 include::{includes}/prerequisites.adoc[]
+:!prerequisites-docker:
+:!prerequisites-no-graalvm:
 
 == Introduction
 
@@ -71,18 +75,11 @@ They are also simple to read if you want to understand how they work internally.
 include::{includes}/quarkus-data-processor-config.adoc[]
 --
 
-. In a separate terminal, start Quarkus continuous testing:
+. In a separate terminal, start xref:continuous-testing.adoc[continuous testing] from the project directory:
 +
 --
-include::{includes}/devtools/test.adoc[]
-
-You do not need to restart Quarkus testing; it re-runs tests continuously after every change.
+include::{includes}/hibernate-orm-continuous-testing.adoc[]
 --
-
-TIP: Database connections are called "data sources" in Quarkus.
-Even if you do not configure a datasource, Quarkus automatically starts a database container for you using xref:dev-services.adoc[Dev Services].
-With Dev Services, you can run `quarkus dev` and start coding without installing or configuring a database.
-For more information, see the xref:datasource.adoc[Datasource guide].
 
 == Entities and repositories
 

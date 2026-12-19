@@ -256,7 +256,9 @@ public interface AzureFunctionsConfig {
                     throw new IllegalArgumentException("Auth config file not found: " + path.get());
                 }
                 Properties props = new Properties();
-                props.load(new FileInputStream(file));
+                try (FileInputStream in = new FileInputStream(file)) {
+                    props.load(in);
+                }
                 String typeVal = findValue(props, "type");
                 if (typeVal == null) {
                     throw new IllegalArgumentException("Auth config file does not define type: " + path);

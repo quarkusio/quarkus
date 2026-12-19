@@ -27,6 +27,47 @@ Warning: The gRPC client integration does not support statistic-based load balan
 
 Check the https://smallrye.io/smallrye-stork[SmallRye Stork website] to find more about the provided service discovery and selection.
 
+[[address-references]]
+== Referencing a service of the application
+
+The `quarkus` service discovery type discovers the instances of a service from a comma-separated list of addresses,
+in which an address can be a fixed host and port, such as `localhost:8766`, or reference a service of the application
+itself, such as `quarkus://vertx-http`:
+
+[source,properties]
+----
+quarkus.stork.hello-service.service-discovery.type=quarkus
+quarkus.stork.hello-service.service-discovery.address-list=quarkus://vertx-http/hello,localhost:8766
+----
+
+A reference resolves to the host and port where the service is bound, which is useful when the port is random, as
+in tests. See xref:http-reference.adoc#address-references[Referencing an address in configuration] for the available
+references. The references are resolved the first time the instances of the service are requested.
+
+An address can also have a path, such as `/hello`, and a fixed address without a port uses port `80`, or `443` with the
+`https://` scheme.
+
+Each address says whether its instance uses TLS:
+
+* a reference is secure when the referenced service uses `https`, such as `quarkus://vertx-https`,
+* an address is secure with the `https://` scheme, such as `https://example.com:8443`,
+* an address without a scheme is secure on port `443`.
+
+The `quarkus` service discovery type supports the following attributes:
+
+[cols="1,1,3"]
+|===
+|Attribute |Default |Description
+
+|`address-list`
+|
+|A comma-separated list of addresses or references to a service of the application. Required.
+
+|`shuffle`
+|`false`
+|Whether the list of addresses is shuffled, to avoid using the first address on every startup.
+|===
+
 == Using Stork in Kubernetes
 
 Stork provides a service discovery support for Kubernetes, which goes beyond what Kubernetes provides by default.

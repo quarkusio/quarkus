@@ -25,8 +25,8 @@ public class StorkAndGraphQLClientTest {
                     .addClasses(TestingGraphQLApi.class, TestingGraphQLClientApi.class, Person.class, PersonDto.class)
                     .addAsResource(new StringAsset(
                             "quarkus.smallrye-graphql-client.typesafeclient.url=stork://foo-service/graphql\n" +
-                                    "quarkus.stork.foo-service.service-discovery.type=static\n" +
-                                    "quarkus.stork.foo-service.service-discovery.address-list=${quarkus.http.host:localhost}:${quarkus.http.test-port:8081}"),
+                                    "quarkus.stork.foo-service.service-discovery.type=quarkus\n" +
+                                    "quarkus.stork.foo-service.service-discovery.address-list=quarkus://vertx-http"),
                             "application.properties")
                     .addAsManifestResource(EmptyAsset.INSTANCE, "beans.xml"));
 

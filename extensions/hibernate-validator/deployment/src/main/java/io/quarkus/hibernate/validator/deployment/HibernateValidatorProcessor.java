@@ -36,6 +36,7 @@ import jakarta.validation.Validation;
 import jakarta.validation.ValidationException;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.executable.ValidateOnExecution;
 import jakarta.validation.valueextraction.ValueExtractor;
 import jakarta.ws.rs.Priorities;
@@ -116,6 +117,9 @@ import io.quarkus.gizmo2.desc.MethodDesc;
 import io.quarkus.hibernate.accessor.deployment.HibernateAccessorFactoryBuildItem;
 import io.quarkus.hibernate.accessor.deployment.HibernateAccessorRegistrationBuildItem;
 import io.quarkus.hibernate.validator.ValidatorFactoryCustomizer;
+import io.quarkus.hibernate.validator.deployment.kotlin.KotlinRestNotNullParameterBuildItem;
+import io.quarkus.hibernate.validator.deployment.kotlin.KotlinRestNotNullParameterDiscovery;
+import io.quarkus.hibernate.validator.deployment.kotlin.NotNullParameterConstraintClassVisitor;
 import io.quarkus.hibernate.validator.runtime.DisableLoggingFeature;
 import io.quarkus.hibernate.validator.runtime.HibernateBeanValidationConfigValidator;
 import io.quarkus.hibernate.validator.runtime.HibernateValidatorBuildTimeConfig;
@@ -398,6 +402,57 @@ class HibernateValidatorProcessor {
         runTimeConfigBuilder.produce(new RunTimeConfigBuilderBuildItem(builderClassName));
     }
 
+    /**
+     * Finds non-null parameters of Kotlin REST methods that need a {@link jakarta.validation.constraints.NotNull} annotation.
+     */
+    @BuildStep
+    KotlinRestNotNullParameterBuildItem discoverKotlinRestNotNullParameters(
+            BeanArchiveIndexBuildItem archiveIndexItem,
+            CombinedIndexBuildItem combinedIndexItem,
+            List<AdditionalJaxRsResourceMethodAnnotationsBuildItem> additionalAnnotationsItems) {
+        var indexView = CompositeIndex.create(archiveIndexItem.getIndex(), combinedIndexItem.getIndex());
+        var hierarchyIndexView = CompositeIndex.create(archiveIndexItem.getIndex(),
+                combinedIndexItem.getComputingIndex());
+
+        // Handle custom REST method annotations.
+        // https://quarkus.io/guides/rest/#declaring-endpoints-http-methods
+        Set<DotName> jaxRsMethodAnnotations = new HashSet<>(ResteasyDotNames.JAXRS_METHOD_ANNOTATIONS);
+        for (var item : additionalAnnotationsItems) {
+            jaxRsMethodAnnotations.addAll(item.getAnnotationClasses());
+        }
+
+        var parameters = new KotlinRestNotNullParameterDiscovery(indexView, hierarchyIndexView, jaxRsMethodAnnotations)
+                .discover();
+        return new KotlinRestNotNullParameterBuildItem(parameters);
+    }
+
+    /**
+     * Writes an implicit {@link NotNull} annotation onto the bytecode of parameters discovered by
+     * {@link #discoverKotlinRestNotNullParameters}.
+     */
+    @BuildStep
+    void transformKotlinRestNotNullParameters(KotlinRestNotNullParameterBuildItem paramItem,
+            BuildProducer<BytecodeTransformerBuildItem> transformers) {
+        // Only register one transformer per class.
+        var methodsByClass = new HashMap<DotName, Map<String, Set<Integer>>>();
+        for (var parameters : paramItem.parameters()) {
+            var methodInfo = parameters.method();
+            methodsByClass.computeIfAbsent(methodInfo.declaringClass().name(), ignored -> new HashMap<>())
+                    .put(NotNullParameterConstraintClassVisitor.methodKey(methodInfo.name(), methodInfo.descriptor()),
+                            parameters.positions());
+        }
+
+        for (var entry : methodsByClass.entrySet()) {
+            Map<String, Set<Integer>> methods = entry.getValue();
+            transformers.produce(new BytecodeTransformerBuildItem.Builder()
+                    .setClassToTransform(entry.getKey().toString())
+                    .setCacheable(true)
+                    .setVisitorFunction(
+                            (className, classVisitor) -> new NotNullParameterConstraintClassVisitor(classVisitor, methods))
+                    .build());
+        }
+    }
+
     @BuildStep
     @Record(ExecutionTime.STATIC_INIT)
     void shutdownConfigValidator(HibernateValidatorRecorder hibernateValidatorRecorder,
@@ -479,6 +534,7 @@ class HibernateValidatorProcessor {
             Optional<AdditionalConstrainedClassesIndexBuildItem> additionalConstrainedClassesIndexBuildItem,
             BuildProducer<UnremovableBeanBuildItem> unremovableBeans,
             List<AdditionalJaxRsResourceMethodAnnotationsBuildItem> additionalJaxRsResourceMethodAnnotations,
+            KotlinRestNotNullParameterBuildItem kotlinRestNotNullParameters,
             Optional<BeanValidationTraversableResolverBuildItem> beanValidationTraversableResolver,
             LocalesBuildTimeConfig localesBuildTimeConfig,
             HibernateValidatorBuildTimeConfig hibernateValidatorBuildTimeConfig) throws Exception {
@@ -592,6 +648,16 @@ class HibernateValidatorProcessor {
                                 enclosingTarget.asMethod());
                     }
                 }
+            }
+        }
+
+        // Register implicit @NotNull constraints for Kotlin REST methods.
+        if (!kotlinRestNotNullParameters.parameters().isEmpty()) {
+            detectedBuiltinConstraints.add(KotlinRestNotNullParameterDiscovery.JAKARTA_NOT_NULL.toString());
+            for (var parameters : kotlinRestNotNullParameters.parameters()) {
+                var method = parameters.method();
+                contributeClass(classNamesToBeValidated, indexView, method.declaringClass());
+                contributeMethodsWithInheritedValidation(methodsWithInheritedValidation, indexView, method);
             }
         }
 

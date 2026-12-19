@@ -383,16 +383,13 @@ public class ResteasyReactiveRecorder extends ResteasyReactiveCommonRecorder imp
     @StaticInit
     public Handler<RoutingContext> defaultAuthFailureHandler(
             RuntimeValue<Deployment> deployment, boolean setTemplatePath) {
+        var failureHandler = new FailingDefaultAuthFailureHandler(setTemplatePath ? deployment : null);
         return new Handler<>() {
             @Override
             public void handle(RoutingContext event) {
                 if (event.get(QuarkusHttpUser.AUTH_FAILURE_HANDLER) instanceof DefaultAuthFailureHandler) {
-                    if (setTemplatePath) {
-                        ObservabilityIntegrationRecorder.setTemplatePath(event, deployment.getValue());
-                    }
-
                     // fail event rather than end it, so it's handled by abort handlers (see #addFailureHandler method)
-                    event.put(QuarkusHttpUser.AUTH_FAILURE_HANDLER, new FailingDefaultAuthFailureHandler());
+                    event.put(QuarkusHttpUser.AUTH_FAILURE_HANDLER, failureHandler);
                 }
                 event.next();
             }
@@ -457,8 +454,21 @@ public class ResteasyReactiveRecorder extends ResteasyReactiveCommonRecorder imp
 
     private static final class FailingDefaultAuthFailureHandler implements BiConsumer<RoutingContext, Throwable> {
 
+        private final RuntimeValue<Deployment> observabilityDeployment;
+
+        private FailingDefaultAuthFailureHandler(RuntimeValue<Deployment> observabilityDeployment) {
+            this.observabilityDeployment = observabilityDeployment;
+        }
+
         @Override
         public void accept(RoutingContext event, Throwable throwable) {
+            if (observabilityDeployment != null) {
+                try {
+                    ObservabilityIntegrationRecorder.setTemplatePath(event, observabilityDeployment.getValue());
+                } catch (Exception e) {
+                    LOG.debug("Unable to set template path for observability", e);
+                }
+            }
             markIfOtherAuthenticationFailure(event, throwable);
             if (!event.failed()) {
                 event.fail(extractRootCause(throwable));

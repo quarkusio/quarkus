@@ -5,7 +5,6 @@ import java.util.function.Function;
 
 import jakarta.transaction.Status;
 import jakarta.transaction.SystemException;
-import jakarta.transaction.Transactional;
 
 import com.arjuna.ats.jta.UserTransaction;
 
@@ -244,86 +243,6 @@ public interface QuarkusTransaction {
      */
     static TransactionRunnerOptions runner(TransactionSemantics semantics) {
         return new TransactionRunnerImpl(semantics);
-    }
-
-    /**
-     * Runs a task in a new transaction with the default timeout. This defaults to {@link Transactional.TxType#REQUIRES_NEW}
-     * semantics, however alternate semantics can be requested using {@link #run(RunOptions, Runnable)}.
-     *
-     * @param task The task to run in a transaction
-     * @deprecated For the same semantics, use {@link #requiringNew() <code>QuarkusTransaction.requiringNew().run(task)</code>}.
-     *             {@link #joiningExisting()}, {@link #disallowingExisting()}, {@link #suspendingExisting()}
-     *             and {@link #runner(TransactionSemantics)} can also be used for alternate semantics and options.
-     */
-    @Deprecated
-    static void run(Runnable task) {
-        run(runOptions(), task);
-    }
-
-    /**
-     * Runs a task in a new transaction with the default timeout. This defaults to {@link Transactional.TxType#REQUIRES_NEW}
-     * semantics, however alternate semantics can be specified using the {@code options} parameter.
-     *
-     * @param options Options that apply to the new transaction
-     * @param task The task to run in a transaction
-     * @deprecated Use {@link #requiringNew()}, {@link #joiningExisting()}, {@link #disallowingExisting()},
-     *             {@link #suspendingExisting()}
-     *             or {@link #runner(TransactionSemantics)} instead.
-     */
-    @Deprecated
-    static void run(RunOptions options, Runnable task) {
-        call(options, new Callable<Object>() {
-            @Override
-            public Object call() throws Exception {
-                task.run();
-                return null;
-            }
-        });
-    }
-
-    /**
-     * Calls a task in a new transaction with the default timeout. This defaults to {@link Transactional.TxType#REQUIRES_NEW}
-     * semantics, however alternate semantics can be requested using {@link #call(RunOptions, Callable)}.
-     * <p>
-     * If the task throws a checked exception it will be wrapped with a {@link QuarkusTransactionException}
-     *
-     * @param task The task to run in a transaction
-     * @deprecated For the same semantics, use {@link #requiringNew()
-     *             <code>QuarkusTransaction.requiringNew().call(task)</code>}.
-     *             {@link #joiningExisting()}, {@link #disallowingExisting()}, {@link #suspendingExisting()}
-     *             and {@link #runner(TransactionSemantics)} can also be used for alternate semantics and options.
-     */
-    @Deprecated
-    static <T> T call(Callable<T> task) {
-        return call(runOptions(), task);
-    }
-
-    /**
-     * Calls a task in a new transaction with the default timeout. This defaults to {@link Transactional.TxType#REQUIRES_NEW}
-     * semantics, however alternate semantics can be requested using the {@code options} parameter.
-     * <p>
-     * If the task throws a checked exception it will be wrapped with a {@link QuarkusTransactionException}
-     *
-     * @param options Options that apply to the new transaction
-     * @param task The task to run in a transaction
-     * @deprecated Use {@link #requiringNew()}, {@link #joiningExisting()}, {@link #disallowingExisting()},
-     *             {@link #suspendingExisting()}
-     *             or {@link #runner(TransactionSemantics)} instead.
-     */
-    @Deprecated
-    static <T> T call(RunOptions options, Callable<T> task) {
-        return QuarkusTransactionImpl.call(options, task);
-    }
-
-    /**
-     * @return a new RunOptions
-     * @deprecated Use {@link #requiringNew()}, {@link #joiningExisting()}, {@link #disallowingExisting()},
-     *             {@link #suspendingExisting()}
-     *             or {@link #runner(TransactionSemantics)} instead.
-     */
-    @Deprecated
-    static RunOptions runOptions() {
-        return new RunOptions();
     }
 
     /**

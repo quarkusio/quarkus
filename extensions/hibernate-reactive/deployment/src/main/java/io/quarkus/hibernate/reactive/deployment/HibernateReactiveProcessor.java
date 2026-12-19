@@ -22,7 +22,6 @@ import org.hibernate.reactive.logging.internal.BootInfoLogging;
 import org.jboss.logging.Logger;
 
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
-import io.quarkus.arc.deployment.RecorderBeanInitializedBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
 import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.bootstrap.workspace.WorkspaceModule;
@@ -235,8 +234,7 @@ public final class HibernateReactiveProcessor {
     @BuildStep
     @Record(RUNTIME_INIT)
     PersistenceProviderSetUpBuildItem setUpPersistenceProviderAndWaitForVertxPool(HibernateReactiveRecorder recorder,
-            List<io.quarkus.hibernate.orm.deployment.integration.HibernateOrmIntegrationRuntimeConfiguredBuildItem> integrationBuildItems,
-            BuildProducer<RecorderBeanInitializedBuildItem> orderEnforcer) {
+            List<io.quarkus.hibernate.orm.deployment.integration.HibernateOrmIntegrationRuntimeConfiguredBuildItem> integrationBuildItems) {
         recorder.initializePersistenceProvider(
                 io.quarkus.hibernate.orm.deployment.integration.HibernateOrmIntegrationRuntimeConfiguredBuildItem
                         .collectDescriptors(integrationBuildItems));

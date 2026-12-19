@@ -167,7 +167,8 @@ public class JunitTestRunner {
 
             Set<UniqueId> allDiscoveredIds = new HashSet<>();
             Set<UniqueId> dynamicIds = new HashSet<>();
-            DiscoveryResult quarkusTestClasses = discoverTestClasses();
+            List<PostDiscoveryFilter> testFilters = testFilters();
+            DiscoveryResult quarkusTestClasses = discoverTestClasses(testFilters);
 
             Launcher launcher = LauncherFactory.create(LauncherConfig.builder().build());
             LauncherDiscoveryRequestBuilder launchBuilder = LauncherDiscoveryRequestBuilder.request()
@@ -180,37 +181,11 @@ public class JunitTestRunner {
                     return FilterResult.included(null);
                 }
             });
-            if (classScanResult != null) {
-                launchBuilder.filters(testClassUsages.getTestsToRun(classScanResult.getChangedClassNames(), testState));
-            }
-            if (!includeTags.isEmpty()) {
-                launchBuilder.filters(TagFilter.includeTags(new ArrayList<>(includeTags)));
-            } else if (!excludeTags.isEmpty()) {
-                launchBuilder.filters(TagFilter.excludeTags(new ArrayList<>(excludeTags)));
-            }
-            if (specificSelection != null) {
-                if (specificSelection.startsWith("maven:")) {
-                    launchBuilder.filters(new MavenSpecificSelectionFilter(specificSelection.substring("maven:".length())));
-                } else if (specificSelection.startsWith("gradle:")) {
-                    launchBuilder.filters(new GradleSpecificSelectionFilter(specificSelection.substring("gradle:".length())));
-                } else {
-                    log.error("Unknown specific selection, ignoring: " + specificSelection);
-                }
-            } else if (include != null) {
-                launchBuilder.filters(new RegexFilter(false, include));
-            } else if (exclude != null) {
-                launchBuilder.filters(new RegexFilter(true, exclude));
-            }
+            launchBuilder.filters(testFilters.toArray(new PostDiscoveryFilter[0]));
             if (!includeEngines.isEmpty()) {
                 launchBuilder.filters(EngineFilter.includeEngines(includeEngines));
             } else if (!excludeEngines.isEmpty()) {
                 launchBuilder.filters(EngineFilter.excludeEngines(excludeEngines));
-            }
-            if (!additionalFilters.isEmpty()) {
-                launchBuilder.filters(additionalFilters.toArray(new PostDiscoveryFilter[0]));
-            }
-            if (failingTestsOnly) {
-                launchBuilder.filters(new CurrentlyFailingFilter());
             }
 
             LauncherDiscoveryRequest request = launchBuilder
@@ -447,6 +422,40 @@ public class JunitTestRunner {
         }
     }
 
+    /**
+     * The filters that decide which of the discovered tests run. They are also given to the class loader that loads
+     * the test classes, so that it does not build a Quarkus application for a class none of whose tests will run.
+     */
+    private List<PostDiscoveryFilter> testFilters() {
+        List<PostDiscoveryFilter> filters = new ArrayList<>();
+        if (classScanResult != null) {
+            filters.add(testClassUsages.getTestsToRun(classScanResult.getChangedClassNames(), testState));
+        }
+        if (!includeTags.isEmpty()) {
+            filters.add(TagFilter.includeTags(new ArrayList<>(includeTags)));
+        } else if (!excludeTags.isEmpty()) {
+            filters.add(TagFilter.excludeTags(new ArrayList<>(excludeTags)));
+        }
+        if (specificSelection != null) {
+            if (specificSelection.startsWith("maven:")) {
+                filters.add(new MavenSpecificSelectionFilter(specificSelection.substring("maven:".length())));
+            } else if (specificSelection.startsWith("gradle:")) {
+                filters.add(new GradleSpecificSelectionFilter(specificSelection.substring("gradle:".length())));
+            } else {
+                log.error("Unknown specific selection, ignoring: " + specificSelection);
+            }
+        } else if (include != null) {
+            filters.add(new RegexFilter(false, include));
+        } else if (exclude != null) {
+            filters.add(new RegexFilter(true, exclude));
+        }
+        filters.addAll(additionalFilters);
+        if (failingTestsOnly) {
+            filters.add(new CurrentlyFailingFilter());
+        }
+        return filters;
+    }
+
     private static List<String> toTagList(TestIdentifier testIdentifier) {
         return testIdentifier
                 .getTags()
@@ -576,7 +585,7 @@ public class JunitTestRunner {
         return resultMap;
     }
 
-    private DiscoveryResult discoverTestClasses() {
+    private DiscoveryResult discoverTestClasses(List<PostDiscoveryFilter> testFilters) {
         //maven has a lot of rules around this and is configurable
         //for now this is out of scope, we are just going to do annotation based discovery
         //we will need to fix this sooner rather than later though
@@ -818,6 +827,7 @@ public class JunitTestRunner {
             classLoaderForLoadingTests = (ClassLoader) constructor.newInstance(Thread.currentThread()
                     .getContextClassLoader(), true, testApplication, profiles, quarkusTestClassesForFacadeClassLoader,
                     classPath);
+            fclClazz.getMethod("setPostDiscoveryFilters", List.class).invoke(classLoaderForLoadingTests, testFilters);
             // We only want to close classloaders if they're facade loaders we made, so squirrel away an instance to close on this path
             classLoaderToClose = (Closeable) classLoaderForLoadingTests;
 

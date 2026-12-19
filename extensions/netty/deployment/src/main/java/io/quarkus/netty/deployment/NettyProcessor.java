@@ -268,6 +268,10 @@ class NettyProcessor {
                 .addRuntimeInitializedClass("io.netty.handler.ssl.SslContext")
                 .addRuntimeInitializedClass("io.netty.handler.ssl.SslContextBuilder")
                 .addRuntimeInitializedClass("io.netty.handler.ssl.util.ThreadLocalInsecureRandom")
+                // Runtime initialize to locate keytool using the run-time java.home and filesystem
+                .addRuntimeInitializedClass("io.netty.handler.ssl.util.KeytoolSelfSignedCertGenerator")
+                // Runtime initialize to resolve method handles for JDK-internal certificate APIs
+                .addRuntimeInitializedClass("io.netty.handler.ssl.util.OpenJdkSelfSignedCertGenerator")
                 // The default channel id uses the process id, it should not be cached in the native image. This way we
                 // also respect the run-time provided value of the io.netty.processId property, io.netty.machineId
                 // property is being hardcoded in setNettyMachineId method
@@ -276,6 +280,16 @@ class NettyProcessor {
                 // io.netty.util.ResourceLeakDetector.setLevel method
                 .addNativeImageSystemProperty("io.netty.leakDetection.level", "DISABLED");
 
+        if (QuarkusClassLoader.isClassPresentAtRuntime("io.netty.handler.codec.CharSequenceValueConverter")) {
+            // Runtime initialize due to the AsciiString constant in the static initializer
+            builder.addRuntimeInitializedClass("io.netty.handler.codec.CharSequenceValueConverter");
+        }
+
+        if (QuarkusClassLoader.isClassPresentAtRuntime("com.ning.compress.lzf.ChunkEncoder")) {
+            // Runtime initialize so the default LZF encoder uses the run-time Unsafe availability
+            builder.addRuntimeInitializedClass("io.netty.handler.codec.compression.LzfEncoder");
+        }
+
         if (QuarkusClassLoader.isClassPresentAtRuntime("io.netty.handler.codec.http.HttpObjectEncoder")) {
             builder
                     // Runtime initialize due to transitive use of the io.netty.util.internal.PlatformDependent class
@@ -283,7 +297,19 @@ class NettyProcessor {
                     .addRuntimeInitializedClass("io.netty.handler.codec.http.HttpObjectEncoder")
                     .addRuntimeInitializedClass("io.netty.handler.codec.http.websocketx.extensions.compression.DeflateDecoder")
                     .addRuntimeInitializedClass("io.netty.handler.codec.http.websocketx.WebSocket00FrameEncoder")
-                    .addRuntimeInitializedClass("io.netty.handler.codec.http.HttpContentCompressor");
+                    .addRuntimeInitializedClass("io.netty.handler.codec.http.HttpContentCompressor")
+                    // Runtime initialize due to AsciiString constants in the static initializers
+                    .addRuntimeInitializedClass("io.netty.handler.codec.http.HttpHeaderNames")
+                    .addRuntimeInitializedClass("io.netty.handler.codec.http.HttpHeaderValues")
+                    .addRuntimeInitializedClass("io.netty.handler.codec.http.HttpMethod")
+                    .addRuntimeInitializedClass("io.netty.handler.codec.http.HttpUtil")
+                    .addRuntimeInitializedClass("io.netty.handler.codec.http.HttpRequestDecoder")
+                    .addRuntimeInitializedClass("io.netty.handler.codec.http.HttpResponseStatus")
+                    .addRuntimeInitializedClass("io.netty.handler.codec.http.HttpStatusClass")
+                    // Runtime initialize due to the HttpResponseStatus constant in the static initializer
+                    .addRuntimeInitializedClass("io.netty.handler.codec.http.HttpResponseDecoder")
+                    // Runtime initialize due to the use of Unpooled and HttpResponseStatus in the static initializer
+                    .addRuntimeInitializedClass("io.netty.handler.codec.http.HttpServerExpectContinueHandler");
             // Netty's Zstd, ZstdConstants and ZstdOptions reach into the optional zstd-jni library from their static
             // initializers (ZstdOptions through its DEFAULT instance), so they must be runtime initialized either way:
             // - zstd-jni absent: ZstdOptions.<clinit> throws IllegalStateException("zstd-jni is not available")
@@ -315,6 +341,11 @@ class NettyProcessor {
             log.debug("Not registering Netty HTTP2 classes as they were not found");
         }
 
+        if (QuarkusClassLoader.isClassPresentAtRuntime("io.netty.resolver.dns.DnsServerAddressStreamProviders")) {
+            // Runtime initialize to select the DNS server address stream provider on the run-time platform
+            builder.addRuntimeInitializedClass("io.netty.resolver.dns.DnsServerAddressStreamProviders");
+        }
+
         if (QuarkusClassLoader.isClassPresentAtRuntime("io.netty.channel.unix.UnixChannel")) {
             // Runtime initialize to avoid embedding quite a few Strings in the image heap
             builder.addRuntimeInitializedClass("io.netty.channel.unix.Errors")
@@ -323,7 +354,9 @@ class NettyProcessor {
                     // Runtime initialize due to the use of Buffer.addressSize() in the static initializers
                     .addRuntimeInitializedClass("io.netty.channel.unix.IovArray")
                     // Runtime initialize due to the use of native methods in the static initializers?
-                    .addRuntimeInitializedClass("io.netty.channel.unix.Limits");
+                    .addRuntimeInitializedClass("io.netty.channel.unix.Limits")
+                    // Runtime initialize to preload JNI classes and track native registration at run time
+                    .addRuntimeInitializedClass("io.netty.channel.unix.Unix");
         } else {
             log.debug("Not registering Netty native unix classes as they were not found");
         }
@@ -396,6 +429,22 @@ class NettyProcessor {
                 // - org.jboss.netty.tryUnsafe
                 // - io.netty.tryReflectionSetAccessible
                 .addRuntimeInitializedClass("io.netty.util.internal.PlatformDependent0")
+                // Runtime initialize to select the MPSC queue implementation based on run-time Unsafe availability
+                .addRuntimeInitializedClass("io.netty.util.internal.PlatformDependent$Mpsc")
+                // Runtime initialize to probe direct buffer cleaning support on the run-time platform
+                .addRuntimeInitializedClass("io.netty.util.internal.CleanerJava9")
+                // Runtime initialize to respect io.netty.native.workdir and other native library loading properties
+                .addRuntimeInitializedClass("io.netty.util.internal.NativeLibraryLoader")
+                // Runtime initialize to choose the reference counting implementation and resolve field access at run time
+                .addRuntimeInitializedClass("io.netty.util.internal.RefCnt")
+                .addRuntimeInitializedClass("io.netty.util.internal.RefCnt$UnsafeRefCnt")
+                .addRuntimeInitializedClass("io.netty.util.internal.RefCnt$VarHandleRefCnt")
+                // Runtime initialize to select the fence implementation based on run-time VarHandle availability
+                .addRuntimeInitializedClass("io.netty.util.concurrent.ConcurrentSkipListIntObjMultimap")
+                // Runtime initialize due to the use of PlatformDependent when creating the empty AsciiString
+                .addRuntimeInitializedClass("io.netty.util.AsciiString")
+                // Runtime initialize to respect IP stack preferences and determine the socket backlog at run time
+                .addRuntimeInitializedClass("io.netty.util.NetUtil")
                 // Runtime initialize to respect the run-time number of processors, which it caches on first use
                 // (respecting the run-time provided value of the io.netty.availableProcessors property)
                 .addRuntimeInitializedClass("io.netty.util.NettyRuntime")
@@ -407,6 +456,12 @@ class NettyProcessor {
             // Runtime initialize due to the use of the io.netty.util.internal.PlatformDependent class
             builder.addRuntimeInitializedClass("io.netty.buffer.UnpooledByteBufAllocator")
                     .addRuntimeInitializedClass("io.netty.buffer.Unpooled")
+                    // Runtime initialize to avoid embedding the empty direct buffer from the static initializer
+                    .addRuntimeInitializedClass("io.netty.buffer.EmptyByteBuf")
+                    // Runtime initialize to check Unsafe availability on the run-time platform
+                    .addRuntimeInitializedClass("io.netty.buffer.PoolArena")
+                    // Runtime initialize to select unaligned access and VarHandle support on the run-time platform
+                    .addRuntimeInitializedClass("io.netty.buffer.UnsafeByteBufUtil")
                     // Runtime initialize due to dependency on io.netty.buffer.Unpooled
                     .addRuntimeInitializedClass("io.netty.handler.codec.http.HttpObjectAggregator")
                     .addRuntimeInitializedClass("io.netty.handler.codec.ReplayingDecoderByteBuf")
@@ -445,6 +500,8 @@ class NettyProcessor {
                     .addRuntimeInitializedClass("io.netty.buffer.AdaptivePoolingAllocator")
                     // Runtime initialize due to its static initializer depending on AdaptivePoolingAllocator
                     .addRuntimeInitializedClass("io.netty.buffer.AdaptivePoolingAllocator$SharedSizeClassedChunkCache")
+                    // Runtime initialize due to the field updater and sentinel chunk in the static initializer
+                    .addRuntimeInitializedClass("io.netty.buffer.AdaptivePoolingAllocator$Magazine")
                     // Runtime initialize due to the use of ByteBufUtil.DEFAULT_ALLOCATOR in the static initializers
                     .addRuntimeInitializedClass("io.netty.buffer.ByteBufAllocator")
                     // Runtime initialize due to the use of the io.netty.util.internal.PlatformDependent class in the

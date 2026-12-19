@@ -1,7 +1,8 @@
 package io.quarkus.smallrye.graphql.deployment.devui;
 
-import io.quarkus.deployment.IsDevelopment;
+import io.quarkus.deployment.IsLocalDevelopment;
 import io.quarkus.deployment.annotations.BuildStep;
+import io.quarkus.deployment.annotations.BuildSteps;
 import io.quarkus.devjsonrpc.spi.JsonRPCProvidersBuildItem;
 import io.quarkus.devui.spi.page.CardPageBuildItem;
 import io.quarkus.devui.spi.page.Page;
@@ -10,11 +11,12 @@ import io.quarkus.smallrye.graphql.runtime.SmallRyeGraphQLConfig;
 import io.quarkus.smallrye.graphql.runtime.dev.GraphQLJsonRpcService;
 import io.quarkus.vertx.http.deployment.NonApplicationRootPathBuildItem;
 
+@BuildSteps(onlyIf = IsLocalDevelopment.class)
 public class SmallRyeGraphQLDevUIProcessor {
 
     SmallRyeGraphQLConfig graphQLConfig;
 
-    @BuildStep(onlyIf = IsDevelopment.class)
+    @BuildStep
     CardPageBuildItem createCard(NonApplicationRootPathBuildItem nonApplicationRootPathBuildItem) {
 
         CardPageBuildItem cardPageBuildItem = new CardPageBuildItem();

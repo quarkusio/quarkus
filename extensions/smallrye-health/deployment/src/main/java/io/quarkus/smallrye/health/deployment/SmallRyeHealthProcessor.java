@@ -402,7 +402,6 @@ class SmallRyeHealthProcessor {
     @BuildStep
     void registerUiExtension(
             NonApplicationRootPathBuildItem nonApplicationRootPathBuildItem,
-            ManagementInterfaceBuildTimeConfig managementBuildTimeConfig,
             SmallRyeHealthBuildTimeConfig healthConfig,
             LaunchModeBuildItem launchModeBuildItem,
             BuildProducer<WebJarBuildItem> webJarBuildProducer) {
@@ -415,8 +414,9 @@ class SmallRyeHealthProcessor {
                         Set.of("quarkus.smallrye-health.root-path-ui"));
             }
 
-            String healthPath = nonApplicationRootPathBuildItem.resolveManagementPath(healthConfig.rootPath(),
-                    managementBuildTimeConfig, launchModeBuildItem, false);
+            String healthPath = healthConfig.managementEnabled()
+                    ? nonApplicationRootPathBuildItem.resolveManagementPath(healthConfig.rootPath())
+                    : nonApplicationRootPathBuildItem.resolvePath(healthConfig.rootPath());
 
             webJarBuildProducer.produce(
                     WebJarBuildItem.builder().artifactKey(HEALTH_UI_WEBJAR_ARTIFACT_KEY) //

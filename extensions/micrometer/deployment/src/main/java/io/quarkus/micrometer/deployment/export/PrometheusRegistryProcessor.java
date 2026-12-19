@@ -12,7 +12,6 @@ import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.BuildSteps;
 import io.quarkus.deployment.annotations.ExecutionTime;
 import io.quarkus.deployment.annotations.Record;
-import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildItem;
 import io.quarkus.micrometer.deployment.MicrometerRegistryProviderBuildItem;
@@ -126,7 +125,6 @@ public class PrometheusRegistryProcessor {
             MicrometerConfig mConfig,
             NonApplicationRootPathBuildItem nonApplicationRootPathBuildItem,
             ManagementInterfaceBuildTimeConfig managementBuildTimeConfig,
-            LaunchModeBuildItem launchModeBuildItem,
             PrometheusRecorder recorder) {
 
         PrometheusConfigGroup pConfig = mConfig.export().prometheus();
@@ -162,13 +160,15 @@ public class PrometheusRegistryProcessor {
                 .handler(recorder.getFallbackHandler())
                 .build());
 
-        var path = nonApplicationRootPathBuildItem.resolveManagementPath(pConfig.path(),
-                managementBuildTimeConfig, launchModeBuildItem);
-        registries.produce(new RegistryBuildItem("Prometheus", path));
+        registries.produce(new RegistryBuildItem("Prometheus",
+                nonApplicationRootPathBuildItem.resolveManagementUrl(pConfig.path())));
 
         // scraping must keep working while the application is overloaded, or the overload
-        // becomes invisible exactly when the metrics matter most
-        exemptPaths.produce(new ControlPlanePathBuildItem(path,
-                "metrics scraping must keep working during an overload, or the overload is invisible"));
+        // becomes invisible exactly when the metrics matter most.
+        // The management interface has no limits, and an exemption would apply to the same path in the main HTTP server
+        if (!managementBuildTimeConfig.enabled()) {
+            exemptPaths.produce(new ControlPlanePathBuildItem(nonApplicationRootPathBuildItem.resolvePath(pConfig.path()),
+                    "metrics scraping must keep working during an overload, or the overload is invisible"));
+        }
     }
 }

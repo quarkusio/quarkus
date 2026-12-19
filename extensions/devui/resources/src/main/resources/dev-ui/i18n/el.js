@@ -132,6 +132,7 @@ export const templates = {
     'welcome-code': 'Κώδικας',
     'welcome-selected-extensions': 'Επιλεγμένες επεκτάσεις',
     'external-loading': 'Φόρτωση περιεχομένου...',
+    'external-unavailable': 'Αυτή η σελίδα δεν είναι διαθέσιμη, επειδή ο διακομιστής δεν έχει URL που μπορεί να φορτώσει ο browser.',
     'external-download': 'Λήψη',
     'extensions-favorites': 'Αγαπημένα',
     'extensions-active': 'Ενεργό',

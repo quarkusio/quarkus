@@ -4,7 +4,6 @@ import java.util.Optional;
 
 import io.quarkus.deployment.IsDevelopment;
 import io.quarkus.deployment.annotations.BuildStep;
-import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.devjsonrpc.spi.JsonRPCProvidersBuildItem;
 import io.quarkus.devui.spi.DevContextBuildItem;
 import io.quarkus.devui.spi.page.CardPageBuildItem;
@@ -21,19 +20,13 @@ public class OpenApiDevUIProcessor {
     @BuildStep(onlyIf = IsDevelopment.class)
     public CardPageBuildItem pages(NonApplicationRootPathBuildItem nonApplicationRootPathBuildItem,
             ManagementInterfaceBuildTimeConfig managementBuildTimeConfig,
-            LaunchModeBuildItem launchModeBuildItem,
             Optional<DevContextBuildItem> devContextBuildItem,
             SwaggerUiConfig swaggerUiConfig,
             SmallRyeOpenApiConfig openApiConfig) {
 
-        String devUIContextRoot;
-        if (devContextBuildItem.isPresent()) {
-            devUIContextRoot = devContextBuildItem.get().getDevUIContextRoot();
-        } else {
-            devUIContextRoot = "";
-        }
-        String uiPath = devUIContextRoot + nonApplicationRootPathBuildItem.resolveManagementPath(swaggerUiConfig.path(),
-                managementBuildTimeConfig, launchModeBuildItem, openApiConfig.managementEnabled());
+        boolean management = managementBuildTimeConfig.enabled() && openApiConfig.managementEnabled();
+        String devUIContextRoot = devContextBuildItem.map(DevContextBuildItem::getDevUIContextRoot).orElse("");
+        String uiPath = resolveUrl(nonApplicationRootPathBuildItem, management, devUIContextRoot, swaggerUiConfig.path());
 
         Config c = Config.get();
         CardPageBuildItem cardPageBuildItem = new CardPageBuildItem();
@@ -53,9 +46,8 @@ public class OpenApiDevUIProcessor {
 
         openApiConfig.documents().forEach((documentName, documentConfig) -> {
 
-            String schemaPath = devUIContextRoot
-                    + nonApplicationRootPathBuildItem.resolveManagementPath(documentConfig.path(),
-                            managementBuildTimeConfig, launchModeBuildItem, openApiConfig.managementEnabled());
+            String schemaPath = resolveUrl(nonApplicationRootPathBuildItem, management, devUIContextRoot,
+                    documentConfig.path());
 
             String jsonSchema = schemaPath + "?format=json";
             if (SmallRyeOpenApiConfig.DEFAULT_DOCUMENT_NAME.equals(documentName)) {
@@ -86,6 +78,22 @@ public class OpenApiDevUIProcessor {
                 .componentLink("qwc-openapi-generate-client.js"));
 
         return cardPageBuildItem;
+    }
+
+    /**
+     * @return the URL to link to the endpoint: a {@code quarkus://} URL if it is served by the management interface, or its
+     *         path in the main HTTP server
+     */
+    private static String resolveUrl(
+            NonApplicationRootPathBuildItem nonApplicationRootPath,
+            boolean management,
+            String devUIContextRoot,
+            String path) {
+        if (management) {
+            // The Dev UI context root only applies to the main HTTP server
+            return nonApplicationRootPath.resolveManagementUrl(path);
+        }
+        return devUIContextRoot + nonApplicationRootPath.resolvePath(path);
     }
 
     @BuildStep

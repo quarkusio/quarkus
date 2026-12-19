@@ -7,6 +7,8 @@ import java.util.function.Function;
 import io.quarkus.builder.item.SimpleBuildItem;
 import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.deployment.util.UriNormalizationUtil;
+import io.quarkus.runtime.AddressResolver;
+import io.quarkus.vertx.http.HttpServer;
 import io.quarkus.vertx.http.deployment.devmode.ConfiguredPathInfo;
 import io.quarkus.vertx.http.deployment.devmode.NotFoundPageDisplayableEndpointBuildItem;
 import io.quarkus.vertx.http.runtime.HandlerType;
@@ -163,11 +165,68 @@ public final class NonApplicationRootPathBuildItem extends SimpleBuildItem {
         return UriNormalizationUtil.normalizeWithBase(nonApplicationRootPath, path, false).getPath();
     }
 
+    /**
+     * Resolve path of a management route into an absolute path.
+     * <p>
+     * A relative path is resolved against {@literal quarkus.management.root-path} if the management interface is enabled,
+     * and against {@literal quarkus.http.non-application-root-path} otherwise. An absolute path is normalized and
+     * returned.
+     * <p>
+     * Use {@link #resolvePath(String)} if the route is always exposed by the main HTTP server. Use
+     * {@link #resolveManagementUrl(String)} for a link to the endpoint, because the scheme, host and port of the
+     * management interface are only known at runtime.
+     *
+     * @param path Path to be resolved to an absolute path.
+     * @return An absolute path not ending with a slash
+     * @throws IllegalArgumentException if path is null or empty
+     */
+    public String resolveManagementPath(String path) {
+        if (managementRootPath == null) {
+            return resolvePath(path);
+        }
+        if (path == null || path.trim().isEmpty()) {
+            throw new IllegalArgumentException("Specified path can not be empty");
+        }
+        return UriNormalizationUtil.normalizeWithBase(managementRootPath, path, false).getPath();
+    }
+
+    /**
+     * Resolve path of a management route into a URL to link to the endpoint, which must be resolved at runtime with
+     * {@link AddressResolver}.
+     * <p>
+     * If the management interface is enabled, the URL refers to the management interface, as in
+     * {@literal quarkus://vertx-management/q/health}, because its scheme, host and port are only known at runtime.
+     * Otherwise, it is the absolute path of the endpoint in the main HTTP server, as in {@literal /q/health}, which
+     * {@link AddressResolver} returns as is.
+     *
+     * @param path Path to be resolved. See {@link #resolveManagementPath(String)}
+     * @return the URL of the endpoint
+     * @throws IllegalArgumentException if path is null or empty
+     */
+    public String resolveManagementUrl(String path) {
+        String resolvedPath = resolveManagementPath(path);
+        return managementRootPath == null ? resolvedPath : managementUrl(resolvedPath);
+    }
+
+    private static String managementUrl(String absolutePath) {
+        return AddressResolver.SCHEME + "://" + HttpServer.VERTX_MANAGEMENT + absolutePath;
+    }
+
+    /**
+     * @deprecated This method reads runtime configuration at build time. Use {@link #resolveManagementUrl(String)} for
+     *             a link to the endpoint, or {@link #resolveManagementPath(String)} for its path.
+     */
+    @Deprecated(since = "4.1", forRemoval = true)
     public String resolveManagementPath(String path, ManagementInterfaceBuildTimeConfig managementBuildTimeConfig,
             LaunchModeBuildItem mode) {
         return resolveManagementPath(path, managementBuildTimeConfig, mode, true);
     }
 
+    /**
+     * @deprecated This method reads runtime configuration at build time. Use {@link #resolveManagementUrl(String)} for
+     *             a link to the endpoint, or {@link #resolveManagementPath(String)} for its path.
+     */
+    @Deprecated(since = "4.1", forRemoval = true)
     public String resolveManagementPath(String path, ManagementInterfaceBuildTimeConfig managementBuildTimeConfig,
             LaunchModeBuildItem mode, boolean extensionOverride) {
         if (path == null || path.trim().isEmpty()) {
@@ -189,6 +248,11 @@ public final class NonApplicationRootPathBuildItem extends SimpleBuildItem {
         }
     }
 
+    /**
+     * @deprecated This method reads runtime configuration at build time. Use {@link HttpServer#getManagementBaseUri()} at
+     *             runtime.
+     */
+    @Deprecated(since = "4.1", forRemoval = true)
     public static String getManagementUrlPrefix() {
         return getManagementUrlPrefix(null);
     }
@@ -198,7 +262,10 @@ public final class NonApplicationRootPathBuildItem extends SimpleBuildItem {
      *
      * @param mode the mode, influencing the default port
      * @return the prefix
+     * @deprecated This method reads runtime configuration at build time. Use {@link HttpServer#getManagementBaseUri()} at
+     *             runtime.
      */
+    @Deprecated(since = "4.1", forRemoval = true)
     public static String getManagementUrlPrefix(LaunchModeBuildItem mode) {
         Config config = Config.get();
         // These will always be defined except when the configuration is not properly set up
@@ -244,6 +311,15 @@ public final class NonApplicationRootPathBuildItem extends SimpleBuildItem {
         return UriNormalizationUtil.normalizeWithBase(base, subRoute, false).getPath();
     }
 
+    /**
+     * Resolve a base path and a sub-resource of a management route. This is the equivalent of
+     * {@link #resolveNestedPath(String, String)}, with the base path resolved as in {@link #resolveManagementPath(String)}.
+     *
+     * @param path Path to be resolved to an absolute path.
+     * @param subRoute Path to be resolved against the resolved base path.
+     * @return An absolute path not ending with a slash
+     * @throws IllegalArgumentException if path is null or empty
+     */
     public String resolveManagementNestedPath(String path, String subRoute) {
         if (path == null || path.trim().isEmpty()) {
             throw new IllegalArgumentException("Specified path can not be empty");
@@ -397,8 +473,15 @@ public final class NonApplicationRootPathBuildItem extends SimpleBuildItem {
             return new RouteBuildItem(this, routeType, routerType, isManagement);
         }
 
+        /**
+         * @deprecated Only used by {@link RouteBuildItem#getConfiguredPathInfo()}.
+         */
+        @Deprecated(since = "4.1", forRemoval = true)
         @Override
         protected ConfiguredPathInfo getRouteConfigInfo() {
+            if (routeConfigKey != null && path != null && isManagement && buildItem.managementRootPath != null) {
+                return new ConfiguredPathInfo(routeConfigKey, path, false, true);
+            }
             return super.getRouteConfigInfo();
         }
 
@@ -409,7 +492,9 @@ public final class NonApplicationRootPathBuildItem extends SimpleBuildItem {
             }
             if (isManagement && buildItem.managementRootPath != null) {
                 if (notFoundPagePath != null && absolutePath == null) {
-                    absolutePath = getManagementUrlPrefix() + notFoundPagePath;
+                    absolutePath = notFoundPagePath;
+                    return new NotFoundPageDisplayableEndpointBuildItem(managementUrl(absolutePath), notFoundPageTitle,
+                            true);
                 } else {
                     return null;
                 }

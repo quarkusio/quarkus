@@ -284,12 +284,14 @@ public class InfoProcessor {
 
     @BuildStep(onlyIf = InfoEndpointEnabled.class)
     @Record(ExecutionTime.RUNTIME_INIT)
-    RouteBuildItem defineRoute(InfoBuildTimeConfig buildTimeConfig,
+    RouteBuildItem defineRoute(
+            InfoBuildTimeConfig buildTimeConfig,
             List<InfoBuildTimeValuesBuildItem> buildTimeValues,
             List<InfoBuildTimeContributorBuildItem> contributors,
             NonApplicationRootPathBuildItem nonApplicationRootPathBuildItem,
             BuildProducer<UnremovableBeanBuildItem> unremovableBeanBuildItemBuildProducer,
             BuildProducer<BuildTimeActionBuildItem> buildTimeActionProducer,
+            BuildProducer<InfoEndpointBuildItem> infoEndpointProducer,
             InfoRecorder recorder) {
 
         LinkedHashMap<String, Object> buildTimeInfo = new LinkedHashMap<>();
@@ -318,6 +320,8 @@ public class InfoProcessor {
                 .enableMcpFunctionByDefault()
                 .build());
 
+        infoEndpointProducer.produce(new InfoEndpointBuildItem(
+                nonApplicationRootPathBuildItem.resolveManagementUrl(buildTimeConfig.path())));
         return RouteBuildItem.newManagementRoute(buildTimeConfig.path())
                 .withRoutePathConfigKey("quarkus.info.path")
                 .withRequestHandler(recorder.handler(finalBuildInfo))

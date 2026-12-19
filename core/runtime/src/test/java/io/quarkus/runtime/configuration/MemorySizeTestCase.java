@@ -446,6 +446,13 @@ public class MemorySizeTestCase {
         assertEquals(MemorySize.of("1M"), MemorySize.shr(ms, -10));
     }
 
+    @Test
+    public void testShrMinusOneNegativeReversesDirection() {
+        MemorySize ms = MemorySize.of(-1L);
+        assertEquals(MemorySize.of(-2L), MemorySize.shr(ms, -1));
+        assertEquals(MemorySize.ZERO, MemorySize.shr(ms, Integer.MIN_VALUE));
+    }
+
     // ── Shift boundary tests (exercise satShl*/satShr* helper transitions) ──
 
     @Test
@@ -1144,6 +1151,13 @@ public class MemorySizeTestCase {
         // -2^126 * 4 = -2^128, overflows
         MemorySize val = MemorySize.of(BigInteger.ONE.shiftLeft(126).negate());
         assertThrows(ArithmeticException.class, () -> MemorySize.mul(val, 4));
+    }
+
+    @Test
+    public void testMulPowerOf2NegativeJustInsideRange() {
+        BigInteger a = BigInteger.ONE.subtract(BigInteger.ONE.shiftLeft(126));
+        BigInteger expected = a.multiply(BigInteger.valueOf(2));
+        assertEquals(expected, MemorySize.mul(MemorySize.of(a), 2).asBigInteger());
     }
 
     @Test

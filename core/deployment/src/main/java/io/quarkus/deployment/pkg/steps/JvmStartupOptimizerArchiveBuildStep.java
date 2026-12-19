@@ -388,7 +388,8 @@ public class JvmStartupOptimizerArchiveBuildStep {
         Path sccDir = sccPaths.resultingFile;
 
         List<String> javaArgs = new ArrayList<>();
-        javaArgs.add("-Xshareclasses:name=quarkus-app,cacheDir=" + sccDir.getFileName().toString());
+        javaArgs.add("-Xshareclasses:name=" + JvmStartupOptimizerArchiveType.SCC_NAME + ",cacheDir="
+                + sccDir.getFileName().toString());
         javaArgs.addAll(additionalJvmArguments);
         javaArgs.add(String.format("-D%s=true", MainClassBuildStep.GENERATE_APP_CDS_SYSTEM_PROPERTY));
         if (log.isDebugEnabled()) {

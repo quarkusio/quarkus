@@ -4,17 +4,21 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.apache.maven.model.Model;
 import org.apache.maven.model.io.xpp3.MavenXpp3Reader;
@@ -49,6 +53,9 @@ import tools.jackson.databind.node.ObjectNode;
  * <a href="https://agentskills.io/specification">Agent Skills specification</a>,
  * and writes the result to {@code target/classes/META-INF/skills/{name}/SKILL.md}.
  * <p>
+ * The {@code .md} files under {@code META-INF/quarkus-skill/} next to the skill file are copied
+ * next to the composed skill, e.g. {@code META-INF/skills/{name}/references/testing.md}.
+ * <p>
  * Extension developers only need to create a {@code quarkus-skill.md} file in their
  * deployment module's resources — no pom.xml configuration is required. This mojo
  * discovers all skill files automatically by scanning the source tree.
@@ -58,6 +65,8 @@ public class AggregateSkillsMojo extends AbstractMojo {
 
     private static final String DEPLOYMENT = "deployment";
     private static final String RUNTIME = "runtime";
+    private static final String SKILL_MODULES_DIR = "quarkus-skill";
+    private static final String SKILL_FILE_NAME = "SKILL.md";
 
     @Parameter(readonly = true, required = true, defaultValue = "${project.build.outputDirectory}")
     private File outputDirectory;
@@ -244,6 +253,45 @@ public class AggregateSkillsMojo extends AbstractMojo {
                 .resolve(SkillComposer.outputSkillPath(skillName));
         Files.createDirectories(outputPath.getParent());
         Files.writeString(outputPath, composed, StandardCharsets.UTF_8);
+
+        Path modulesDir = entry.skillFile.resolveSibling(SKILL_MODULES_DIR);
+        try {
+            copySkillModules(modulesDir, outputPath.getParent());
+        } catch (IOException | UncheckedIOException e) {
+            // Files.walk reports errors such as a symlink loop as UncheckedIOException
+            getLog().warn("Failed to copy skill modules from " + modulesDir + ": " + e.getMessage());
+        }
+    }
+
+    /**
+     * Copies the {@code .md} files of {@code modulesDir} next to the composed skill, keeping their
+     * relative paths. {@code SKILL.md} files are skipped so they can't replace the composed skill
+     * or look like nested skills.
+     * Links are followed, like the resources plugin does for the deployment JAR.
+     */
+    private static void copySkillModules(Path modulesDir, Path skillOutputDir) throws IOException {
+        if (!Files.isDirectory(modulesDir)) {
+            return;
+        }
+        final List<Path> sources;
+        try (var stream = Files.walk(modulesDir, FileVisitOption.FOLLOW_LINKS)) {
+            sources = stream
+                    .filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".md"))
+                    .filter(p -> !isSkillFile(p))
+                    .collect(Collectors.toList());
+        }
+        for (Path source : sources) {
+            final Path target = skillOutputDir.resolve(modulesDir.relativize(source));
+            Files.createDirectories(target.getParent());
+            Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /**
+     * Matches {@code SKILL.md} in any case, since {@code skill.md} would overwrite it on macOS and Windows.
+     */
+    private static boolean isSkillFile(Path file) {
+        return file.getFileName().toString().equalsIgnoreCase(SKILL_FILE_NAME);
     }
 
     /**

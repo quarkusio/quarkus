@@ -2,6 +2,7 @@ package io.quarkus.devtools.commands;
 
 import static java.util.Objects.requireNonNull;
 
+import java.util.Collection;
 import java.util.HashMap;
 
 import io.quarkus.bootstrap.model.ApplicationModel;
@@ -19,6 +20,7 @@ import io.quarkus.registry.catalog.ExtensionCatalog;
 public class UpdateProject {
 
     public static final String APP_MODEL = "quarkus.update-project.app-model";
+    public static final String MODULE_APP_MODELS = "quarkus.update-project.module-app-models";
     public static final String TARGET_CATALOG = "quarkus.update-project.target-catalog";
     public static final String REWRITE = "quarkus.update-project.rewrite.yes";
     public static final String TARGET_PLATFORM_VERSION = "quarkus.update-project.target-platform-version";
@@ -45,6 +47,18 @@ public class UpdateProject {
 
     public UpdateProject appModel(ApplicationModel applicationModel) {
         invocation.setValue(APP_MODEL, requireNonNull(applicationModel, "applicationModel is required"));
+        return this;
+    }
+
+    /**
+     * Application models of the project modules the main application model does not include,
+     * such as the modules of a multi-module project that is updated from its parent or aggregator POM.
+     *
+     * @param moduleAppModels application models of the project modules
+     * @return this instance
+     */
+    public UpdateProject moduleAppModels(Collection<ApplicationModel> moduleAppModels) {
+        invocation.setValue(MODULE_APP_MODELS, requireNonNull(moduleAppModels, "moduleAppModels is required"));
         return this;
     }
 

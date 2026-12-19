@@ -6,8 +6,6 @@ import static io.smallrye.mutiny.helpers.ParameterValidation.nonNull;
 import io.quarkus.redis.datasource.geo.GeoAddArgs;
 import io.quarkus.redis.datasource.geo.GeoItem;
 import io.quarkus.redis.datasource.geo.GeoPosition;
-import io.quarkus.redis.datasource.geo.GeoRadiusArgs;
-import io.quarkus.redis.datasource.geo.GeoRadiusStoreArgs;
 import io.quarkus.redis.datasource.geo.GeoSearchArgs;
 import io.quarkus.redis.datasource.geo.GeoSearchStoreArgs;
 import io.quarkus.redis.datasource.geo.GeoUnit;
@@ -84,76 +82,6 @@ public class ReactiveTransactionalGeoCommandsImpl<K, V> extends AbstractTransact
     public Uni<Void> geopos(K key, V... members) {
         this.tx.enqueue(this.reactive::decodeGeoPositions);
         return this.reactive._geopos(key, members).invoke(this::queuedOrDiscard).replaceWithVoid();
-    }
-
-    @Deprecated
-    @Override
-    public Uni<Void> georadius(K key, double longitude, double latitude, double radius, GeoUnit unit) {
-        this.tx.enqueue(this.reactive::decodeRadiusSet);
-        return this.reactive._georadius(key, longitude, latitude, radius, unit).invoke(this::queuedOrDiscard).replaceWithVoid();
-    }
-
-    @Deprecated
-    @Override
-    public Uni<Void> georadius(K key, GeoPosition position, double radius, GeoUnit unit) {
-        nonNull(position, "position");
-        return georadius(key, position.longitude, position.latitude, radius, unit);
-    }
-
-    @Deprecated
-    @Override
-    public Uni<Void> georadius(K key, double longitude, double latitude, double radius, GeoUnit unit, GeoRadiusArgs geoArgs) {
-        this.tx.enqueue(
-                r -> reactive.decodeAsListOfGeoValues(r, geoArgs.hasDistance(), geoArgs.hasCoordinates(), geoArgs.hasHash()));
-        return this.reactive._georadius(key, longitude, latitude, radius, unit, geoArgs).invoke(this::queuedOrDiscard)
-                .replaceWithVoid();
-    }
-
-    @Deprecated
-    @Override
-    public Uni<Void> georadius(K key, GeoPosition position, double radius, GeoUnit unit, GeoRadiusArgs geoArgs) {
-        nonNull(position, "position");
-        return georadius(key, position.longitude, position.latitude, radius, unit, geoArgs);
-    }
-
-    @Deprecated
-    @Override
-    public Uni<Void> georadius(K key, double longitude, double latitude, double radius, GeoUnit unit,
-            GeoRadiusStoreArgs<K> geoArgs) {
-        this.tx.enqueue(Response::toLong);
-        return this.reactive._georadius(key, longitude, latitude, radius, unit, geoArgs).invoke(this::queuedOrDiscard)
-                .replaceWithVoid();
-    }
-
-    @Deprecated
-    @Override
-    public Uni<Void> georadius(K key, GeoPosition position, double radius, GeoUnit unit, GeoRadiusStoreArgs<K> geoArgs) {
-        nonNull(position, "position");
-        return georadius(key, position.longitude, position.latitude, radius, unit, geoArgs);
-    }
-
-    @Deprecated
-    @Override
-    public Uni<Void> georadiusbymember(K key, V member, double distance, GeoUnit unit) {
-        this.tx.enqueue(this.reactive::decodeRadiusSet);
-        return this.reactive._georadiusbymember(key, member, distance, unit).invoke(this::queuedOrDiscard).replaceWithVoid();
-    }
-
-    @Deprecated
-    @Override
-    public Uni<Void> georadiusbymember(K key, V member, double distance, GeoUnit unit, GeoRadiusArgs geoArgs) {
-        this.tx.enqueue(
-                r -> reactive.decodeAsListOfGeoValues(r, geoArgs.hasDistance(), geoArgs.hasCoordinates(), geoArgs.hasHash()));
-        return this.reactive._georadiusbymember(key, member, distance, unit, geoArgs).invoke(this::queuedOrDiscard)
-                .replaceWithVoid();
-    }
-
-    @Deprecated
-    @Override
-    public Uni<Void> georadiusbymember(K key, V member, double distance, GeoUnit unit, GeoRadiusStoreArgs<K> geoArgs) {
-        this.tx.enqueue(Response::toLong);
-        return this.reactive._georadiusbymember(key, member, distance, unit, geoArgs).invoke(this::queuedOrDiscard)
-                .replaceWithVoid();
     }
 
     @Override

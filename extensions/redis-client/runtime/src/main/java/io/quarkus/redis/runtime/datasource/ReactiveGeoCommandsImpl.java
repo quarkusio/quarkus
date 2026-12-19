@@ -4,14 +4,11 @@ import static io.smallrye.mutiny.helpers.ParameterValidation.nonNull;
 
 import java.lang.reflect.Type;
 import java.util.List;
-import java.util.Set;
 
 import io.quarkus.redis.datasource.ReactiveRedisDataSource;
 import io.quarkus.redis.datasource.geo.GeoAddArgs;
 import io.quarkus.redis.datasource.geo.GeoItem;
 import io.quarkus.redis.datasource.geo.GeoPosition;
-import io.quarkus.redis.datasource.geo.GeoRadiusArgs;
-import io.quarkus.redis.datasource.geo.GeoRadiusStoreArgs;
 import io.quarkus.redis.datasource.geo.GeoSearchArgs;
 import io.quarkus.redis.datasource.geo.GeoSearchStoreArgs;
 import io.quarkus.redis.datasource.geo.GeoUnit;
@@ -93,62 +90,6 @@ public class ReactiveGeoCommandsImpl<K, V> extends AbstractGeoCommands<K, V> imp
     public Uni<List<GeoPosition>> geopos(K key, V... members) {
         return super._geopos(key, members)
                 .map(this::decodeGeoPositions);
-    }
-
-    @Override
-    public Uni<Set<V>> georadius(K key, double longitude, double latitude, double radius, GeoUnit unit) {
-        return super._georadius(key, longitude, latitude, radius, unit)
-                .map(this::decodeRadiusSet);
-    }
-
-    @Override
-    public Uni<List<GeoValue<V>>> georadius(K key, double longitude, double latitude, double radius, GeoUnit unit,
-            GeoRadiusArgs geoArgs) {
-        return super._georadius(key, longitude, latitude, radius, unit, geoArgs)
-                .map(r -> decodeAsListOfGeoValues(r, geoArgs.hasDistance(), geoArgs.hasCoordinates(), geoArgs.hasHash()));
-    }
-
-    @Override
-    public Uni<Long> georadius(K key, double longitude, double latitude, double radius, GeoUnit unit,
-            GeoRadiusStoreArgs<K> geoArgs) {
-        return super._georadius(key, longitude, latitude, radius, unit, geoArgs)
-                .map(Response::toLong);
-    }
-
-    @Override
-    public Uni<Set<V>> georadius(K key, GeoPosition position, double radius, GeoUnit unit) {
-        nonNull(position, "position");
-        return georadius(key, position.longitude, position.latitude, radius, unit);
-    }
-
-    @Override
-    public Uni<List<GeoValue<V>>> georadius(K key, GeoPosition position, double radius, GeoUnit unit, GeoRadiusArgs geoArgs) {
-        nonNull(position, "position");
-        return georadius(key, position.longitude, position.latitude, radius, unit, geoArgs);
-    }
-
-    @Override
-    public Uni<Long> georadius(K key, GeoPosition position, double radius, GeoUnit unit, GeoRadiusStoreArgs<K> geoArgs) {
-        nonNull(position, "position");
-        return georadius(key, position.longitude, position.latitude, radius, unit, geoArgs);
-    }
-
-    @Override
-    public Uni<Set<V>> georadiusbymember(K key, V member, double distance, GeoUnit unit) {
-        return super._georadiusbymember(key, member, distance, unit)
-                .map(this::decodeRadiusSet);
-    }
-
-    @Override
-    public Uni<List<GeoValue<V>>> georadiusbymember(K key, V member, double distance, GeoUnit unit, GeoRadiusArgs geoArgs) {
-        return super._georadiusbymember(key, member, distance, unit, geoArgs)
-                .map(r -> decodeAsListOfGeoValues(r, geoArgs.hasDistance(), geoArgs.hasCoordinates(), geoArgs.hasHash()));
-    }
-
-    @Override
-    public Uni<Long> georadiusbymember(K key, V member, double distance, GeoUnit unit, GeoRadiusStoreArgs<K> geoArgs) {
-        return super._georadiusbymember(key, member, distance, unit, geoArgs)
-                .map(Response::toLong);
     }
 
     @Override

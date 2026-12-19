@@ -200,24 +200,6 @@ public class HashCommandsTest extends DatasourceTestBase {
     }
 
     @Test
-    void hmset() {
-        hash.hmset(key, Map.of("one", Person.person1, "two", Person.person2));
-        assertThat(hash.hmget(key, "one", "two")).containsExactly(entry("one", Person.person1), entry("two", Person.person2));
-    }
-
-    @Test
-    void hmsetWithNulls() {
-        Map<String, Person> map = new LinkedHashMap<>();
-        map.put("one", null);
-        hash.hmset(key, map);
-        assertThat(hash.hmget(key, "one")).containsExactly(entry("one", null));
-
-        map.put("one", Person.person1);
-        hash.hmset(key, map);
-        assertThat(hash.hmget(key, "one")).containsExactly(entry("one", Person.person1));
-    }
-
-    @Test
     @RequiresRedis7OrHigher
     void hrandfield() {
         hash.hset(key, Map.of("one", Person.person1, "two", Person.person2, "three", Person.person3));
@@ -259,6 +241,20 @@ public class HashCommandsTest extends DatasourceTestBase {
         map.put("two", Person.person2);
         assertThat(hash.hset(key, map)).isEqualTo(0);
         assertThat(hash.hget(key, "two")).isEqualTo(Person.person2);
+    }
+
+    @Test
+    void hsetMapWithNulls() {
+        Map<String, Person> map = new LinkedHashMap<>();
+        map.put("one", null);
+        map.put("two", Person.person2);
+        assertThat(hash.hset(key, map)).isEqualTo(2);
+        assertThat(hash.hmget(key, "one", "two")).containsExactly(entry("one", null), entry("two", Person.person2));
+
+        map.put("one", Person.person1);
+        assertThat(hash.hset(key, map)).isEqualTo(0);
+        assertThat(hash.hmget(key, "one", "two")).containsExactly(entry("one", Person.person1),
+                entry("two", Person.person2));
     }
 
     @Test

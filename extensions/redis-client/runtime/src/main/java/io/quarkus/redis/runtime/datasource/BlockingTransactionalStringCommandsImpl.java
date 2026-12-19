@@ -3,13 +3,12 @@ package io.quarkus.redis.runtime.datasource;
 import java.time.Duration;
 import java.util.Map;
 
-import io.quarkus.redis.datasource.string.TransactionalStringCommands;
 import io.quarkus.redis.datasource.transactions.TransactionalRedisDataSource;
 import io.quarkus.redis.datasource.value.ReactiveTransactionalValueCommands;
 import io.quarkus.redis.datasource.value.TransactionalValueCommands;
 
 public class BlockingTransactionalStringCommandsImpl<K, V> extends AbstractTransactionalRedisCommandGroup
-        implements TransactionalStringCommands<K, V>, TransactionalValueCommands<K, V> {
+        implements TransactionalValueCommands<K, V> {
 
     private final ReactiveTransactionalValueCommands<K, V> reactive;
 
@@ -42,11 +41,6 @@ public class BlockingTransactionalStringCommandsImpl<K, V> extends AbstractTrans
     @Override
     public void getdel(K key) {
         this.reactive.getdel(key).await().atMost(this.timeout);
-    }
-
-    @Override
-    public void getex(K key, io.quarkus.redis.datasource.string.GetExArgs args) {
-        this.reactive.getex(key, args).await().atMost(this.timeout);
     }
 
     @Override
@@ -115,11 +109,6 @@ public class BlockingTransactionalStringCommandsImpl<K, V> extends AbstractTrans
     }
 
     @Override
-    public void set(K key, V value, io.quarkus.redis.datasource.string.SetArgs setArgs) {
-        this.reactive.set(key, value, setArgs).await().atMost(this.timeout);
-    }
-
-    @Override
     public void set(K key, V value, io.quarkus.redis.datasource.value.SetArgs setArgs) {
         this.reactive.set(key, value, setArgs).await().atMost(this.timeout);
     }
@@ -137,11 +126,6 @@ public class BlockingTransactionalStringCommandsImpl<K, V> extends AbstractTrans
     @Override
     public void setGet(K key, V value) {
         this.reactive.setGet(key, value).await().atMost(this.timeout);
-    }
-
-    @Override
-    public void setGet(K key, V value, io.quarkus.redis.datasource.string.SetArgs setArgs) {
-        this.reactive.setGet(key, value, setArgs).await().atMost(this.timeout);
     }
 
     @Override

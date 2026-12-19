@@ -48,11 +48,9 @@ import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildItem;
 import io.quarkus.proxy.ProxyConfigurationRegistry;
-import io.quarkus.redis.client.RedisClient;
 import io.quarkus.redis.client.RedisClientName;
 import io.quarkus.redis.client.RedisHostsProvider;
 import io.quarkus.redis.client.RedisOptionsCustomizer;
-import io.quarkus.redis.client.reactive.ReactiveRedisClient;
 import io.quarkus.redis.runtime.client.ObservableRedisMetrics;
 import io.quarkus.redis.runtime.client.RedisClientConnection;
 import io.quarkus.redis.runtime.client.RedisClientRecorder;
@@ -79,9 +77,6 @@ public class RedisClientProcessor {
     private static final String FEATURE = "redis-client";
 
     private static final List<DotName> SUPPORTED_INJECTION_TYPE = List.of(
-            // Legacy types
-            DotName.createSimple(RedisClient.class.getName()),
-            DotName.createSimple(ReactiveRedisClient.class.getName()),
             // Client types
             DotName.createSimple(io.vertx.mutiny.redis.client.Redis.class.getName()),
             DotName.createSimple(io.vertx.mutiny.redis.client.RedisAPI.class.getName()),
@@ -244,26 +239,6 @@ public class RedisClientProcessor {
                 .request(RedisClientConnection.class, name)
                 .optional()
                 .onStart((ctx, connOpt) -> connOpt.map(c -> c.api().getDelegate()));
-
-        // Legacy RedisClient bean service
-        reg.forService(RedisClient.class, name)
-                .atPhase(Phase.DATA)
-                .request(RedisClientConnection.class, name)
-                .require(RedisConfig.class)
-                .optional()
-                .onStart((ctx, connOpt, config) -> connOpt.map(conn -> {
-                    java.time.Duration timeout = config.clients().get(name).timeout();
-                    return new io.quarkus.redis.runtime.client.RedisClientImpl(
-                            conn.redis(), conn.api(), timeout);
-                }));
-
-        // Legacy ReactiveRedisClient bean service
-        reg.forService(ReactiveRedisClient.class, name)
-                .atPhase(Phase.DATA)
-                .request(RedisClientConnection.class, name)
-                .optional()
-                .onStart((ctx, connOpt) -> connOpt.map(conn -> new io.quarkus.redis.runtime.client.ReactiveRedisClientImpl(
-                        conn.redis(), conn.api())));
     }
 
     /**
@@ -276,9 +251,6 @@ public class RedisClientProcessor {
         syntheticBeans.produce(configureAndCreateSyntheticBean(name, io.vertx.redis.client.Redis.class, checkActive));
         syntheticBeans.produce(configureAndCreateSyntheticBean(name, io.vertx.mutiny.redis.client.RedisAPI.class, checkActive));
         syntheticBeans.produce(configureAndCreateSyntheticBean(name, io.vertx.redis.client.RedisAPI.class, checkActive));
-        // Legacy types
-        syntheticBeans.produce(configureAndCreateSyntheticBean(name, RedisClient.class, checkActive));
-        syntheticBeans.produce(configureAndCreateSyntheticBean(name, ReactiveRedisClient.class, checkActive));
     }
 
     static Set<String> configuredClientNames(RedisBuildTimeConfig buildTimeConfig, Config config) {

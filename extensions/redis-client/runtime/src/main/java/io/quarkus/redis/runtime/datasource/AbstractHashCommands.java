@@ -97,21 +97,6 @@ class AbstractHashCommands<K, F, V> extends AbstractRedisCommands {
         return execute(cmd);
     }
 
-    Uni<Response> _hmset(K key, Map<F, V> map) {
-        nonNull(key, "key");
-        nonNull(map, "map");
-        if (map.isEmpty()) {
-            return Uni.createFrom().failure(new IllegalArgumentException("`map` must not be empty"));
-        }
-        RedisCommand cmd = RedisCommand.of(Command.HMSET);
-        cmd.put(marshaller.encode(key));
-        for (Map.Entry<F, V> entry : map.entrySet()) {
-            cmd.put(marshaller.encode(entry.getKey()));
-            cmd.putNullable(marshaller.encode(entry.getValue()));
-        }
-        return execute(cmd);
-    }
-
     Uni<Response> _hrandfield(K key) {
         nonNull(key, "key");
         return execute(RedisCommand.of(Command.HRANDFIELD).put(marshaller.encode(key)));
@@ -147,9 +132,8 @@ class AbstractHashCommands<K, F, V> extends AbstractRedisCommands {
         RedisCommand cmd = RedisCommand.of(Command.HSET);
         cmd.put(marshaller.encode(key));
         for (Map.Entry<F, V> entry : map.entrySet()) {
-            cmd
-                    .put(marshaller.encode(entry.getKey()))
-                    .put(marshaller.encode(entry.getValue()));
+            cmd.put(marshaller.encode(entry.getKey()));
+            cmd.putNullable(marshaller.encode(entry.getValue()));
         }
         return execute(cmd);
     }

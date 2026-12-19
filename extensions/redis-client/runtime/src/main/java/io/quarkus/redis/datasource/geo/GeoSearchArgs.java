@@ -108,7 +108,7 @@ public class GeoSearchArgs<V> implements RedisCommandExtraArguments {
     /**
      * Use {@code ASC} order (from small to large).
      *
-     * @return the current {@code GeoRadiusArgs}
+     * @return the current {@code GeoSearchArgs}
      **/
     public GeoSearchArgs<V> ascending() {
         this.direction = "ASC";
@@ -118,7 +118,7 @@ public class GeoSearchArgs<V> implements RedisCommandExtraArguments {
     /**
      * Use {@code DESC} order (from large to small).
      *
-     * @return the current {@code GeoRadiusArgs}
+     * @return the current {@code GeoSearchArgs}
      **/
     public GeoSearchArgs<V> descending() {
         this.direction = "DESC";
@@ -129,7 +129,7 @@ public class GeoSearchArgs<V> implements RedisCommandExtraArguments {
      * Also return the distance of the returned items from the specified center. The distance is returned in the same
      * unit as the unit specified as the radius argument of the command.
      *
-     * @return the current {@code GeoRadiusArgs}
+     * @return the current {@code GeoSearchArgs}
      **/
     public GeoSearchArgs<V> withDistance() {
         this.withDistance = true;
@@ -139,7 +139,7 @@ public class GeoSearchArgs<V> implements RedisCommandExtraArguments {
     /**
      * Also return the longitude,latitude coordinates of the matching items.
      *
-     * @return the current {@code GeoRadiusArgs}
+     * @return the current {@code GeoSearchArgs}
      **/
     public GeoSearchArgs<V> withCoordinates() {
         this.withCoordinates = true;
@@ -150,7 +150,7 @@ public class GeoSearchArgs<V> implements RedisCommandExtraArguments {
      * Also return the raw geohash-encoded sorted set score of the item, in the form of a 52 bit unsigned integer.
      * This is only useful for low level hacks or debugging and is otherwise of little interest for the general user.
      *
-     * @return the current {@code GeoRadiusArgs}
+     * @return the current {@code GeoSearchArgs}
      **/
     public GeoSearchArgs<V> withHash() {
         this.withHash = true;
@@ -162,7 +162,7 @@ public class GeoSearchArgs<V> implements RedisCommandExtraArguments {
      * by using the {@code COUNT &lt;count&gt;} option.
      *
      * @param count the count value
-     * @return the current {@code GeoRadiusArgs}
+     * @return the current {@code GeoSearchArgs}
      **/
     public GeoSearchArgs<V> count(long count) {
         this.count = count;
@@ -176,7 +176,7 @@ public class GeoSearchArgs<V> implements RedisCommandExtraArguments {
      * <p>
      * Using {@code ANY} requires {@code count} to be set.
      *
-     * @return the current {@code GeoRadiusArgs}
+     * @return the current {@code GeoSearchArgs}
      **/
     public GeoSearchArgs<V> any() {
         this.any = true;

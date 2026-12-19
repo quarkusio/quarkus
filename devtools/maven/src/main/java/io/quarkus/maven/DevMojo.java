@@ -1556,7 +1556,7 @@ public class DevMojo extends AbstractMojo {
             final BootstrapMavenContext mvnCtx = workspaceProvider.createMavenContext(mvnConfig);
             appModel = new BootstrapAppModelResolver(new MavenArtifactResolver(mvnCtx))
                     .setDevMode(getLaunchModeClasspath().isDevOrTest())
-                    .setTest(LaunchMode.TEST.equals(getLaunchModeClasspath()))
+                    .setLaunchMode(QuarkusBootstrapProvider.toAppModelLaunchMode(getLaunchModeClasspath()))
                     .setCollectReloadableDependencies(!noDeps)
                     .setLegacyModelResolver(BootstrapAppModelResolver.isLegacyModelResolver(project.getProperties()))
                     .resolveModel(mvnCtx.getCurrentProject().getAppArtifact());
@@ -1865,8 +1865,18 @@ public class DevMojo extends AbstractMojo {
         return Optional.empty();
     }
 
+    /**
+     * Returns the location to serialize the application model to. Dev and test models are stored in different files,
+     * since these files are also used as application model caches for the corresponding modes. For example, launching
+     * dev mode from an IDE should not pick up a model resolved for {@code quarkus:test}.
+     *
+     * @return file to serialize the application model to
+     */
     private Path resolveSerializedModelLocation() {
-        final Path p = BootstrapUtils.resolveSerializedAppModelPath(Paths.get(project.getBuild().getDirectory()));
+        final Path buildDir = Paths.get(project.getBuild().getDirectory());
+        final Path p = getLaunchModeClasspath() == LaunchMode.TEST
+                ? BootstrapUtils.getSerializedTestAppModelPath(buildDir)
+                : BootstrapUtils.resolveSerializedAppModelPath(buildDir);
         p.toFile().deleteOnExit();
         return p;
     }

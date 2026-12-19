@@ -347,8 +347,24 @@ public class FormAuthenticationMechanism implements HttpAuthenticationMechanism 
         return priority;
     }
 
-    String getPostLocation() {
+    public Optional<String> getLoginPage() {
+        return Optional.ofNullable(loginPage);
+    }
+
+    public Optional<String> getErrorPage() {
+        return Optional.ofNullable(errorPage);
+    }
+
+    public Optional<String> getLandingPage() {
+        return Optional.ofNullable(landingPage);
+    }
+
+    public String getPostLocation() {
         return postLocation;
+    }
+
+    public PersistentLoginManager getLoginManager() {
+        return loginManager;
     }
 
     public static void logout(SecurityIdentity securityIdentity) {

@@ -71,6 +71,13 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <!-- Align the legacy hamcrest-core artifact (pulled in by junit 4 and by the
+                 MicroProfile REST Client TCK via WireMock/json-unit) with the hamcrest 2.2 -->
+            <dependency>
+                <groupId>org.hamcrest</groupId>
+                <artifactId>hamcrest-core</artifactId>
+                <version>2.2</version>
+            </dependency>
             <dependency>
                 <groupId>org.testng</groupId>
                 <artifactId>testng</artifactId>

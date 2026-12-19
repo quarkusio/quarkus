@@ -129,7 +129,7 @@
         <adal4j.version>1.6.7</adal4j.version>
         <oracle-jdbc.version>23.26.3.0.0</oracle-jdbc.version> <!-- Keep in synch. with Oracle Test Pilot CI workflow: ci-actions-incremental.yml -->
         <db2-jdbc.version>12.1.5.0</db2-jdbc.version>
-        <shrinkwrap.version>2.0.0.Final</shrinkwrap.version>
+        <shrinkwrap.version>2.0.1.Final</shrinkwrap.version>
         <hamcrest.version>2.2</hamcrest.version><!-- The version needs to be compatible with both REST Assured and Awaitility -->
         <junit.jupiter.version>6.1.3</junit.jupiter.version>
         <infinispan.version>16.0.15</infinispan.version>
@@ -5371,13 +5371,16 @@
                 <artifactId>shrinkwrap-depchain</artifactId>
                 <version>${shrinkwrap.version}</version>
                 <type>pom</type>
-                <exclusions>
-                    <!-- Workaround for https://github.com/shrinkwrap/shrinkwrap/issues/272 -->
-                    <exclusion>
-                        <groupId>com.sun.activation</groupId>
-                        <artifactId>javax.activation</artifactId>
-                    </exclusion>
-                </exclusions>
+            </dependency>
+            <dependency>
+                <groupId>org.jboss.shrinkwrap</groupId>
+                <artifactId>shrinkwrap-api</artifactId>
+                <version>${shrinkwrap.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jboss.shrinkwrap</groupId>
+                <artifactId>shrinkwrap-impl-base</artifactId>
+                <version>${shrinkwrap.version}</version>
             </dependency>
 
             <dependency>

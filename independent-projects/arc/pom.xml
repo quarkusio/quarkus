@@ -59,7 +59,7 @@
         <version.kotlin-coroutines>1.11.0</version.kotlin-coroutines>
         <version.mockito>5.24.0</version.mockito>
         <!-- TCK versions -->
-        <version.arquillian>1.7.0.Final</version.arquillian>
+        <version.arquillian>1.11.0.CR2</version.arquillian>
         <version.atinject-tck>2.0.1</version.atinject-tck>
         <version.cdi-tck>5.0.0</version.cdi-tck>
         <version.junit4>4.13.2</version.junit4>

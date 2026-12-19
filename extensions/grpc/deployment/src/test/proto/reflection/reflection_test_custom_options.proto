@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+import "google/protobuf/descriptor.proto";
+
+option java_package = "io.grpc.reflection.testing.options";
+option java_outer_classname = "ReflectionTestCustomOptionsProto";
+
+package grpc.reflection.testing.options;
+
+// A custom method option, as tools define them to mark methods.
+extend google.protobuf.MethodOptions {
+  bool test_hidden = 50001;
+}
+
+message OptionsRequest {
+  string text = 1;
+}
+
+service OptionsService {
+  // A method with a custom option.
+  rpc Call (OptionsRequest) returns (OptionsRequest) {
+    option (test_hidden) = true;
+  }
+}

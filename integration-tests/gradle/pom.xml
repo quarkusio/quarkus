@@ -17,6 +17,7 @@
 
     <properties>
         <mapstruct.version>1.4.2.Final</mapstruct.version>
+        <protobuf-gradle-plugin.version>0.9.5</protobuf-gradle-plugin.version>
 
         <!-- Enable Develocity Predictive Test Selection -->
         <develocity.pts.active>${develocity.pts.enabled}</develocity.pts.active>

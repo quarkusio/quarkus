@@ -207,6 +207,17 @@ In test or production mode, you need to enable it explicitly by setting `quarkus
 
 NOTE: Quarkus exposes both the reflection service `v1` and `v1alpha`.
 
+=== Comments of the `.proto` files
+
+The descriptors compiled into the generated classes do not contain the comments of the `.proto` files, so by default the reflection service does not serve them.
+To serve them, provide descriptor sets that include the source info:
+
+* for the application's own `.proto` files, set `quarkus.generate-code.grpc.descriptor-set.generate` and `quarkus.generate-code.grpc.descriptor-set.include-source-info` to `true`;
+* for classes generated in a dependency (for example a shared model library built with the protobuf Maven or Gradle plugin), put a descriptor set with source info at `META-INF/grpc/descriptor_set.dsc` in its jar.
+
+At build time, Quarkus compares each file of these sets with the descriptor of the generated classes, and only uses the files that describe the same schema.
+A file that does not match, for example a stale descriptor set, is ignored with a warning, and the reflection service serves it without comments.
+
 == Scaling
 By default, quarkus-grpc starts a single gRPC server running on a single event loop.
 

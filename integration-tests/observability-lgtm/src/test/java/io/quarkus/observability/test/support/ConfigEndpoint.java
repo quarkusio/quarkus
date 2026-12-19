@@ -13,6 +13,24 @@ public class ConfigEndpoint {
     @Produces(MediaType.TEXT_PLAIN)
     @Path("/grafana")
     public String grafana() {
-        return Config.get().getValue("grafana.endpoint", String.class);
+        return config("grafana.endpoint");
+    }
+
+    @GET
+    @Produces(MediaType.TEXT_PLAIN)
+    @Path("/prometheus")
+    public String prometheus() {
+        return config("prometheus.endpoint");
+    }
+
+    @GET
+    @Produces(MediaType.TEXT_PLAIN)
+    @Path("/tempo")
+    public String tempo() {
+        return config("tempo-mcp.endpoint");
+    }
+
+    private static String config(String name) {
+        return Config.get().getValue(name, String.class);
     }
 }

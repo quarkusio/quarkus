@@ -2946,6 +2946,38 @@ See the javadoc of `QuarkusExtensionTest#traceCategories` for details.
 This is handy to debug flaky tests that happen only in the CI environment, in particular,
 as this will only increase the verbosity of logs in the particular test where the option is enabled.
 
+[[asserting-log-records]]
+==== Asserting log records by message pattern and arguments
+
+When <<testing-extensions,using `QuarkusExtensionTest`>>, you can capture log records with `setLogRecordPredicate` and inspect them with `assertLogRecords`.
+A captured `LogRecord` holds the message pattern in `getMessage()` and the arguments in `getParameters()`;
+the formatted message may depend on the locale or the time of day, so prefer asserting the pattern and the arguments.
+`LogRecordAssertions` does that for you:
+
+[source,java]
+----
+public class MyTest {
+
+    @RegisterExtension
+    static QuarkusExtensionTest runner = new QuarkusExtensionTest()
+            .withApplicationRoot((jar) -> jar
+                    .addClass(MyBean.class))
+            .setLogRecordPredicate(record -> MyBean.class.getName().equals(record.getLoggerName()))
+            .assertLogRecords(records -> {
+                // MyBean logs: LOG.infof("Some message %s", "someparam")
+                LogRecordAssertions.assertLogged(records, "Some message %s", "someparam");
+            });
+
+    // ... test methods go here ...
+
+}
+----
+
+The pattern must be the one that was logged, for example `"Some message %s"` for `LOG.infof("Some message %s", "someparam")`.
+The arguments are compared in order with `equals`.
+Use `LogRecordAssertions.assertNotLogged` to check that no such record exists.
+The failure message lists the pattern and the arguments of the captured records.
+
 ==== Multi-module Maven Projects and the Development Mode
 
 It's not uncommon to develop an extension in a multi-module Maven project that also contains an "example" module.

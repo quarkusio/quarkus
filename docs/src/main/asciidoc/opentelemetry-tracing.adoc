@@ -890,12 +890,6 @@ See the main xref:opentelemetry.adoc#exporters[OpenTelemetry Guide exporters] se
 * xref:websockets-next-reference.adoc[`websockets-next`]
 
 
-=== HTTP/2 REST client tracing
-
-REST client spans support cleartext HTTP/2 upgrades (h2c).
-Set `quarkus.rest-client.http2=true` to enable HTTP/2 for REST clients.
-The client span records the response status code and ends when the response body completes.
-
 === Disable parts of the automatic tracing
 
 Automatic tracing instrumentation parts can be disabled by setting `quarkus.otel.instrument.*` properties to `false`.

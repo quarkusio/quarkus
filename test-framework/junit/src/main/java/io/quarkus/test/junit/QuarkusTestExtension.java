@@ -54,7 +54,6 @@ import org.junit.jupiter.api.extension.ParameterResolutionException;
 import org.junit.jupiter.api.extension.ParameterResolver;
 import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
 import org.junit.jupiter.api.extension.TestInstantiationException;
-import org.junit.platform.commons.support.AnnotationSupport;
 
 import io.quarkus.bootstrap.app.CuratedApplication;
 import io.quarkus.bootstrap.app.StartupAction;
@@ -356,7 +355,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
 
     @Override
     public void beforeTestExecution(ExtensionContext context) throws Exception {
-        if (isNativeOrIntegrationTest(context)) {
+        if (isIntegrationTest(context)) {
             return;
         }
         if (bootFailure.isFailed()) {
@@ -370,7 +369,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
 
     @Override
     public void beforeEach(ExtensionContext context) throws Exception {
-        if (isNativeOrIntegrationTest(context)) {
+        if (isIntegrationTest(context)) {
             return;
         }
         resetHangTimeout();
@@ -388,7 +387,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
 
     @Override
     public void afterTestExecution(ExtensionContext context) throws Exception {
-        if (isNativeOrIntegrationTest(context)) {
+        if (isIntegrationTest(context)) {
             return;
         }
         if (bootFailure.isFailed() || isAfterTestCallbacksEmpty()) {
@@ -400,7 +399,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
 
     @Override
     public void afterEach(ExtensionContext context) throws Exception {
-        if (isNativeOrIntegrationTest(context)) {
+        if (isIntegrationTest(context)) {
             return;
         }
         resetHangTimeout();
@@ -458,9 +457,8 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
                         state.getTestErrorCause()));
     }
 
-    private boolean isNativeOrIntegrationTest(ExtensionContext context) {
-        return AnnotationSupport.findAnnotation(context.getRequiredTestClass(), QuarkusIntegrationTest.class,
-                context.getEnclosingTestClasses()).isPresent();
+    private boolean isIntegrationTest(ExtensionContext context) {
+        return isTestClassAnnotated(context, QuarkusIntegrationTest.class);
     }
 
     private QuarkusTestExtensionState ensureStarted(ExtensionContext extensionContext) {
@@ -547,7 +545,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         // Be aware that this is *not* the first thing that happens in the lifecycle.
         // The ExecutionListener runs first, and sets and unsets the TCCL.
         Class<?> testClass = context.getRequiredTestClass();
-        if (isNativeOrIntegrationTest(context)) {
+        if (isIntegrationTest(context)) {
             return;
         }
 
@@ -587,7 +585,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public void interceptBeforeAllMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> invocationContext,
             ExtensionContext extensionContext) throws Throwable {
-        if (isNativeOrIntegrationTest(extensionContext)) {
+        if (isIntegrationTest(extensionContext)) {
             invocation.proceed();
             return;
         }
@@ -617,7 +615,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
             ReflectiveInvocationContext<Constructor<T>> invocationContext, ExtensionContext extensionContext) throws Throwable {
         // the class being instantiated, which may differ from the test class of the context if it is an outer class
         Class<?> testClass = invocationContext.getExecutable().getDeclaringClass();
-        if (isNativeOrIntegrationTest(extensionContext)) {
+        if (isIntegrationTest(extensionContext)) {
             return invocation.proceed();
         }
 
@@ -690,7 +688,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public void interceptBeforeEachMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> invocationContext,
             ExtensionContext extensionContext) throws Throwable {
-        if (isNativeOrIntegrationTest(extensionContext)) {
+        if (isIntegrationTest(extensionContext)) {
             invocation.proceed();
             return;
         }
@@ -701,7 +699,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public void interceptTestMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> invocationContext,
             ExtensionContext extensionContext) throws Throwable {
-        if (isNativeOrIntegrationTest(extensionContext)) {
+        if (isIntegrationTest(extensionContext)) {
             invocation.proceed();
             return;
         }
@@ -751,7 +749,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public void interceptTestTemplateMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> invocationContext,
             ExtensionContext extensionContext) throws Throwable {
-        if (isNativeOrIntegrationTest(extensionContext)) {
+        if (isIntegrationTest(extensionContext)) {
             invocation.proceed();
             return;
         }
@@ -763,7 +761,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public <T> T interceptTestFactoryMethod(Invocation<T> invocation,
             ReflectiveInvocationContext<Method> invocationContext, ExtensionContext extensionContext) throws Throwable {
-        if (isNativeOrIntegrationTest(extensionContext)) {
+        if (isIntegrationTest(extensionContext)) {
             return invocation.proceed();
         }
         T result = (T) runExtensionMethod(invocationContext, extensionContext);
@@ -775,7 +773,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public void interceptAfterEachMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> invocationContext,
             ExtensionContext extensionContext) throws Throwable {
-        if (isNativeOrIntegrationTest(extensionContext)) {
+        if (isIntegrationTest(extensionContext)) {
             invocation.proceed();
             return;
         }
@@ -786,7 +784,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public void interceptAfterAllMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> invocationContext,
             ExtensionContext extensionContext) throws Throwable {
-        if (runningQuarkusApplication == null || isNativeOrIntegrationTest(extensionContext)) {
+        if (runningQuarkusApplication == null || isIntegrationTest(extensionContext)) {
             invocation.proceed();
             return;
         }
@@ -928,7 +926,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         resetHangTimeout();
         runAfterAllCallbacks(context);
         try {
-            if (!isNativeOrIntegrationTest(context) && (runningQuarkusApplication != null)) {
+            if (!isIntegrationTest(context) && (runningQuarkusApplication != null)) {
                 popMockContext();
             }
 
@@ -941,7 +939,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     }
 
     private void runAfterAllCallbacks(ExtensionContext context) throws Exception {
-        if (isNativeOrIntegrationTest(context) || bootFailure.isFailed()) {
+        if (isIntegrationTest(context) || bootFailure.isFailed()) {
             return;
         }
         if (isAfterAllCallbacksEmpty()) {
@@ -960,7 +958,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public boolean supportsParameter(ParameterContext parameterContext, ExtensionContext extensionContext)
             throws ParameterResolutionException {
-        if (!isNativeOrIntegrationTest(extensionContext) && supportsInjectedParameter(parameterContext, extensionContext)) {
+        if (!isIntegrationTest(extensionContext) && supportsInjectedParameter(parameterContext, extensionContext)) {
             return true;
         }
 
@@ -993,7 +991,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public Object resolveParameter(ParameterContext parameterContext, ExtensionContext extensionContext)
             throws ParameterResolutionException {
-        if (!isNativeOrIntegrationTest(extensionContext) && supportsInjectedParameter(parameterContext, extensionContext)) {
+        if (!isIntegrationTest(extensionContext) && supportsInjectedParameter(parameterContext, extensionContext)) {
             return resolveInjectedParameter(parameterContext, extensionContext);
         }
 

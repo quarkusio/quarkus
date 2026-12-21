@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.extension.ExtensionContext.Namespace.GLOBAL;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.lang.annotation.Annotation;
 import java.util.List;
 import java.util.function.Function;
 
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.extension.LifecycleMethodExecutionExceptionHandler;
 import org.junit.jupiter.api.extension.ParameterContext;
 import org.junit.jupiter.api.extension.TestExecutionExceptionHandler;
 import org.junit.jupiter.api.extension.TestWatcher;
+import org.junit.platform.commons.support.AnnotationSupport;
 import org.opentest4j.TestAbortedException;
 
 import io.quarkus.bootstrap.logging.InitialConfigurator;
@@ -130,6 +132,14 @@ public abstract class AbstractQuarkusTestWithContextExtension extends AbstractTe
 
         ExtensionContext root = context.getRoot();
         return root.getStore(GLOBAL);
+    }
+
+    /**
+     * Whether the test class, or one of its enclosing test classes, is annotated with the annotation.
+     */
+    protected static boolean isTestClassAnnotated(ExtensionContext context, Class<? extends Annotation> annotationType) {
+        return AnnotationSupport.findAnnotation(context.getRequiredTestClass(), annotationType,
+                context.getEnclosingTestClasses()).isPresent();
     }
 
     /**

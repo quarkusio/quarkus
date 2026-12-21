@@ -107,11 +107,6 @@ public class RedisCacheImpl extends AbstractCache implements RedisCache {
         return "default-cache-key";
     }
 
-    @Override
-    public Class<?> getDefaultValueType() {
-        return classOfValue instanceof Class<?> ? (Class<?>) classOfValue : null;
-    }
-
     private <K> String encodeKey(K key) {
         return new String(marshaller.encode(key), StandardCharsets.UTF_8);
     }

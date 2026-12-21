@@ -617,8 +617,6 @@ class RedisCacheImplTest {
 
         RedisCacheImpl cache = new RedisCacheImpl(info, vertx, redis, BLOCKING_ALLOWED);
         assertThat(cache.getDefaultKey()).isEqualTo("default-cache-key");
-
-        assertThat(cache.getDefaultValueType()).isNull();
     }
 
     @Test

@@ -156,7 +156,8 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         }
     }
 
-    private ExtensionState doJavaStart(ExtensionContext context) throws Throwable {
+    private ExtensionState doJavaStart(Class<? extends QuarkusTestProfile> profile, ExtensionContext context)
+            throws Throwable {
         // TODO we should do much less of this, because it's being done upfront by the interceptor
         TracingHandler.quarkusStarting();
         hangDetectionExecutor = Executors.newSingleThreadScheduledExecutor(new ThreadFactory() {
@@ -176,8 +177,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         hangTimeout = new DurationConverter().convert(time);
         hangTaskKey = hangDetectionExecutor.schedule(hangDetectionTask, hangTimeout.toMillis(), TimeUnit.MILLISECONDS);
 
-        Class<? extends QuarkusTestProfile> profileClass = getQuarkusTestProfile(context).orElse(null);
-        quarkusTestProfile = profileClass;
+        quarkusTestProfile = profile;
         Class<?> requiredTestClass = context.getRequiredTestClass();
         Closeable testResourceManager = null;
         try {
@@ -192,7 +192,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
             startupAction.applyModuleConfigurationToClassloader(curatedApplication.getBaseRuntimeClassLoader());
 
             Path testClassLocation = getTestClassesLocation(requiredTestClass, curatedApplication);
-            TestProfileAndProperties testProfileAndProperties = TestProfileAndProperties.ofNullable(profileClass, NORMAL);
+            TestProfileAndProperties testProfileAndProperties = TestProfileAndProperties.ofNullable(profile, NORMAL);
             Optional<QuarkusTestProfile> profileInstance = testProfileAndProperties.testProfile();
 
             // Do we need the augmentation classloader as the TCCL?
@@ -200,13 +200,13 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
             Class<?> testResourceManagerClass = startupAction.getClassLoader().loadClass(TestResourceManager.class.getName());
             testResourceManager = TestResourceUtil.TestResourceManagerReflections.createReflectively(testResourceManagerClass,
                     requiredTestClass,
-                    profileClass,
+                    profile,
                     copyEntriesFromProfile(profileInstance, startupAction.getClassLoader()),
                     testProfileAndProperties.isDisabledGlobalTestResources(),
                     startupAction.getOrInitialiseDevServicesProperties(),
                     Optional.ofNullable(startupAction.getOrInitialiseDevServicesNetworkId()),
                     testClassLocation);
-            TestResourceUtil.TestResourceManagerReflections.initReflectively(testResourceManager, profileClass);
+            TestResourceUtil.TestResourceManagerReflections.initReflectively(testResourceManager, profile);
             Map<String, String> properties = TestResourceUtil.TestResourceManagerReflections
                     .startReflectively(testResourceManager);
             startupAction.overrideConfig(properties);
@@ -465,8 +465,10 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         Class<?> testClass = extensionContext.getRequiredTestClass();
         QuarkusTestExtensionState state = getState(extensionContext);
 
+        Class<? extends QuarkusTestProfile> selectedProfile = getQuarkusTestProfile(extensionContext).orElse(null);
+        boolean wrongProfile = !Objects.equals(selectedProfile, quarkusTestProfile);
         boolean isNested = isNested(currentJUnitTestClass, testClass);
-        if (isWrongProfile(extensionContext) && isNested) {
+        if (wrongProfile && isNested) {
             throw new TestInstantiationException("@Nested tests may not contain @TestProfile annotations.");
         }
 
@@ -516,7 +518,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
                 }
             }
             try {
-                state = doJavaStart(extensionContext);
+                state = doJavaStart(selectedProfile, extensionContext);
                 setState(extensionContext, state);
 
             } catch (Throwable e) {

@@ -7,8 +7,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-import jakarta.enterprise.inject.spi.Bean;
-
 import org.eclipse.microprofile.health.HealthCheck;
 import org.eclipse.microprofile.health.HealthCheckResponse;
 import org.eclipse.microprofile.health.HealthCheckResponseBuilder;
@@ -109,14 +107,6 @@ public abstract class ReactiveDatasourceHealthCheck implements HealthCheck {
         } else {
             builder.withData(dataSourceName, "UP");
         }
-    }
-
-    /**
-     * @deprecated Use {@link ReactiveDataSourceUtil#dataSourceName(Bean)} instead.
-     */
-    @Deprecated
-    protected String getPoolName(Bean<? extends Pool> bean) {
-        return ReactiveDataSourceUtil.dataSourceName(bean);
     }
 
     private static class PoolHealthEntry {

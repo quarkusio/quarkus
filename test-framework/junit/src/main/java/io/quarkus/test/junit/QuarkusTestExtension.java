@@ -538,7 +538,11 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
             } catch (Throwable e) {
                 bootFailure.record(e);
                 markTestAsFailed(extensionContext, e);
-                getStoreFromContext(extensionContext).put(FailedCleanup.class.getName(), new FailedCleanup());
+                registerFailedCleanup(extensionContext, () -> {
+                    shutdownHangDetection();
+                    bootFailure.clear();
+                    ConfigProviderResolver.setInstance(null);
+                });
             }
         }
         return state;
@@ -1075,15 +1079,6 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
                 runningQuarkusApplication = null;
                 Thread.currentThread().setContextClassLoader(old);
             }
-        }
-    }
-
-    class FailedCleanup implements AutoCloseable {
-        @Override
-        public void close() {
-            shutdownHangDetection();
-            bootFailure.clear();
-            ConfigProviderResolver.setInstance(null);
         }
     }
 

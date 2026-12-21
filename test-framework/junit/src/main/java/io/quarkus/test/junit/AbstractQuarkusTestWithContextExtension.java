@@ -258,6 +258,13 @@ public abstract class AbstractQuarkusTestWithContextExtension extends AbstractTe
     }
 
     /**
+     * Registers the cleanup of a failed boot, which runs when the test run ends.
+     */
+    protected void registerFailedCleanup(ExtensionContext context, Runnable cleanup) {
+        getStoreFromContext(context).put(getTestingType().getName() + "$FailedCleanup", new FailedCleanup(cleanup));
+    }
+
+    /**
      * Records that the application failed to start. The first test to run afterwards fails with the cause, and the
      * following tests are aborted. Each extension keeps its own instance, so the boot failure of one testing type does
      * not leak into another.
@@ -299,6 +306,23 @@ public abstract class AbstractQuarkusTestWithContextExtension extends AbstractTe
         // visible for testing
         Throwable firstException() {
             return firstException;
+        }
+    }
+
+    /**
+     * Stored in the root store, which JUnit closes when the test run ends.
+     */
+    private static final class FailedCleanup implements AutoCloseable {
+
+        private final Runnable cleanup;
+
+        FailedCleanup(Runnable cleanup) {
+            this.cleanup = cleanup;
+        }
+
+        @Override
+        public void close() {
+            cleanup.run();
         }
     }
 }

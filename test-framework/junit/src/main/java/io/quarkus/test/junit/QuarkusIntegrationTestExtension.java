@@ -175,7 +175,7 @@ public class QuarkusIntegrationTestExtension extends AbstractQuarkusTestWithCont
         // we reset the failed state if we changed test class
         boolean isNewTestClass = !Objects.equals(extensionContext.getRequiredTestClass(), currentJUnitTestClass);
         if (isNewTestClass) {
-            clearBootFailure();
+            bootFailure.clear();
             currentJUnitTestClass = extensionContext.getRequiredTestClass();
             if (state != null) {
                 state.setTestFailed(null);
@@ -222,7 +222,7 @@ public class QuarkusIntegrationTestExtension extends AbstractQuarkusTestWithCont
                 }
 
                 bootFailure.record(e);
-                getStoreFromContext(extensionContext).put(FailedCleanup.class.getName(), new FailedCleanup());
+                registerFailedCleanup(extensionContext, bootFailure::clear);
             }
         }
         return state;
@@ -416,22 +416,6 @@ public class QuarkusIntegrationTestExtension extends AbstractQuarkusTestWithCont
             return resolveInjectedParameter(parameterContext, extensionContext);
         }
         return null;
-    }
-
-    static void clearBootFailure() {
-        bootFailure.clear();
-    }
-
-    // visible for testing
-    static BootFailure bootFailure() {
-        return bootFailure;
-    }
-
-    static final class FailedCleanup implements AutoCloseable {
-        @Override
-        public void close() {
-            clearBootFailure();
-        }
     }
 
     private QuarkusTestMethodContext createQuarkusTestMethodContext(ExtensionContext context) {

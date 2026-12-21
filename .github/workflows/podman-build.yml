@@ -56,7 +56,7 @@ jobs:
           echo "base-jdk-version=${BASE_JDK}" >> $GITHUB_OUTPUT
           echo "Base JDK version: ${BASE_JDK}"
       - name: Reclaim Disk Space
-        if: "!startsWith(matrix.java.os-name, 'windows') && !startsWith(matrix.java.os-name, 'macos')"
+        if: "!startsWith(matrix.java.os-name, 'windows')"
         run: .github/ci-prerequisites.sh
       - name: Set up JDK ${{ steps.base-jdk.outputs.base-jdk-version }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -154,7 +154,7 @@ jobs:
           echo "${SCALPEL_IMPACTED}" >> $GITHUB_OUTPUT
           echo 'EOF' >> $GITHUB_OUTPUT
       - name: Stop mysql
-        if: "!startsWith(matrix.java.os-name, 'windows') && !startsWith(matrix.java.os-name, 'macos')"
+        if: "!startsWith(matrix.java.os-name, 'windows')"
         shell: bash
         run: |
           ss -ln
@@ -163,7 +163,7 @@ jobs:
         if: "startsWith(matrix.java.os-name, 'windows')"
         run: git config --global core.longpaths true
       - name: apt clean
-        if: "!startsWith(matrix.java.os-name, 'windows') && !startsWith(matrix.java.os-name, 'macos')"
+        if: "!startsWith(matrix.java.os-name, 'windows')"
         shell: bash
         run: sudo apt-get clean
       - name: Build

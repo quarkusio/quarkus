@@ -35,12 +35,6 @@ TEST_PLAN="$1"
 JOBS="$2"
 
 JSON=$(cat ${PRG_PATH}/matrix-jvm-tests.json)
-if [[ "${GITHUB_REPOSITORY:-DEFINED_ON_CI}" != "quarkusio/quarkus" ]]; then
-  # Filter out mac os from a matrix of build configurations.
-  # The reason we do this is that running mac on a fork won't work; the fork won't have a self-hosted runner
-  # See https://stackoverflow.com/questions/65384420/how-to-make-a-github-action-matrix-element-conditional
-  JSON=$(echo -n "$JSON" | jq 'map(. | select(.["os-name"]!="macos-arm64-latest"))')
-fi
 
 JSON=$(echo -n "$JSON" | jq -c --arg jobs "${JOBS}" --slurpfile plan "${TEST_PLAN}" --slurpfile config "${PRG_PATH}/test-plan-rules.json" '
   $config[0]["matrix-categories"] as $categories

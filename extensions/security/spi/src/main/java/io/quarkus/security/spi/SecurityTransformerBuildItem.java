@@ -248,6 +248,10 @@ public final class SecurityTransformerBuildItem extends SimpleBuildItem {
                     || t.kind() == Type.Kind.UNRESOLVED_TYPE_VARIABLE || t.kind() == Type.Kind.WILDCARD_TYPE) {
                 return true;
             }
+            if (t.kind() == Type.Kind.ARRAY) {
+                // an array of type variables (or of types parameterized with type variables) is not supported either
+                return !hasNoTypeVariable(List.of(t.asArrayType().elementType()));
+            }
             return t.kind() == PARAMETERIZED_TYPE && !hasNoTypeVariable(t.asParameterizedType().arguments());
         });
     }

@@ -181,7 +181,7 @@ public class RuntimeResourceDeployment {
 
         ResteasyReactiveResourceInfo lazyMethod = new ResteasyReactiveResourceInfo(method.getName(), resourceClass,
                 parameterDeclaredUnresolvedTypes,
-                !defaultBlocking && !method.isBlocking(), method.getActualDeclaringClassName(),
+                !defaultBlocking && !method.isBlocking(),
                 producesMultipartFormData(method));
 
         RuntimeInterceptorDeployment.MethodInterceptorContext interceptorDeployment = runtimeInterceptorDeployment

@@ -603,7 +603,7 @@ public class StockMethodsAdder {
                         LocalVar entityClass = bc.localVar("entityClass",
                                 bc.get(mc.this_().field(entityClassFieldDescriptor)));
                         Expr entity = bc.invokeStatic(
-                                MethodDesc.of(RepositorySupport.class, actualMethodName,
+                                MethodDesc.of(RepositorySupport.class, "getReferenceById",
                                         Object.class, AbstractManagedJpaOperations.class, Class.class, Object.class),
                                 ops, entityClass, idParam);
                         bc.return_(entity);

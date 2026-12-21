@@ -20,6 +20,7 @@ import io.quarkus.deployment.builditem.nativeimage.ConstantBootstrapBuildItem;
 import io.quarkus.deployment.lambda.LambdaMaterializer;
 import io.quarkus.deployment.util.IoUtil;
 import io.quarkus.gizmo2.ClassOutput;
+import io.smallrye.classfile.ClassHierarchyResolver;
 
 /**
  * Rewrites the lambdas of the classes listed by {@link MaterializeLambdasBuildItem}s into generated classes.
@@ -27,8 +28,6 @@ import io.quarkus.gizmo2.ClassOutput;
 public class LambdaMaterializationBuildStep {
 
     private static final Logger log = Logger.getLogger(LambdaMaterializationBuildStep.class);
-    private static final ClassOutput NO_OUTPUT = (name, bytes) -> {
-    };
 
     @BuildStep
     void materializeLambdas(List<MaterializeLambdasBuildItem> classes,
@@ -39,20 +38,30 @@ public class LambdaMaterializationBuildStep {
             BuildProducer<ConstantBootstrapBuildItem> constantBootstraps) throws IOException {
         ClassOutput output = new GeneratedClassGizmo2Adaptor(generatedClasses, generatedResources,
                 generatedServiceProviders, constantBootstraps, false);
+        ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
+        ClassHierarchyResolver classHierarchyResolver = ClassHierarchyResolver.ofResourceParsing(classLoader).cached();
         Set<String> seen = new HashSet<>();
         for (MaterializeLambdasBuildItem item : classes) {
             String className = item.getClassName();
             if (!seen.add(className)) {
                 continue;
             }
-            byte[] bytes = IoUtil.readClassAsBytes(Thread.currentThread().getContextClassLoader(), className);
+            byte[] bytes = IoUtil.readClassAsBytes(classLoader, className);
             if (bytes == null) {
                 throw new IllegalArgumentException("Cannot rewrite the lambdas of " + className + ": class not found");
             }
             // the generated classes are produced now, from the class as it is on the class path; the host class is
-            // rewritten when the transformers run, from the bytes it has by then, which generate the same classes
-            LambdaMaterializer.Result result = LambdaMaterializer.materialize(bytes, output);
-            if (result.callSites() == 0) {
+            // rewritten when the transformers run, from the bytes it has by then, which lead to the same classes
+            LambdaMaterializer.Result result;
+            try {
+                result = LambdaMaterializer.materialize(bytes, output, classHierarchyResolver);
+            } catch (IllegalArgumentException e) {
+                // the stack maps of the rewritten methods depend on a class that is not there, an optional
+                // dependency for instance: the class works as it is, only its lambdas are not rewritten
+                log.warnf("Cannot rewrite the lambdas of %s, leaving them as they are: %s", className, e.getMessage());
+                continue;
+            }
+            if (result.generatedClasses() == 0) {
                 log.debugf("No lambda to rewrite in %s", className);
                 continue;
             }
@@ -63,11 +72,11 @@ public class LambdaMaterializationBuildStep {
                         @Override
                         public byte[] apply(String name, byte[] input) {
                             // the generated classes were produced above
-                            return LambdaMaterializer.materialize(input, NO_OUTPUT).hostClass();
+                            return LambdaMaterializer.rewrite(input, classHierarchyResolver);
                         }
                     })
                     .build());
-            log.debugf("Rewrote %d lambda call sites of %s", result.callSites(), className);
+            log.debugf("Rewrote %d lambdas of %s", result.generatedClasses(), className);
         }
     }
 }

@@ -1,11 +1,7 @@
 package io.quarkus.deployment.lambda;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.fail;
 
 import java.io.IOException;
 import java.lang.reflect.Method;
@@ -14,20 +10,23 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.IntBinaryOperator;
+import java.util.function.IntFunction;
+import java.util.function.IntToLongFunction;
+import java.util.function.LongFunction;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import java.util.function.ToLongFunction;
 
 import org.junit.jupiter.api.Test;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.Handle;
-import org.objectweb.asm.MethodVisitor;
-import org.objectweb.asm.Opcodes;
 
 import io.quarkus.deployment.util.IoUtil;
+import io.smallrye.classfile.ClassFile;
+import io.smallrye.classfile.ClassHierarchyResolver;
+import io.smallrye.classfile.CodeModel;
+import io.smallrye.classfile.instruction.InvokeDynamicInstruction;
 
 /**
  * Rewrites the fixtures, loads the rewritten classes in a class loader of their own and checks they behave like
@@ -89,6 +88,69 @@ public class LambdaMaterializerTest {
             return Integer::intValue;
         }
 
+        public static Function<Integer, String> unboxing() {
+            return Integer::toHexString;
+        }
+
+        public static Function<Integer, Long> unboxingThenWidening() {
+            return Fixture::twice;
+        }
+
+        private static long twice(long value) {
+            return value * 2;
+        }
+
+        public static LongFunction<Object> boxing() {
+            return Long::valueOf;
+        }
+
+        public static BiFunction<String, Integer, Character> unboxingAnArgument() {
+            return String::charAt;
+        }
+
+        public static ToIntFunction<String> unboxingTheResult() {
+            return Integer::valueOf;
+        }
+
+        public static IntFunction<String> boxingAnArgument() {
+            return Fixture::describe;
+        }
+
+        private static String describe(Object value) {
+            return value.getClass().getSimpleName() + ":" + value;
+        }
+
+        public static IntToLongFunction wideningAnArgument() {
+            return Fixture::twice;
+        }
+
+        public static IntToLongFunction wideningTheResult() {
+            return Math::abs;
+        }
+
+        public static Supplier<CharSequence> covariant() {
+            return Fixture::text;
+        }
+
+        private static String text() {
+            return "text";
+        }
+
+        public interface Marker {
+        }
+
+        public static Runnable marked() {
+            return (Runnable & Marker) () -> {
+            };
+        }
+
+        /** Two call sites that ask for the same lambda, which the compiler may make a single constant of. */
+        public static List<Supplier<String>> twice() {
+            Supplier<String> first = Fixture::text;
+            Supplier<String> second = Fixture::text;
+            return List.of(first, second);
+        }
+
         private void privateMethod() {
             count++;
         }
@@ -112,6 +174,17 @@ public class LambdaMaterializerTest {
             priv.run();
             results.add(fixture.count);
             results.add(narrowing().apply(17));
+            results.add(unboxing().apply(255));
+            results.add(unboxingThenWidening().apply(21));
+            results.add(boxing().apply(7L));
+            results.add(unboxingAnArgument().apply("abc", 1));
+            results.add(unboxingTheResult().applyAsInt("12"));
+            results.add(boxingAnArgument().apply(34));
+            results.add(wideningAnArgument().applyAsLong(-56));
+            results.add(wideningTheResult().applyAsLong(-78));
+            results.add(covariant().get());
+            results.add(marked() instanceof Marker);
+            results.add(twice().get(1).get());
             results.add(constant() == constant());
             results.add(FixtureInterface.STATIC.get());
             results.add(new FixtureImpl().name().get());
@@ -137,43 +210,44 @@ public class LambdaMaterializerTest {
         }
     }
 
+    private static final ClassHierarchyResolver RESOLVER = ClassHierarchyResolver
+            .ofResourceParsing(LambdaMaterializerTest.class.getClassLoader());
+
     @Test
     public void rewrittenLambdasBehaveLikeTheOriginals() throws Exception {
         List<Object> expected = Fixture.exercise();
 
         Map<String, byte[]> classes = new HashMap<>();
-        int sites = 0;
         for (Class<?> host : List.of(Fixture.class, FixtureInterface.class)) {
             byte[] original = IoUtil.readClassAsBytes(getClass().getClassLoader(), host.getName());
-            assertTrue(countMetafactorySites(original) > 0, host.getName() + " has no lambda to rewrite");
+            assertThat(countMetafactorySites(original)).as("lambdas of " + host.getName()).isPositive();
             Map<String, byte[]> generated = new HashMap<>();
             LambdaMaterializer.Result result = LambdaMaterializer.materialize(original,
-                    (name, bytes) -> generated.put(name.replace(".class", "").replace('/', '.'), bytes));
-            assertEquals(countMetafactorySites(original), result.callSites(),
-                    "one call site rewritten per call site of " + host.getName());
-            assertEquals(result.callSites(), generated.size(), "one generated class per call site");
-            assertEquals(0, countMetafactorySites(result.hostClass()), "no call site left in " + host.getName());
-            sites += result.callSites();
+                    (name, bytes) -> generated.put(name.replace(".class", "").replace('/', '.'), bytes), RESOLVER);
+            assertThat(generated).as("generated classes of " + host.getName()).hasSize(result.generatedClasses());
+            assertThat(countMetafactorySites(result.hostClass())).as("call sites left in " + host.getName()).isZero();
+            assertThat(LambdaMaterializer.rewrite(original, RESOLVER))
+                    .as("the host rewritten on its own is the host rewritten along with the generation")
+                    .isEqualTo(result.hostClass());
             classes.put(host.getName(), result.hostClass());
             classes.putAll(generated);
         }
         classes.put(FixtureImpl.class.getName(), IoUtil.readClassAsBytes(getClass().getClassLoader(),
                 FixtureImpl.class.getName()));
-        assertEquals(13, sites);
 
         RewrittenClassLoader loader = new RewrittenClassLoader(getClass().getClassLoader(), classes);
         Class<?> rewritten = loader.loadClass(Fixture.class.getName());
-        assertNotSame(Fixture.class, rewritten);
+        assertThat(rewritten).isNotSameAs(Fixture.class);
         Method exercise = rewritten.getMethod("exercise");
         @SuppressWarnings("unchecked")
         List<Object> actual = (List<Object>) exercise.invoke(null);
 
-        assertEquals(expected, actual);
+        assertThat(actual).isEqualTo(expected);
         for (String name : classes.keySet()) {
             if (name.contains("$QuarkusLambda$")) {
                 Class<?> generated = loader.loadClass(name);
-                assertFalse(generated.isHidden());
-                assertEquals(1, generated.getInterfaces().length, name + " implements the functional interface");
+                assertThat(generated.isHidden()).isFalse();
+                assertThat(generated.getInterfaces()).as("interfaces of " + name).isNotEmpty();
             }
         }
     }
@@ -182,28 +256,19 @@ public class LambdaMaterializerTest {
     public void classesWithoutLambdasAreLeftAlone() throws IOException {
         byte[] original = IoUtil.readClassAsBytes(getClass().getClassLoader(), FixtureImpl.class.getName());
         LambdaMaterializer.Result result = LambdaMaterializer.materialize(original,
-                (name, bytes) -> fail("nothing should be generated for " + name));
-        assertEquals(0, result.callSites());
-        assertSame(original, result.hostClass());
+                (name, bytes) -> fail("nothing should be generated for " + name), RESOLVER);
+        assertThat(result.generatedClasses()).isZero();
+        assertThat(result.hostClass()).isSameAs(original);
+        assertThat(LambdaMaterializer.rewrite(original, RESOLVER)).isSameAs(original);
     }
 
-    private static int countMetafactorySites(byte[] classBytes) {
-        int[] count = { 0 };
-        new ClassReader(classBytes).accept(new ClassVisitor(Opcodes.ASM9) {
-            @Override
-            public MethodVisitor visitMethod(int access, String name, String descriptor, String signature,
-                    String[] exceptions) {
-                return new MethodVisitor(Opcodes.ASM9) {
-                    @Override
-                    public void visitInvokeDynamicInsn(String name, String descriptor, Handle bsm, Object... args) {
-                        if (bsm.getOwner().equals("java/lang/invoke/LambdaMetafactory")) {
-                            count[0]++;
-                        }
-                    }
-                };
-            }
-        }, ClassReader.SKIP_FRAMES);
-        return count[0];
+    private static long countMetafactorySites(byte[] classBytes) {
+        return ClassFile.of().parse(classBytes).methods().stream()
+                .flatMap(method -> method.code().stream())
+                .flatMap(CodeModel::elementStream)
+                .filter(element -> element instanceof InvokeDynamicInstruction indy
+                        && indy.bootstrapMethod().owner().descriptorString().equals("Ljava/lang/invoke/LambdaMetafactory;"))
+                .count();
     }
 
     /** Loads the rewritten classes itself, child first, and everything else from the parent. */

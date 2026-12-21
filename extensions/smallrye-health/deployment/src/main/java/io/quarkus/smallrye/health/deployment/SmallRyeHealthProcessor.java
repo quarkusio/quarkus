@@ -292,12 +292,13 @@ class SmallRyeHealthProcessor {
             SmallRyeHealthBuildTimeConfig healthConfig) {
 
         // Add to OpenAPI if OpenAPI is available
-        if (capabilities.isPresent(Capability.SMALLRYE_OPENAPI) && !managementBuildTimeConfig.enabled()) {
+        if (capabilities.isPresent(Capability.SMALLRYE_OPENAPI)
+                && !isOnManagementInterface(managementBuildTimeConfig, healthConfig)) {
             String healthRootPath = nonApplicationRootPathBuildItem.resolvePath(healthConfig.rootPath());
             HealthOpenAPIFilter filter = new HealthOpenAPIFilter(healthRootPath,
-                    nonApplicationRootPathBuildItem.resolveManagementNestedPath(healthRootPath, healthConfig.livenessPath()),
-                    nonApplicationRootPathBuildItem.resolveManagementNestedPath(healthRootPath, healthConfig.readinessPath()),
-                    nonApplicationRootPathBuildItem.resolveManagementNestedPath(healthRootPath, healthConfig.startupPath()));
+                    nonApplicationRootPathBuildItem.resolveNestedPath(healthRootPath, healthConfig.livenessPath()),
+                    nonApplicationRootPathBuildItem.resolveNestedPath(healthRootPath, healthConfig.readinessPath()),
+                    nonApplicationRootPathBuildItem.resolveNestedPath(healthRootPath, healthConfig.startupPath()));
 
             openAPIProducer.produce(new AddToOpenAPIDefinitionBuildItem(filter));
         }
@@ -334,23 +335,20 @@ class SmallRyeHealthProcessor {
             BuildProducer<KubernetesHealthStartupPathBuildItem> startupPathItemProducer,
             BuildProducer<KubernetesProbePortNameBuildItem> port) {
 
-        if (managementBuildTimeConfig.enabled()) {
+        if (isOnManagementInterface(managementBuildTimeConfig, healthConfig)) {
             // Switch to the "management" port
             port.produce(new KubernetesProbePortNameBuildItem("management", selectSchemeForManagement()));
         }
 
         livenessPathItemProducer.produce(
                 new KubernetesHealthLivenessPathBuildItem(
-                        nonApplicationRootPathBuildItem.resolveManagementNestedPath(healthConfig.rootPath(),
-                                healthConfig.livenessPath())));
+                        resolveHealthPath(nonApplicationRootPathBuildItem, healthConfig, healthConfig.livenessPath())));
         readinessPathItemProducer.produce(
                 new KubernetesHealthReadinessPathBuildItem(
-                        nonApplicationRootPathBuildItem.resolveManagementNestedPath(healthConfig.rootPath(),
-                                healthConfig.readinessPath())));
+                        resolveHealthPath(nonApplicationRootPathBuildItem, healthConfig, healthConfig.readinessPath())));
         startupPathItemProducer.produce(
                 new KubernetesHealthStartupPathBuildItem(
-                        nonApplicationRootPathBuildItem.resolveManagementNestedPath(healthConfig.rootPath(),
-                                healthConfig.startupPath())));
+                        resolveHealthPath(nonApplicationRootPathBuildItem, healthConfig, healthConfig.startupPath())));
     }
 
     // The health probes must always respond. An orchestrator that cannot reach them either
@@ -361,14 +359,20 @@ class SmallRyeHealthProcessor {
     void exemptHealthProbesFromLoadShedding(
             NonApplicationRootPathBuildItem nonApplicationRootPathBuildItem,
             SmallRyeHealthBuildTimeConfig healthConfig,
+            ManagementInterfaceBuildTimeConfig managementBuildTimeConfig,
             BuildProducer<ControlPlanePathBuildItem> exemptPaths) {
+        // The management interface has no limits, and an exemption would apply to the same path in the main HTTP server
+        if (isOnManagementInterface(managementBuildTimeConfig, healthConfig)) {
+            return;
+        }
+
         String reason = "the health probes must keep responding, or the orchestrator restarts"
                 + " an overloaded application or cuts it off and overloads the other replicas";
 
         for (String probePath : List.of(healthConfig.livenessPath(), healthConfig.readinessPath(),
                 healthConfig.startupPath())) {
             exemptPaths.produce(new ControlPlanePathBuildItem(
-                    nonApplicationRootPathBuildItem.resolveManagementNestedPath(healthConfig.rootPath(), probePath),
+                    nonApplicationRootPathBuildItem.resolveNestedPath(healthConfig.rootPath(), probePath),
                     reason));
         }
     }
@@ -499,6 +503,21 @@ class SmallRyeHealthProcessor {
 
     private static boolean shouldInclude(LaunchModeBuildItem launchMode, SmallRyeHealthBuildTimeConfig healthConfig) {
         return launchMode.getLaunchMode().isDevOrTest() || healthConfig.ui().alwaysInclude();
+    }
+
+    private static boolean isOnManagementInterface(ManagementInterfaceBuildTimeConfig managementBuildTimeConfig,
+            SmallRyeHealthBuildTimeConfig healthConfig) {
+        return managementBuildTimeConfig.enabled() && healthConfig.managementEnabled();
+    }
+
+    /**
+     * Resolves the path of a health endpoint, in the interface that serves the health endpoints.
+     */
+    private static String resolveHealthPath(NonApplicationRootPathBuildItem nonApplicationRootPath,
+            SmallRyeHealthBuildTimeConfig healthConfig, String path) {
+        return healthConfig.managementEnabled()
+                ? nonApplicationRootPath.resolveManagementNestedPath(healthConfig.rootPath(), path)
+                : nonApplicationRootPath.resolveNestedPath(healthConfig.rootPath(), path);
     }
 
     /**

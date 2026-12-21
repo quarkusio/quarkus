@@ -47,7 +47,6 @@ import org.junit.jupiter.api.extension.ParameterResolutionException;
 import org.junit.jupiter.api.extension.ParameterResolver;
 
 import io.quarkus.bootstrap.app.CuratedApplication;
-import io.quarkus.bootstrap.logging.InitialConfigurator;
 import io.quarkus.deployment.dev.testing.TestConfig;
 import io.quarkus.deployment.dev.testing.TestConfigCustomizer;
 import io.quarkus.runtime.LaunchMode;
@@ -388,18 +387,7 @@ public class QuarkusIntegrationTestExtension extends AbstractQuarkusTestWithCont
                     new IntegrationTestExtensionStateResource(launcher, devServicesLaunchResult.getCuratedApplication()),
                     AbstractTestWithCallbacksExtension::clearCallbacks);
         } catch (Throwable e) {
-            if (!InitialConfigurator.DELAYED_HANDLER.isActivated()) {
-                activateLogging();
-            }
-
-            try {
-                if (testResourceManager != null) {
-                    testResourceManager.close();
-                }
-            } catch (Exception ex) {
-                e.addSuppressed(ex);
-            }
-            throw e;
+            throw startFailed(e, testResourceManager);
         }
     }
 

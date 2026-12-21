@@ -2,7 +2,6 @@ package io.quarkus.test.junit;
 
 import static io.quarkus.runtime.LaunchMode.NORMAL;
 import static io.quarkus.test.common.PathTestHelper.getTestClassesLocation;
-import static io.quarkus.test.junit.IntegrationTestUtil.activateLogging;
 import static io.quarkus.test.junit.TestResourceUtil.TestResourceManagerReflections.copyEntriesFromProfile;
 
 import java.io.Closeable;
@@ -60,7 +59,6 @@ import org.junit.platform.commons.support.AnnotationSupport;
 import io.quarkus.bootstrap.app.CuratedApplication;
 import io.quarkus.bootstrap.app.StartupAction;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
-import io.quarkus.bootstrap.logging.InitialConfigurator;
 import io.quarkus.dev.testing.ExceptionReporting;
 import io.quarkus.dev.testing.TracingHandler;
 import io.quarkus.runtime.ApplicationLifecycleManager;
@@ -283,21 +281,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
 
             return new ExtensionState(testResourceManager, shutdownTask, AbstractTestWithCallbacksExtension::clearCallbacks);
         } catch (Throwable e) {
-            if (!InitialConfigurator.DELAYED_HANDLER.isActivated()) {
-                activateLogging();
-            }
-
-            Throwable effectiveException = determineEffectiveException(e);
-
-            try {
-                if (testResourceManager != null) {
-                    testResourceManager.close();
-                }
-            } catch (Exception ex) {
-                effectiveException.addSuppressed(determineEffectiveException(ex));
-            }
-
-            throw effectiveException;
+            throw startFailed(e, testResourceManager);
         }
 
     }
@@ -333,7 +317,8 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         }
     }
 
-    private Throwable determineEffectiveException(Throwable e) {
+    @Override
+    protected Throwable determineEffectiveException(Throwable e) {
         Throwable effectiveException = e;
         if ((e instanceof InvocationTargetException) && (e.getCause() != null)) { // QuarkusTestResourceLifecycleManager.start is called reflectively
             effectiveException = e.getCause();

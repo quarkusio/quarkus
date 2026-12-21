@@ -1,7 +1,9 @@
 package io.quarkus.test.junit;
 
+import static io.quarkus.test.junit.IntegrationTestUtil.activateLogging;
 import static org.junit.jupiter.api.extension.ExtensionContext.Namespace.GLOBAL;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.util.List;
 import java.util.function.Function;
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.extension.TestExecutionExceptionHandler;
 import org.junit.jupiter.api.extension.TestWatcher;
 import org.opentest4j.TestAbortedException;
 
+import io.quarkus.bootstrap.logging.InitialConfigurator;
 import io.quarkus.test.common.TestResourceManager;
 import io.quarkus.test.common.http.TestHTTPEndpoint;
 import io.quarkus.test.common.http.TestHTTPResourceManager;
@@ -255,6 +258,37 @@ public abstract class AbstractQuarkusTestWithContextExtension extends AbstractTe
 
         }
         return replaced.toString();
+    }
+
+    /**
+     * Handles a failure to start the application: activates the logging, so the log records of the failed start are
+     * printed, and closes the test resources.
+     *
+     * @return the exception to throw
+     */
+    protected Throwable startFailed(Throwable failure, Closeable testResourceManager) {
+        if (!InitialConfigurator.DELAYED_HANDLER.isActivated()) {
+            activateLogging();
+        }
+
+        Throwable effectiveException = determineEffectiveException(failure);
+
+        try {
+            if (testResourceManager != null) {
+                testResourceManager.close();
+            }
+        } catch (Exception ex) {
+            effectiveException.addSuppressed(determineEffectiveException(ex));
+        }
+
+        return effectiveException;
+    }
+
+    /**
+     * The exception to report for a failure to start the application or to close the test resources.
+     */
+    protected Throwable determineEffectiveException(Throwable e) {
+        return e;
     }
 
     /**

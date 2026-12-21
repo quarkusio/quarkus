@@ -26,11 +26,12 @@ class TestClassIndexerTest {
      */
     @Test
     void writeIndex_concurrentWritersAndReaders_neverObserveCorruptIndex(@TempDir Path tmpDir) throws Exception {
+        Path testClasses = Files.createDirectory(tmpDir.resolve("test-classes"));
         // A non-trivial index (the Jandex jar itself, always on the test classpath) keeps
         // the write window wide enough for polling readers to observe the race quickly.
         Path jandexJar = Path.of(Index.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         Index index = TestClassIndexer.indexTestClasses(jandexJar);
-        TestClassIndexer.writeIndex(index, tmpDir, getClass());
+        TestClassIndexer.writeIndex(index, testClasses, getClass());
 
         int writers = 4;
         int readers = 2;
@@ -45,7 +46,7 @@ class TestClassIndexerTest {
                 writerFutures.add(pool.submit(() -> {
                     start.await();
                     for (int i = 0; i < iterations && failure.get() == null; i++) {
-                        TestClassIndexer.writeIndex(index, tmpDir, getClass());
+                        TestClassIndexer.writeIndex(index, testClasses, getClass());
                     }
                     return null;
                 }));
@@ -55,7 +56,7 @@ class TestClassIndexerTest {
                     start.await();
                     while (!writersDone.get() && failure.get() == null) {
                         try {
-                            TestClassIndexer.readIndex(tmpDir, getClass());
+                            TestClassIndexer.readIndex(testClasses, getClass());
                         } catch (RuntimeException e) {
                             failure.compareAndSet(null, e);
                         }
@@ -84,16 +85,37 @@ class TestClassIndexerTest {
      */
     @Test
     void readIndex_recoversFromCorruptIndexFile(@TempDir Path tmpDir) throws IOException {
-        Path indexFile = tmpDir.resolve(TestClassIndexer.TEST_CLASSES_IDX);
+        Path testClasses = Files.createDirectory(tmpDir.resolve("test-classes"));
+        Path indexFile = TestClassIndexer.indexPath(testClasses);
+        Files.createDirectories(indexFile.getParent());
         // Arbitrary bytes that do not start with the jandex magic; this is exactly the
         // shape a torn write leaves behind (a sparse-zero or stale prefix).
         Files.write(indexFile, new byte[] { 0, 1, 2, 3, 4, 5, 6, 7 });
 
-        Index index = TestClassIndexer.readIndex(tmpDir, TestClassIndexerTest.class);
+        Index index = TestClassIndexer.readIndex(testClasses, TestClassIndexerTest.class);
 
         assertThat(index).isNotNull();
         assertThat(index.getClassByName(TestClassIndexerTest.class.getName()))
                 .as("fallback should re-index the test classes location")
+                .isNotNull();
+    }
+
+    /**
+     * Reproduces https://github.com/quarkusio/quarkus/issues/58555.
+     */
+    @Test
+    void writeIndex_keepsTheIndexOutOfTheTestClassesLocation(@TempDir Path tmpDir) throws IOException {
+        Path testClasses = Files.createDirectory(tmpDir.resolve("test-classes"));
+        // A class that the fallback of readIndex cannot find, as it only indexes the test classes.
+        Index index = Index.of(Index.class);
+
+        TestClassIndexer.writeIndex(index, testClasses, getClass());
+
+        // The location is a classpath element that other forked JVMs walk. An entry that is
+        // created there and removed on shutdown makes their walk fail.
+        assertThat(testClasses).isEmptyDirectory();
+        assertThat(TestClassIndexer.readIndex(testClasses, getClass()).getClassByName(Index.class.getName()))
+                .as("the index should be read back from where it was written")
                 .isNotNull();
     }
 }

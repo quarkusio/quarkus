@@ -36,14 +36,6 @@ public final class KubernetesInitContainerBuildItem extends MultiBuildItem imple
                 Collections.emptyList(), Collections.emptyMap(), false, false);
     }
 
-    @Deprecated(forRemoval = true, since = "3.18")
-    public KubernetesInitContainerBuildItem(String name, String target, String image,
-            List<String> command,
-            List<String> arguments,
-            Map<String, String> envVars, boolean sharedEnvironment, boolean sharedFilesystem) {
-        this(name, target, image, DEFAULT_IMAGE_PULL_POLICY, command, arguments, envVars, sharedEnvironment, sharedFilesystem);
-    }
-
     private KubernetesInitContainerBuildItem(String name, String target, String image,
             String imagePullPolicy, // using a string here as we don't have the enum in the classpath
             List<String> command,

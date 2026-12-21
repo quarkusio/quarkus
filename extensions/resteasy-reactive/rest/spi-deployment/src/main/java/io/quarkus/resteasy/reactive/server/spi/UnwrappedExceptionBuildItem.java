@@ -32,16 +32,6 @@ public final class UnwrappedExceptionBuildItem extends MultiBuildItem {
         this(throwableClassName.getName(), strategy);
     }
 
-    @Deprecated(forRemoval = true)
-    public Class<? extends Throwable> getThrowableClass() {
-        try {
-            return (Class<? extends Throwable>) Class.forName(throwableClassName, false,
-                    Thread.currentThread().getContextClassLoader());
-        } catch (ClassNotFoundException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
     public String getThrowableClassName() {
         return throwableClassName;
     }

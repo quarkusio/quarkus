@@ -462,23 +462,24 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     }
 
     private QuarkusTestExtensionState ensureStarted(ExtensionContext extensionContext) {
+        Class<?> testClass = extensionContext.getRequiredTestClass();
         QuarkusTestExtensionState state = getState(extensionContext);
 
-        boolean isNested = isNested(currentJUnitTestClass, extensionContext.getRequiredTestClass());
+        boolean isNested = isNested(currentJUnitTestClass, testClass);
         if (isWrongProfile(extensionContext) && isNested) {
             throw new TestInstantiationException("@Nested tests may not contain @TestProfile annotations.");
         }
 
         // we reset the failed state if we changed test class and the new test class is not a nested class
-        boolean isNewTestClass = !Objects.equals(extensionContext.getRequiredTestClass(), currentJUnitTestClass)
+        boolean isNewTestClass = !Objects.equals(testClass, currentJUnitTestClass)
                 && !isNested;
         if (isNewTestClass && state != null) {
             state.setTestFailed(null);
-            currentJUnitTestClass = extensionContext.getRequiredTestClass();
+            currentJUnitTestClass = testClass;
         }
-        boolean isNewApplication = isNewApplication(state, extensionContext.getRequiredTestClass());
+        boolean isNewApplication = isNewApplication(state, testClass);
 
-        QuarkusClassLoader incomingClassLoader = getClassLoaderFromTestClass(extensionContext.getRequiredTestClass());
+        QuarkusClassLoader incomingClassLoader = getClassLoaderFromTestClass(testClass);
 
         CuratedApplication previousCuratedApplication = runningQuarkusApplication != null
                 ? ((QuarkusClassLoader) runningQuarkusApplication.getClassLoader())
@@ -939,10 +940,10 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     }
 
     private void runAfterAllCallbacks(ExtensionContext context) throws Exception {
-        if (isIntegrationTest(context) || bootFailure.isFailed()) {
+        if (isIntegrationTest(context)) {
             return;
         }
-        if (isAfterAllCallbacksEmpty()) {
+        if (bootFailure.isFailed() || isAfterAllCallbacksEmpty()) {
             return;
         }
 

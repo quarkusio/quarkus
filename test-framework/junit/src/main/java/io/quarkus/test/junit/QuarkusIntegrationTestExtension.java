@@ -134,7 +134,7 @@ public class QuarkusIntegrationTestExtension extends AbstractQuarkusTestWithCont
         ValueRegistry valueRegistry = ValueRegistryInjector.get(context);
         Optional<ListeningResult> registeredListeningServer = valueRegistry.get(SERVER_LISTENING_RESULT);
         registeredListeningServer.ifPresent(server -> RestAssuredStateManager.setTestUri(valueRegistry,
-                QuarkusTestExtension.getEndpointPath(context, testHttpEndpointProviders)));
+                getEndpointPath(context, testHttpEndpointProviders)));
 
         Config config = ConfigInjector.get(context);
         ThreadLocalConfigSourceProvider.set(config);

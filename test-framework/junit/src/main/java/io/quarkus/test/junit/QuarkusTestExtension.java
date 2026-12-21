@@ -71,7 +71,6 @@ import io.quarkus.test.common.RestAssuredStateManager;
 import io.quarkus.test.common.TestClassIndexer;
 import io.quarkus.test.common.TestResourceManager;
 import io.quarkus.test.common.TestScopeManager;
-import io.quarkus.test.common.http.TestHTTPEndpoint;
 import io.quarkus.test.config.ConfigInjector;
 import io.quarkus.test.config.ValueRegistryInjector;
 import io.quarkus.test.junit.callback.QuarkusTestContext;
@@ -400,102 +399,6 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         ValueRegistry valueRegistry = ValueRegistryInjector.get(context);
         RestAssuredStateManager.setTestUri(valueRegistry, endpointPath);
         TestScopeManager.setup(false);
-    }
-
-    public static String getEndpointPath(ExtensionContext context, List<Function<Class<?>, String>> testHttpEndpointProviders) {
-        String endpointPath = null;
-
-        TestHTTPEndpoint testHTTPEndpoint = context.getRequiredTestMethod().getAnnotation(TestHTTPEndpoint.class);
-
-        // TODO we can use JUnit's AnnotationSupport to simplify searching the hierarchy
-        //TODO we should also be able to bypass all the reflection here
-        if (testHTTPEndpoint == null) {
-            Class<?> clazz = context.getRequiredTestClass();
-            while (true) {
-                // go up the hierarchy because most Native tests extend from a regular Quarkus test
-                testHTTPEndpoint = clazz.getAnnotation(TestHTTPEndpoint.class);
-                if (testHTTPEndpoint != null) {
-                    break;
-                }
-                clazz = clazz.getSuperclass();
-                if (clazz == Object.class) {
-                    break;
-                }
-            }
-        }
-        if (testHTTPEndpoint == null) {
-            Class<?> enclosing = context.getRequiredTestClass().getEnclosingClass();
-            while (enclosing != null) {
-                testHTTPEndpoint = enclosing.getAnnotation(TestHTTPEndpoint.class);
-                if (testHTTPEndpoint != null) {
-                    break;
-                }
-                enclosing = enclosing.getEnclosingClass();
-            }
-        }
-        if (testHTTPEndpoint != null) {
-            Object value = "[no value]";
-            for (Function<Class<?>, String> i : testHttpEndpointProviders) {
-
-                // TODO #store
-                try {
-                    Method m = TestHTTPEndpoint.class.getMethod("value");
-
-                    value = m.invoke(testHTTPEndpoint);
-
-                    endpointPath = i.apply((Class<?>) value);
-                    if (endpointPath != null) {
-                        break;
-                    }
-
-                } catch (NoSuchMethodException e) {
-                    throw new RuntimeException(e);
-                } catch (InvocationTargetException e) {
-                    throw new RuntimeException(e);
-                } catch (IllegalAccessException e) {
-                    throw new RuntimeException(e);
-                }
-            }
-            if (endpointPath == null) {
-                throw new RuntimeException("Cannot determine HTTP path for endpoint " + value
-                        + " for test method " + context.getRequiredTestMethod());
-            }
-
-        }
-        if (endpointPath != null) {
-            if (endpointPath.indexOf(':') != -1) {
-                return sanitizeEndpointPath(endpointPath);
-            }
-        }
-
-        return endpointPath;
-    }
-
-    /**
-     * Remove any sort of regex restrictions from "variables in the path"
-     */
-    private static String sanitizeEndpointPath(String path) {
-        int openBrackets = 0;
-        boolean inRegex = false;
-        StringBuilder replaced = new StringBuilder(path.length() - 1);
-        for (int i = 0; i < path.length(); i++) {
-            char c = path.charAt(i);
-            if (c == '{') {
-                openBrackets++;
-            } else if (c == '}') {
-                openBrackets--;
-                if (openBrackets == 0) {
-                    inRegex = false;
-                }
-            } else if ((c == ':') && (openBrackets > 0)) {
-                inRegex = true;
-            }
-            if (!inRegex) {
-                replaced.append(c);
-            }
-
-        }
-        return replaced.toString();
     }
 
     @Override

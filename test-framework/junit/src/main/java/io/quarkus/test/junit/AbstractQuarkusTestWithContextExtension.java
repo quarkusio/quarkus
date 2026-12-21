@@ -15,6 +15,7 @@ import org.junit.jupiter.api.extension.TestWatcher;
 import org.opentest4j.TestAbortedException;
 
 import io.quarkus.test.common.TestResourceManager;
+import io.quarkus.test.common.http.TestHTTPEndpoint;
 import io.quarkus.test.common.http.TestHTTPResourceManager;
 import io.quarkus.test.config.ConfigInjector;
 import io.quarkus.test.config.ValueRegistryInjector;
@@ -169,6 +170,91 @@ public abstract class AbstractQuarkusTestWithContextExtension extends AbstractTe
                     "An unexpected situation occurred while trying to instantiate the testing infrastructure. Have you perhaps mixed @QuarkusTest and @QuarkusIntegrationTest in the same test run?");
         }
         ((TestResourceManager) testResourceManager).inject(valueRegistry, testInstance);
+    }
+
+    /**
+     * The path of the endpoint set with {@code @TestHTTPEndpoint} in the test method, the test class, its superclasses
+     * or its enclosing classes, or {@code null} if there is none.
+     */
+    public static String getEndpointPath(ExtensionContext context, List<Function<Class<?>, String>> testHttpEndpointProviders) {
+        String endpointPath = null;
+
+        TestHTTPEndpoint testHTTPEndpoint = context.getRequiredTestMethod().getAnnotation(TestHTTPEndpoint.class);
+
+        // the hierarchy is searched by hand, because @TestHTTPEndpoint is not @Inherited and JUnit's AnnotationSupport
+        // only searches the superclasses for inherited annotations
+        if (testHTTPEndpoint == null) {
+            Class<?> clazz = context.getRequiredTestClass();
+            while (true) {
+                // go up the hierarchy because most Native tests extend from a regular Quarkus test
+                testHTTPEndpoint = clazz.getAnnotation(TestHTTPEndpoint.class);
+                if (testHTTPEndpoint != null) {
+                    break;
+                }
+                clazz = clazz.getSuperclass();
+                if (clazz == Object.class) {
+                    break;
+                }
+            }
+        }
+        if (testHTTPEndpoint == null) {
+            Class<?> enclosing = context.getRequiredTestClass().getEnclosingClass();
+            while (enclosing != null) {
+                testHTTPEndpoint = enclosing.getAnnotation(TestHTTPEndpoint.class);
+                if (testHTTPEndpoint != null) {
+                    break;
+                }
+                enclosing = enclosing.getEnclosingClass();
+            }
+        }
+        if (testHTTPEndpoint != null) {
+            Class<?> value = testHTTPEndpoint.value();
+            for (Function<Class<?>, String> i : testHttpEndpointProviders) {
+                endpointPath = i.apply(value);
+                if (endpointPath != null) {
+                    break;
+                }
+            }
+            if (endpointPath == null) {
+                throw new RuntimeException("Cannot determine HTTP path for endpoint " + value
+                        + " for test method " + context.getRequiredTestMethod());
+            }
+
+        }
+        if (endpointPath != null) {
+            if (endpointPath.indexOf(':') != -1) {
+                return sanitizeEndpointPath(endpointPath);
+            }
+        }
+
+        return endpointPath;
+    }
+
+    /**
+     * Remove any sort of regex restrictions from "variables in the path"
+     */
+    private static String sanitizeEndpointPath(String path) {
+        int openBrackets = 0;
+        boolean inRegex = false;
+        StringBuilder replaced = new StringBuilder(path.length() - 1);
+        for (int i = 0; i < path.length(); i++) {
+            char c = path.charAt(i);
+            if (c == '{') {
+                openBrackets++;
+            } else if (c == '}') {
+                openBrackets--;
+                if (openBrackets == 0) {
+                    inRegex = false;
+                }
+            } else if ((c == ':') && (openBrackets > 0)) {
+                inRegex = true;
+            }
+            if (!inRegex) {
+                replaced.append(c);
+            }
+
+        }
+        return replaced.toString();
     }
 
     /**

@@ -52,16 +52,11 @@ public class LgtmResource extends ContainerResource<LgtmContainer, LgtmConfig> {
     private LgtmConfig config;
 
     @Override
-    public LgtmConfig config(ModulesConfiguration configuration) {
+    public LgtmConfig config(ModulesConfiguration configuration, ExtensionsCatalog catalog) {
+        this.catalog = catalog;
         LgtmConfig config = configuration.lgtm();
         this.config = config;
         return config;
-    }
-
-    @Override
-    public LgtmConfig config(ModulesConfiguration configuration, ExtensionsCatalog catalog) {
-        this.catalog = catalog;
-        return config(configuration);
     }
 
     @Override

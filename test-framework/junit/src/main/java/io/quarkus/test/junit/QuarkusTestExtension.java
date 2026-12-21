@@ -409,10 +409,8 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         popMockContext();
         Map.Entry<Class<?>, ?> tuple = createQuarkusTestMethodContextTuple(context);
         invokeAfterEachCallbacks(tuple.getKey(), tuple.getValue());
-        runningQuarkusApplication.getClassLoader().loadClass(RestAssuredStateManager.class.getName())
-                .getDeclaredMethod("clearState").invoke(null);
-        runningQuarkusApplication.getClassLoader().loadClass(TestScopeManager.class.getName())
-                .getDeclaredMethod("tearDown", boolean.class).invoke(null, false);
+        RestAssuredStateManager.clearState();
+        TestScopeManager.tearDown(false);
     }
 
     // We need the usual ClassLoader hacks in order to present the callbacks with the proper test object and context

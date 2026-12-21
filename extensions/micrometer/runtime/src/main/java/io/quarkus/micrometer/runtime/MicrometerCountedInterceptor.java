@@ -58,7 +58,7 @@ public class MicrometerCountedInterceptor {
     @AroundInvoke
     @SuppressWarnings("unchecked")
     Object countedMethod(ArcInvocationContext context) throws Exception {
-        Counted counted = context.findIterceptorBinding(Counted.class);
+        Counted counted = context.getInterceptorBinding(Counted.class);
         if (counted == null) {
             return context.proceed();
         }

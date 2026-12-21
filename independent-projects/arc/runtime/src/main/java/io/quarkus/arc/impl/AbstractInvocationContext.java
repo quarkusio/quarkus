@@ -1,15 +1,11 @@
 package io.quarkus.arc.impl;
 
-import java.lang.annotation.Annotation;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Executable;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 import io.quarkus.arc.ArcInvocationContext;
 
@@ -30,29 +26,6 @@ abstract class AbstractInvocationContext implements ArcInvocationContext {
     @Override
     public Map<String, Object> getContextData() {
         return contextData;
-    }
-
-    @SuppressWarnings("unchecked")
-    @Override
-    public <T extends Annotation> T findIterceptorBinding(Class<T> annotationType) {
-        for (Annotation annotation : getInterceptorBindings()) {
-            if (annotation.annotationType().equals(annotationType)) {
-                return (T) annotation;
-            }
-        }
-        return null;
-    }
-
-    @SuppressWarnings("unchecked")
-    @Override
-    public <T extends Annotation> List<T> findIterceptorBindings(Class<T> annotationType) {
-        List<T> found = new ArrayList<>();
-        for (Annotation annotation : (Set<Annotation>) getInterceptorBindings()) {
-            if (annotation.annotationType().equals(annotationType)) {
-                found.add((T) annotation);
-            }
-        }
-        return found;
     }
 
     static void validateParameters(Executable executable, Object[] params) {

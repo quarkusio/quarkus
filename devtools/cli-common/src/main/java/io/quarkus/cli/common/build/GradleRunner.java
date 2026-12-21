@@ -176,6 +176,12 @@ public class GradleRunner implements BuildSystemRunner {
         if (rewrite.additionalUpdateRecipes != null) {
             args.add("--additionalUpdateRecipes=" + rewrite.additionalUpdateRecipes);
         }
+        if (rewrite.migrations != null) {
+            args.add("--migration=" + String.join(",", rewrite.migrations));
+        }
+        if (rewrite.listMigrations) {
+            args.add("--listMigrations");
+        }
         if (rewrite.run != null) {
             if (rewrite.run.yes) {
                 args.add("--rewrite");

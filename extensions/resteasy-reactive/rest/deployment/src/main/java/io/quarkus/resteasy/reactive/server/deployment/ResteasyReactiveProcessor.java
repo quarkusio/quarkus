@@ -234,7 +234,6 @@ import io.quarkus.resteasy.reactive.server.spi.GlobalHandlerCustomizerBuildItem;
 import io.quarkus.resteasy.reactive.server.spi.HandlerConfigurationProviderBuildItem;
 import io.quarkus.resteasy.reactive.server.spi.KnownServerRestHandlerBuildItem;
 import io.quarkus.resteasy.reactive.server.spi.MethodScannerBuildItem;
-import io.quarkus.resteasy.reactive.server.spi.NonBlockingReturnTypeBuildItem;
 import io.quarkus.resteasy.reactive.server.spi.PreExceptionMapperHandlerBuildItem;
 import io.quarkus.resteasy.reactive.server.spi.ResumeOn404BuildItem;
 import io.quarkus.resteasy.reactive.server.spi.TargetJavaVersionBuildItem;
@@ -518,19 +517,6 @@ public class ResteasyReactiveProcessor {
                 aggregatedParameterContainersBuildItem.getNonRecordClassNames());
         unremovableBeans.produce(UnremovableBeanBuildItem
                 .beanClassNames(parameterContainers.stream().map(DotName::toString).collect(Collectors.toSet())));
-    }
-
-    @BuildStep
-    public void additionalAsyncTypeMethodScanners(List<NonBlockingReturnTypeBuildItem> buildItems,
-            BuildProducer<MethodScannerBuildItem> producer) {
-        for (NonBlockingReturnTypeBuildItem bi : buildItems) {
-            producer.produce(new MethodScannerBuildItem(new MethodScanner() {
-                @Override
-                public boolean isMethodSignatureAsync(MethodInfo info) {
-                    return info.returnType().name().equals(bi.getType());
-                }
-            }));
-        }
     }
 
     @BuildStep

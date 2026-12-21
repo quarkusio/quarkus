@@ -20,6 +20,8 @@ import jakarta.ws.rs.ext.Provider;
 
 import org.hamcrest.Matchers;
 import org.jboss.jandex.DotName;
+import org.jboss.jandex.MethodInfo;
+import org.jboss.resteasy.reactive.server.processor.scanning.MethodScanner;
 import org.jboss.resteasy.reactive.server.spi.ResteasyReactiveResourceInfo;
 import org.jboss.resteasy.reactive.server.spi.ServerMessageBodyWriter;
 import org.jboss.resteasy.reactive.server.spi.ServerRequestContext;
@@ -31,7 +33,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import io.quarkus.builder.BuildChainBuilder;
 import io.quarkus.builder.BuildContext;
 import io.quarkus.builder.BuildStep;
-import io.quarkus.resteasy.reactive.server.spi.NonBlockingReturnTypeBuildItem;
+import io.quarkus.resteasy.reactive.server.spi.MethodScannerBuildItem;
 import io.quarkus.runtime.BlockingOperationControl;
 import io.quarkus.test.QuarkusExtensionTest;
 import io.smallrye.common.annotation.Blocking;
@@ -52,10 +54,15 @@ public class CustomNonBlockingReturnTypeTest {
                     buildChainBuilder.addBuildStep(new BuildStep() {
                         @Override
                         public void execute(BuildContext context) {
-                            context.produce(
-                                    new NonBlockingReturnTypeBuildItem(DotName.createSimple(CustomType.class.getName())));
+                            context.produce(new MethodScannerBuildItem(new MethodScanner() {
+                                @Override
+                                public boolean isMethodSignatureAsync(MethodInfo info) {
+                                    return info.returnType().name()
+                                            .equals(DotName.createSimple(CustomType.class.getName()));
+                                }
+                            }));
                         }
-                    }).produces(NonBlockingReturnTypeBuildItem.class).build();
+                    }).produces(MethodScannerBuildItem.class).build();
                 }
             });
 

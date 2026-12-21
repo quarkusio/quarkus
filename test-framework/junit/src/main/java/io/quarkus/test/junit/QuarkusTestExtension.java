@@ -521,7 +521,6 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
 
             } catch (Throwable e) {
                 bootFailure.record(e);
-                markTestAsFailed(extensionContext, e);
                 registerFailedCleanup(extensionContext, () -> {
                     shutdownHangDetection();
                     bootFailure.clear();

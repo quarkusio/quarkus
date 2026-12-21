@@ -25,9 +25,8 @@ import io.vertx.mutiny.core.Vertx;
 import io.vertx.mutiny.core.http.HttpClientRequest;
 
 /**
- * Tests that path normalization bypass vectors using matrix-param + dot-segment
- * combinations do not bypass security on wildcard routes when RESTEasy Classic
- * is present.
+ * Tests that ambiguous paths using matrix-param + dot-segment combinations are rejected
+ * before authentication when RESTEasy Classic is present.
  */
 public class WildcardPathNormalizationBypassTest {
 
@@ -67,8 +66,8 @@ public class WildcardPathNormalizationBypassTest {
             "/admin/sub/..;/data",
             "/admin/sub/..;/..;/outside",
     })
-    public void testMatrixDotSegmentBypass(String path) {
-        assurePath(path, 401, false);
+    public void testMatrixDotSegmentRejected(String path) {
+        assurePath(path, 400, false);
     }
 
     @ParameterizedTest
@@ -76,8 +75,8 @@ public class WildcardPathNormalizationBypassTest {
             "/admin/%252e%252e;/secret",
             "/admin/%25252e%25252e;/secret",
     })
-    public void testDoubleEncodedMatrixDotSegmentBypass(String path) {
-        assurePath(path, 401, false);
+    public void testDoubleEncodedMatrixDotSegmentRejected(String path) {
+        assurePath(path, 400, false);
     }
 
     private void assurePath(String path, int expectedStatusCode, boolean auth) {

@@ -899,6 +899,11 @@ quarkus.oidc.b.tenant-paths=/*/hello <3>
 
 TIP: Path-matching mechanism works exactly same as in the xref:security-authorize-web-endpoints-reference.adoc#path-matching-rules[Path-matching rules] section.
 
+NOTE: Quarkus selects the tenant on the normalized request path and also on the request path without matrix parameters, with percent-encoded characters decoded once, which is the path that the REST layers dispatch on.
+If these two paths select different tenants, or if only one of them selects a tenant, the request is rejected with the HTTP 401 status.
+This rule also applies when the tenant is selected from a request path segment that matches a tenant id.
+Requests with an ambiguous path are rejected before the tenant is selected, see xref:security-authorize-web-endpoints-reference.adoc#ambiguous-paths[Ambiguous request paths].
+
 [[issuer-based-tenant-resolver]]
 ==== Resolve tenants with a token issuer claim
 

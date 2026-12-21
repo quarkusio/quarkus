@@ -270,6 +270,11 @@ public class HttpSecurityRecorder {
 
         @Override
         public void handle(RoutingContext event) {
+            if (HttpSecurityUtils.isAmbiguousPath(event.normalizedPath())) {
+                log.debugf("Rejecting request with an ambiguous path '%s'", event.normalizedPath());
+                event.response().setStatusCode(400).end();
+                return;
+            }
             if (authenticator == null) {
                 // this needs to be lazily initialized as the way some identity providers are created requires that
                 // all the build items are finished before this is called (for example Elytron identity providers use

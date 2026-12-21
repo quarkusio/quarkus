@@ -1,8 +1,13 @@
 package io.quarkus.vertx.http.runtime.security;
 
+import static io.quarkus.vertx.http.runtime.security.HttpSecurityUtils.containsEncodedSlash;
+import static io.quarkus.vertx.http.runtime.security.HttpSecurityUtils.decodedSlashPath;
 import static io.quarkus.vertx.http.runtime.security.HttpSecurityUtils.normalizePath;
 import static io.quarkus.vertx.http.runtime.security.HttpSecurityUtils.pathWithoutMatrixParams;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -110,15 +115,15 @@ public class AbstractPathMatchingHttpSecurityPolicyTest {
     @Test
     public void testNormalizePathPercentDecoding() {
         assertEquals("/api/admin/data", normalizePath("/api/adm%69n/data"));
-        assertEquals("/secret/confidential.html", normalizePath("/secret%2Fconfidential.html"));
+        assertEquals("/secret%2Fconfidential.html", normalizePath("/secret%2Fconfidential.html"));
         assertEquals("/api/admin/data", normalizePath("/%61pi/%61dmin/d%61t%61"));
     }
 
     @Test
     public void testNormalizePathDoubleEncoding() {
         assertEquals("/api/admin/data", normalizePath("/api/adm%2569n/data"));
-        assertEquals("/secret/confidential.html", normalizePath("/secret%252Fconfidential.html"));
-        assertEquals("/secret/confidential.html", normalizePath("/secret%25252Fconfidential.html"));
+        assertEquals("/secret%2Fconfidential.html", normalizePath("/secret%252Fconfidential.html"));
+        assertEquals("/secret%2Fconfidential.html", normalizePath("/secret%25252Fconfidential.html"));
     }
 
     @Test
@@ -149,7 +154,7 @@ public class AbstractPathMatchingHttpSecurityPolicyTest {
     @Test
     public void testNormalizePathCombinedAttacks() {
         assertEquals("/api/admin/data", normalizePath("/api/adm%69n;v=1/data"));
-        assertEquals("/secret/file.html", normalizePath("/secret%2Ffile.html\0"));
+        assertEquals("/secret%2Ffile.html", normalizePath("/secret%2Ffile.html\0"));
     }
 
     @Test
@@ -165,6 +170,30 @@ public class AbstractPathMatchingHttpSecurityPolicyTest {
     public void testNormalizePathDoubleEncodedMatrixDotSegment() {
         assertEquals("/secret", normalizePath("/admin/%252e%252e;/secret"));
         assertEquals("/secret", normalizePath("/admin/%25252e%25252e;/secret"));
+    }
+
+    @Test
+    public void testContainsEncodedSlash() {
+        assertTrue(containsEncodedSlash("/secret%2Fconfidential.html"));
+        assertTrue(containsEncodedSlash("/secret%2fconfidential.html"));
+        assertTrue(containsEncodedSlash("/a%2Fb%2Fc"));
+        assertFalse(containsEncodedSlash("/secret/confidential.html"));
+        assertFalse(containsEncodedSlash("/api/admin/data"));
+        assertFalse(containsEncodedSlash("/api%20space"));
+        assertFalse(containsEncodedSlash(""));
+    }
+
+    @Test
+    public void testDecodedSlashPath() {
+        assertEquals("/secret/confidential.html", decodedSlashPath("/secret%2Fconfidential.html"));
+        assertEquals("/secret/confidential.html", decodedSlashPath("/secret%2fconfidential.html"));
+        assertEquals("/secret/confidential.html", decodedSlashPath("/secret%252Fconfidential.html"));
+        assertEquals("/a/b/c", decodedSlashPath("/a%2Fb%2Fc"));
+        assertEquals("/secret/data", decodedSlashPath("/api%2F..%2Fsecret/data"));
+        // the decoded %3B must not remove ..%2Fsecret together with the matrix parameter
+        assertEquals("/secret/f.txt", decodedSlashPath("/public%3Bx%2F..%2Fsecret/f.txt"));
+        assertNull(decodedSlashPath("/api/admin/data"));
+        assertNull(decodedSlashPath("/api/admin%3Bx/data"));
     }
 
 }

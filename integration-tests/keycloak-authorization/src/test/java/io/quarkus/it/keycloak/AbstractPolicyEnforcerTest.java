@@ -84,18 +84,17 @@ public abstract class AbstractPolicyEnforcerTest {
 
     @Test
     public void testUserHasAdminRoleServiceTenantWithEncodedMatrix() {
-        // GHSA-qcxp-gm7m-4j5v: encoded semicolon %3B must be normalized by the policy enforcer.
-        // Unauthorized users get 403 (enforcer matches path, correctly denies).
-        // Admin gets 404 (enforcer matches and allows, but JAX-RS router rejects the encoded path).
-        // Without the fix, ALL users would get 403 because the enforcer fails to match the path.
-        assureGetPath("/api-permission-tenant%3B", 403, getAccessToken("alice"), null);
-        assureGetPath("/api-permission-tenant%3Ba", 403, getAccessToken("alice"), null);
+        // GHSA-qcxp-gm7m-4j5v: the normalized path selects the api-permission-tenant tenant, but the request path
+        // with an encoded semicolon %3B selects no tenant, so all users get 401 before the policy enforcer runs.
+        // testUserHasRoleConfidentialWithEncodedMatrix covers the %3B normalization in the policy enforcer.
+        assureGetPath("/api-permission-tenant%3B", 401, getAccessToken("alice"), null);
+        assureGetPath("/api-permission-tenant%3Ba", 401, getAccessToken("alice"), null);
 
-        assureGetPath("/api-permission-tenant%3B", 403, getAccessToken("jdoe"), null);
-        assureGetPath("/api-permission-tenant%3Ba", 403, getAccessToken("jdoe"), null);
+        assureGetPath("/api-permission-tenant%3B", 401, getAccessToken("jdoe"), null);
+        assureGetPath("/api-permission-tenant%3Ba", 401, getAccessToken("jdoe"), null);
 
-        assureGetPath("/api-permission-tenant%3B", 404, getAccessToken("admin"), null);
-        assureGetPath("/api-permission-tenant%3Ba", 404, getAccessToken("admin"), null);
+        assureGetPath("/api-permission-tenant%3B", 401, getAccessToken("admin"), null);
+        assureGetPath("/api-permission-tenant%3Ba", 401, getAccessToken("admin"), null);
     }
 
     @Test
@@ -241,16 +240,110 @@ public abstract class AbstractPolicyEnforcerTest {
     @Test
     public void testUserHasRoleConfidentialWithEncodedMatrix() {
         // GHSA-qcxp-gm7m-4j5v: encoded semicolon %3B in multi-segment paths.
-        // Unauthorized users get 403 (enforcer matches, denies).
-        // Authorized users get 404 (enforcer matches, allows, router rejects encoded path).
+        // The policy enforcer denies paths with an encoded semicolon, so authorized users get 403 too,
+        // instead of a 404 from the router rejecting the encoded path.
         assureGetPath("/api%3B/permission%3B", 403, getAccessToken("alice"), null);
         assureGetPath("/api%3Ba/permission%3Ba", 403, getAccessToken("alice"), null);
 
-        assureGetPath("/api%3B/permission%3B", 404, getAccessToken("jdoe"), null);
-        assureGetPath("/api%3Ba/permission%3Ba", 404, getAccessToken("jdoe"), null);
+        assureGetPath("/api%3B/permission%3B", 403, getAccessToken("jdoe"), null);
+        assureGetPath("/api%3Ba/permission%3Ba", 403, getAccessToken("jdoe"), null);
 
         assureGetPath("/api%3B/permission%3B", 403, getAccessToken("admin"), null);
         assureGetPath("/api%3Ba/permission%3Ba", 403, getAccessToken("admin"), null);
+    }
+
+    @Test
+    public void testEncodedSlashInMatrixParamMustNotBypassPolicyEnforcer() {
+        // %2F at the start of the matrix value decodes to /, immediately exiting matrix mode.
+        // ../.. traverse from /api/permission up to /api, and /public matches DISABLED.
+        // An encoded slash combined with matrix parameters is an ambiguous path, rejected with 400
+        // before authentication and authorization.
+        assureGetPath("/api/permission;x=%2F..%2Fpublic", 400, null, null);
+        assureGetPath("/api/permission;x=%2F..%2Fpublic", 400, getAccessToken("alice"), null);
+        assureGetPath("/api/permission;x=%2F..%2Fpublic", 400, getAccessToken("jdoe"), null);
+
+        // Double-encoded variant: %252F -> %2F -> / across two decode passes
+        assureGetPath("/api/permission;x=%252F..%252Fpublic", 400, null, null);
+        assureGetPath("/api/permission;x=%252F..%252Fpublic", 400, getAccessToken("alice"), null);
+        assureGetPath("/api/permission;x=%252F..%252Fpublic", 400, getAccessToken("jdoe"), null);
+    }
+
+    @Test
+    public void testEncodedSlashInPathSegmentMustNotBypassPolicyEnforcer() {
+        // Encoded slash in path segments (not matrix params) exercises the
+        // decoded slash path in KeycloakPolicyEnforcerAuthorizer
+        // (anonymous path) and VertxHttpFacade.getRelativePath() (authenticated path).
+
+        // Anonymous: decoded path /api/permission matches ENFORCING → deny
+        assureGetPath("/api%2Fpermission", 401, null, null);
+
+        // alice lacks the 'Permission Resource' permission → 403
+        assureGetPath("/api%2Fpermission", 403, getAccessToken("alice"), null);
+
+        // jdoe has permission; enforcer permits via decoded path, router rejects encoded path → 404
+        assureGetPath("/api%2Fpermission", 404, getAccessToken("jdoe"), null);
+    }
+
+    @Test
+    public void testAmbiguousPathMustNotBypassPolicyEnforcer() {
+        // /api2/* is ENFORCING and the "API" resource has no permissions, so nobody can access it.
+        assureGetPath("/api2/wildcard/x", 401, null, null);
+        assureGetPath("/api2/wildcard/x", 403, getAccessToken("alice"), null);
+
+        // Vert.x removes plain ".." segments, so these paths hide ".." with a matrix parameter, double
+        // encoding, or an encoded slash or backslash. The policy enforcer would check /api/public (DISABLED)
+        // while Quarkus REST runs /api2/wildcard/{path:.*}. Such ambiguous paths are rejected with 400
+        // before authentication and authorization.
+        String[] paths = {
+                "/api2/wildcard/..;/..;/api/public",
+                "/api2/wildcard/..;x=1/..;x=1/api/public",
+                "/api2/wildcard/%2e%2e;/%2e%2e;/api/public",
+                "/api2/wildcard/%252e%252e/%252e%252e/api/public",
+                "/api2/wildcard/..%5c..%5capi/public",
+                "/api2/wildcard/..%2f..%2fapi/public",
+        };
+        for (String path : paths) {
+            assureGetPath(path, 400, null, null);
+            assureGetPath(path, 400, getAccessToken("alice"), null);
+        }
+    }
+
+    @Test
+    public void testAmbiguousPathMustNotReuseAnotherResourcePermission() {
+        // jdoe can access /api/permission but not /api2/*.
+        assureGetPath("/api/permission", 200, getAccessToken("jdoe"), "Permission Resource");
+        assureGetPath("/api2/wildcard/x", 403, getAccessToken("jdoe"), null);
+
+        // The policy enforcer would check /api/permission, which jdoe can access, while Quarkus REST runs
+        // /api2/wildcard/{path:.*}, which jdoe must not access. Such ambiguous paths are rejected with 400.
+        String[] paths = {
+                "/api2/wildcard/..;/..;/api/permission",
+                "/api2/wildcard/..;x=1/..;x=1/api/permission",
+                "/api2/wildcard/%2e%2e;/%2e%2e;/api/permission",
+                "/api2/wildcard/%252e%252e/%252e%252e/api/permission",
+                "/api2/wildcard/..%5c..%5capi/permission",
+                "/api2/wildcard/..%2f..%2fapi/permission",
+        };
+        for (String path : paths) {
+            assureGetPath(path, 400, getAccessToken("jdoe"), null);
+        }
+    }
+
+    @Test
+    public void testEncodedSemicolonMustNotBypassPolicyEnforcer() {
+        // /api2/* is ENFORCING and /api2/public is DISABLED. Quarkus REST matches templates on the encoded
+        // path, so /api2/public%3Bx runs /api2/{name} with name=public;x, while the policy enforcer must not
+        // check the normalized /api2/public and permit the request.
+        assureGetPath("/api2/x", 401, null, null);
+        assureGetPath("/api2/public", 200, null, "name:public");
+
+        // encoded semicolon: normalizePath() decodes it and strips the matrix parameter, and the policy enforcer
+        // path matcher does the same, so the request is denied
+        assureGetPath("/api2/public%3Bx", 401, null, null);
+        assureGetPath("/api2/public%3Bx", 403, getAccessToken("alice"), null);
+        // double encoding: normalizePath() decodes twice, Quarkus REST decodes once
+        assureGetPath("/api2/publi%2563", 401, null, null);
+        assureGetPath("/api2/publi%2563", 403, getAccessToken("alice"), null);
     }
 
     @Test

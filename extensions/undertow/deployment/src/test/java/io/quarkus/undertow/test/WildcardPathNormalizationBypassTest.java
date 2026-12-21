@@ -26,8 +26,8 @@ import io.quarkus.test.common.http.TestHTTPResource;
 import io.vertx.ext.web.Router;
 
 /**
- * Tests that path normalization bypass vectors using matrix-param + dot-segment
- * combinations do not bypass security on wildcard routes when Undertow is present.
+ * Tests that ambiguous paths using matrix-param + dot-segment combinations are rejected
+ * before authentication when Undertow is present.
  */
 public class WildcardPathNormalizationBypassTest {
 
@@ -62,8 +62,8 @@ public class WildcardPathNormalizationBypassTest {
             "/admin/sub/..;/data",
             "/admin/sub/..;/..;/outside",
     })
-    public void testMatrixDotSegmentBypass(String path) {
-        assertStatusCode(path, null, 401);
+    public void testMatrixDotSegmentRejected(String path) {
+        assertStatusCode(path, null, 400);
     }
 
     @ParameterizedTest
@@ -71,8 +71,8 @@ public class WildcardPathNormalizationBypassTest {
             "/admin/%252e%252e;/secret",
             "/admin/%25252e%25252e;/secret",
     })
-    public void testDoubleEncodedMatrixDotSegmentBypass(String path) {
-        assertStatusCode(path, null, 401);
+    public void testDoubleEncodedMatrixDotSegmentRejected(String path) {
+        assertStatusCode(path, null, 400);
     }
 
     private void assertStatusCode(String path, String credentials, int expectedStatus) {

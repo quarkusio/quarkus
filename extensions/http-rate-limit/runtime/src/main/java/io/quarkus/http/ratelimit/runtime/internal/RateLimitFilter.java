@@ -168,7 +168,7 @@ public class RateLimitFilter {
         // the canonical path that HTTP permissions match too: the REST layer ignores matrix parameters, so /login;x=1
         // must be limited like /login
         String routedPath = ctx.normalizedPath();
-        String path = HttpSecurityUtils.normalizePath(routedPath);
+        String path = canonicalPath(routedPath);
         // the router keeps %2F and \ inside a segment, so /api/items/..%2F..%2Fpublic reaches /api/items/{id} although
         // its canonical path is /public: like HTTP permissions, apply the rules of both paths, and exempt a request
         // only when both are exempt
@@ -263,6 +263,20 @@ public class RateLimitFilter {
                         failed(ctx, failure);
                     }
                 }));
+    }
+
+    /**
+     * Returns the fully decoded canonical path. {@code HttpSecurityUtils.normalizePath} keeps {@code %2F} encoded
+     * for the HTTP security matching algorithm to have an option to find the permission of the path the REST layers
+     * dispatch on.
+     * <p>
+     * The rate limiter runs before the HTTP security checks and matches its rules on the decoded path so that
+     * a request such as {@code /x/..%2Flogin} is limited like {@code /login}.
+     */
+    public static String canonicalPath(String routedPath) {
+        // null if the path has no encoded slash, otherwise the path with the slash decoded and normalized
+        String decodedSlashPath = HttpSecurityUtils.decodedSlashPath(routedPath);
+        return decodedSlashPath != null ? decodedSlashPath : HttpSecurityUtils.normalizePath(routedPath);
     }
 
     /**
@@ -489,7 +503,7 @@ public class RateLimitFilter {
         }
         return new DefaultRateLimitRejectionInfo(evaluator.rule(), evaluator.phase(), Optional.ofNullable(outcome.key()),
                 retryAfterSeconds,
-                ctx.request().method().name(), HttpSecurityUtils.normalizePath(ctx.normalizedPath()),
+                ctx.request().method().name(), canonicalPath(ctx.normalizedPath()),
                 IpKeyResolver.clientAddress(ctx.request()),
                 principal, reason, Optional.ofNullable(outcome.policy())
                         .map(DefaultRateLimitPolicy::limit));

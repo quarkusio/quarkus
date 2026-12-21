@@ -147,13 +147,16 @@ public final class HttpSecurityConfiguration {
     }
 
     // not a public API — this class is subject to change
-    public FormAuthenticationMechanism getFormAuthenticationMechanism() {
+    public Optional<FormAuthenticationMechanism> getFormAuthenticationMechanism() {
         for (HttpAuthenticationMechanism additionalMechanism : additionalMechanisms) {
             if (additionalMechanism.getClass() == FormAuthenticationMechanism.class) {
-                return (FormAuthenticationMechanism) additionalMechanism;
+                return Optional.of((FormAuthenticationMechanism) additionalMechanism);
             }
         }
-        return new FormAuthenticationMechanism(httpConfig.auth().form(), httpConfig.encryptionKey());
+        if (httpBuildTimeConfig.auth().form()) {
+            return Optional.of(new FormAuthenticationMechanism(httpConfig.auth().form(), httpConfig.encryptionKey()));
+        }
+        return Optional.empty();
     }
 
     MtlsAuthenticationMechanism getMtlsAuthenticationMechanism() {

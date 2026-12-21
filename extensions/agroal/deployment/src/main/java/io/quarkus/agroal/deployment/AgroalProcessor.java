@@ -50,6 +50,7 @@ import io.quarkus.deployment.builditem.SslNativeConfigBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBundleBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
+import io.quarkus.deployment.metrics.MetricsCapabilityBuildItem;
 import io.quarkus.narayana.jta.deployment.NarayanaInitBuildItem;
 import io.quarkus.smallrye.health.deployment.spi.HealthBuildItem;
 
@@ -70,7 +71,7 @@ class AgroalProcessor {
     void generateDataSourceSupportBean(ServiceRegistrar serviceRegistrar,
             List<JdbcDataSourceDefinitionBuildItem> aggregatedBuildTimeConfigBuildItems,
             SslNativeConfigBuildItem sslNativeConfig,
-            Capabilities capabilities,
+            Optional<MetricsCapabilityBuildItem> metricsCapability,
             BuildProducer<AdditionalBeanBuildItem> additionalBeans,
             BuildProducer<SyntheticBeanBuildItem> syntheticBeanBuildItemBuildProducer,
             BuildProducer<UnremovableBeanBuildItem> unremovableBeans) {
@@ -97,11 +98,11 @@ class AgroalProcessor {
                     dataSource.getDataSourceConfig().dbVersion(), dataSource.getResolvedDriverClass(), dataSource.isDefault()));
         }
         boolean disableSslSupport = sslNativeConfig.isExplicitlyDisabled();
-        boolean mpMetricsPresent = capabilities.isPresent(Capability.METRICS);
+        boolean metricsCapabilityPresent = metricsCapability.isPresent();
         Map<String, AgroalDataSourceSupport.Entry> capturedEntries = Map.copyOf(entries);
         serviceRegistrar.forService(AgroalDataSourceSupport.class)
                 .atPhase(Phase.STATIC_INIT)
-                .onStart(ctx -> new AgroalDataSourceSupport(disableSslSupport, mpMetricsPresent, capturedEntries));
+                .onStart(ctx -> new AgroalDataSourceSupport(disableSslSupport, metricsCapabilityPresent, capturedEntries));
         syntheticBeanBuildItemBuildProducer.produce(SyntheticBeanBuildItem.configure(AgroalDataSourceSupport.class)
                 .serviceValue(AgroalDataSourceSupport.class)
                 .scope(Singleton.class)

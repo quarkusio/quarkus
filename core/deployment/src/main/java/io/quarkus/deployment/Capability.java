@@ -109,12 +109,6 @@ public interface Capability {
     String KUBERNETES_SERVICE_BINDING = QUARKUS_PREFIX + ".kubernetes.service.binding";
     String KUBERNETES_CLIENT = QUARKUS_PREFIX + ".kubernetes.client";
 
-    /**
-     * @deprecated Use more precise capability
-     * @see io.quarkus.deployment.metrics.MetricsCapabilityBuildItem
-     */
-    @Deprecated
-    String METRICS = QUARKUS_PREFIX + ".metrics";
     String CONTAINER_IMAGE_JIB = QUARKUS_PREFIX + ".container.image.jib";
     String CONTAINER_IMAGE_DOCKER = QUARKUS_PREFIX + ".container.image.docker";
     String CONTAINER_IMAGE_PODMAN = QUARKUS_PREFIX + ".container.image.podman";

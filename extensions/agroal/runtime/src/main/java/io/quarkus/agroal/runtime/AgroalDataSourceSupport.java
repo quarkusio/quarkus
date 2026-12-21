@@ -14,12 +14,13 @@ import java.util.Optional;
 public class AgroalDataSourceSupport {
 
     public final boolean disableSslSupport;
-    public final boolean mpMetricsPresent;
+    public final boolean metricsCapabilityPresent;
     public final Map<String, Entry> entries;
 
-    public AgroalDataSourceSupport(boolean disableSslSupport, boolean mpMetricsPresent, Map<String, Entry> entries) {
+    public AgroalDataSourceSupport(boolean disableSslSupport, boolean metricsCapabilityPresent,
+            Map<String, Entry> entries) {
         this.disableSslSupport = disableSslSupport;
-        this.mpMetricsPresent = mpMetricsPresent;
+        this.metricsCapabilityPresent = metricsCapabilityPresent;
         this.entries = entries;
     }
 

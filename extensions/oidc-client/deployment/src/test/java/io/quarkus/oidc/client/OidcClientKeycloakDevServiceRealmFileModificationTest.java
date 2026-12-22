@@ -98,7 +98,8 @@ class OidcClientKeycloakDevServiceRealmFileModificationTest {
     }
 
     private static void assertGetAccessTokenWorks(String greeting, String expectedRealmRoles) {
-        Awaitility.await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
+        // a realm file modification restarts the Keycloak container, which can take around 30 seconds on CI
+        Awaitility.await().atMost(Duration.ofSeconds(90)).untilAsserted(() -> {
             String[] greetingToToken = RestAssured.given()
                     .get("/client/token")
                     .then()

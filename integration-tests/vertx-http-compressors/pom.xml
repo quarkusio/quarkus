@@ -16,5 +16,6 @@
         <module>all</module>
         <module>some</module>
         <module>decompress-only</module>
+        <module>zstd</module>
     </modules>
 </project>

@@ -163,16 +163,27 @@ public final class SecurityTransformerBuildItem extends SimpleBuildItem {
                         // match unsecured implementation's methods with secured interface methods
                         // and add to the matched unsecured methods security annotations
                         var unsecuredMethodToFutureSecurityAnnotations = new HashMap<MethodInfo, Collection<AnnotationInstance>>();
+                        // an implementation method may implement several secured methods (e.g. when a secured method
+                        // is overridden in a sub-interface), so collect all of them before deciding which one applies
+                        Map<MethodInfo, List<MethodInfo>> unsecuredMethodToSecuredMethods = new HashMap<>();
                         interfaceNameToSecuredMethods.forEach((interfaceName, interfaceSecuredMethods) -> {
                             var unsecuredImplMethods = interfaceNameToUnsecuredImplMethods.get(interfaceName);
+                            if (unsecuredImplMethods == null) {
+                                return;
+                            }
                             for (MethodInfo securedMethod : interfaceSecuredMethods) {
                                 for (MethodInfo unsecuredMethod : unsecuredImplMethods) {
                                     if (isImplementingSecuredMethod(securedMethod, unsecuredMethod)) {
-                                        var securityAnnotations = getSecurityAnnotations(securedMethod, index);
-                                        unsecuredMethodToFutureSecurityAnnotations.put(unsecuredMethod, securityAnnotations);
+                                        unsecuredMethodToSecuredMethods
+                                                .computeIfAbsent(unsecuredMethod, k -> new ArrayList<>()).add(securedMethod);
                                     }
                                 }
                             }
+                        });
+                        unsecuredMethodToSecuredMethods.forEach((unsecuredMethod, securedMethods) -> {
+                            Collection<AnnotationInstance> securityAnnotations = selectSecurityAnnotations(unsecuredMethod,
+                                    securedMethods, index);
+                            unsecuredMethodToFutureSecurityAnnotations.put(unsecuredMethod, securityAnnotations);
                         });
                         if (!unsecuredMethodToFutureSecurityAnnotations.isEmpty()) {
                             var transformations = unsecuredMethodToFutureSecurityAnnotations.entrySet().stream()
@@ -196,6 +207,68 @@ public final class SecurityTransformerBuildItem extends SimpleBuildItem {
             }
         }
         return new InterfaceTransformationResult(null, List.of());
+    }
+
+    /**
+     * Selects the security annotations of the secured method that applies to the implementation method:
+     * a secured method declared by an interface takes precedence over the ones it overrides from its parent interfaces.
+     */
+    private Collection<AnnotationInstance> selectSecurityAnnotations(MethodInfo unsecuredMethod,
+            List<MethodInfo> securedMethods, IndexView index) {
+        if (securedMethods.size() == 1) {
+            return getSecurityAnnotations(securedMethods.get(0), index);
+        }
+        // keep the secured methods that are not overridden by another secured method
+        List<MethodInfo> mostSpecificMethods = new ArrayList<>();
+        for (MethodInfo securedMethod : securedMethods) {
+            boolean overridden = false;
+            for (MethodInfo other : securedMethods) {
+                if (other != securedMethod
+                        && isSubInterfaceOf(other.declaringClass(), securedMethod.declaringClass().name(), index)) {
+                    overridden = true;
+                    break;
+                }
+            }
+            if (!overridden) {
+                mostSpecificMethods.add(securedMethod);
+            }
+        }
+        Collection<AnnotationInstance> securityAnnotations = getSecurityAnnotations(mostSpecificMethods.get(0), index);
+        for (int i = 1; i < mostSpecificMethods.size(); i++) {
+            // unrelated interfaces: there is no way to tell which one should win, unless they agree
+            Collection<AnnotationInstance> otherSecurityAnnotations = getSecurityAnnotations(mostSpecificMethods.get(i),
+                    index);
+            if (!toComparableSet(securityAnnotations).equals(toComparableSet(otherSecurityAnnotations))) {
+                throw new RuntimeException(
+                        "Unable to determine the security annotations of the '%s' method as it implements the '%s' and '%s' methods which are secured differently"
+                                .formatted(toString(unsecuredMethod), toString(mostSpecificMethods.get(0)),
+                                        toString(mostSpecificMethods.get(i))));
+            }
+        }
+        return securityAnnotations;
+    }
+
+    private static Set<String> toComparableSet(Collection<AnnotationInstance> annotationInstances) {
+        // the target is not part of the comparison
+        return annotationInstances.stream().map(ai -> ai.toString(false)).collect(toSet());
+    }
+
+    private static boolean isSubInterfaceOf(ClassInfo possibleSubInterface, DotName interfaceName, IndexView index) {
+        Set<DotName> visited = new HashSet<>();
+        List<DotName> toVisit = new ArrayList<>(possibleSubInterface.interfaceNames());
+        while (!toVisit.isEmpty()) {
+            DotName current = toVisit.remove(toVisit.size() - 1);
+            if (current.equals(interfaceName)) {
+                return true;
+            }
+            if (visited.add(current)) {
+                ClassInfo currentInterface = index.getClassByName(current);
+                if (currentInterface != null) {
+                    toVisit.addAll(currentInterface.interfaceNames());
+                }
+            }
+        }
+        return false;
     }
 
     private static Collection<ClassInfo> collectSubInterfaces(Set<DotName> securedTopLevelInterfaces, IndexView index) {
@@ -527,6 +600,7 @@ public final class SecurityTransformerBuildItem extends SimpleBuildItem {
             }
 
             var checkedInterfaces = new HashSet<String>();
+            Set<Map.Entry<MethodInfo, String>> implementorInstances = new HashSet<>();
             // add security annotation instances from interfaces direct implementors
             var result = new HashSet<>(indexedAnnotationInstances);
             for (var annotationInstance : indexedAnnotationInstances) {
@@ -556,7 +630,14 @@ public final class SecurityTransformerBuildItem extends SimpleBuildItem {
                     var implementorSecurityAnnotation = getImplementorsSecurityAnnotations(securityAnnotationName,
                             declaringClass, repeatable);
                     if (implementorSecurityAnnotation != null) {
-                        result.addAll(implementorSecurityAnnotation);
+                        for (AnnotationInstance implementorInstance : implementorSecurityAnnotation) {
+                            // an implementation method is found once for each secured interface it implements,
+                            // and each time with a different (but equal) target
+                            if (implementorInstances.add(Map.entry(implementorInstance.target().asMethod(),
+                                    implementorInstance.toString(false)))) {
+                                result.add(implementorInstance);
+                            }
+                        }
                     }
                 }
             }

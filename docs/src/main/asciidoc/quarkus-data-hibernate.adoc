@@ -1279,7 +1279,7 @@ public interface SecuredCatRepo extends ManagedRepository<Cat> {
 
 [WARNING]
 ====
-Only methods directly declared on an annotated repository interface are secured. Methods inherited from
+Only methods directly declared on an annotated repository interface, default methods included, are secured. Methods inherited from
 `ManagedRepository`, such as `findById`, `persist`, or `deleteAll`, are not secured because type-level annotations only
 affect the type they annotate.
 
@@ -1287,6 +1287,9 @@ If you need security in the repository layer, consider <<alternative-repository-
 that do not extend Quarkus Data types, or define custom repository superinterfaces with the security annotations required
 by your security model.
 ====
+
+When a repository overrides a method that one of its parent interfaces secures, and declares another security annotation on it,
+the security annotation of the repository applies.
 
 Generic interface methods using type variables or wildcards cannot currently be secured reliably with standard security
 annotations. Apply the security annotation to the calling method, such as a REST endpoint, or redeclare the repository

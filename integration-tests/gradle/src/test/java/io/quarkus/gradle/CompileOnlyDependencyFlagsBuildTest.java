@@ -24,6 +24,8 @@ public class CompileOnlyDependencyFlagsBuildTest extends QuarkusGradleWrapperTes
 
     @Test
     public void compileOnlyFlagsInProdBuild() throws Exception {
+        // Avoid growing the heap of the daemon shared with other tests
+        gradleSharedDaemon(false);
         final File projectDir = getProjectDir("compile-only-dependency-flags-build");
 
         runGradleWrapper(projectDir, "clean", "quarkusBuild");

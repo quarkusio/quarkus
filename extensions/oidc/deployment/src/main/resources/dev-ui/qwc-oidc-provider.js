@@ -98,6 +98,7 @@ class OidcPropertiesState extends LitState {
             propertiesState.readSessionCookiePath = response.result.readSessionCookiePath;
 
             return {
+                changed: true,
                 // logout === true will trigger query params removal
                 logout,
                 // we try to update properties state id together with tokens to limit repeated rendering
@@ -107,6 +108,7 @@ class OidcPropertiesState extends LitState {
 
         // nothing changed, do nothing
         return {
+            changed: false,
             logout: false,
             onUpdateFinish: () => {}
         };
@@ -304,8 +306,18 @@ export class QwcOidcProvider extends QwcHotReloadElement {
         window.addEventListener('vaadin-router-location-changed', this.routerLocationChangedListener);
 
         super.connectedCallback();
-        QwcOidcProvider._loadProperties(this.jsonRpc)
-            .then(result => QwcOidcProvider._updateQueryParamsProperties(this.jsonRpc, result.onUpdateFinish));
+        // the router fires 'vaadin-router-location-changed' before it connects this page, so the listener above
+        // misses the navigation that displays it; apply the current URL before the first render, because
+        // the shared state still describes the URL of the previous visit
+        if (propertiesState.propertiesStateId) {
+            QwcOidcProvider._updateQueryParamsProperties(this.jsonRpc, () => this.requestUpdate());
+        }
+        QwcOidcProvider._loadProperties(this.jsonRpc).then(result => {
+            // first visit, or the application restarted while another page was displayed
+            if (result?.changed && this.isConnected) {
+                QwcOidcProvider._updateQueryParamsProperties(this.jsonRpc, result.onUpdateFinish);
+            }
+        });
     }
 
     disconnectedCallback() {

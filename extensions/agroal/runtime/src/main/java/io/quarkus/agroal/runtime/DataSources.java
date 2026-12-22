@@ -6,7 +6,6 @@ import java.util.Collection;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.ServiceLoader;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import jakarta.enterprise.inject.Any;
@@ -33,7 +32,6 @@ import io.agroal.api.transaction.TransactionIntegration;
 import io.agroal.narayana.NarayanaTransactionIntegration;
 import io.quarkus.agroal.runtime.JdbcDriver.JdbcDriverLiteral;
 import io.quarkus.arc.Arc;
-import io.quarkus.arc.ClientProxy;
 import io.quarkus.credentials.CredentialsProvider;
 import io.quarkus.credentials.runtime.CredentialsProviderFinder;
 import io.quarkus.datasource.runtime.DataSourceRuntimeConfig;
@@ -112,31 +110,6 @@ public class DataSources {
     @Deprecated
     public static AgroalDataSource fromName(String dataSourceName) {
         return AgroalDataSourceUtil.dataSourceInstance(dataSourceName).get();
-    }
-
-    /**
-     * @deprecated This shouldn't be needed.
-     *             Use {@link AgroalDataSourceUtil#dataSourceIfActive(String)} to check if a datasource is active.
-     */
-    @Deprecated
-    public boolean isDataSourceCreated(String dataSourceName) {
-        return agroalDataSourceSupport.entries.containsKey(dataSourceName);
-    }
-
-    /**
-     * @deprecated Use {@link AgroalDataSourceUtil#activeDataSourceNames()} instead.
-     */
-    @Deprecated
-    public Set<String> getActiveDataSourceNames() {
-        return AgroalDataSourceUtil.activeDataSourceNames();
-    }
-
-    /**
-     * @deprecated Use {@link AgroalDataSourceUtil#dataSourceInstance(String)} instead.
-     */
-    @Deprecated
-    public AgroalDataSource getDataSource(String dataSourceName) {
-        return ClientProxy.unwrap(AgroalDataSourceUtil.dataSourceInstance(dataSourceName).get());
     }
 
     @SuppressWarnings("resource")

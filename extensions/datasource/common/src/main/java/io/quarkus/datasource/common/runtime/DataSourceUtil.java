@@ -50,19 +50,6 @@ public final class DataSourceUtil {
                         dataSourcePropertyKey(dataSourceName, "jdbc.url")));
     }
 
-    /**
-     * @deprecated Simply call {@code io.quarkus.arc.ClientProxy#unwrap(Object)} on a datasource bean instance:
-     *             it will throw a similar exception, with more details and an actionable message.
-     */
-    @Deprecated
-    public static ConfigurationException dataSourceInactive(String dataSourceName) {
-        return new ConfigurationException(dataSourceInactiveReasonDeactivated(dataSourceName),
-                Set.of(dataSourcePropertyKey(dataSourceName, "db-kind"),
-                        dataSourcePropertyKey(dataSourceName, "username"),
-                        dataSourcePropertyKey(dataSourceName, "password"),
-                        dataSourcePropertyKey(dataSourceName, "jdbc.url")));
-    }
-
     public static String dataSourceInactiveReasonDeactivated(String dataSourceName) {
         return String.format(Locale.ROOT,
                 "Datasource '%s' was deactivated through configuration properties."

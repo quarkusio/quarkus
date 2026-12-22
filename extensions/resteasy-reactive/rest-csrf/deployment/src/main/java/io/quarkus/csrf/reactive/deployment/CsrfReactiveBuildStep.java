@@ -12,6 +12,7 @@ import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.BuildSteps;
 import io.quarkus.deployment.builditem.AdditionalIndexedClassesBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
+import io.quarkus.resteasy.reactive.server.spi.MethodScannerBuildItem;
 import io.quarkus.vertx.http.deployment.CsrfBuilderClassBuildItem;
 
 @BuildSteps(onlyIf = CsrfReactiveBuildStep.IsEnabled.class)
@@ -29,6 +30,11 @@ public class CsrfReactiveBuildStep {
         additionalIndexedClassesBuildItem
                 .produce(new AdditionalIndexedClassesBuildItem(CsrfRequestResponseReactiveFilter.class.getName()));
         additionalBeans.produce(AdditionalBeanBuildItem.unremovableOf(RestCsrfConfigHolder.class));
+    }
+
+    @BuildStep
+    MethodScannerBuildItem registerCsrfExemptScanner() {
+        return new MethodScannerBuildItem(new CsrfExemptMethodScanner());
     }
 
     @BuildStep

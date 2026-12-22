@@ -16,6 +16,7 @@ import jakarta.ws.rs.core.MediaType;
 
 import org.jboss.resteasy.reactive.RestForm;
 
+import io.quarkus.csrf.reactive.CsrfExempt;
 import io.quarkus.csrf.reactive.runtime.CsrfTokenParameterProvider;
 import io.quarkus.csrf.reactive.runtime.CsrfTokenUtils;
 import io.quarkus.csrf.reactive.runtime.RestCsrfConfig;
@@ -149,6 +150,15 @@ public class TestResource {
 
     private boolean isResteasyReactiveUpload(File file) throws Exception {
         return file.getName().startsWith("resteasy-reactive");
+    }
+
+    @POST
+    @Path("/csrfExempt")
+    @CsrfExempt
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    @Produces(MediaType.TEXT_PLAIN)
+    public String postCsrfExempt(@FormParam("name") String name) {
+        return name + ":" + routingContext.get("csrf_token_verified", false);
     }
 
     @GET

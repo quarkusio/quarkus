@@ -257,7 +257,14 @@ public class CORSFilter implements Handler<RoutingContext> {
 
     }
 
-    static boolean isSameOrigin(HttpServerRequest request, String origin) {
+    /**
+     * Checks whether the {@code Origin} header value matches the scheme, host and port of the request.
+     *
+     * @param request the current request
+     * @param origin the {@code Origin} header value
+     * @return true if the request is a same-origin request, false otherwise
+     */
+    public static boolean isSameOrigin(HttpServerRequest request, String origin) {
         //fast path check, when everything is the same
         if (origin.startsWith(request.scheme())) {
             if (!substringMatch(origin, request.scheme().length(), "://", false)) {

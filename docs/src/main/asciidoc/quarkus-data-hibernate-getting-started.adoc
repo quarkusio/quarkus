@@ -50,12 +50,14 @@ Quarkus Data Hibernate cannot work without a JDBC driver <<reactive,or a reactiv
 
 [NOTE]
 ====
-Classic Panache and Quarkus Data Hibernate can be used together for incremental migration, with both blocking and reactive repositories in Java or Kotlin.
+You can migrate from classic Panache to Quarkus Data Hibernate one repository at a time.
+This works for both blocking and reactive repositories in Java and Kotlin.
 
-To start an incremental migration, you can map the same database table twice:
-keep the existing Panache entity and introduce a separate Quarkus Data entity mapped to the same table with `@Table`.
-Each repository uses its own entity class, so existing Panache code can remain in place while you migrate to Quarkus Data.
-Both mappings access the same rows; changes committed through one repository can be read through the other in a separate transaction.
+For example, suppose your `Book` entity extends `PanacheEntity`.
+Add a nested `Repo` interface that extends `ManagedRepository<Book>` to the existing entity.
+Inject `Book.Repo` into one service and call `repo.findById(id)` there while other services continue to call `Book.findById(id)`.
+Both APIs use the same entity and table mapping.
+Once you have migrated all Panache calls for `Book`, you can replace `PanacheEntity` with `ManagedEntity` to keep the generated `Long` ID.
 ====
 
 --

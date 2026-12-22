@@ -18,6 +18,7 @@
         <module>grpc-descriptor-set</module>
         <module>grpc-descriptor-set-alternate-output</module>
         <module>grpc-descriptor-set-alternate-output-dir</module>
+        <module>grpc-descriptor-set-source-info</module>
     </modules>
 
     <dependencies>

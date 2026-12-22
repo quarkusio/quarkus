@@ -79,6 +79,33 @@ public class QuarkusPluginTest {
             """.formatted(WRITE_RUNTIME_COMPONENTS_TASK_NAME);
 
     @Test
+    void checksDataProcessorBeforeCompiling(@TempDir Path project) throws IOException {
+        var repo = project.resolve("repo");
+        writeMavenArtifact(repo, "io.quarkus", "quarkus-data-hibernate", "1", null);
+        writeMavenArtifact(repo, "io.quarkus", "quarkus-data-processor", "1", null);
+        writeMavenArtifact(repo, "org.hibernate.orm", "hibernate-processor", "8", null);
+        Files.writeString(project.resolve("settings.gradle"), "rootProject.name = 'processor'");
+        Files.writeString(project.resolve("build.gradle"), """
+                plugins { id 'io.quarkus' }
+                repositories { maven { url = uri('repo') } }
+                dependencies {
+                    implementation 'io.quarkus:quarkus-data-hibernate:1'
+                    annotationProcessor 'org.hibernate.orm:hibernate-processor:8'
+                    if (project.hasProperty('correct')) annotationProcessor 'io.quarkus:quarkus-data-processor:1'
+                }
+                """);
+        var source = Files.createDirectories(project.resolve("src/main/java")).resolve("Example.java");
+        Files.writeString(source, "class Example {}");
+        var runner = GradleRunner.create().withPluginClasspath().withProjectDir(project.toFile());
+        var failed = runner.withArguments("compileJava", "-x", "quarkusGenerateCode").buildAndFail();
+        assertThat(failed.getOutput()).contains("org.hibernate.orm:hibernate-processor", "io.quarkus:quarkus-data-processor");
+        runner.withArguments("compileJava", "-x", "quarkusGenerateCode", "-Pcorrect").build();
+        assertThat(runner.build().task(":compileJava").getOutcome()).isEqualTo(UP_TO_DATE);
+        Files.writeString(source, "class Example { int value; }");
+        assertThat(runner.build().task(":compileJava").getOutcome()).isEqualTo(SUCCESS);
+    }
+
+    @Test
     public void shouldCreateTasks() {
         Project project = ProjectBuilder.builder().build();
         project.getPluginManager().apply(QuarkusPlugin.ID);

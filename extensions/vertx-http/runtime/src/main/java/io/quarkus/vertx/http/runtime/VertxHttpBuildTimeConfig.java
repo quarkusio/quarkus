@@ -107,9 +107,9 @@ public interface VertxHttpBuildTimeConfig {
      * {@code zstd} requires the {@code com.github.luben:zstd-jni} dependency and is supported in JVM mode only.
      * The build fails if {@code zstd} is listed without the dependency or when building a native executable.
      * <p>
-     * This list does not restrict request decompression ({@code quarkus.http.enable-decompression}): {@code gzip},
-     * {@code deflate} and {@code snappy} are always accepted, and {@code br} and {@code zstd} are accepted whenever
-     * their respective optional libraries are available.
+     * This list does not restrict request decompression ({@code quarkus.http.enable-decompression}). {@code gzip},
+     * {@code deflate} and {@code snappy} are always accepted. {@code br} is accepted whenever the Brotli4j dependency
+     * is available, and {@code zstd} is accepted in JVM mode whenever the {@code zstd-jni} dependency is available.
      */
     @WithDefault("gzip,deflate")
     Optional<List<String>> compressors();

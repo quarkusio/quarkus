@@ -101,7 +101,7 @@ class HttpServerOptionsUtilsTest {
     }
 
     @Test
-    void applyCommonOptionsWithDefaultCompressors() {
+    void applyCommonOptionsWithAbsentCompressors() {
         HttpServerConfig config = new HttpServerConfig();
         VertxHttpBuildTimeConfig buildTimeConfig = buildTimeConfig(true, Optional.empty(), OptionalInt.empty());
 

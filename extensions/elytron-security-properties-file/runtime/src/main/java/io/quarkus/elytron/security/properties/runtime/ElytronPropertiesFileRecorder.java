@@ -107,7 +107,8 @@ public class ElytronPropertiesFileRecorder {
         }
         HashMap<String, SimpleRealmEntry> identityMap = new HashMap<>();
         Map<String, Secret<String>> userInfo = runtimeConfig.users();
-        log.debugf("UserInfoMap: %s%n", userInfo);
+        // the values are the passwords of the users, they must not be logged
+        log.debugf("Users: %s%n", userInfo.keySet());
         Map<String, String> roleInfo = runtimeConfig.roles();
         log.debugf("RoleInfoMap: %s%n", roleInfo);
         for (Map.Entry<String, Secret<String>> userPasswordEntry : userInfo.entrySet()) {

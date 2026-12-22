@@ -93,20 +93,23 @@ public interface VertxHttpBuildTimeConfig {
      * <p>
      * When {@code quarkus.http.enable-compression} is {@code true}, the server picks an algorithm from this list that
      * the client accepts (via the {@code Accept-Encoding} request header), compresses an eligible response body with it,
-     * and sets the {@code Content-Encoding} response header. The order of this list does not matter: when the client
-     * accepts several of them, the server prefers {@code br}, then {@code snappy}, {@code gzip} and {@code deflate},
-     * regardless of the order in this list
+     * and sets the {@code Content-Encoding} response header. The order of this list does not matter. Among algorithms
+     * with the same quality value in the client's {@code Accept-Encoding} header, the server prefers {@code br},
+     * then {@code zstd}, {@code snappy}, {@code gzip} and {@code deflate}.
      * <p>
-     * Supported values: {@code gzip}, {@code deflate}, {@code br} (Brotli) and {@code snappy}.
+     * Supported values are {@code gzip}, {@code deflate}, {@code br} (Brotli), {@code snappy} and {@code zstd} (Zstandard).
      * Unknown values are logged and ignored.
      * <p>
      * {@code br} requires the {@code com.aayushatharva.brotli4j:brotli4j} dependency; the build fails if {@code br} is
      * listed without it. Brotli uses a JNI library, which adds about 1 MB to native executables whenever the dependency
      * is present.
      * <p>
+     * {@code zstd} requires the {@code com.github.luben:zstd-jni} dependency and is supported in JVM mode only.
+     * The build fails if {@code zstd} is listed without the dependency or when building a native executable.
+     * <p>
      * This list does not restrict request decompression ({@code quarkus.http.enable-decompression}): {@code gzip},
-     * {@code deflate} and {@code snappy} are always accepted, and {@code br} is accepted whenever the Brotli4j dependency
-     * is present.
+     * {@code deflate} and {@code snappy} are always accepted, and {@code br} and {@code zstd} are accepted whenever
+     * their respective optional libraries are available.
      */
     @WithDefault("gzip,deflate")
     Optional<List<String>> compressors();

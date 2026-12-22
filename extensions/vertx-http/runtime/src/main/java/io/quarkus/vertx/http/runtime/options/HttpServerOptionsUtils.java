@@ -689,6 +689,8 @@ public class HttpServerOptionsUtils {
                     }
                 } else if ("br".equalsIgnoreCase(compressor)) {
                     BrotliCompressionSupport.addBrotli(compression, compressionLevel);
+                } else if ("zstd".equalsIgnoreCase(compressor)) {
+                    ZstdCompressionSupport.addZstd(compression, compressionLevel);
                 } else if ("snappy".equalsIgnoreCase(compressor)) {
                     compression.addSnappy();
                 } else {

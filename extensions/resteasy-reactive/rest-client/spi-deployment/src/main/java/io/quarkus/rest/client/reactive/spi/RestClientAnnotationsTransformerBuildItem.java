@@ -23,27 +23,8 @@ public final class RestClientAnnotationsTransformerBuildItem extends MultiBuildI
 
     private final AnnotationTransformation transformer;
 
-    /**
-     * @deprecated use {@link #RestClientAnnotationsTransformerBuildItem(AnnotationTransformation)}
-     */
-    @Deprecated(forRemoval = true)
-    public RestClientAnnotationsTransformerBuildItem(AnnotationsTransformer transformer) {
-        this.transformer = transformer;
-    }
-
     public RestClientAnnotationsTransformerBuildItem(AnnotationTransformation transformation) {
         this.transformer = transformation;
-    }
-
-    /**
-     * @deprecated use {@link #getAnnotationTransformation()}
-     */
-    @Deprecated(forRemoval = true)
-    public AnnotationsTransformer getAnnotationsTransformer() {
-        if (transformer instanceof AnnotationsTransformer) {
-            return (AnnotationsTransformer) transformer;
-        }
-        throw new UnsupportedOperationException("AnnotationTransformation is not an AnnotationsTransformer: " + transformer);
     }
 
     public AnnotationTransformation getAnnotationTransformation() {

@@ -23,27 +23,8 @@ public final class AnnotationsTransformerBuildItem extends MultiBuildItem {
 
     private final AnnotationTransformation transformer;
 
-    /**
-     * @deprecated use {@link #AnnotationsTransformerBuildItem(AnnotationTransformation)}
-     */
-    @Deprecated(forRemoval = true)
-    public AnnotationsTransformerBuildItem(AnnotationsTransformer transformer) {
-        this.transformer = transformer;
-    }
-
     public AnnotationsTransformerBuildItem(AnnotationTransformation transformation) {
         this.transformer = transformation;
-    }
-
-    /**
-     * @deprecated use {@link #getAnnotationTransformation()}
-     */
-    @Deprecated(forRemoval = true)
-    public AnnotationsTransformer getAnnotationsTransformer() {
-        if (transformer instanceof AnnotationsTransformer) {
-            return (AnnotationsTransformer) transformer;
-        }
-        throw new UnsupportedOperationException("AnnotationTransformation is not an AnnotationsTransformer: " + transformer);
     }
 
     public AnnotationTransformation getAnnotationTransformation() {

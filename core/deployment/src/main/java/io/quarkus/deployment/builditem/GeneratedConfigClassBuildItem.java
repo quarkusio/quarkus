@@ -65,13 +65,20 @@ public final class GeneratedConfigClassBuildItem extends MultiBuildItem {
     public static GeneratedConfigClassBuildItem of(final Class<?> configClass, final ConfigMappingHandler handler) {
         Set<GeneratedConfigClass> generatedClasses = handler == null ? getGeneratedConfigClasses(configClass)
                 : getGeneratedConfigClasses(configClass, handler);
-        boolean isApplicationClass = QuarkusClassLoader.isApplicationClass(configClass.getName());
-
         Map<Class<?>, ConfigClassImplementation> elements = new HashMap<>();
         Set<DotName> interfaces = new HashSet<>();
         Set<DotName> implementations = new HashSet<>();
+        // A config class is mapped through a generated interface, which lives with the config class
+        Map<Class<?>, Class<?>> configClasses = new HashMap<>();
         for (GeneratedConfigClass generatedClass : generatedClasses) {
-            elements.putIfAbsent(generatedClass.getParent(), new ConfigClassImplementation(generatedClass, isApplicationClass));
+            if (!generatedClass.getParent().equals(generatedClass.getInterfaceType())) {
+                configClasses.put(generatedClass.getInterfaceType(), generatedClass.getParent());
+            }
+        }
+        for (GeneratedConfigClass generatedClass : generatedClasses) {
+            // The implementation is looked up in the class loader of its parent, which may not be the one of the root
+            elements.computeIfAbsent(generatedClass.getParent(), parent -> new ConfigClassImplementation(generatedClass,
+                    QuarkusClassLoader.isApplicationClass(configClasses.getOrDefault(parent, parent).getName())));
             if (generatedClass.getParent().equals(generatedClass.getInterfaceType())) {
                 interfaces.add(DotName.createSimple(generatedClass.getInterfaceType()));
                 implementations.add(DotName.createSimple(generatedClass.getClassName()));

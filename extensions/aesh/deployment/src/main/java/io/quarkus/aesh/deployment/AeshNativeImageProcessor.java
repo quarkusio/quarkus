@@ -229,11 +229,17 @@ class AeshNativeImageProcessor {
         runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
                 "org.aesh.terminal.tty.impl.WinConsoleNative"));
         runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
+                "org.aesh.terminal.tty.impl.WinConsoleNative$CreateFile"));
+        runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
                 "org.aesh.terminal.tty.impl.WinConsoleNativeJni"));
         runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
                 "org.aesh.terminal.tty.impl.WinSysTerminal"));
         runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
                 "org.aesh.terminal.tty.impl.WinSysTerminal$Handles"));
+        runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
+                "org.aesh.terminal.tty.impl.ConsoleOutputHandle"));
+        runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
+                "org.aesh.terminal.tty.impl.ConsoleOutputHandle$Holder"));
         runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(
                 "org.aesh.terminal.tty.impl.AbstractWindowsTerminal"));
         runtimeInitializedClasses.produce(new RuntimeInitializedClassBuildItem(

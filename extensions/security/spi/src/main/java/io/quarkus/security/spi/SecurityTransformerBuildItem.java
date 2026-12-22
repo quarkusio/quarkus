@@ -159,10 +159,20 @@ public final class SecurityTransformerBuildItem extends SimpleBuildItem {
                                     .collect(toSet())))
                             .filter(e -> !e.getValue().isEmpty())
                             .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+                    var unsecuredMethodToFutureSecurityAnnotations = new HashMap<MethodInfo, Collection<AnnotationInstance>>();
+                    // the default methods secured by the class-level security annotation of their interface are not
+                    // necessarily implemented, so the security annotations are added to the default methods themselves
+                    for (Set<MethodInfo> interfaceSecuredMethods : interfaceNameToSecuredMethods.values()) {
+                        for (MethodInfo securedMethod : interfaceSecuredMethods) {
+                            if (securedMethod.isDefault() && !hasSecurityAnnotationDetectedByIndex.test(securedMethod)) {
+                                unsecuredMethodToFutureSecurityAnnotations.put(securedMethod,
+                                        getSecurityAnnotations(securedMethod, index));
+                            }
+                        }
+                    }
                     if (!interfaceNameToUnsecuredImplMethods.isEmpty()) {
                         // match unsecured implementation's methods with secured interface methods
                         // and add to the matched unsecured methods security annotations
-                        var unsecuredMethodToFutureSecurityAnnotations = new HashMap<MethodInfo, Collection<AnnotationInstance>>();
                         // an implementation method may implement several secured methods (e.g. when a secured method
                         // is overridden in a sub-interface), so collect all of them before deciding which one applies
                         Map<MethodInfo, List<MethodInfo>> unsecuredMethodToSecuredMethods = new HashMap<>();
@@ -185,23 +195,23 @@ public final class SecurityTransformerBuildItem extends SimpleBuildItem {
                                     securedMethods, index);
                             unsecuredMethodToFutureSecurityAnnotations.put(unsecuredMethod, securityAnnotations);
                         });
-                        if (!unsecuredMethodToFutureSecurityAnnotations.isEmpty()) {
-                            var transformations = unsecuredMethodToFutureSecurityAnnotations.entrySet().stream()
-                                    .map(entry -> {
-                                        var methodInfo = entry.getKey();
-                                        var securityAnnotations = entry.getValue();
-                                        return AnnotationTransformation.forMethods()
-                                                // WHEN class name and method name match
-                                                .whenMethod(methodInfo.declaringClass().name(), methodInfo.name())
-                                                // AND parameter types match as well
-                                                .whenMethod(mi -> isImplementingSecuredMethod(methodInfo, mi))
-                                                // add security annotations from the interface
-                                                .transform(tc -> tc.addAll(securityAnnotations));
-                                    })
-                                    .toList();
-                            return new InterfaceTransformationResult(transformations,
-                                    possiblySecuredParentInterfaces.stream().map(ClassInfo::name).collect(toSet()));
-                        }
+                    }
+                    if (!unsecuredMethodToFutureSecurityAnnotations.isEmpty()) {
+                        var transformations = unsecuredMethodToFutureSecurityAnnotations.entrySet().stream()
+                                .map(entry -> {
+                                    var methodInfo = entry.getKey();
+                                    var securityAnnotations = entry.getValue();
+                                    return AnnotationTransformation.forMethods()
+                                            // WHEN class name and method name match
+                                            .whenMethod(methodInfo.declaringClass().name(), methodInfo.name())
+                                            // AND parameter types match as well
+                                            .whenMethod(mi -> mi.parameterTypes().equals(methodInfo.parameterTypes()))
+                                            // add security annotations from the interface
+                                            .transform(tc -> tc.addAll(securityAnnotations));
+                                })
+                                .toList();
+                        return new InterfaceTransformationResult(transformations,
+                                possiblySecuredParentInterfaces.stream().map(ClassInfo::name).collect(toSet()));
                     }
                 }
             }
@@ -546,7 +556,12 @@ public final class SecurityTransformerBuildItem extends SimpleBuildItem {
             // this will go over all the implementation methods and catch all security annotations added by the transformer;
             // naturally it may happen that some method will be collected more than once, which is why we must store
             // method infos in a set
-            for (var implementation : annotationOverlay.index().getAllKnownImplementations(securedInterface.name())) {
+            List<ClassInfo> classesWithTransformedMethods = new ArrayList<>(
+                    annotationOverlay.index().getAllKnownImplementations(securedInterface.name()));
+            // the default methods of the secured interface may have their security annotations added by the annotation
+            // transformer as well (when they are secured by the class-level security annotation of the interface)
+            classesWithTransformedMethods.add(securedInterface);
+            for (var implementation : classesWithTransformedMethods) {
                 // we don't need to care about the class-level transformation annotations, because we only support method
                 // security and all the interface class-level annotations are transformed to individual methods instead
                 for (var implementationMethod : implementation.methods()) {
@@ -614,19 +629,6 @@ public final class SecurityTransformerBuildItem extends SimpleBuildItem {
                     continue;
                 }
                 if (shouldCheckForSecurityAnnotations(declaringClass, checkedInterfaces)) {
-                    // test that secured interface doesn't have default methods with security annotations
-                    // as CDI interceptors are not applied on them
-                    for (var securedInterfaceMethod : declaringClass.methods()) {
-                        if (securedInterfaceMethod.isDefault()
-                                && hasSecurityAnnotationDetectedByIndex(securedInterfaceMethod, annotationOverlay.index())) {
-                            throw new RuntimeException("""
-                                    Interface '%s' default method '%s' has security annotation.
-                                    Securing interface default methods is currently not supported, please secure
-                                    the interface implementation method instead.
-                                    """.formatted(declaringClass.name().toString(), securedInterfaceMethod.name()));
-                        }
-                    }
-
                     var implementorSecurityAnnotation = getImplementorsSecurityAnnotations(securityAnnotationName,
                             declaringClass, repeatable);
                     if (implementorSecurityAnnotation != null) {

@@ -98,6 +98,7 @@ class OidcPropertiesState extends LitState {
             propertiesState.readSessionCookiePath = response.result.readSessionCookiePath;
 
             return {
+                changed: true,
                 // logout === true will trigger query params removal
                 logout,
                 // we try to update properties state id together with tokens to limit repeated rendering
@@ -107,6 +108,7 @@ class OidcPropertiesState extends LitState {
 
         // nothing changed, do nothing
         return {
+            changed: false,
             logout: false,
             onUpdateFinish: () => {}
         };
@@ -252,7 +254,6 @@ export class QwcOidcProvider extends QwcHotReloadElement {
     jsonRpc = new JsonRpc(this);
 
     static properties = {
-        _listeningToRouterLocationChanged: {state: false, type: Boolean},
         _selectedRealm: {state: false, type: String},
         _passwordGrantPwd: {state: false, type: String},
         _passwordGrantUsername: {state: false, type: String},
@@ -272,23 +273,6 @@ export class QwcOidcProvider extends QwcHotReloadElement {
         this._selectedClientSecret = null;
         this._passwordGrantPwd = '';
         this._passwordGrantUsername = '';
-
-        if (!this._listeningToRouterLocationChanged) {
-            this._listeningToRouterLocationChanged = true;
-
-            // when we show/hide elements based on existence of query params, we can't manage internal state without managing
-            // query params (AKA we need to always update query params), however route rendering is async operation
-            // and this component constructor is invoked before even location changed, we don't have
-            // a choice but listen for location change between component instances and never remove listener
-            // TODO: we should watch 'qwc-menu.js' and 'qwc-head.js' that also use the listener if they find a better to do this
-            window.addEventListener('vaadin-router-location-changed', evt => {
-                // I'm a bit worried what would happen if we were listening but route already changed to another
-                // extension (if that's possible?) so let's check this is our extension that is displayed
-                if (window.location.pathname.includes('quarkus-oidc')) {
-                    QwcOidcProvider._updateQueryParamsProperties(this.jsonRpc, () => this.requestUpdate());
-                }
-            });
-        }
     }
 
     connectedCallback() {
@@ -312,14 +296,34 @@ export class QwcOidcProvider extends QwcHotReloadElement {
         propertiesState.addObserver(this.conditionalUpdatePropertiesStateObserver, 'testServiceResponses');
         propertiesState.addObserver(this.conditionalUpdatePropertiesStateObserver, 'accessToken');
 
+        // query params can change while this page is displayed (e.g. a button that removes an error from the URL);
+        // listen only while connected: on same-page navigation the router constructs a new page it never displays
+        this.routerLocationChangedListener = () => {
+            if (window.location.pathname.includes('quarkus-oidc')) {
+                QwcOidcProvider._updateQueryParamsProperties(this.jsonRpc, () => this.requestUpdate());
+            }
+        };
+        window.addEventListener('vaadin-router-location-changed', this.routerLocationChangedListener);
+
         super.connectedCallback();
-        QwcOidcProvider._loadProperties(this.jsonRpc)
-            .then(result => QwcOidcProvider._updateQueryParamsProperties(this.jsonRpc, result.onUpdateFinish));
+        // the router fires 'vaadin-router-location-changed' before it connects this page, so the listener above
+        // misses the navigation that displays it; apply the current URL before the first render, because
+        // the shared state still describes the URL of the previous visit
+        if (propertiesState.propertiesStateId) {
+            QwcOidcProvider._updateQueryParamsProperties(this.jsonRpc, () => this.requestUpdate());
+        }
+        QwcOidcProvider._loadProperties(this.jsonRpc).then(result => {
+            // first visit, or the application restarted while another page was displayed
+            if (result?.changed && this.isConnected) {
+                QwcOidcProvider._updateQueryParamsProperties(this.jsonRpc, result.onUpdateFinish);
+            }
+        });
     }
 
     disconnectedCallback() {
         propertiesState.removeObserver(this.alwaysUpdatePropertiesStateObserver);
         propertiesState.removeObserver(this.conditionalUpdatePropertiesStateObserver);
+        window.removeEventListener('vaadin-router-location-changed', this.routerLocationChangedListener);
         super.disconnectedCallback();
     }
 

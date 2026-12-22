@@ -76,10 +76,11 @@ public abstract class AbstractStaticResourcesTest {
     }
 
     @Test
-    public void shouldWorkWithEncodedSlash() throws IOException {
+    public void shouldRejectEncodedSlash() throws IOException {
+        // Vert.x Web rejects encoded path separators in handlers mapping the request path to a resource
         RestAssured.given().urlEncodingEnabled(false).get("/dir%2Ffile.txt")
                 .then()
-                .statusCode(200);
+                .statusCode(400);
     }
 
     @Test

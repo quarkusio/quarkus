@@ -382,17 +382,21 @@ public class ResteasyReactiveRecorder extends ResteasyReactiveCommonRecorder imp
 
     @StaticInit
     public Handler<RoutingContext> defaultAuthFailureHandler(
-            RuntimeValue<Deployment> deployment, boolean setTemplatePath) {
+            RuntimeValue<Deployment> deployment, RuntimeValue<RuntimeResourceMatcher> templatePathMatcher) {
+        var failureHandler = new FailingDefaultAuthFailureHandler();
         return new Handler<>() {
             @Override
             public void handle(RoutingContext event) {
                 if (event.get(QuarkusHttpUser.AUTH_FAILURE_HANDLER) instanceof DefaultAuthFailureHandler) {
-                    if (setTemplatePath) {
-                        ObservabilityIntegrationRecorder.setTemplatePath(event, deployment.getValue());
+                    // set before the HTTP permissions are checked, as a challenge sent when they deny an anonymous
+                    // request ends the response without failing the event
+                    if (templatePathMatcher != null) {
+                        ObservabilityIntegrationRecorder.setTemplatePath(event, deployment.getValue(),
+                                templatePathMatcher.getValue());
                     }
 
                     // fail event rather than end it, so it's handled by abort handlers (see #addFailureHandler method)
-                    event.put(QuarkusHttpUser.AUTH_FAILURE_HANDLER, new FailingDefaultAuthFailureHandler());
+                    event.put(QuarkusHttpUser.AUTH_FAILURE_HANDLER, failureHandler);
                 }
                 event.next();
             }

@@ -865,7 +865,7 @@ class Parser implements ParserHelper, ParserDelegate, WithOrigin, ErrorInitializ
      *         <code>-1</code> if no such char is found or if the part represents a composite param
      */
     static int getFirstDeterminingEqualsCharPosition(String part) {
-        if (!part.isEmpty() && part.charAt(0) == START_COMPOSITE_PARAM) {
+        if (!part.isEmpty() && part.charAt(0) == START_COMPOSITE_PARAM || part.startsWith("!" + START_COMPOSITE_PARAM)) {
             return -1;
         }
         boolean stringLiteral = false;

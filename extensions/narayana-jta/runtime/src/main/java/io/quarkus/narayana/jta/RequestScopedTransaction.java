@@ -52,6 +52,7 @@ class RequestScopedTransaction {
     void begin(BeginOptions options) {
         int timeout = options != null ? options.timeout : 0;
         boolean commitOnRequestScopeEnd = options != null && options.commitOnRequestScopeEnd;
+        QuarkusTransactionException beginException = null;
         try {
             if (userTransaction.getStatus() != Status.STATUS_NO_TRANSACTION) {
                 throw new QuarkusTransactionException("Transaction already active");
@@ -64,14 +65,21 @@ class RequestScopedTransaction {
             userTransaction.begin();
             createdTransaction = transactionManager.getTransaction();
         } catch (NotSupportedException | SystemException e) {
-            throw new QuarkusTransactionException(e);
+            beginException = new QuarkusTransactionException(e);
+            throw beginException;
         } finally {
             if (timeout > 0) {
                 try {
                     userTransaction.setTransactionTimeout(
                             (int) transactionManagerConfiguration.defaultTransactionTimeout().toSeconds());
                 } catch (SystemException e) {
-                    throw new QuarkusTransactionException(e);
+                    if (beginException != null) {
+                        // Do not let a failure while restoring the default timeout mask
+                        // the original exception that caused the transaction to fail.
+                        beginException.addSuppressed(e);
+                    } else {
+                        throw new QuarkusTransactionException(e);
+                    }
                 }
             }
         }

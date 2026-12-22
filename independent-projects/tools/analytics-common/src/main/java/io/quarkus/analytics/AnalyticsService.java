@@ -37,6 +37,8 @@ import static java.util.Optional.ofNullable;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.PrintStream;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -93,6 +95,10 @@ public class AnalyticsService implements AutoCloseable {
 
     public void buildAnalyticsUserInput(Function<String, String> analyticsEnabledSupplier) {
         this.config.userAcceptance(analyticsEnabledSupplier);
+    }
+
+    public void buildAnalyticsUserInput(InputStream input, PrintStream output) {
+        this.config.userAcceptance(input, output);
     }
 
     public void sendAnalytics(final TrackEventType trackEventType,

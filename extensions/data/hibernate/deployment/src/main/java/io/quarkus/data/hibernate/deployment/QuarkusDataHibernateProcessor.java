@@ -23,6 +23,7 @@ import org.hibernate.Session;
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.AnnotationTransformation;
+import org.jboss.jandex.AnnotationValue;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.IndexView;
@@ -173,17 +174,15 @@ public final class QuarkusDataHibernateProcessor {
         processed.addAll(index.getAllKnownImplementations(DOTNAME_PANACHE_REPOSITORY_SWITCHER));
         processed.addAll(index.getAllKnownSubinterfaces(DOTNAME_PANACHE_REPOSITORY_SWITCHER));
         for (AnnotationInstance annotation : index.getAnnotations(DOTNAME_JAKARTA_DATA_REPOSITORY)) {
-            if (annotation.target() != null && annotation.target().kind() == AnnotationTarget.Kind.CLASS) {
+            if (annotation.target() != null && annotation.target().kind() == AnnotationTarget.Kind.CLASS
+                    && !isForeignProvider(annotation)) {
                 processed.add(annotation.target().asClass());
             }
         }
-        for (String methodAnnotation : ALL_REPOSITORY_METHOD_ANNOTATIONS) {
-            for (AnnotationInstance annotation : index.getAnnotations(DotName.createSimple(methodAnnotation))) {
-                if (annotation.target() != null && annotation.target().kind() == AnnotationTarget.Kind.METHOD) {
-                    processed.add(annotation.target().asMethod().declaringClass());
-                }
-            }
-        }
+        // Interfaces that only have annotated methods are not repositories on their own, they only are when they are
+        // inner interfaces of an entity or extended by a repository, which is covered above. Other Jakarta Data
+        // providers (such as Eclipse JNoSQL) declare such interfaces in their libraries, and they are not ours.
+        collectEntityInnerInterfaces(index, (memberClass, implementingBean) -> processed.add(memberClass));
         // one error per archive
         Set<ApplicationArchive> reported = new HashSet<>();
         for (ClassInfo classInfo : processed) {
@@ -209,6 +208,18 @@ public final class QuarkusDataHibernateProcessor {
                             + " 'quarkus.data.hibernate.skip-processor-check=true', and please report it at "
                             + "https://github.com/quarkusio/quarkus/issues.")));
         }
+    }
+
+    /**
+     * Whether a {@code @Repository} explicitly selects a Jakarta Data provider other than Hibernate.
+     */
+    private static boolean isForeignProvider(AnnotationInstance repositoryAnnotation) {
+        AnnotationValue provider = repositoryAnnotation.value("provider");
+        if (provider == null) {
+            return false;
+        }
+        String name = provider.asString();
+        return !name.isEmpty() && !name.equalsIgnoreCase("Hibernate");
     }
 
     private static String describe(ApplicationArchive archive) {

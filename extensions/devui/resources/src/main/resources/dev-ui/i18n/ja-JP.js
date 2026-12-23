@@ -132,6 +132,7 @@ export const templates = {
     'welcome-code': 'コード',
     'welcome-selected-extensions': '選択された拡張機能',
     'external-loading': 'コンテンツを読み込み中...',
+    'external-unavailable': 'サーバーにブラウザーで読み込める URL がないため、このページは利用できません。',
     'external-download': 'ダウンロード',
     'extensions-favorites': 'お気に入り',
     'extensions-active': 'アクティブ',

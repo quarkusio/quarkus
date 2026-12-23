@@ -24,7 +24,6 @@ import io.quarkus.vertx.http.runtime.devmode.AdditionalRouteDescription;
 import io.quarkus.vertx.http.runtime.devmode.ResourceNotFoundData;
 import io.quarkus.vertx.http.runtime.devmode.ResourceNotFoundRecorder;
 import io.quarkus.vertx.http.runtime.devmode.RouteDescription;
-import io.smallrye.config.Config;
 import io.vertx.core.Handler;
 import io.vertx.ext.web.RoutingContext;
 
@@ -65,12 +64,10 @@ public class NotFoundProcessor {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
 
-        String baseUrl = getBaseUrl(launchMode);
-
         // Additional endpoints
         List<AdditionalRouteDescription> endpoints = additionalEndpoints
                 .stream()
-                .map(v -> new AdditionalRouteDescription(concatenateUrl(baseUrl, v.getEndpoint(httpRoot)), v.getDescription()))
+                .map(v -> new AdditionalRouteDescription(v.getEndpoint(httpRoot), v.getDescription()))
                 .sorted()
                 .collect(Collectors.toList());
 
@@ -80,41 +77,10 @@ public class NotFoundProcessor {
                 router.getMainRouter(),
                 router.getManagementRouter(),
                 beanContainer.getValue(),
-                baseUrl,
+                launchMode.getDevModeType().orElse(DevModeType.LOCAL) == DevModeType.REMOTE_SERVER_SIDE,
                 httpRoot.getRootPath(),
                 routes,
                 staticRoots,
                 endpoints);
-    }
-
-    private String getBaseUrl(LaunchModeBuildItem launchMode) {
-
-        DevModeType type = launchMode.getDevModeType().orElse(DevModeType.LOCAL);
-        if (!type.equals(DevModeType.REMOTE_SERVER_SIDE)) {
-            Config config = Config.get();
-            var host = config.getOptionalValue("quarkus.http.host", String.class).orElse("localhost");
-            var port = config.getOptionalValue("quarkus.http.port", Integer.class).orElse(8080);
-            return "http://" + host + ":" + port + "/";
-        } else {
-            return null;
-        }
-    }
-
-    private String concatenateUrl(String part1, String part2) {
-        if (part1 == null && part2 == null)
-            return null;
-        if (part1 == null && part2 != null)
-            return part2;
-        if (part1 != null && part2 == null)
-            return part1;
-        if (part2.startsWith("http://") || part2.startsWith("https://"))
-            return part2;
-        if (part1.endsWith("/") && part2.startsWith("/")) {
-            return part1.substring(0, part1.length() - 1) + part2;
-        } else if (!part1.endsWith("/") && !part2.startsWith("/")) {
-            return part1 + "/" + part2;
-        } else {
-            return part1 + part2;
-        }
     }
 }

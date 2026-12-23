@@ -157,6 +157,9 @@ export class QwcExtensionLink extends QwcHotReloadElement {
             jrpc[methodName](params).then(jsonRpcResponse => {
                 this._effectiveExternalUrl = jsonRpcResponse.result;
                 this.requestUpdate();
+            }).catch(() => {
+                // There is no URL to link to. The page explains it when opened
+                this._effectiveExternalUrl = null;
             });
         }else {
             this._effectiveExternalUrl = this.externalUrl;

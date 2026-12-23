@@ -26,12 +26,17 @@ export class QwcExternalPage extends LitElement {
             font-size: small;
             cursor: pointer;
         }
+        .unavailable {
+            color: var(--lumo-secondary-text-color);
+            padding: 10px;
+        }
     `;
 
     static properties = {
         _externalUrl: {type: String},
         _mode: {type: String},
-        _mimeType: {type: String}
+        _mimeType: {type: String},
+        _unavailable: {state: true}
     };
 
     constructor() {
@@ -67,6 +72,9 @@ export class QwcExternalPage extends LitElement {
                 }else{
                     this._autoDetectMimeType();
                 }
+            }).catch(() => {
+                // For instance, a server that is only bound to a domain socket has no URL
+                this._unavailable = true;
             });
         } else if (metadata && metadata.externalUrl){
             this._externalUrl = metadata.externalUrl;
@@ -82,6 +90,11 @@ export class QwcExternalPage extends LitElement {
     render() {
         if(this._mode){
             return this._loadExternal();
+        }else if(this._unavailable){
+            return html`
+                <div class="unavailable">
+                    ${msg('This page is not available, because the server has no URL that the browser can load.', { id: 'external-unavailable' })}
+                </div>`;
         }else {
             return html`
                 <div style="color: var(--lumo-secondary-text-color);width: 95%;" >

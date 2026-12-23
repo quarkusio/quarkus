@@ -436,6 +436,13 @@ public class TemplateHtmlBuilder {
         return resourcePath(title, false, true, description);
     }
 
+    /**
+     * Adds a resource that has no URL, so it is displayed without a link.
+     */
+    public TemplateHtmlBuilder unlinkedResourcePath(String title, String description) {
+        return resourcePath(title, false, false, description);
+    }
+
     public TemplateHtmlBuilder servletMapping(String title) {
         return resourcePath(title, false, true, null);
     }

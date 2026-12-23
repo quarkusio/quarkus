@@ -1389,6 +1389,20 @@ cardPageBuildItem.addPage(Page.externalPageBuilder("External Page")
 <1> Use the `devServicesConfig` RPC method from the namespace `devui-dev-services`.
 <2> Set the parameters needed by the RPC method, `name` and `configKey`.
 
+====== Management interface links
+
+When the xref:management-interface-reference.adoc[management interface] is enabled, the host and port of a management endpoint are only known at runtime. Use `NonApplicationRootPathBuildItem#resolveManagementUrl` to create the URL:
+
+[source,java]
+----
+String url = nonApplicationRootPathBuildItem.resolveManagementUrl("my-endpoint"); // <1>
+
+cardPageBuildItem.addPage(Page.externalPageBuilder("My endpoint")
+        .url(url)); // <2>
+----
+<1> Returns `quarkus://vertx-management/q/my-endpoint` if the management interface is enabled, or `/q/my-endpoint` otherwise.
+<2> Dev UI resolves a `quarkus://` URL at runtime, to the host and port where the server is listening.
+
 ===== Raw data pages
 
 If you have some data that is known at build time (build time data) that you want to display, you can use one of the following builders in `Page`:

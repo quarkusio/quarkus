@@ -10,10 +10,10 @@ import io.quarkus.runtime.LaunchMode;
 import io.quarkus.vertx.http.runtime.management.ManagementInterfaceBuildTimeConfig;
 import io.smallrye.config.ConfigInstanceBuilder;
 
-public class NonApplicationRootPathBuildItemTest {
+class NonApplicationRootPathBuildItemTest {
 
     @Test
-    void testResolvePathWithSlashRelativeQ() {
+    void resolvePathWithSlashRelativeQ() {
         NonApplicationRootPathBuildItem buildItem = new NonApplicationRootPathBuildItem("/", "q", null);
         Assertions.assertTrue(buildItem.isDedicatedRouterRequired());
         Assertions.assertTrue(buildItem.attachedToMainRouter);
@@ -31,7 +31,7 @@ public class NonApplicationRootPathBuildItemTest {
     }
 
     @Test
-    void testResolvePathWithSlashAbsoluteQ() {
+    void resolvePathWithSlashAbsoluteQ() {
         NonApplicationRootPathBuildItem buildItem = new NonApplicationRootPathBuildItem("/", "/q", null);
         Assertions.assertTrue(buildItem.isDedicatedRouterRequired());
         Assertions.assertTrue(buildItem.attachedToMainRouter);
@@ -45,7 +45,7 @@ public class NonApplicationRootPathBuildItemTest {
     }
 
     @Test
-    void testResolvePathWithSlashAppWithRelativeQ() {
+    void resolvePathWithSlashAppWithRelativeQ() {
         NonApplicationRootPathBuildItem buildItem = new NonApplicationRootPathBuildItem("/app", "q", null);
         Assertions.assertTrue(buildItem.isDedicatedRouterRequired());
         Assertions.assertTrue(buildItem.attachedToMainRouter);
@@ -59,7 +59,7 @@ public class NonApplicationRootPathBuildItemTest {
     }
 
     @Test
-    void testResolvePathWithSlashAppWithAbsoluteQ() {
+    void resolvePathWithSlashAppWithAbsoluteQ() {
         NonApplicationRootPathBuildItem buildItem = new NonApplicationRootPathBuildItem("/app", "/q", null);
         Assertions.assertTrue(buildItem.isDedicatedRouterRequired());
         Assertions.assertFalse(buildItem.attachedToMainRouter);
@@ -73,7 +73,7 @@ public class NonApplicationRootPathBuildItemTest {
     }
 
     @Test
-    void testResolvePathWithSlashEmpty() {
+    void resolvePathWithSlashEmpty() {
         NonApplicationRootPathBuildItem buildItem = new NonApplicationRootPathBuildItem("/", "", null);
         Assertions.assertFalse(buildItem.isDedicatedRouterRequired());
         Assertions.assertTrue(buildItem.attachedToMainRouter);
@@ -87,7 +87,7 @@ public class NonApplicationRootPathBuildItemTest {
     }
 
     @Test
-    void testResolvePathWithSlashWithSlash() {
+    void resolvePathWithSlashWithSlash() {
         NonApplicationRootPathBuildItem buildItem = new NonApplicationRootPathBuildItem("/", "/", null);
         Assertions.assertFalse(buildItem.isDedicatedRouterRequired());
         Assertions.assertTrue(buildItem.attachedToMainRouter);
@@ -101,14 +101,14 @@ public class NonApplicationRootPathBuildItemTest {
     }
 
     @Test
-    void testResolvePathWithSlashWithSlashQWithWildcards() {
+    void resolvePathWithSlashWithSlashQWithWildcards() {
         NonApplicationRootPathBuildItem buildItem = new NonApplicationRootPathBuildItem("/", "/q", null);
         Assertions.assertEquals("/q/foo/*", buildItem.resolvePath("foo/*"));
         Assertions.assertEquals("/foo/*", buildItem.resolvePath("/foo/*"));
     }
 
     @Test
-    void testResolveManagementPathWithRelativeRootPath() {
+    void resolveManagementPathWithRelativeRootPath() {
         ManagementInterfaceBuildTimeConfig managementBuildTimeConfig = managementConfig(true,
                 "management");
         LaunchModeBuildItem launchModeBuildItem = new LaunchModeBuildItem(LaunchMode.NORMAL, Optional.empty(), false,
@@ -132,7 +132,7 @@ public class NonApplicationRootPathBuildItemTest {
     }
 
     @Test
-    void testResolveManagementPathWithRelativeRootPathInTestMode() {
+    void resolveManagementPathWithRelativeRootPathInTestMode() {
         ManagementInterfaceBuildTimeConfig managementBuildTimeConfig = managementConfig(true,
                 "management");
         LaunchModeBuildItem launchModeBuildItem = new LaunchModeBuildItem(LaunchMode.NORMAL, Optional.empty(), false,
@@ -156,7 +156,7 @@ public class NonApplicationRootPathBuildItemTest {
     }
 
     @Test
-    void testResolveManagementPathWithRelativeRootPathAndWithManagementDisabled() {
+    void resolveManagementPathWithRelativeRootPathAndWithManagementDisabled() {
         ManagementInterfaceBuildTimeConfig managementBuildTimeConfig = managementConfig(
                 false, "management");
         LaunchModeBuildItem launchModeBuildItem = new LaunchModeBuildItem(LaunchMode.NORMAL, Optional.empty(), false,
@@ -180,7 +180,7 @@ public class NonApplicationRootPathBuildItemTest {
     }
 
     @Test
-    void testResolveManagementPathWithAbsoluteRootPath() {
+    void resolveManagementPathWithAbsoluteRootPath() {
         ManagementInterfaceBuildTimeConfig managementBuildTimeConfig = managementConfig(true,
                 "/management");
         LaunchModeBuildItem launchModeBuildItem = new LaunchModeBuildItem(LaunchMode.NORMAL, Optional.empty(), false,
@@ -204,7 +204,7 @@ public class NonApplicationRootPathBuildItemTest {
     }
 
     @Test
-    void testResolveManagementPathWithEmptyRootPath() {
+    void resolveManagementPathWithEmptyRootPath() {
         ManagementInterfaceBuildTimeConfig managementBuildTimeConfig = managementConfig(true,
                 "");
         LaunchModeBuildItem launchModeBuildItem = new LaunchModeBuildItem(LaunchMode.NORMAL, Optional.empty(), false,
@@ -228,7 +228,7 @@ public class NonApplicationRootPathBuildItemTest {
     }
 
     @Test
-    void testResolveManagementPathWithWithWildcards() {
+    void resolveManagementPathWithWithWildcards() {
         ManagementInterfaceBuildTimeConfig managementBuildTimeConfig = managementConfig(true,
                 "/management");
         LaunchModeBuildItem launchModeBuildItem = new LaunchModeBuildItem(LaunchMode.NORMAL, Optional.empty(), false,
@@ -240,6 +240,54 @@ public class NonApplicationRootPathBuildItemTest {
                 buildItem.resolveManagementPath("foo/*", managementBuildTimeConfig, launchModeBuildItem));
         Assertions.assertEquals("http://localhost:9000/foo/*",
                 buildItem.resolveManagementPath("/foo/*", managementBuildTimeConfig, launchModeBuildItem));
+    }
+
+    @Test
+    void resolvePathOfManagementRoute() {
+        NonApplicationRootPathBuildItem buildItem = new NonApplicationRootPathBuildItem("/app", "q", "management");
+        Assertions.assertEquals("/management/foo", buildItem.resolveManagementPath("foo"));
+        Assertions.assertEquals("/foo", buildItem.resolveManagementPath("/foo"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> buildItem.resolveManagementPath("../foo"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> buildItem.resolveManagementPath(""));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> buildItem.resolveManagementPath(null));
+    }
+
+    @Test
+    void resolvePathOfNonManagementRouteWithManagementEnabled() {
+        NonApplicationRootPathBuildItem buildItem = new NonApplicationRootPathBuildItem("/app", "q", "/q");
+        Assertions.assertEquals("/app/q/foo", buildItem.resolvePath("foo"));
+        Assertions.assertEquals("/foo", buildItem.resolvePath("/foo"));
+    }
+
+    @Test
+    void resolvePathOfManagementRouteWithManagementDisabled() {
+        NonApplicationRootPathBuildItem buildItem = new NonApplicationRootPathBuildItem("/app", "q", null);
+        Assertions.assertEquals("/app/q/foo", buildItem.resolveManagementPath("foo"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> buildItem.resolveManagementPath(""));
+    }
+
+    @Test
+    void resolveManagementUrl() {
+        NonApplicationRootPathBuildItem enabled = new NonApplicationRootPathBuildItem("/app", "q", "management");
+        Assertions.assertEquals("quarkus://vertx-management/management/foo", enabled.resolveManagementUrl("foo"));
+        Assertions.assertEquals("quarkus://vertx-management/foo", enabled.resolveManagementUrl("/foo"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> enabled.resolveManagementUrl(""));
+
+        NonApplicationRootPathBuildItem disabled = new NonApplicationRootPathBuildItem("/app", "q", null);
+        Assertions.assertEquals("/app/q/foo", disabled.resolveManagementUrl("foo"));
+    }
+
+    @Test
+    void notFoundPageRefersToManagementInterface() {
+        NonApplicationRootPathBuildItem buildItem = new NonApplicationRootPathBuildItem("/app", "q", "management");
+
+        RouteBuildItem hidden = buildItem.routeBuilder().management().route("foo*").build();
+        Assertions.assertNull(hidden.getNotFoundPageDisplayableEndpoint());
+
+        RouteBuildItem displayed = buildItem.routeBuilder().management().route("/foo").displayOnNotFoundPage("Foo").build();
+        Assertions.assertEquals("/foo", displayed.getAbsolutePath());
+        Assertions.assertEquals("quarkus://vertx-management/foo",
+                displayed.getNotFoundPageDisplayableEndpoint().getEndpoint());
     }
 
     private static ManagementInterfaceBuildTimeConfig managementConfig(boolean enabled, String rootPath) {

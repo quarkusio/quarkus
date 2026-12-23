@@ -10,7 +10,6 @@ import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.BuildSteps;
 import io.quarkus.deployment.annotations.ExecutionTime;
 import io.quarkus.deployment.annotations.Record;
-import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.micrometer.deployment.MicrometerRegistryProviderBuildItem;
 import io.quarkus.micrometer.runtime.config.MicrometerConfig;
 import io.quarkus.micrometer.runtime.export.JsonMeterRegistryProvider;
@@ -18,7 +17,6 @@ import io.quarkus.micrometer.runtime.export.JsonRecorder;
 import io.quarkus.micrometer.runtime.registry.json.JsonMeterRegistry;
 import io.quarkus.vertx.http.deployment.NonApplicationRootPathBuildItem;
 import io.quarkus.vertx.http.deployment.RouteBuildItem;
-import io.quarkus.vertx.http.runtime.management.ManagementInterfaceBuildTimeConfig;
 
 @BuildSteps(onlyIf = JsonRegistryProcessor.JsonRegistryEnabled.class)
 public class JsonRegistryProcessor {
@@ -35,24 +33,21 @@ public class JsonRegistryProcessor {
 
     @BuildStep
     @Record(ExecutionTime.STATIC_INIT)
-    public void initializeJsonRegistry(MicrometerConfig config,
+    public void initializeJsonRegistry(
+            MicrometerConfig config,
             BuildProducer<MicrometerRegistryProviderBuildItem> registryProviders,
             BuildProducer<RouteBuildItem> routes,
             BuildProducer<AdditionalBeanBuildItem> additionalBeans,
             BuildProducer<RegistryBuildItem> registries,
             NonApplicationRootPathBuildItem nonApplicationRootPathBuildItem,
-            ManagementInterfaceBuildTimeConfig managementBuildTimeConfig,
-            LaunchModeBuildItem launchModeBuildItem,
             JsonRecorder recorder) {
         additionalBeans.produce(AdditionalBeanBuildItem.builder()
                 .addBeanClass(JsonMeterRegistryProvider.class)
                 .setUnremovable().build());
         registryProviders.produce(new MicrometerRegistryProviderBuildItem(JsonMeterRegistry.class));
 
-        var path = nonApplicationRootPathBuildItem.resolveManagementPath(config.export().json().path(),
-                managementBuildTimeConfig, launchModeBuildItem);
-        var prometheusPath = nonApplicationRootPathBuildItem.resolveManagementPath(config.export().prometheus().path(),
-                managementBuildTimeConfig, launchModeBuildItem);
+        var path = nonApplicationRootPathBuildItem.resolveManagementPath(config.export().json().path());
+        var prometheusPath = nonApplicationRootPathBuildItem.resolveManagementPath(config.export().prometheus().path());
         int order = stripTrailingSlash(path).equals(stripTrailingSlash(prometheusPath)) ? 3 : 1;
 
         routes.produce(nonApplicationRootPathBuildItem.routeBuilder()
@@ -65,7 +60,8 @@ public class JsonRegistryProcessor {
 
         log.debug("Initialized a JSON meter registry on path=" + path);
 
-        registries.produce(new RegistryBuildItem("JSON", path));
+        registries.produce(new RegistryBuildItem("JSON",
+                nonApplicationRootPathBuildItem.resolveManagementUrl(config.export().json().path())));
     }
 
     private static String stripTrailingSlash(String path) {

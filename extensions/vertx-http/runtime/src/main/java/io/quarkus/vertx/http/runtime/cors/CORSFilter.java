@@ -266,7 +266,9 @@ public class CORSFilter implements Handler<RoutingContext> {
                         request.absoluteURI(), origin);
                 return false;
             }
-            if (substringMatch(origin, request.scheme().length() + 3, request.authority().toString(), true)) {
+            // there is no authority when the request has no Host header (HTTP/1.0)
+            if (request.authority() != null
+                    && substringMatch(origin, request.scheme().length() + 3, request.authority().toString(), true)) {
                 //they are a simple match
                 return true;
             }
@@ -279,12 +281,31 @@ public class CORSFilter implements Handler<RoutingContext> {
     static boolean isSameOriginSlowPath(HttpServerRequest request, String origin) {
         String absUriString = request.absoluteURI();
         //we already know the scheme is correct, as the fast path will reject that
-        URI baseUri = URI.create(absUriString);
+        if (absUriString == null) {
+            // there is no absolute URI when the request has no Host header, or one that is not a host name
+            LOG.debugf("Same origin check has failed, the request has no valid Host header, origin: %s", origin);
+            return false;
+        }
+        URI baseUri;
+        try {
+            baseUri = URI.create(absUriString);
+        } catch (IllegalArgumentException e) {
+            // the request target and the Host header are not validated as a URI: this is not the same origin, not a failure
+            LOG.debugf("Same origin check has failed, the request URI cannot be parsed: %s", absUriString);
+            return false;
+        }
         URI originUri;
         try {
             originUri = URI.create(origin);
         } catch (IllegalArgumentException e) {
             LOG.debugf("Malformed origin url: %s", origin);
+            return false;
+        }
+
+        if (baseUri.getHost() == null || baseUri.getScheme() == null || originUri.getPath() == null) {
+            // a Host header which is not a valid host name, or an opaque origin such as "http:host"
+            LOG.debugf("Same origin check has failed, the request URI or the origin has no host. Request URI: %s, origin: %s",
+                    absUriString, origin);
             return false;
         }
 

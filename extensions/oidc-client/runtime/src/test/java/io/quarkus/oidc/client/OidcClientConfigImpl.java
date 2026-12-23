@@ -97,7 +97,8 @@ final class OidcClientConfigImpl implements OidcClientConfig {
         CREDENTIALS_JWT_TOKEN_ID,
         JWT_BEARER_TOKEN_PATH,
         PROXY_CONFIGURATION_NAME,
-        REFRESH_INTERVAL
+        REFRESH_INTERVAL,
+        TOKEN_CACHE_MAX_SIZE
     }
 
     final Map<ConfigMappingMethods, Boolean> invocationsRecorder = new EnumMap<>(ConfigMappingMethods.class);
@@ -433,6 +434,12 @@ final class OidcClientConfigImpl implements OidcClientConfig {
     public Optional<Duration> refreshInterval() {
         invocationsRecorder.put(ConfigMappingMethods.REFRESH_INTERVAL, true);
         return Optional.empty();
+    }
+
+    @Override
+    public int tokenCacheMaxSize() {
+        invocationsRecorder.put(ConfigMappingMethods.TOKEN_CACHE_MAX_SIZE, true);
+        return 0;
     }
 
     @Override

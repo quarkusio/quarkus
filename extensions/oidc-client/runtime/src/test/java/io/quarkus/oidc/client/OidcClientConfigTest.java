@@ -1,5 +1,6 @@
 package io.quarkus.oidc.client;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.EnumSet;
@@ -18,6 +19,12 @@ public class OidcClientConfigTest {
                     "OidcClientConfig method '%s' return value is not copied from interface to class"
                             .formatted(configMappingMethod));
         }
+    }
+
+    @Test
+    public void testDefaultTokenCacheMaxSize() {
+        var configMapping = io.quarkus.oidc.client.runtime.OidcClientConfig.builder().id("default-test").build();
+        assertEquals(configMapping.tokenCacheMaxSize(), new OidcClientConfig().tokenCacheMaxSize());
     }
 
 }

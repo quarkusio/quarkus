@@ -11,23 +11,23 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.devtools.project.BuildTool;
 import io.quarkus.devtools.testing.codestarts.QuarkusCodestartTest;
-import io.quarkus.maven.ArtifactKey;
+import io.quarkus.maven.dependency.ArtifactKey;
 
 public class QuarkusDataHibernateCodestartIT {
 
     @RegisterExtension
     public static QuarkusCodestartTest codestartMavenTest = QuarkusCodestartTest.builder()
             .codestarts("hibernate-orm")
-            .extension(new ArtifactKey("io.quarkus", "quarkus-jdbc-h2"))
-            .extension(new ArtifactKey("io.quarkus", "quarkus-data-hibernate"))
+            .extension(ArtifactKey.ga("io.quarkus", "quarkus-jdbc-h2"))
+            .extension(ArtifactKey.ga("io.quarkus", "quarkus-data-hibernate"))
             .languages(JAVA)
             .build();
 
     @RegisterExtension
     public static QuarkusCodestartTest codestartGradleTest = QuarkusCodestartTest.builder()
             .codestarts("hibernate-orm")
-            .extension(new ArtifactKey("io.quarkus", "quarkus-jdbc-h2"))
-            .extension(new ArtifactKey("io.quarkus", "quarkus-data-hibernate"))
+            .extension(ArtifactKey.ga("io.quarkus", "quarkus-jdbc-h2"))
+            .extension(ArtifactKey.ga("io.quarkus", "quarkus-data-hibernate"))
             .buildTool(BuildTool.GRADLE)
             .languages(JAVA)
             .build();
@@ -35,8 +35,8 @@ public class QuarkusDataHibernateCodestartIT {
     @RegisterExtension
     public static QuarkusCodestartTest codestartGradleKotlinTest = QuarkusCodestartTest.builder()
             .codestarts("hibernate-orm")
-            .extension(new ArtifactKey("io.quarkus", "quarkus-jdbc-h2"))
-            .extension(new ArtifactKey("io.quarkus", "quarkus-data-hibernate"))
+            .extension(ArtifactKey.ga("io.quarkus", "quarkus-jdbc-h2"))
+            .extension(ArtifactKey.ga("io.quarkus", "quarkus-data-hibernate"))
             .buildTool(BuildTool.GRADLE_KOTLIN_DSL)
             .languages(JAVA)
             .build();

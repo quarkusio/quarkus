@@ -14,11 +14,6 @@ public class ArtifactDependency extends GACTV implements Dependency, Serializabl
 
     private static final long serialVersionUID = 5669341172899612719L;
 
-    @Deprecated(forRemoval = true)
-    public static Dependency of(String groupId, String artifactId, String version) {
-        return new ArtifactDependency(groupId, artifactId, null, ArtifactCoords.TYPE_JAR, version);
-    }
-
     static void putInMap(Dependency dependency, Map<String, Object> map, MappableCollectionFactory factory) {
         map.put(BootstrapConstants.MAPPABLE_MAVEN_ARTIFACT, dependency.toGACTVString());
         map.put(BootstrapConstants.MAPPABLE_SCOPE, dependency.getScope());

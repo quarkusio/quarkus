@@ -40,7 +40,7 @@ import com.github.dockerjava.api.model.ContainerNetworkSettings;
 import io.quarkus.core.Phase;
 import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.IsDevServicesSupportedByLaunchMode;
-import io.quarkus.deployment.IsDevelopment;
+import io.quarkus.deployment.IsLocalDevelopment;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.Produce;
@@ -220,7 +220,7 @@ public class DevServicesProcessor {
         runtimeConfigBuilders.produce(new RunTimeConfigBuilderBuildItem(DevServicesConfigBuilder.class));
     }
 
-    @BuildStep(onlyIf = { IsDevelopment.class, DevServicesConfig.Enabled.class })
+    @BuildStep(onlyIf = { IsLocalDevelopment.class, IsDevServicesSupportedByLaunchMode.class, DevServicesConfig.Enabled.class })
     public List<DevServiceDescriptionBuildItem> config(
             DockerStatusBuildItem dockerStatusBuildItem,
             BuildProducer<ConsoleCommandBuildItem> commandBuildItemBuildProducer,

@@ -15,6 +15,7 @@ import org.apache.maven.model.Dependency;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Parent;
 import org.apache.maven.model.Plugin;
+import org.apache.maven.model.plugin.DefaultPluginConfigurationExpander;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.junit.jupiter.api.Test;
 
@@ -89,7 +90,7 @@ class AddMavenExtensionsTest extends AbstractAddExtensionsTest<Model> {
     }
 
     @Test
-    void addAnnotationProcessor() throws Exception {
+    void addAnnotationProcessorOnlyToMainCompilation() throws Exception {
         createProject();
         addExtensions(List.of("quarkus-data-hibernate"));
         assertThat(addExtensions(List.of("quarkus-data-hibernate")).valueIs(AddExtensions.OUTCOME_UPDATED, false)).isTrue();
@@ -97,8 +98,13 @@ class AddMavenExtensionsTest extends AbstractAddExtensionsTest<Model> {
         Model project = readProject();
         assertThat(countDependencyOccurrences(project, IO_QUARKUS, "quarkus-data-hibernate", null)).isOne();
         assertThat(project.getDependencies()).extracting(Dependency::getArtifactId).doesNotContain("quarkus-data-processor");
-        Xpp3Dom config = (Xpp3Dom) compiler(project).getConfiguration();
-        assertThat(config.getChild("parameters").getValue()).isEqualTo("true");
+        Plugin compiler = compiler(project);
+        Xpp3Dom pluginConfig = (Xpp3Dom) compiler.getConfiguration();
+        assertThat(pluginConfig.getChild("parameters").getValue()).isEqualTo("true");
+        assertThat(pluginConfig.getChild("annotationProcessorPaths")).isNull();
+        assertThat(pluginConfig.getChild("annotationProcessorPathsUseDepMgmt")).isNull();
+        assertThat(compiler.getExecutionsAsMap()).containsOnlyKeys("default-compile");
+        Xpp3Dom config = (Xpp3Dom) compiler.getExecutionsAsMap().get("default-compile").getConfiguration();
         assertThat(config.getChild("annotationProcessorPathsUseDepMgmt").getValue()).isEqualTo("true");
         assertThat(config.getChild("annotationProcessorPaths").getChildren()).singleElement().satisfies(path -> {
             assertThat(path.getChild("groupId").getValue()).isEqualTo(IO_QUARKUS);
@@ -121,6 +127,7 @@ class AddMavenExtensionsTest extends AbstractAddExtensionsTest<Model> {
         Model updated = readProject();
         assertThat(countDependencyOccurrences(updated, IO_QUARKUS, "quarkus-data-hibernate", null)).isOne();
         assertThat(((Xpp3Dom) compiler(updated).getConfiguration()).getChild("annotationProcessorPaths")).isNull();
+        assertThat(compiler(updated).getExecutionsAsMap()).doesNotContainKey("default-compile");
     }
 
     @Test
@@ -156,10 +163,30 @@ class AddMavenExtensionsTest extends AbstractAddExtensionsTest<Model> {
         Model effective = new BootstrapMavenContext(BootstrapMavenContext.config()
                 .setCurrentProject(getProjectPath().toAbsolutePath().toString())
                 .setEffectiveModelBuilder(true)).getCurrentProject().getEffectiveModel();
-        Xpp3Dom config = (Xpp3Dom) compiler(effective).getConfiguration();
+        // The bootstrap model builder skips Maven's expansion of plugin configuration into executions.
+        new DefaultPluginConfigurationExpander().expandPluginConfiguration(effective, null, null);
+        Xpp3Dom config = (Xpp3Dom) compiler(effective).getExecutionsAsMap().get("default-compile").getConfiguration();
         assertThat(config.getChild("annotationProcessorPaths").getChildren())
                 .extracting(path -> path.getChild("artifactId").getValue())
                 .containsExactly("lombok", "quarkus-data-processor");
+    }
+
+    @Test
+    void preserveProcessorAlreadyConfiguredAtPluginLevel() throws Exception {
+        Model project = createProject(Set.of("quarkus-data-hibernate"));
+        Plugin compiler = compiler(project);
+        compiler.setConfiguration(compiler.getExecutionsAsMap().get("default-compile").getConfiguration());
+        compiler.getExecutions().clear();
+        project.getDependencies().removeIf(d -> "quarkus-data-hibernate".equals(d.getArtifactId()));
+        MojoUtils.write(project, getProjectPath().resolve("pom.xml").toFile());
+
+        addExtensions(List.of("data-hibernate"));
+
+        Plugin updated = compiler(readProject());
+        assertThat(updated.getExecutions()).isEmpty();
+        assertThat(((Xpp3Dom) updated.getConfiguration()).getChild("annotationProcessorPaths").getChildren())
+                .extracting(path -> path.getChild("artifactId").getValue())
+                .containsExactly("quarkus-data-processor");
     }
 
     @Test

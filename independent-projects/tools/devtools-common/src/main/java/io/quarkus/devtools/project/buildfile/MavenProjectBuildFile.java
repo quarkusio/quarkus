@@ -23,6 +23,7 @@ import org.apache.maven.model.Dependency;
 import org.apache.maven.model.DependencyManagement;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Plugin;
+import org.apache.maven.model.PluginExecution;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.artifact.DefaultArtifact;
@@ -341,8 +342,17 @@ public class MavenProjectBuildFile extends BuildFile {
             compiler = MojoUtils.plugin("org.apache.maven.plugins", "maven-compiler-plugin");
             build.addPlugin(compiler);
         }
-        Xpp3Dom config = compilerConfiguration(compiler);
-        if (config.getChild("annotationProcessorPathsUseDepMgmt") == null) {
+        Xpp3Dom pluginConfig = (Xpp3Dom) compiler.getConfiguration();
+        Xpp3Dom pluginPaths = pluginConfig == null ? null : pluginConfig.getChild("annotationProcessorPaths");
+        if (pluginPaths != null) {
+            processors = processors.stream().filter(p -> !hasAnnotationProcessor(pluginPaths, p)).toList();
+            if (processors.isEmpty()) {
+                return;
+            }
+        }
+        Xpp3Dom config = mainCompileConfiguration(compiler);
+        if (config.getChild("annotationProcessorPathsUseDepMgmt") == null
+                && (pluginConfig == null || pluginConfig.getChild("annotationProcessorPathsUseDepMgmt") == null)) {
             config.addChild(new Element("annotationProcessorPathsUseDepMgmt", "true").toDom());
         }
         Xpp3Dom paths = config.getChild("annotationProcessorPaths");
@@ -360,18 +370,18 @@ public class MavenProjectBuildFile extends BuildFile {
         }
     }
 
-    private static Xpp3Dom compilerConfiguration(Plugin compiler) {
-        // Quarkus codestarts configure processor paths specifically for main sources.
-        for (var execution : compiler.getExecutions()) {
-            if ("default-compile".equals(execution.getId()) && execution.getConfiguration() instanceof Xpp3Dom config
-                    && config.getChild("annotationProcessorPaths") != null) {
-                return config;
-            }
+    private static Xpp3Dom mainCompileConfiguration(Plugin compiler) {
+        // Match the codestart without enabling the processor for testCompile.
+        PluginExecution execution = compiler.getExecutionsAsMap().get("default-compile");
+        if (execution == null) {
+            execution = new PluginExecution();
+            execution.setId("default-compile");
+            compiler.addExecution(execution);
         }
-        if (compiler.getConfiguration() == null) {
-            compiler.setConfiguration(MojoUtils.configuration());
+        if (execution.getConfiguration() == null) {
+            execution.setConfiguration(MojoUtils.configuration());
         }
-        return (Xpp3Dom) compiler.getConfiguration();
+        return (Xpp3Dom) execution.getConfiguration();
     }
 
     private static boolean hasAnnotationProcessor(Xpp3Dom paths, ArtifactCoords processor) {

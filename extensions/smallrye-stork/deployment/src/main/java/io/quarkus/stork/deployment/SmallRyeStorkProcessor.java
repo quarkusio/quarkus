@@ -6,6 +6,7 @@ import org.jboss.jandex.DotName;
 import org.jboss.logging.Logger;
 
 import io.quarkus.arc.ArcContainer;
+import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeansRuntimeInitBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
@@ -21,6 +22,7 @@ import io.quarkus.deployment.annotations.Produce;
 import io.quarkus.deployment.builditem.ServiceStartBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ServiceProviderBuildItem;
 import io.quarkus.runtime.configuration.ConfigurationException;
+import io.quarkus.stork.QuarkusServiceDiscoveryLoader;
 import io.quarkus.stork.SmallRyeStorkRecorder;
 import io.quarkus.stork.SmallRyeStorkRegistrationRecorder;
 import io.quarkus.stork.StorkConfigProvider;
@@ -69,6 +71,11 @@ public class SmallRyeStorkProcessor {
                 DotName.createSimple(LoadBalancerLoader.class),
                 DotName.createSimple(ServiceRegistrarProvider.class),
                 DotName.createSimple(ServiceRegistrarLoader.class));
+    }
+
+    @BuildStep
+    AdditionalBeanBuildItem quarkusServiceDiscovery() {
+        return AdditionalBeanBuildItem.unremovableOf(QuarkusServiceDiscoveryLoader.class);
     }
 
     /**

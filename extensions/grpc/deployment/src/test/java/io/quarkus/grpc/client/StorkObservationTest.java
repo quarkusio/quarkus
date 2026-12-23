@@ -41,8 +41,8 @@ public class StorkObservationTest {
                             HelloReplyOrBuilder.class, HelloRequestOrBuilder.class))
             .overrideConfigKey("quarkus.grpc.clients.hello.host", "hello-stork")
             .overrideConfigKey("quarkus.grpc.clients.hello.name-resolver", "stork")
-            .overrideConfigKey("quarkus.stork.hello-stork.service-discovery.type", "static")
-            .overrideConfigKey("quarkus.stork.hello-stork.service-discovery.address-list", "localhost:8081")
+            .overrideConfigKey("quarkus.stork.hello-stork.service-discovery.type", "quarkus")
+            .overrideConfigKey("quarkus.stork.hello-stork.service-discovery.address-list", "quarkus://vertx-http")
             .overrideConfigKey("quarkus.stork.hello-stork.load-balancer.type", "round-robin");
 
     @GrpcClient("hello")
@@ -60,7 +60,7 @@ public class StorkObservationTest {
 
         assertThat(collector.completed).hasSize(3).allSatisfy(observation -> {
             assertThat(observation.getServiceName()).isEqualTo("hello-stork");
-            assertThat(observation.getServiceDiscoveryType()).isEqualTo("static");
+            assertThat(observation.getServiceDiscoveryType()).isEqualTo("quarkus");
             assertThat(observation.getServiceSelectionType()).isEqualTo("round-robin");
             assertThat(observation.isServiceDiscoverySuccessful()).isTrue();
             assertThat(observation.getDiscoveredInstancesCount()).isEqualTo(1);

@@ -626,6 +626,7 @@ Use these methods when an address may not be available, for example `vertx-https
 NOTE: The HTTP server binds its sockets before the `StartupEvent` is fired, so the addresses can be used in a
 `StartupEvent` observer.
 
+[[address-references]]
 ==== Referencing an address in configuration
 
 A URL in the configuration can reference an `Address` with the `quarkus` scheme, followed by the name of the `Address`:
@@ -647,7 +648,8 @@ Keep in mind that:
 * an `Address` bound only to a domain socket cannot be referenced.
 
 IMPORTANT: References are not resolved by the configuration system. They are only supported by the components that
-document it, such as the xref:rest-client.adoc#address-references[REST Client].
+document it, such as the xref:rest-client.adoc#address-references[REST Client] and the
+xref:stork-reference.adoc#address-references[Stork `quarkus` service discovery].
 
 To support references when reading a URL from the configuration, use `io.quarkus.runtime.AddressResolver`:
 

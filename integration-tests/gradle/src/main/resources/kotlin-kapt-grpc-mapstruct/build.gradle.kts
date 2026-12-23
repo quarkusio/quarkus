@@ -15,9 +15,9 @@ repositories {
     mavenCentral()
 }
 
-val quarkusPlatformGroupId: String by project
-val quarkusPlatformArtifactId: String by project
-val quarkusPlatformVersion: String by project
+val quarkusPlatformGroupId = project.property("quarkusPlatformGroupId") as String
+val quarkusPlatformArtifactId = project.property("quarkusPlatformArtifactId") as String
+val quarkusPlatformVersion = project.property("quarkusPlatformVersion") as String
 val mapstructVersion: String by project
 
 dependencies {

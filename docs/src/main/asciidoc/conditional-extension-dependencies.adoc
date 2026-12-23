@@ -178,6 +178,16 @@ Conditional dependencies can also be configured in the Quarkus extension descrip
 
 In this case, the Maven dependency is not at all required in the `pom.xml` file.
 
+=== How activated conditional dependencies are added to the application
+
+Conditional dependencies are resolved after the regular dependencies of the application. A conditional dependency declared by an extension that is itself a conditional dependency is considered only once the declaring extension is activated. So it can't satisfy the dependency condition of the declaring extension: the condition has to be satisfied by the rest of the application dependencies.
+
+How the dependencies of an activated conditional dependency are merged with the rest of the application dependencies depends on the build tool.
+
+In Maven projects, an activated conditional dependency only adds dependencies that are new to the application: the dependencies it shares with the rest of the application keep the version and the dependencies they were resolved with, regardless of where the conditional dependency appears in the dependency tree. For example, if `quarkus-extension-b` and an application dependency both depend on `library-c`, and the application excludes one of the dependencies of `library-c`, activating `quarkus-extension-b` will not add the excluded dependency back.
+
+In Gradle projects, activated conditional dependencies are added to the application dependencies and resolved together with them, the same way as any other dependency, following the Gradle dependency resolution rules.
+
 == Dev mode-only extension dependencies
 
 Extensions can also declare conditional dependencies on other extensions using dev mode as the condition or one of the conditions for those dependencies to be activated.

@@ -14,6 +14,7 @@ import io.agroal.api.AgroalDataSource;
 import io.quarkus.agroal.DataSource;
 import io.quarkus.test.QuarkusExtensionTest;
 import io.smallrye.config.Config;
+import io.smallrye.config.SecretKeys;
 
 /**
  * Dev Services must not set the credentials with the quoted name for a named datasource when the user configured them
@@ -45,6 +46,7 @@ public class DevServicesNamedDataSourceUnquotedCredentialsTest {
         // Dev Services do not set the credentials again with the quoted name
         Config config = Config.get();
         assertThat(config.getOptionalValue("quarkus.datasource.\"users\".username", String.class)).isEmpty();
-        assertThat(config.getOptionalValue("quarkus.datasource.\"users\".password", String.class)).isEmpty();
+        assertThat(SecretKeys.doUnlocked(
+                () -> config.getOptionalValue("quarkus.datasource.\"users\".password", String.class))).isEmpty();
     }
 }

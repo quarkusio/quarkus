@@ -11,6 +11,8 @@ include::_attributes.adoc[]
 
 The Quarkus Keycloak Admin Client and its reactive twin support Keycloak Admin Client which can be used to configure a running Keycloak server.
 
+Choose the extension that matches your application's REST stack: use `quarkus-keycloak-admin-rest-client` for Quarkus REST and `quarkus-keycloak-admin-resteasy-client` for RESTEasy Classic. If your application does not use a REST layer, use `quarkus-keycloak-admin-rest-client`.
+
 This guide demonstrates how you can leverage the xref:cdi-reference.adoc[Quarkus ArC] and inject the admin client to your Quarkus application, as well as how to create it directly in the application code.
 
 To learn more about the Keycloak Admin Client, please refer to its https://www.keycloak.org/docs/latest/server_development/#example-using-java[reference guide].
@@ -58,6 +60,24 @@ This will add the following to your build file:
 ----
 implementation("io.quarkus:quarkus-keycloak-admin-rest-client")
 implementation("io.quarkus:quarkus-rest-jackson")
+----
+
+For RESTEasy Classic, use the `quarkus-keycloak-admin-resteasy-client` extension instead of `quarkus-keycloak-admin-rest-client`.
+It provides the RESTEasy Classic client and Jackson support:
+
+[source,xml,role="primary asciidoc-tabs-target-sync-cli asciidoc-tabs-target-sync-maven"]
+.pom.xml
+----
+<dependency>
+    <groupId>io.quarkus</groupId>
+    <artifactId>quarkus-keycloak-admin-resteasy-client</artifactId>
+</dependency>
+----
+
+[source,gradle,role="secondary asciidoc-tabs-target-sync-gradle"]
+.build.gradle
+----
+implementation("io.quarkus:quarkus-keycloak-admin-resteasy-client")
 ----
 
 We also are going to need a simple resource with a `Keycloak` injected as request scoped CDI bean.

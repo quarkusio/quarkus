@@ -45,20 +45,21 @@ public class JvmMetricsService {
             // that complement them (they are OpenTelemetry metric names, wildcards allowed). The JFR
             // memory pool metrics are intentionally left out so that memory is sourced from JMX.
             List<String> includedJfrMetrics = new ArrayList<>(List.of(
-                    "jvm.cpu.context_switch",
                     "jvm.cpu.limit",
                     "jvm.cpu.longlock",
                     "jvm.network.*"));
 
             if (ImageMode.current().isNativeImage()) {
                 // In native mode some of the JMX sourced metrics are not available, so their JFR
-                // equivalents are enabled instead. Note the CPU utilization metric is the whole-system
-                // JFR one (jvm.system.cpu.utilization) rather than the JMX jvm.cpu.recent_utilization.
+                // equivalents are enabled instead.
                 includedJfrMetrics.add("jvm.thread.count");
                 includedJfrMetrics.add("jvm.class.*");
                 includedJfrMetrics.add("jvm.gc.duration");
-                includedJfrMetrics.add("jvm.system.cpu.utilization");
                 includedJfrMetrics.add("jvm.memory.allocation");
+            } else {
+                // A native executable has no jdk.ThreadContextSwitchRate event, so the metric would always be 0.
+                // For the same reason jvm.system.cpu.utilization is not enabled: there is no jdk.CPULoad event.
+                includedJfrMetrics.add("jvm.cpu.context_switch");
             }
 
             Internal.setJfrMetrics(builder, IncludeExclude.builder()

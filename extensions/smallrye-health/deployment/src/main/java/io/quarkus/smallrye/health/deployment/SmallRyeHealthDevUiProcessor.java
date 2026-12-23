@@ -1,7 +1,8 @@
 package io.quarkus.smallrye.health.deployment;
 
-import io.quarkus.deployment.IsDevelopment;
+import io.quarkus.deployment.IsLocalDevelopment;
 import io.quarkus.deployment.annotations.BuildStep;
+import io.quarkus.deployment.annotations.BuildSteps;
 import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.devjsonrpc.spi.JsonRPCProvidersBuildItem;
 import io.quarkus.devui.spi.page.CardPageBuildItem;
@@ -13,9 +14,10 @@ import io.quarkus.vertx.http.runtime.management.ManagementInterfaceBuildTimeConf
 /**
  * This processor is responsible for the dev ui widget.
  */
+@BuildSteps(onlyIf = IsLocalDevelopment.class)
 public class SmallRyeHealthDevUiProcessor {
 
-    @BuildStep(onlyIf = IsDevelopment.class)
+    @BuildStep
     CardPageBuildItem create(NonApplicationRootPathBuildItem nonApplicationRootPathBuildItem,
             SmallRyeHealthBuildTimeConfig config,
             ManagementInterfaceBuildTimeConfig managementBuildTimeConfig,

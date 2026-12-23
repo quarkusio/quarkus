@@ -17,6 +17,7 @@ public class OidcClientConfig extends OidcClientCommonConfig implements io.quark
 
     public OidcClientConfig() {
         this.refreshInterval = Optional.empty();
+        this.tokenCacheMaxSize = 15;
     }
 
     public OidcClientConfig(io.quarkus.oidc.client.runtime.OidcClientConfig mapping) {
@@ -34,6 +35,7 @@ public class OidcClientConfig extends OidcClientCommonConfig implements io.quark
         earlyTokensAcquisition = mapping.earlyTokensAcquisition();
         headers = mapping.headers();
         refreshInterval = mapping.refreshInterval();
+        tokenCacheMaxSize = mapping.tokenCacheMaxSize();
     }
 
     /**
@@ -86,6 +88,8 @@ public class OidcClientConfig extends OidcClientCommonConfig implements io.quark
     public Grant grant = new Grant();
 
     private final Optional<Duration> refreshInterval;
+
+    private final int tokenCacheMaxSize;
 
     @Override
     public Optional<String> id() {
@@ -150,6 +154,11 @@ public class OidcClientConfig extends OidcClientCommonConfig implements io.quark
     @Override
     public Optional<Duration> refreshInterval() {
         return refreshInterval;
+    }
+
+    @Override
+    public int tokenCacheMaxSize() {
+        return tokenCacheMaxSize;
     }
 
     public static class Grant implements io.quarkus.oidc.client.runtime.OidcClientConfig.Grant {

@@ -73,8 +73,10 @@ public class OidcClientRecorder {
 
     protected static OidcClient createOidcClient(OidcClientConfig oidcConfig, String oidcClientId, Vertx vertx,
             OidcTlsSupport tlsSupport, ProxyConfigurationRegistry proxyConfigurationRegistry) {
+        // Discovery enforces the connection timeout in createOidcClientUni and recovers to a DeferredOidcClient,
+        // so this limit must be longer. It is still needed because a CredentialsProvider may never respond.
         return createOidcClientUni(oidcConfig, oidcClientId, vertx, tlsSupport, proxyConfigurationRegistry).await()
-                .atMost(oidcConfig.connectionTimeout());
+                .atMost(oidcConfig.connectionTimeout().multipliedBy(2));
     }
 
     protected static Uni<OidcClient> createOidcClientUni(OidcClientConfig oidcConfig, String oidcClientId,
@@ -134,21 +136,23 @@ public class OidcClientRecorder {
                     .deferred(() -> discoverTokenUris(client, oidcRequestFilters, oidcResponseFilters,
                             OidcCommonUtils.getAuthServerUrl(oidcConfig), oidcConfig, mutinyVertx));
 
-            return deferredOidcConfigurationMetadata.onItemOrFailure().transformToUni((metadata, originalFailure) -> {
-                if (originalFailure != null) {
-                    if (LOG.isDebugEnabled()) {
-                        LOG.debugf(originalFailure, "OIDC metadata discovery for OIDC client '%s' failed. "
-                                + "Will try again the first time this OIDC client is used", oidcClientId);
-                    }
-                    Uni<OidcClient> deferredClient = deferredOidcConfigurationMetadata
-                            .onFailure().transform(t -> toOidcClientException(getEndpointUrl(oidcConfig), t))
-                            .flatMap(m -> createOidcClientUniFromMetadata(m, oidcConfig, client, oidcRequestFilters,
-                                    oidcResponseFilters, vertx));
-                    return Uni.createFrom().item(new DeferredOidcClient(deferredClient, oidcClientId));
-                }
-                return createOidcClientUniFromMetadata(metadata, oidcConfig, client, oidcRequestFilters, oidcResponseFilters,
-                        vertx);
-            });
+            return deferredOidcConfigurationMetadata
+                    // Fail with a TimeoutException if discovery does not complete within the connection timeout
+                    // so that it is handled by the transformToUni below and a DeferredOidcClient is returned.
+                    .ifNoItem().after(oidcConfig.connectionTimeout()).fail()
+                    .onItemOrFailure().transformToUni((metadata, originalFailure) -> {
+                        if (originalFailure != null) {
+                            LOG.warnf(originalFailure, "OIDC metadata discovery for OIDC client '%s' failed. "
+                                    + "Will try again the first time this OIDC client is used", oidcClientId);
+                            Uni<OidcClient> deferredClient = deferredOidcConfigurationMetadata
+                                    .onFailure().transform(t -> toOidcClientException(getEndpointUrl(oidcConfig), t))
+                                    .flatMap(m -> createOidcClientUniFromMetadata(m, oidcConfig, client, oidcRequestFilters,
+                                            oidcResponseFilters, vertx));
+                            return Uni.createFrom().item(new DeferredOidcClient(deferredClient, oidcClientId));
+                        }
+                        return createOidcClientUniFromMetadata(metadata, oidcConfig, client, oidcRequestFilters,
+                                oidcResponseFilters, vertx);
+                    });
         }
     }
 

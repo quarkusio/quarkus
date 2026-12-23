@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.registry.catalog.Extension;
@@ -20,6 +21,8 @@ import io.quarkus.registry.catalog.Extension;
 public final class ExtensionProcessor {
 
     private static final String QUARKUS_BOM_ARTIFACT_ID = "quarkus-bom";
+    private static final Pattern ANNOTATION_PROCESSOR = Pattern
+            .compile("([a-zA-Z0-9_.-]+):([a-zA-Z0-9_.-]+)");
 
     public enum CodestartKind {
         CORE,
@@ -116,6 +119,17 @@ public final class ExtensionProcessor {
 
     public static Set<String> getCliPlugins(Extension extension) {
         return new HashSet<>(getMetadataValue(extension, MD_CLI_PLUGINS).asStringList());
+    }
+
+    public static List<ArtifactCoords> getAnnotationProcessors(Extension extension) {
+        return getMetadataValue(extension, MD_ANNOTATION_PROCESSORS).asStringList().stream().map(coords -> {
+            var matcher = ANNOTATION_PROCESSOR.matcher(coords);
+            if (!matcher.matches()) {
+                throw new IllegalArgumentException(
+                        "Invalid annotation processor '" + coords + "' for " + extension.managementKey());
+            }
+            return ArtifactCoords.jar(matcher.group(1), matcher.group(2), null);
+        }).toList();
     }
 
     /**

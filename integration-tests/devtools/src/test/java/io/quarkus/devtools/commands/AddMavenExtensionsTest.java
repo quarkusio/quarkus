@@ -8,9 +8,12 @@ import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import org.apache.maven.model.Dependency;
 import org.apache.maven.model.Model;
+import org.apache.maven.model.Plugin;
+import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.devtools.commands.data.QuarkusCommandException;
@@ -24,12 +27,17 @@ import io.quarkus.devtools.project.extensions.ExtensionManager.InstallResult;
 import io.quarkus.devtools.project.extensions.ExtensionScope;
 import io.quarkus.devtools.testing.SnapshotTesting;
 import io.quarkus.maven.dependency.ArtifactCoords;
+import io.quarkus.maven.dependency.ArtifactKey;
 import io.quarkus.maven.utilities.MojoUtils;
 
 class AddMavenExtensionsTest extends AbstractAddExtensionsTest<Model> {
 
     @Override
     protected Model createProject() throws IOException, QuarkusCommandException {
+        return createProject(Set.of());
+    }
+
+    private Model createProject(Set<String> extensions) throws IOException, QuarkusCommandException {
         final File pom = getProjectPath().resolve("pom.xml").toFile();
         SnapshotTesting.deleteTestDirectory(getProjectPath().toFile());
         final QuarkusProject project = getQuarkusProject();
@@ -37,6 +45,7 @@ class AddMavenExtensionsTest extends AbstractAddExtensionsTest<Model> {
                 .groupId("org.acme")
                 .artifactId("add-maven-extension-test")
                 .version("0.0.1-SNAPSHOT")
+                .extensions(extensions)
                 .execute();
         return MojoUtils.readPom(pom);
     }
@@ -73,6 +82,43 @@ class AddMavenExtensionsTest extends AbstractAddExtensionsTest<Model> {
     @Override
     protected InstallResult installExtensions(ExtensionInstallPlan plan) throws IOException {
         return getQuarkusProject().getExtensionManager().install(plan);
+    }
+
+    @Test
+    void addAnnotationProcessor() throws Exception {
+        createProject();
+        addExtensions(List.of("quarkus-data-hibernate"));
+        assertThat(addExtensions(List.of("quarkus-data-hibernate")).valueIs(AddExtensions.OUTCOME_UPDATED, false)).isTrue();
+
+        Model project = readProject();
+        assertThat(countDependencyOccurrences(project, IO_QUARKUS, "quarkus-data-hibernate", null)).isOne();
+        assertThat(project.getDependencies()).extracting(Dependency::getArtifactId).doesNotContain("quarkus-data-processor");
+        Xpp3Dom config = (Xpp3Dom) compiler(project).getConfiguration();
+        assertThat(config.getChild("parameters").getValue()).isEqualTo("true");
+        assertThat(config.getChild("annotationProcessorPathsUseDepMgmt").getValue()).isEqualTo("true");
+        assertThat(config.getChild("annotationProcessorPaths").getChildren()).singleElement().satisfies(path -> {
+            assertThat(path.getChild("groupId").getValue()).isEqualTo(IO_QUARKUS);
+            assertThat(path.getChild("artifactId").getValue()).isEqualTo("quarkus-data-processor");
+            assertThat(path.getChild("version")).isNull();
+        });
+    }
+
+    @Test
+    void preserveExistingProcessorInCodestartExecution() throws Exception {
+        createProject(Set.of("quarkus-data-hibernate"));
+        getQuarkusProject().getExtensionManager().uninstall(List.of(ArtifactKey.of(IO_QUARKUS, "quarkus-data-hibernate")));
+        addExtensions(List.of("data-hibernate"));
+
+        Plugin compiler = compiler(readProject());
+        assertThat(((Xpp3Dom) compiler.getConfiguration()).getChild("annotationProcessorPaths")).isNull();
+        Xpp3Dom config = (Xpp3Dom) compiler.getExecutionsAsMap().get("default-compile").getConfiguration();
+        assertThat(config.getChild("annotationProcessorPaths").getChildren())
+                .extracting(path -> path.getChild("artifactId").getValue())
+                .containsExactly("quarkus-data-processor");
+    }
+
+    private static Plugin compiler(Model model) {
+        return model.getBuild().getPluginsAsMap().get("org.apache.maven.plugins:maven-compiler-plugin");
     }
 
     @Test

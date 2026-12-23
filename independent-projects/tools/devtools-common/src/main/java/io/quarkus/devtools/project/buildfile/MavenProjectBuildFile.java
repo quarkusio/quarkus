@@ -18,9 +18,12 @@ import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.apache.maven.model.Build;
 import org.apache.maven.model.Dependency;
 import org.apache.maven.model.DependencyManagement;
 import org.apache.maven.model.Model;
+import org.apache.maven.model.Plugin;
+import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.resolution.ArtifactDescriptorResult;
@@ -38,6 +41,7 @@ import io.quarkus.devtools.project.extensions.ExtensionScope;
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.maven.dependency.ArtifactKey;
 import io.quarkus.maven.utilities.MojoUtils;
+import io.quarkus.maven.utilities.MojoUtils.Element;
 import io.quarkus.platform.descriptor.loader.json.ResourceLoader;
 import io.quarkus.platform.tools.ToolsUtils;
 import io.quarkus.registry.ExtensionCatalogResolver;
@@ -320,6 +324,63 @@ public class MavenProjectBuildFile extends BuildFile {
                 getDependencies().add(coords);
             }
             return true;
+        }
+        return false;
+    }
+
+    @Override
+    protected void addAnnotationProcessors(Collection<ArtifactCoords> processors, Collection<ArtifactCoords> platforms) {
+        if (model().getBuild() == null) {
+            model().setBuild(new Build());
+        }
+        Build build = model().getBuild();
+        Plugin compiler = build.getPlugins().stream()
+                .filter(p -> "org.apache.maven.plugins:maven-compiler-plugin".equals(p.getKey()))
+                .findFirst().orElse(null);
+        if (compiler == null) {
+            compiler = MojoUtils.plugin("org.apache.maven.plugins", "maven-compiler-plugin");
+            build.addPlugin(compiler);
+        }
+        Xpp3Dom config = compilerConfiguration(compiler);
+        if (config.getChild("annotationProcessorPathsUseDepMgmt") == null) {
+            config.addChild(new Element("annotationProcessorPathsUseDepMgmt", "true").toDom());
+        }
+        Xpp3Dom paths = config.getChild("annotationProcessorPaths");
+        if (paths == null) {
+            paths = new Xpp3Dom("annotationProcessorPaths");
+            config.addChild(paths);
+        }
+        for (ArtifactCoords processor : processors) {
+            if (!hasAnnotationProcessor(paths, processor)) {
+                paths.addChild(new Element("path", new Element("groupId", processor.getGroupId()),
+                        new Element("artifactId", processor.getArtifactId())).toDom());
+            }
+        }
+    }
+
+    private static Xpp3Dom compilerConfiguration(Plugin compiler) {
+        // Quarkus codestarts configure processor paths specifically for main sources.
+        for (var execution : compiler.getExecutions()) {
+            if ("default-compile".equals(execution.getId()) && execution.getConfiguration() instanceof Xpp3Dom config
+                    && config.getChild("annotationProcessorPaths") != null) {
+                return config;
+            }
+        }
+        if (compiler.getConfiguration() == null) {
+            compiler.setConfiguration(MojoUtils.configuration());
+        }
+        return (Xpp3Dom) compiler.getConfiguration();
+    }
+
+    private static boolean hasAnnotationProcessor(Xpp3Dom paths, ArtifactCoords processor) {
+        // Maven accepts both <path> and <annotationProcessorPath>.
+        for (Xpp3Dom path : paths.getChildren()) {
+            Xpp3Dom group = path.getChild("groupId");
+            Xpp3Dom artifact = path.getChild("artifactId");
+            if (group != null && processor.getGroupId().equals(group.getValue())
+                    && artifact != null && processor.getArtifactId().equals(artifact.getValue())) {
+                return true;
+            }
         }
         return false;
     }

@@ -71,8 +71,8 @@ random HTTP port, with the xref:management-interface-reference.adoc[management i
 path. Metrics on the main HTTP server are only scraped over plain HTTP, so not with
 `quarkus.http.insecure-requests=disabled`.
 
-In a `@QuarkusIntegrationTest`, the application runs in its own process and cannot do this. Its metrics are only scraped
-from the main HTTP server, and only on the default test port, `8081`.
+In a `@QuarkusIntegrationTest`, the application runs in its own process, and the test tells the scraper where the
+application listens.
 
 [NOTE]
 ====

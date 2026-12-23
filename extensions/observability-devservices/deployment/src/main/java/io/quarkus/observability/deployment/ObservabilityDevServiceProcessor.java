@@ -62,7 +62,6 @@ class ObservabilityDevServiceProcessor {
     private static final DotName OTLP_REGISTRY = DotName.createSimple("io.micrometer.registry.otlp.OtlpMeterRegistry");
 
     private static final String METRICS_ENDPOINT = "metrics-endpoint";
-    private static final int DEFAULT_TEST_PORT = 8081;
     private static final String DEFAULT_METRICS_PATH = "/q/metrics";
 
     public static class IsEnabled implements BooleanSupplier {
@@ -127,8 +126,10 @@ class ObservabilityDevServiceProcessor {
                 hasMicrometerOtlp(metricsConfiguration));
 
         // A @QuarkusIntegrationTest runs the application in another process, which cannot publish its metrics endpoint.
-        // Its port is runtime configuration, which is not available here, so only the default one is scraped
-        String testMetricsEndpoint = "http://localhost:" + DEFAULT_TEST_PORT + metricsPath(metricsConfiguration);
+        // The test publishes the address of the application instead
+        String address = managementEnabled() ? RunningDevServicesRegistry.MANAGEMENT_ADDRESS
+                : RunningDevServicesRegistry.HTTP_ADDRESS;
+        String metricsPath = metricsPath(metricsConfiguration);
 
         for (DevResourceLifecycleManager<ContainerConfig> dev : resources) {
             String devId = devId(dev);
@@ -168,13 +169,12 @@ class ObservabilityDevServiceProcessor {
                                 .postStartHook(s -> {
                                     log.infof("Dev Service %s started, config: %s", devId, s.getDevServiceConfig());
                                     dev.logInfo();
-                                    if (launchMode.isTest()) {
-                                        dev.metricsEndpointAvailable(testMetricsEndpoint);
-                                    }
                                 })
                                 // the application publishes its metrics endpoint on every start, once it is bound
                                 .onApplicationValue(METRICS_ENDPOINT,
                                         (s, endpoint) -> s.dev.metricsEndpointAvailable(endpoint))
+                                .onApplicationValue(address,
+                                        (s, value) -> s.dev.metricsEndpointAvailable(value + metricsPath))
                                 .build());
             }
         }
@@ -212,10 +212,13 @@ class ObservabilityDevServiceProcessor {
      * The reference to the metrics endpoint, which {@link MetricsEndpointResolver} resolves at runtime.
      */
     static String metricsUrl(Optional<MetricsCapabilityBuildItem> metricsConfiguration) {
-        // read by name, because this extension does not depend on vertx-http
-        boolean management = Config.get().getOptionalValue("quarkus.management.enabled", Boolean.class).orElse(false);
-        return AddressResolver.SCHEME + "://" + (management ? "vertx-management" : "vertx-http")
+        return AddressResolver.SCHEME + "://" + (managementEnabled() ? "vertx-management" : "vertx-http")
                 + metricsPath(metricsConfiguration);
+    }
+
+    private static boolean managementEnabled() {
+        // read by name, because this extension does not depend on vertx-http
+        return Config.get().getOptionalValue("quarkus.management.enabled", Boolean.class).orElse(false);
     }
 
     private static String metricsPath(Optional<MetricsCapabilityBuildItem> metricsConfiguration) {

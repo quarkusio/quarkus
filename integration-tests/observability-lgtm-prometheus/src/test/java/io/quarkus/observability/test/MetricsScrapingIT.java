@@ -15,8 +15,8 @@ import io.quarkus.test.junit.QuarkusIntegrationTest;
 import io.restassured.RestAssured;
 
 /**
- * The application runs in its own process, so it cannot tell the Dev Service where its metrics endpoint is,
- * which is scraped at the default test port instead.
+ * The application runs in its own process, so it cannot tell the Dev Service where its metrics endpoint is, and
+ * the test does it instead.
  */
 @QuarkusIntegrationTest
 @DisabledOnOs(OS.WINDOWS)

@@ -29,6 +29,22 @@ public final class RunningDevServicesRegistry {
     // A useful uniqueness marker which will persist across profiles and application restarts, since this class lives in the system classloader. The value will be the same between dev and test mode.
     public static final String APPLICATION_UUID = randomUUID().toString();
 
+    /**
+     * The key of the address of the main HTTP server of the application, such as {@code http://localhost:8081}, as
+     * published for an application that runs in another process.
+     *
+     * @see #publish(String, String, String)
+     */
+    public static final String HTTP_ADDRESS = "quarkus.http.address";
+
+    /**
+     * The key of the address of the management interface of the application, such as {@code http://localhost:9001}, as
+     * published for an application that runs in another process.
+     *
+     * @see #publish(String, String, String)
+     */
+    public static final String MANAGEMENT_ADDRESS = "quarkus.management.address";
+
     // This index is needed for the DevServicesConfigSource to be able to access the dev services running in a specific launch mode.
     private static final Map<String, Set<RunningService>> servicesIndexedByLaunchMode = new ConcurrentHashMap<>();
 
@@ -191,6 +207,22 @@ public final class RunningDevServicesRegistry {
                 log.debugf("Published %s to dev service %s of %s in launch mode %s", key, owner.configName(),
                         owner.featureName(), owner.launchMode());
             }
+        }
+    }
+
+    /**
+     * Hands a value of the running application to all the dev services of a launch mode. This is for an application
+     * that runs in another process and cannot publish its own values, such as the one of an integration test, which
+     * the test publishes for.
+     *
+     * @param launchMode the launch mode the dev services were started in, use launchMode.name()
+     * @param key the key of the value, such as {@link #HTTP_ADDRESS}
+     * @param value the value
+     */
+    public void publish(String launchMode, String key, String value) {
+        for (RunningService service : getAllRunningServices(launchMode)) {
+            service.valueAvailable(key, value);
+            log.debugf("Published %s to dev service %s in launch mode %s", key, service.feature(), launchMode);
         }
     }
 

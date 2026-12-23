@@ -63,6 +63,21 @@
             <artifactId>quarkus-hibernate-orm-deployment</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- The Fault Tolerance extension is only added to FlywayInitAndExitFailedMigrationTest,
+             with setForcedDependencies. Only for build ordering. -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-smallrye-fault-tolerance-deployment</artifactId>
+            <version>${project.version}</version>
+            <type>pom</type>
+            <scope>test</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
         <dependency>
             <groupId>io.rest-assured</groupId>
             <artifactId>rest-assured</artifactId>

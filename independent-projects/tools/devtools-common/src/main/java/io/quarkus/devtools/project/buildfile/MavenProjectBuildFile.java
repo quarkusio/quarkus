@@ -348,6 +348,8 @@ public class MavenProjectBuildFile extends BuildFile {
         Xpp3Dom paths = config.getChild("annotationProcessorPaths");
         if (paths == null) {
             paths = new Xpp3Dom("annotationProcessorPaths");
+            // Keep paths inherited from a parent POM or supplied by pluginManagement.
+            paths.setAttribute("combine.children", "append");
             config.addChild(paths);
         }
         for (ArtifactCoords processor : processors) {

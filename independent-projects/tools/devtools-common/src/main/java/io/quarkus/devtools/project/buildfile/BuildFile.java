@@ -93,10 +93,10 @@ public abstract class BuildFile implements ExtensionManager {
             if (required.isEmpty()) {
                 continue;
             }
-            processors.addAll(required);
             for (var origin : extension.getOrigins()) {
                 if (origin.isPlatform() && (plan.getPlatforms().contains(origin.getBom())
                         || getInstalledPlatforms().contains(origin.getBom()))) {
+                    processors.addAll(required);
                     platforms.add(origin.getBom());
                     break;
                 }

@@ -41,11 +41,15 @@ Quarkus Data Hibernate uses an annotation processor to inspect your entities and
 It validates repository methods and queries, then generates the repository implementations that Quarkus makes
 available as CDI beans. This catches many mapping and query errors during the build instead of at runtime.
 
-Adding `quarkus-data-hibernate` with the Quarkus CLI, Maven plugin, or Gradle plugin configures the processor automatically.
-If you added the dependency manually, include the following configuration in your build file.
+The Quarkus CLI, Maven plugin, and Gradle plugin configure the processor when they add `quarkus-data-hibernate` for the first time using the platform BOM.
+If you added the dependency manually or specified an explicit version, configure the processor yourself.
+The following examples use the Quarkus platform BOM to supply the processor version.
 For Maven, merge it into the existing `maven-compiler-plugin` entry.
 
 include::{includes}/quarkus-data-processor-config.adoc[]
+
+Removing the extension leaves the processor configuration in place because other code may still use it.
+If you no longer need the processor, remove its entry manually.
 
 For step-by-step instructions, including the required extensions, database driver, and data source configuration, see the
 xref:quarkus-data-hibernate-getting-started.adoc[Quarkus Data Hibernate getting started tutorial].

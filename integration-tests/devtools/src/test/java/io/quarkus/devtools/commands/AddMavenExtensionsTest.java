@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -12,10 +13,12 @@ import java.util.Set;
 
 import org.apache.maven.model.Dependency;
 import org.apache.maven.model.Model;
+import org.apache.maven.model.Parent;
 import org.apache.maven.model.Plugin;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.junit.jupiter.api.Test;
 
+import io.quarkus.bootstrap.resolver.maven.BootstrapMavenContext;
 import io.quarkus.devtools.commands.data.QuarkusCommandException;
 import io.quarkus.devtools.commands.data.QuarkusCommandOutcome;
 import io.quarkus.devtools.project.BuildTool;
@@ -25,6 +28,7 @@ import io.quarkus.devtools.project.buildfile.MavenBuildFile;
 import io.quarkus.devtools.project.extensions.ExtensionInstallPlan;
 import io.quarkus.devtools.project.extensions.ExtensionManager.InstallResult;
 import io.quarkus.devtools.project.extensions.ExtensionScope;
+import io.quarkus.devtools.project.extensions.Extensions;
 import io.quarkus.devtools.testing.SnapshotTesting;
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.maven.dependency.ArtifactKey;
@@ -104,11 +108,70 @@ class AddMavenExtensionsTest extends AbstractAddExtensionsTest<Model> {
     }
 
     @Test
+    void skipAnnotationProcessorWithoutMatchingPlatform() throws Exception {
+        Model project = createProject();
+        // Manage the extension directly without importing the platform BOM that manages its processor.
+        Dependency data = MojoUtils.parse("io.quarkus:quarkus-data-hibernate:" + getQuarkusCoreVersion());
+        project.getDependencies().clear();
+        project.getDependencyManagement().setDependencies(List.of(data));
+        MojoUtils.write(project, getProjectPath().resolve("pom.xml").toFile());
+
+        installExtensions(ExtensionInstallPlan.builder().addManagedExtension(Extensions.toCoords(data)).build());
+
+        Model updated = readProject();
+        assertThat(countDependencyOccurrences(updated, IO_QUARKUS, "quarkus-data-hibernate", null)).isOne();
+        assertThat(((Xpp3Dom) compiler(updated).getConfiguration()).getChild("annotationProcessorPaths")).isNull();
+    }
+
+    @Test
+    void preserveInheritedProcessor() throws Exception {
+        Model project = createProject();
+        Parent parent = new Parent();
+        parent.setGroupId("org.acme");
+        parent.setArtifactId("parent");
+        parent.setVersion("1.0");
+        parent.setRelativePath("parent/pom.xml");
+        project.setParent(parent);
+        MojoUtils.write(project, getProjectPath().resolve("pom.xml").toFile());
+        Files.writeString(Files.createDirectories(getProjectPath().resolve("parent")).resolve("pom.xml"), """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>org.acme</groupId>
+                    <artifactId>parent</artifactId>
+                    <version>1.0</version>
+                    <packaging>pom</packaging>
+                    <build><plugins><plugin>
+                        <artifactId>maven-compiler-plugin</artifactId>
+                        <configuration><annotationProcessorPaths><path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>1.18.42</version>
+                        </path></annotationProcessorPaths></configuration>
+                    </plugin></plugins></build>
+                </project>
+                """);
+
+        addExtensions(List.of("quarkus-data-hibernate"));
+
+        Model effective = new BootstrapMavenContext(BootstrapMavenContext.config()
+                .setCurrentProject(getProjectPath().toAbsolutePath().toString())
+                .setEffectiveModelBuilder(true)).getCurrentProject().getEffectiveModel();
+        Xpp3Dom config = (Xpp3Dom) compiler(effective).getConfiguration();
+        assertThat(config.getChild("annotationProcessorPaths").getChildren())
+                .extracting(path -> path.getChild("artifactId").getValue())
+                .containsExactly("lombok", "quarkus-data-processor");
+    }
+
+    @Test
     void preserveExistingProcessorInCodestartExecution() throws Exception {
         createProject(Set.of("quarkus-data-hibernate"));
         getQuarkusProject().getExtensionManager().uninstall(List.of(ArtifactKey.of(IO_QUARKUS, "quarkus-data-hibernate")));
+        assertDataProcessorInCodestartExecution();
         addExtensions(List.of("data-hibernate"));
+        assertDataProcessorInCodestartExecution();
+    }
 
+    private void assertDataProcessorInCodestartExecution() throws IOException {
         Plugin compiler = compiler(readProject());
         assertThat(((Xpp3Dom) compiler.getConfiguration()).getChild("annotationProcessorPaths")).isNull();
         Xpp3Dom config = (Xpp3Dom) compiler.getExecutionsAsMap().get("default-compile").getConfiguration();

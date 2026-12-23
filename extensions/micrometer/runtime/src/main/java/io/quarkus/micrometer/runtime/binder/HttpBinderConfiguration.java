@@ -110,7 +110,7 @@ public class HttpBinderConfiguration {
         return clientSuppress4xxErrors;
     }
 
-    List<Pattern> getIgnorePatterns(Optional<List<String>> configInput, Pattern defaultIgnore) {
+    public static List<Pattern> getIgnorePatterns(Optional<List<String>> configInput, Pattern defaultIgnore) {
         if (configInput.isPresent()) {
             List<String> input = configInput.get();
             List<Pattern> ignorePatterns = new ArrayList<>(input.size() + (defaultIgnore == null ? 0 : 1));
@@ -128,7 +128,7 @@ public class HttpBinderConfiguration {
         return Collections.emptyList();
     }
 
-    Map<Pattern, String> getMatchPatterns(Optional<List<String>> configInput, String defaultMatch) {
+    public static Map<Pattern, String> getMatchPatterns(Optional<List<String>> configInput, String defaultMatch) {
         if (configInput.isPresent()) {
             List<String> input = configInput.get();
             Map<Pattern, String> matchPatterns = new LinkedHashMap<>(input.size() + (defaultMatch == null ? 0 : 1));
@@ -148,7 +148,7 @@ public class HttpBinderConfiguration {
         return Collections.emptyMap();
     }
 
-    private void parseMatchPattern(String s, Map<Pattern, String> matchPatterns) {
+    private static void parseMatchPattern(String s, Map<Pattern, String> matchPatterns) {
         int pos = s.indexOf("=");
         if (pos > 0 && s.length() > 2) {
             String pattern = s.substring(0, pos).trim();

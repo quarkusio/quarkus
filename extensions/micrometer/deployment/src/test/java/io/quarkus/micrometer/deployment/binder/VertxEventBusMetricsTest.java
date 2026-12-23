@@ -11,6 +11,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import io.micrometer.core.instrument.Metrics;
 import io.micrometer.core.instrument.search.Search;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.prometheusmetrics.PrometheusConfig;
+import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 import io.quarkus.test.QuarkusExtensionTest;
 import io.vertx.mutiny.core.Vertx;
 
@@ -76,4 +78,41 @@ public class VertxEventBusMetricsTest {
         Assertions.assertEquals(1, getMeter("eventBus.delivered", "rpc").gauge().getId().getTags().size());
     }
 
+    @Test
+    void testGaugesRemovedWhenLastHandlerUnregisters() {
+        PrometheusMeterRegistry prometheus = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
+        Metrics.addRegistry(prometheus);
+        try {
+            var bus = vertx.eventBus();
+            var consumer = bus.<String> consumer("transient").handler(m -> {
+                // ignored
+            });
+            bus.send("transient", "a");
+            Assertions.assertEquals(1, getMeter("eventBus.handlers", "transient").gauge().value());
+            Assertions.assertTrue(prometheus.scrape().contains("eventBus_handlers{address=\"transient\"}"));
+
+            consumer.unregisterAndAwait();
+            Assertions.assertNull(getMeter("eventBus.handlers", "transient").gauge());
+            Assertions.assertNull(getMeter("eventBus.delivered", "transient").gauge());
+            Assertions.assertNull(getMeter("eventBus.discarded", "transient").gauge());
+            String scrape = prometheus.scrape();
+            Assertions.assertFalse(scrape.contains("eventBus_handlers{address=\"transient\"}"), scrape);
+            Assertions.assertFalse(scrape.contains("eventBus_delivered{address=\"transient\"}"), scrape);
+            Assertions.assertFalse(scrape.contains("eventBus_discarded{address=\"transient\"}"), scrape);
+            // counters are kept
+            Assertions.assertTrue(scrape.contains("eventBus_sent_total{address=\"transient\"}"), scrape);
+
+            consumer = bus.<String> consumer("transient").handler(m -> {
+                // ignored
+            });
+            Assertions.assertEquals(1, getMeter("eventBus.handlers", "transient").gauge().value());
+            Assertions.assertEquals(0, getMeter("eventBus.delivered", "transient").gauge().value());
+            Assertions.assertEquals(0, getMeter("eventBus.discarded", "transient").gauge().value());
+            Assertions.assertTrue(prometheus.scrape().contains("eventBus_handlers{address=\"transient\"}"));
+            consumer.unregisterAndAwait();
+        } finally {
+            Metrics.removeRegistry(prometheus);
+            prometheus.close();
+        }
+    }
 }

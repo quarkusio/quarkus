@@ -165,9 +165,10 @@ public class ServerCalls {
                 try {
                     do {
                         while (response.isReady()) {
+                            boolean upstreamDone = done.get();
                             O item = queue.poll();
                             if (item == null) {
-                                if (done.get()) {
+                                if (upstreamDone) {
                                     response.onCompleted();
                                     return;
                                 }

@@ -71,7 +71,6 @@ else
 :code-examples: {generated-dir}/examples
 :imagesdir: /version/${VERSION_DIR}/guides/images
 :includes: ./_includes
-:sectanchors:
 //
 :quickstarts-clone-url: -b ${VERSION_DIR} https://github.com/quarkusio/quarkus-quickstarts.git
 :quickstarts-archive-url: https://github.com/quarkusio/quarkus-quickstarts/archive/${VERSION_DIR}.zip

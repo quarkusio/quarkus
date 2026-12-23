@@ -50,7 +50,7 @@ final class AsciidocFormatter extends AbstractFormatter {
      */
     private String cleanTooltipContent(String tooltipContent) {
         return tooltipContent.replace("<p>", "").replace("</p>", "").replace("\n+\n", " ").replace("\n", " ")
-                .replace(":", "\\:").replace("[", "\\]").replace("]", "\\]");
+                .replace(":", "\\:").replace("]", "\\]");
     }
 
     protected String link(String href, String description) {

@@ -214,8 +214,11 @@ public abstract class MultiplePlatformBomsTestBase {
         return QuarkusProjectHelper.getProject(projectDir, BuildTool.MAVEN);
     }
 
-    protected QuarkusProject getQuarkusProject(Path projectDir, String quarkusVersion) {
-        return QuarkusProjectHelper.getProject(projectDir, BuildTool.MAVEN, quarkusVersion);
+    protected QuarkusProject getQuarkusProject(Path projectDir, String quarkusVersion) throws RegistryResolutionException {
+        return QuarkusProjectHelper.getProject(projectDir,
+                quarkusVersion == null ? QuarkusProjectHelper.getCatalogResolver().resolveExtensionCatalog()
+                        : QuarkusProjectHelper.getCatalogResolver().resolveExtensionCatalog(quarkusVersion),
+                BuildTool.MAVEN);
     }
 
     protected QuarkusProject getQuarkusProject(Path projectDir, PlatformStreamCoords stream)

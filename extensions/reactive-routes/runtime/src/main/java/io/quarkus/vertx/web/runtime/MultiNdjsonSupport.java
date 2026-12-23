@@ -91,7 +91,4 @@ public class MultiNdjsonSupport {
         response.end();
     }
 
-    public static boolean isNdjson(Multi<?> multi) {
-        return multi instanceof NdjsonMulti;
-    }
 }

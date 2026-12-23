@@ -91,7 +91,6 @@ class Methods {
     static final MethodDesc MULTI_SUBSCRIBE_OBJECT = MethodDesc.of(MultiSupport.class, "subscribeObject",
             void.class, Multi.class, RoutingContext.class);
 
-    static final MethodDesc IS_SSE = MethodDesc.of(MultiSseSupport.class, "isSSE", boolean.class, Multi.class);
     static final MethodDesc MULTI_SSE_SUBSCRIBE_STRING = MethodDesc.of(MultiSseSupport.class, "subscribeString",
             void.class, Multi.class, RoutingContext.class);
     static final MethodDesc MULTI_SSE_SUBSCRIBE_BUFFER = MethodDesc.of(MultiSseSupport.class, "subscribeBuffer",
@@ -99,15 +98,11 @@ class Methods {
     static final MethodDesc MULTI_SSE_SUBSCRIBE_OBJECT = MethodDesc.of(MultiSseSupport.class, "subscribeObject",
             void.class, Multi.class, RoutingContext.class);
 
-    static final MethodDesc IS_NDJSON = MethodDesc.of(MultiNdjsonSupport.class, "isNdjson",
-            boolean.class, Multi.class);
     static final MethodDesc MULTI_NDJSON_SUBSCRIBE_STRING = MethodDesc.of(MultiNdjsonSupport.class, "subscribeString",
             void.class, Multi.class, RoutingContext.class);
     static final MethodDesc MULTI_NDJSON_SUBSCRIBE_OBJECT = MethodDesc.of(MultiNdjsonSupport.class, "subscribeObject",
             void.class, Multi.class, RoutingContext.class);
 
-    static final MethodDesc IS_JSON_ARRAY = MethodDesc.of(MultiJsonArraySupport.class, "isJsonArray",
-            boolean.class, Multi.class);
     static final MethodDesc MULTI_JSON_SUBSCRIBE_VOID = MethodDesc.of(MultiJsonArraySupport.class, "subscribeVoid",
             void.class, Multi.class, RoutingContext.class);
     static final MethodDesc MULTI_JSON_SUBSCRIBE_STRING = MethodDesc.of(MultiJsonArraySupport.class, "subscribeString",

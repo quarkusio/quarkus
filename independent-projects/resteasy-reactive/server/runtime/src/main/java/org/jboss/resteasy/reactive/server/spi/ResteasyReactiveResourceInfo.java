@@ -24,10 +24,6 @@ public class ResteasyReactiveResourceInfo implements ResourceInfo {
      */
     public final boolean isNonBlocking;
     /**
-     * This class name will only differ from {@link this#declaringClass} name when the {@link this#method} was inherited.
-     */
-    private final String actualDeclaringClassName;
-    /**
      * Whether the method was determined at build time to produce {@code multipart/form-data}. This is recorded here
      * so that it can be consulted at runtime without loading the {@link Method} reflectively.
      */
@@ -39,12 +35,11 @@ public class ResteasyReactiveResourceInfo implements ResourceInfo {
 
     public ResteasyReactiveResourceInfo(String name, Class<?> declaringClass, Class[] parameterTypes,
             boolean isNonBlocking,
-            String actualDeclaringClassName, boolean producesMultipartFormData) {
+            boolean producesMultipartFormData) {
         this.name = name;
         this.declaringClass = declaringClass;
         this.parameterTypes = parameterTypes;
         this.isNonBlocking = isNonBlocking;
-        this.actualDeclaringClassName = actualDeclaringClassName;
         this.producesMultipartFormData = producesMultipartFormData;
     }
 
@@ -112,14 +107,5 @@ public class ResteasyReactiveResourceInfo implements ResourceInfo {
             methodId = MethodId.get(name, declaringClass, parameterTypes);
         }
         return methodId;
-    }
-
-    /**
-     * @return declaring class of a method that returns endpoint response
-     * @deprecated if you need the method, please open an issue so that we can document and test your use case
-     */
-    @Deprecated
-    public String getActualDeclaringClassName() {
-        return actualDeclaringClassName;
     }
 }

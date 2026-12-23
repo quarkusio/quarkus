@@ -17,23 +17,6 @@ import org.jboss.resteasy.reactive.common.util.QuarkusMultivaluedHashMap;
 public final class MultipartFormDataOutput {
     private final Map<String, List<PartItem>> parts = new LinkedHashMap<>();
 
-    /**
-     * @deprecated use {@link #getAllFormData()} instead
-     */
-    @Deprecated(forRemoval = true)
-    public Map<String, PartItem> getFormData() {
-        Map<String, PartItem> result = new LinkedHashMap<>();
-        for (var entry : parts.entrySet()) {
-            if (entry.getValue().isEmpty()) {
-                continue;
-            }
-            // use the last item inserted as this is the old behavior
-            int lastIndex = entry.getValue().size() - 1;
-            result.put(entry.getKey(), entry.getValue().get(lastIndex));
-        }
-        return Collections.unmodifiableMap(result);
-    }
-
     public Map<String, List<PartItem>> getAllFormData() {
         return Collections.unmodifiableMap(parts);
     }

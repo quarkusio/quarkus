@@ -40,7 +40,6 @@ import org.jboss.resteasy.reactive.common.processor.scanning.ResteasyReactiveInt
 import org.jboss.resteasy.reactive.common.processor.scanning.ResteasyReactiveParameterContainerScanner;
 import org.jboss.resteasy.reactive.common.processor.scanning.ResteasyReactiveScanner;
 import org.jboss.resteasy.reactive.common.processor.scanning.SerializerScanningResult;
-import org.jboss.resteasy.reactive.common.processor.transformation.AnnotationsTransformer;
 import org.jboss.resteasy.reactive.common.reflection.ReflectionBeanFactory;
 import org.jboss.resteasy.reactive.server.core.Deployment;
 import org.jboss.resteasy.reactive.server.core.DeploymentInfo;
@@ -175,15 +174,6 @@ public class ResteasyReactiveDeploymentManager {
 
         public ScanStep addFeatureScanner(FeatureScanner methodScanner) {
             this.featureScanners.add(methodScanner);
-            return this;
-        }
-
-        /**
-         * @deprecated use {@link #addAnnotationTransformation(AnnotationTransformation)}
-         */
-        @Deprecated(forRemoval = true)
-        public ScanStep addAnnotationsTransformer(AnnotationsTransformer annotationsTransformer) {
-            this.annotationsTransformers.add(annotationsTransformer);
             return this;
         }
 

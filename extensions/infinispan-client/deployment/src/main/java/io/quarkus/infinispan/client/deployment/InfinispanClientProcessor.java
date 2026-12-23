@@ -100,10 +100,6 @@ import io.quarkus.infinispan.client.runtime.InfinispanClientsBuildTimeConfig;
 import io.quarkus.infinispan.client.runtime.InfinispanClientsRuntimeConfig;
 import io.quarkus.infinispan.client.runtime.InfinispanRecorder;
 import io.quarkus.infinispan.client.runtime.InfinispanServiceBindingConverter;
-import io.quarkus.infinispan.client.runtime.cache.CacheInvalidateAllInterceptor;
-import io.quarkus.infinispan.client.runtime.cache.CacheInvalidateInterceptor;
-import io.quarkus.infinispan.client.runtime.cache.CacheResultInterceptor;
-import io.quarkus.infinispan.client.runtime.cache.SynchronousInfinispanGet;
 import io.quarkus.smallrye.health.deployment.spi.HealthBuildItem;
 
 class InfinispanClientProcessor {
@@ -183,10 +179,6 @@ class InfinispanClientProcessor {
             CombinedIndexBuildItem applicationIndexBuildItem) throws ClassNotFoundException, IOException {
 
         additionalBeans.produce(AdditionalBeanBuildItem.unremovableOf(InfinispanClientProducer.class));
-        additionalBeans.produce(AdditionalBeanBuildItem.unremovableOf(CacheInvalidateAllInterceptor.class));
-        additionalBeans.produce(AdditionalBeanBuildItem.unremovableOf(CacheResultInterceptor.class));
-        additionalBeans.produce(AdditionalBeanBuildItem.unremovableOf(CacheInvalidateInterceptor.class));
-        additionalBeans.produce(AdditionalBeanBuildItem.unremovableOf(SynchronousInfinispanGet.class));
         additionalBeans.produce(AdditionalBeanBuildItem.builder().addBeanClass(InfinispanClientName.class).build());
         additionalBeans.produce(AdditionalBeanBuildItem.builder().addBeanClass(Remote.class).build());
 

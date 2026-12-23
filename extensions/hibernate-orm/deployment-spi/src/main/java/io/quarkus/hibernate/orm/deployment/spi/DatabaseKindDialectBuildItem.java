@@ -78,34 +78,6 @@ public final class DatabaseKindDialectBuildItem extends MultiBuildItem {
                 Set.of(dialect), Optional.of(defaultDatabaseProductVersion));
     }
 
-    /**
-     * @param dbKind The DB Kind set through {@code quarkus.datasource.db-kind}
-     * @param dialect The corresponding dialect to set in Hibernate ORM.
-     * @deprecated Use {@link #forCoreDialect(String, String, Set)}(different arguments!)
-     *             for core Hibernate ORM dialects to avoid warnings on startup,
-     *             or {@link #forThirdPartyDialect(String, String)} for community or third-party dialects.
-     */
-    @Deprecated
-    public DatabaseKindDialectBuildItem(String dbKind, String dialect) {
-        this(dbKind, Optional.of(dialect), Optional.empty(), Set.of(dialect), Optional.empty());
-    }
-
-    /**
-     * @param dbKind The DB Kind set through {@code quarkus.datasource.db-kind}
-     * @param dialect The corresponding dialect to set in Hibernate ORM.
-     *        See {@code org.hibernate.dialect.Database} for information on how this name is resolved to a dialect.
-     * @param defaultDatabaseProductVersion The default database-product-version to set in Hibernate ORM.
-     *        This is useful when the default version of the dialect in Hibernate ORM
-     *        is lower than what we expect in Quarkus.
-     * @deprecated Use {@link #forCoreDialect(String, String, Set, String)}(different arguments!)
-     *             for core Hibernate ORM dialects to avoid warnings on startup,
-     *             or {@link #forThirdPartyDialect(String, String, String)} for community or third-party dialects.
-     */
-    @Deprecated
-    public DatabaseKindDialectBuildItem(String dbKind, String dialect, String defaultDatabaseProductVersion) {
-        this(dbKind, Optional.of(dialect), Optional.empty(), Set.of(dialect), Optional.of(defaultDatabaseProductVersion));
-    }
-
     private DatabaseKindDialectBuildItem(String dbKind, Optional<String> dialect,
             Optional<String> databaseProductName, Set<String> matchingDialects,
             Optional<String> defaultDatabaseProductVersion) {

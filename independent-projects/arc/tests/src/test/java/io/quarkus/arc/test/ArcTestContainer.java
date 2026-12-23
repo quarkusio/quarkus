@@ -38,7 +38,6 @@ import io.quarkus.arc.ArcInitConfig;
 import io.quarkus.arc.ComponentsProvider;
 import io.quarkus.arc.ResourceReferenceProvider;
 import io.quarkus.arc.processor.AlternativePriorities;
-import io.quarkus.arc.processor.AnnotationsTransformer;
 import io.quarkus.arc.processor.BeanArchives;
 import io.quarkus.arc.processor.BeanDeploymentValidator;
 import io.quarkus.arc.processor.BeanInfo;
@@ -161,15 +160,6 @@ public class ArcTestContainer implements BeforeEachCallback, AfterEachCallback {
 
         public Builder contextRegistrars(ContextRegistrar... registrars) {
             Collections.addAll(this.contextRegistrars, registrars);
-            return this;
-        }
-
-        /**
-         * @deprecated use {@link #annotationTransformations(AnnotationTransformation...)}
-         */
-        @Deprecated(forRemoval = true)
-        public Builder annotationsTransformers(AnnotationsTransformer... transformers) {
-            Collections.addAll(this.annotationsTransformers, transformers);
             return this;
         }
 

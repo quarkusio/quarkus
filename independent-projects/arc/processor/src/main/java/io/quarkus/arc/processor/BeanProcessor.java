@@ -790,15 +790,6 @@ public class BeanProcessor {
             return this;
         }
 
-        /**
-         * @deprecated use {@link #addAnnotationTransformation(AnnotationTransformation)}
-         */
-        @Deprecated(forRemoval = true)
-        public Builder addAnnotationTransformer(AnnotationsTransformer transformer) {
-            this.annotationTransformers.add(transformer);
-            return this;
-        }
-
         public Builder addAnnotationTransformation(AnnotationTransformation transformation) {
             this.annotationTransformers.add(transformation);
             return this;

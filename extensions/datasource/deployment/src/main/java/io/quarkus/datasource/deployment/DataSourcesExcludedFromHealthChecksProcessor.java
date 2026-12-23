@@ -10,10 +10,8 @@ import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.core.Phase;
 import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.datasource.runtime.DataSourceBuildTimeConfig;
-import io.quarkus.datasource.runtime.DataSourceRecorder;
 import io.quarkus.datasource.runtime.DataSourceSupport;
 import io.quarkus.datasource.runtime.DataSourcesBuildTimeConfig;
-import io.quarkus.datasource.runtime.DataSourcesRuntimeConfig;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 
@@ -30,9 +28,7 @@ public class DataSourcesExcludedFromHealthChecksProcessor {
 
         serviceRegistrar.forService(DataSourceSupport.class)
                 .atPhase(Phase.CONFIG)
-                .require(DataSourcesRuntimeConfig.class)
-                .onStart((ctx, runtimeConfig) -> DataSourceRecorder.createDataSourceSupport(healthCheckExcludedNames,
-                        runtimeConfig));
+                .onStart(ctx -> new DataSourceSupport(healthCheckExcludedNames));
 
         syntheticBeans.produce(SyntheticBeanBuildItem.configure(DataSourceSupport.class)
                 .scope(Singleton.class)

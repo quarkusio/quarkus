@@ -6,7 +6,6 @@ import java.util.Collection;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.ServiceLoader;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import jakarta.enterprise.inject.Any;
@@ -33,7 +32,6 @@ import io.agroal.api.transaction.TransactionIntegration;
 import io.agroal.narayana.NarayanaTransactionIntegration;
 import io.quarkus.agroal.runtime.JdbcDriver.JdbcDriverLiteral;
 import io.quarkus.arc.Arc;
-import io.quarkus.arc.ClientProxy;
 import io.quarkus.credentials.CredentialsProvider;
 import io.quarkus.credentials.runtime.CredentialsProviderFinder;
 import io.quarkus.datasource.runtime.DataSourceRuntimeConfig;
@@ -114,31 +112,6 @@ public class DataSources {
         return AgroalDataSourceUtil.dataSourceInstance(dataSourceName).get();
     }
 
-    /**
-     * @deprecated This shouldn't be needed.
-     *             Use {@link AgroalDataSourceUtil#dataSourceIfActive(String)} to check if a datasource is active.
-     */
-    @Deprecated
-    public boolean isDataSourceCreated(String dataSourceName) {
-        return agroalDataSourceSupport.entries.containsKey(dataSourceName);
-    }
-
-    /**
-     * @deprecated Use {@link AgroalDataSourceUtil#activeDataSourceNames()} instead.
-     */
-    @Deprecated
-    public Set<String> getActiveDataSourceNames() {
-        return AgroalDataSourceUtil.activeDataSourceNames();
-    }
-
-    /**
-     * @deprecated Use {@link AgroalDataSourceUtil#dataSourceInstance(String)} instead.
-     */
-    @Deprecated
-    public AgroalDataSource getDataSource(String dataSourceName) {
-        return ClientProxy.unwrap(AgroalDataSourceUtil.dataSourceInstance(dataSourceName).get());
-    }
-
     @SuppressWarnings("resource")
     public AgroalDataSource createDataSource(String dataSourceName, boolean otelEnabled,
             Map<String, String> buildTimeJdbcProperties) {
@@ -188,11 +161,11 @@ public class DataSources {
         AgroalConnectionFactoryConfigurationSupplier connectionFactoryConfiguration = poolConfiguration
                 .connectionFactoryConfiguration();
 
-        boolean mpMetricsPresent = agroalDataSourceSupport.mpMetricsPresent;
+        boolean metricsCapabilityPresent = agroalDataSourceSupport.metricsCapabilityPresent;
         applyNewConfiguration(dataSourceName, dataSourceConfiguration, poolConfiguration, connectionFactoryConfiguration,
                 driver, jdbcUrl,
                 dataSourceJdbcBuildTimeConfig, dataSourceRuntimeConfig, dataSourceJdbcRuntimeConfig, transactionRuntimeConfig,
-                mpMetricsPresent, buildTimeJdbcProperties);
+                metricsCapabilityPresent, buildTimeJdbcProperties);
 
         if (agroalDataSourceSupport.disableSslSupport) {
             agroalConnectionConfigurer.disableSslSupport(resolvedDbKind, dataSourceConfiguration,
@@ -255,7 +228,7 @@ public class DataSources {
             AgroalConnectionFactoryConfigurationSupplier connectionFactoryConfiguration, Class<?> driver, String jdbcUrl,
             DataSourceJdbcBuildTimeConfig dataSourceJdbcBuildTimeConfig, DataSourceRuntimeConfig dataSourceRuntimeConfig,
             DataSourceJdbcRuntimeConfig dataSourceJdbcRuntimeConfig, TransactionManagerConfiguration transactionRuntimeConfig,
-            boolean mpMetricsPresent, Map<String, String> buildTimeJdbcProperties) {
+            boolean metricsCapabilityPresent, Map<String, String> buildTimeJdbcProperties) {
         connectionFactoryConfiguration.jdbcUrl(jdbcUrl);
         connectionFactoryConfiguration.connectionProviderClass(driver);
         connectionFactoryConfiguration.trackJdbcResources(dataSourceJdbcRuntimeConfig.detectStatementLeaks());
@@ -296,8 +269,8 @@ public class DataSources {
         if (dataSourceJdbcBuildTimeConfig.metrics().enabled().isPresent()) {
             dataSourceConfiguration.metricsEnabled(dataSourceJdbcBuildTimeConfig.metrics().enabled().get());
         } else {
-            // if the enable-metrics property is unspecified, treat it as true if MP Metrics are being exposed
-            dataSourceConfiguration.metricsEnabled(dataSourcesBuildTimeConfig.metricsEnabled() && mpMetricsPresent);
+            // if the enable-metrics property is unspecified, treat it as true if a metrics extension is exposing metrics
+            dataSourceConfiguration.metricsEnabled(dataSourcesBuildTimeConfig.metricsEnabled() && metricsCapabilityPresent);
         }
 
         // Authentication

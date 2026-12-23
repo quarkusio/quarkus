@@ -18,6 +18,7 @@ import jakarta.enterprise.inject.spi.DefinitionException;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
+import org.jboss.jandex.AnnotationTransformation;
 import org.jboss.jandex.AnnotationValue;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
@@ -33,7 +34,6 @@ import io.quarkus.arc.deployment.StereotypeRegistrarBuildItem;
 import io.quarkus.arc.processor.BuiltinScope;
 import io.quarkus.arc.processor.DotNames;
 import io.quarkus.arc.processor.StereotypeRegistrar;
-import io.quarkus.arc.processor.Transformation;
 import io.quarkus.deployment.Feature;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
@@ -141,21 +141,27 @@ public class SpringDIProcessor {
                 return stereotypeAnnotations;
             }
         }));
-        return new AnnotationsTransformerBuildItem(context -> {
-            final Collection<AnnotationInstance> annotations = context.getAnnotations();
-            if (annotations.isEmpty()) {
-                return;
+        return new AnnotationsTransformerBuildItem(new AnnotationTransformation() {
+            @Override
+            public boolean requiresCompatibleMode() {
+                // AnnotationsTransformer forced compatible mode; AnnotationTransformation defaults it to false,
+                // so it has to be requested explicitly to keep the previous behaviour
+                return true;
             }
-            final AnnotationTarget target = context.getTarget();
-            // Note that only built-in scopes are used because annotation transformers can be used before custom contexts are registered
-            final Set<AnnotationInstance> annotationsToAdd = getAnnotationsToAdd(target, stereotypeScopes,
-                    Arrays.stream(BuiltinScope.values()).map(BuiltinScope::getName).collect(Collectors.toList()));
-            if (!annotationsToAdd.isEmpty()) {
-                final Transformation transform = context.transform();
-                for (AnnotationInstance annotationInstance : annotationsToAdd) {
-                    transform.add(annotationInstance);
+
+            @Override
+            public void apply(TransformationContext context) {
+                final Collection<AnnotationInstance> annotations = context.annotations();
+                if (annotations.isEmpty()) {
+                    return;
                 }
-                transform.done();
+                final AnnotationTarget target = context.declaration();
+                // Note that only built-in scopes are used because annotation transformers can be used before custom contexts are registered
+                final Set<AnnotationInstance> annotationsToAdd = getAnnotationsToAdd(target, stereotypeScopes,
+                        Arrays.stream(BuiltinScope.values()).map(BuiltinScope::getName).collect(Collectors.toList()));
+                if (!annotationsToAdd.isEmpty()) {
+                    context.addAll(annotationsToAdd);
+                }
             }
         });
     }

@@ -3,7 +3,6 @@ package io.quarkus.bootstrap.util;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.FileAlreadyExistsException;
@@ -192,19 +191,6 @@ public class IoUtils {
             Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
         }
         return target;
-    }
-
-    /**
-     * Read the contents of a file as a string.
-     *
-     * @param file the file to read (must not be {@code null})
-     * @return the file content, as a string (not {@code null})
-     * @throws IOException if an error occurs when reading the file
-     * @deprecated Use {@link Files#readString(Path, Charset)} instead.
-     */
-    @Deprecated(forRemoval = true)
-    public static String readFile(Path file) throws IOException {
-        return Files.readString(file, StandardCharsets.UTF_8);
     }
 
     /**

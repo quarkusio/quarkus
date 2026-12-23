@@ -140,7 +140,6 @@ import org.jboss.resteasy.reactive.common.processor.scanning.ResteasyReactiveSca
 import org.jboss.resteasy.reactive.common.processor.scanning.ScannedSerializer;
 import org.jboss.resteasy.reactive.common.processor.scanning.SerializerScanningResult;
 import org.jboss.resteasy.reactive.common.processor.transformation.AnnotationStore;
-import org.jboss.resteasy.reactive.common.processor.transformation.AnnotationsTransformer;
 import org.jboss.resteasy.reactive.common.util.URLUtils;
 import org.jboss.resteasy.reactive.spi.BeanFactory;
 
@@ -1985,17 +1984,6 @@ public abstract class EndpointIndexer<T extends EndpointIndexer<T, PARAM, METHOD
 
         public B setResourceMethodCallback(Consumer<ResourceMethodCallbackEntry> resourceMethodCallback) {
             this.resourceMethodCallback = resourceMethodCallback;
-            return (B) this;
-        }
-
-        /**
-         * @deprecated use {@link #setAnnotationTransformations(Collection)}
-         */
-        @Deprecated(forRemoval = true)
-        public B setAnnotationsTransformers(Collection<AnnotationsTransformer> annotationsTransformers) {
-            List<AnnotationTransformation> transformations = new ArrayList<>(annotationsTransformers.size());
-            transformations.addAll(annotationsTransformers);
-            this.annotationsTransformers = transformations;
             return (B) this;
         }
 

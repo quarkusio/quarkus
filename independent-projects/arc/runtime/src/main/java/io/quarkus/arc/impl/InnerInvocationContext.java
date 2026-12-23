@@ -3,7 +3,6 @@ package io.quarkus.arc.impl;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -73,16 +72,6 @@ abstract class InnerInvocationContext implements ArcInvocationContext {
     }
 
     @Override
-    public <T extends Annotation> T findIterceptorBinding(Class<T> annotationType) {
-        return delegate.findIterceptorBinding(annotationType);
-    }
-
-    @Override
-    public <T extends Annotation> List<T> findIterceptorBindings(Class<T> annotationType) {
-        return delegate.findIterceptorBindings(annotationType);
-    }
-
-    @Override
     public Object proceed() throws Exception {
         return proceed(1);
     }
@@ -143,16 +132,6 @@ abstract class InnerInvocationContext implements ArcInvocationContext {
         @Override
         public Set<Annotation> getInterceptorBindings() {
             return InnerInvocationContext.this.getInterceptorBindings();
-        }
-
-        @Override
-        public <T extends Annotation> T findIterceptorBinding(Class<T> annotationType) {
-            return InnerInvocationContext.this.findIterceptorBinding(annotationType);
-        }
-
-        @Override
-        public <T extends Annotation> List<T> findIterceptorBindings(Class<T> annotationType) {
-            return InnerInvocationContext.this.findIterceptorBindings(annotationType);
         }
 
     }

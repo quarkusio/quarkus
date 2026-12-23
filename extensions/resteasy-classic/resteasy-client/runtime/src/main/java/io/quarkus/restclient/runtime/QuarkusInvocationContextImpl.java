@@ -4,7 +4,6 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -155,27 +154,6 @@ public class QuarkusInvocationContextImpl implements ArcInvocationContext {
     @Override
     public Set<Annotation> getInterceptorBindings() {
         return interceptorBindings;
-    }
-
-    @Override
-    public <T extends Annotation> T findIterceptorBinding(Class<T> annotationType) {
-        for (Annotation annotation : getInterceptorBindings()) {
-            if (annotation.annotationType().equals(annotationType)) {
-                return (T) annotation;
-            }
-        }
-        return null;
-    }
-
-    @Override
-    public <T extends Annotation> List<T> findIterceptorBindings(Class<T> annotationType) {
-        List<T> found = new ArrayList<>();
-        for (Annotation annotation : getInterceptorBindings()) {
-            if (annotation.annotationType().equals(annotationType)) {
-                found.add((T) annotation);
-            }
-        }
-        return found;
     }
 
     public static class InterceptorInvocation {

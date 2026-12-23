@@ -4,7 +4,6 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -135,16 +134,6 @@ class AroundInvokeInvocationContext extends AbstractInvocationContext {
         @Override
         public Set<Annotation> getInterceptorBindings() {
             return AroundInvokeInvocationContext.this.getInterceptorBindings();
-        }
-
-        @Override
-        public <T extends Annotation> T findIterceptorBinding(Class<T> annotationType) {
-            return AroundInvokeInvocationContext.this.findIterceptorBinding(annotationType);
-        }
-
-        @Override
-        public <T extends Annotation> List<T> findIterceptorBindings(Class<T> annotationType) {
-            return AroundInvokeInvocationContext.this.findIterceptorBindings(annotationType);
         }
 
     }

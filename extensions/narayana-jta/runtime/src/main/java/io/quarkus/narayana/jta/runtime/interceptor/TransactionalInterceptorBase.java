@@ -13,6 +13,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Flow;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
 import jakarta.inject.Inject;
@@ -33,6 +34,7 @@ import com.arjuna.ats.jta.logging.jtaLogger;
 import io.quarkus.arc.runtime.InterceptorBindings;
 import io.quarkus.narayana.jta.runtime.NotifyingTransactionManager;
 import io.quarkus.narayana.jta.runtime.TransactionConfiguration;
+import io.quarkus.narayana.jta.runtime.TransactionalAnnotationConfiguration;
 import io.quarkus.runtime.BlockingOperationControl;
 import io.quarkus.runtime.BlockingOperationNotAllowedException;
 import io.quarkus.transaction.annotations.Rollback;
@@ -47,10 +49,15 @@ public abstract class TransactionalInterceptorBase implements Serializable {
 
     private static final long serialVersionUID = 1L;
     protected static final Logger log = Logger.getLogger(TransactionalInterceptorBase.class);
+    private static final AtomicBoolean NO_ROLLBACK_WARNED = new AtomicBoolean();
+    private static final String CHECKED_EXCEPTIONS_PROPERTY = "quarkus.transactional.checked-exceptions";
     private final Map<Method, Integer> methodTransactionTimeoutDefinedByPropertyCache = new ConcurrentHashMap<>();
 
     @Inject
     TransactionManager transactionManager;
+
+    @Inject
+    TransactionalAnnotationConfiguration transactionalConfiguration;
 
     private final boolean userTransactionAvailable;
 
@@ -415,6 +422,28 @@ public abstract class TransactionalInterceptorBase implements Serializable {
         if (t instanceof RuntimeException || t instanceof Error) {
             safeSetRollbackOnly(tx);
             return;
+        }
+
+        // It's a checked exception:
+        handleCheckedException(tx);
+    }
+
+    private void handleCheckedException(Transaction tx) throws SystemException {
+        switch (transactionalConfiguration.checkedExceptions()) {
+            case ROLLBACK -> safeSetRollbackOnly(tx);
+            case NO_ROLLBACK -> {
+            } // spec behaviour with no warning
+            case NO_ROLLBACK_WARN -> {
+                if (NO_ROLLBACK_WARNED.compareAndSet(false, true)) {
+                    // Some tests match on the first sentence of the warning so don't change the warning in isolation
+                    log.warnf("A checked exception was thrown and not rolled back. Quarkus intends to change "
+                            + "the default to make checked exceptions roll back the transaction, but you can "
+                            + "already configure the behaviour now by setting the '%s' configuration property. "
+                            + "See https://quarkus.io/guides/transaction#rollback-on-checked-exceptions for "
+                            + "more information. This warning is only logged once.",
+                            CHECKED_EXCEPTIONS_PROPERTY);
+                }
+            }
         }
     }
 

@@ -21,7 +21,7 @@ public final class LogoutUtils {
             String idToken, String postLogoutUrl, String postLogoutState) {
         StringBuilder sb = new StringBuilder();
         sb.append(FORM_POST_LOGOUT_START);
-        sb.append(logoutUrl).append("\">");
+        sb.append(escapeHtml(logoutUrl)).append("\">");
         if (idToken != null) {
             addInput(sb, OidcConstants.LOGOUT_ID_TOKEN_HINT, idToken);
         }
@@ -43,9 +43,38 @@ public final class LogoutUtils {
     }
 
     private static void addInput(StringBuilder sb, String name, String value) {
-        sb.append("<input type=\"hidden\" name=\"").append(name).append("\" ")
-                .append("value=\"").append(value).append("\"")
+        sb.append("<input type=\"hidden\" name=\"").append(escapeHtml(name)).append("\" ")
+                .append("value=\"").append(escapeHtml(value)).append("\"")
                 .append("/>");
+    }
+
+    // The values are written into double-quoted HTML attributes
+    private static String escapeHtml(String value) {
+        if (value == null) {
+            return "";
+        }
+        StringBuilder sb = null;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            String replacement = switch (c) {
+                case '&' -> "&amp;";
+                case '<' -> "&lt;";
+                case '>' -> "&gt;";
+                case '"' -> "&quot;";
+                case '\'' -> "&#39;";
+                default -> null;
+            };
+            if (replacement != null) {
+                if (sb == null) {
+                    sb = new StringBuilder(value.length() + 16);
+                    sb.append(value, 0, i);
+                }
+                sb.append(replacement);
+            } else if (sb != null) {
+                sb.append(c);
+            }
+        }
+        return sb == null ? value : sb.toString();
     }
 
 }

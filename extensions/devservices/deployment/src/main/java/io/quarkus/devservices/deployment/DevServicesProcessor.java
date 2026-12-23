@@ -22,6 +22,7 @@ import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.concurrent.Flow;
 import java.util.concurrent.SubmissionPublisher;
 import java.util.function.Supplier;
@@ -199,8 +200,17 @@ public class DevServicesProcessor {
         // longer registered for the deployment classloader, and QuarkusConfigFactory may hold another application's
         DevServicesRegistryBuildItem registryBuildItem = new DevServicesRegistryBuildItem(applicationId.getUUID(),
                 devServicesConfig, launchMode.getLaunchMode(), Config.get());
-        shutdownBuildItem.addCloseTask(registryBuildItem::closeOwnRunningServices, true);
+        shutdownBuildItem.addCloseTask(closeOwnRunningServices(applicationId.getUUID(), launchMode.getLaunchMode().name()),
+                true);
         return registryBuildItem;
+    }
+
+    /**
+     * The task outlives the augmentation that adds it, so it must not capture the {@link DevServicesRegistryBuildItem}, whose
+     * build time configuration references the deployment class loader.
+     */
+    private static Runnable closeOwnRunningServices(UUID applicationUuid, String launchMode) {
+        return () -> RunningDevServicesRegistry.INSTANCE.closeOwnRunningServices(applicationUuid, launchMode);
     }
 
     /**

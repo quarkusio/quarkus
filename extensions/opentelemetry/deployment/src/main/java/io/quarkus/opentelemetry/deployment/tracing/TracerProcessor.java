@@ -56,6 +56,7 @@ import io.quarkus.opentelemetry.runtime.config.build.OTelBuildConfig.SecurityEve
 import io.quarkus.opentelemetry.runtime.config.build.SamplerType;
 import io.quarkus.opentelemetry.runtime.config.build.TracesBuildConfig;
 import io.quarkus.opentelemetry.runtime.tracing.DropTargets;
+import io.quarkus.opentelemetry.runtime.tracing.instrumentation.vertx.ManagementInterfaceTracingCustomizer;
 import io.quarkus.opentelemetry.runtime.tracing.cdi.TracerProducer;
 import io.quarkus.opentelemetry.runtime.tracing.instrumentation.websockets.WebSocketTracesInterceptorImpl;
 import io.quarkus.opentelemetry.runtime.tracing.security.EndUserSpanProcessor;
@@ -231,6 +232,14 @@ public class TracerProcessor {
                 .unremovable()
                 .setRuntimeInit()
                 .done();
+    }
+
+    @BuildStep
+    void disableManagementInterfaceTracing(Capabilities capabilities,
+            BuildProducer<AdditionalBeanBuildItem> additionalBeanProducer) {
+        if (capabilities.isPresent(Capability.VERTX_HTTP)) {
+            additionalBeanProducer.produce(AdditionalBeanBuildItem.unremovableOf(ManagementInterfaceTracingCustomizer.class));
+        }
     }
 
     @BuildStep(onlyIf = SecurityEventsEnabled.class)

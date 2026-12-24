@@ -2,14 +2,17 @@ package io.quarkus.test.junit.launcher;
 
 import java.util.Optional;
 
+import org.eclipse.microprofile.config.spi.ConfigProviderResolver;
 import org.junit.platform.launcher.LauncherDiscoveryListener;
 import org.junit.platform.launcher.LauncherDiscoveryRequest;
 import org.junit.platform.launcher.LauncherSession;
 import org.junit.platform.launcher.LauncherSessionListener;
 import org.junit.platform.launcher.TestExecutionListener;
+import org.junit.platform.launcher.TestIdentifier;
 import org.junit.platform.launcher.TestPlan;
 
 import io.quarkus.test.junit.classloading.FacadeClassLoader;
+import io.smallrye.config.SmallRyeConfigProviderResolver;
 
 public class CustomLauncherInterceptor
         implements LauncherDiscoveryListener, LauncherSessionListener, TestExecutionListener {
@@ -17,6 +20,7 @@ public class CustomLauncherInterceptor
     private static FacadeClassLoader facadeLoader = null;
     // Also use a static variable to store a 'first' starting state that we can reset to
     private static ClassLoader origCl = null;
+    private static DiscoveryClassLoader discoveryLoader = null;
     private static boolean discoveryStarted = false;
 
     public CustomLauncherInterceptor() {
@@ -69,7 +73,7 @@ public class CustomLauncherInterceptor
         // Be aware, this method might be called more than once, for different kinds of invocations; especially for Gradle executions, the executions could happen before the TCCL gets constructed and set by JUnitTestRunner
         // We might not be in the same classloader as the Facade ClassLoader, so use a name comparison instead of an instanceof
         if (currentCl == null
-                || (currentCl != facadeLoader && !currentCl.getClass().getName().equals(FacadeClassLoader.class.getName()))) {
+                || (currentCl != facadeLoader && !isFacadeClassLoader(currentCl))) {
 
             // We don't ever want more than one FacadeClassLoader active, especially since config gets initialised on it.
             // The gradle test execution can make more than one, perhaps because of its threading model.
@@ -109,9 +113,18 @@ public class CustomLauncherInterceptor
         // Be aware, this method might be called more than once, for different kinds of invocations; especially for Gradle executions, the executions could happen before the TCCL gets constructed and set by JUnitTestRunner
         // We might not be in the same classloader as the Facade ClassLoader, so use a name comparison instead of an instanceof
         if (currentCl == null
-                || (currentCl != facadeLoader && !currentCl.getClass().getName().equals(FacadeClassLoader.class.getName()))) {
-            Thread.currentThread().setContextClassLoader(facadeLoader);
+                || (currentCl != facadeLoader && !isFacadeClassLoader(currentCl))) {
+            // Gradle resets the TCCL between opening the session and the discovery, so this may be called more than once
+            if (discoveryLoader == null) {
+                discoveryLoader = new DiscoveryClassLoader(facadeLoader);
+            }
+            Thread.currentThread().setContextClassLoader(discoveryLoader);
         }
+    }
+
+    private static boolean isFacadeClassLoader(ClassLoader classLoader) {
+        String className = classLoader.getClass().getName();
+        return className.equals(FacadeClassLoader.class.getName()) || className.equals(DiscoveryClassLoader.class.getName());
     }
 
     @Override
@@ -128,7 +141,7 @@ public class CustomLauncherInterceptor
                 // Ideally we would reset to what the TCCL was when we started discovery, but we can't,
                 // because the intercept method will have set something before the discovery start is triggered.
                 // So, rather annoyingly and clumsily, reset the TCCL to what it was when the first interception happened
-                Thread.currentThread().setContextClassLoader(origCl);
+                resetContextClassLoader();
 
             }
 
@@ -143,6 +156,20 @@ public class CustomLauncherInterceptor
         }
     }
 
+    private static void resetContextClassLoader() {
+        Thread.currentThread().setContextClassLoader(origCl);
+        releaseDiscoveryLoader();
+    }
+
+    private static void releaseDiscoveryLoader() {
+        // The config is registered with the TCCL when the session opens or during discovery, which would keep the disposable classloader reachable
+        if (discoveryLoader != null
+                && ConfigProviderResolver.instance() instanceof SmallRyeConfigProviderResolver resolver) {
+            resolver.releaseConfig(discoveryLoader);
+        }
+        discoveryLoader = null;
+    }
+
     @Override
     public void launcherSessionClosed(LauncherSession session) {
         clearContextClassloader();
@@ -155,10 +182,12 @@ public class CustomLauncherInterceptor
             if (facadeLoader != null) {
 
                 // Reset the TCCL if it's one we set, but not otherwise
-                if (Thread.currentThread().getContextClassLoader() == facadeLoader) {
-                    Thread.currentThread().setContextClassLoader(origCl);
+                ClassLoader currentCl = Thread.currentThread().getContextClassLoader();
+                if (currentCl == facadeLoader || currentCl instanceof DiscoveryClassLoader) {
+                    resetContextClassLoader();
                 }
 
+                releaseDiscoveryLoader();
                 facadeLoader.close();
                 facadeLoader = null;
 
@@ -185,6 +214,13 @@ public class CustomLauncherInterceptor
     @Override
     public void testPlanExecutionStarted(TestPlan testPlan) {
         // Do nothing, but have the method here for symmetry :)
+    }
+
+    @Override
+    public void executionStarted(TestIdentifier testIdentifier) {
+        if (facadeLoader != null) {
+            facadeLoader.releaseClosedClassLoaders();
+        }
     }
 
     /**

@@ -15,9 +15,13 @@ import org.jboss.resteasy.reactive.server.WithFormRead;
 import org.jboss.resteasy.reactive.server.core.ResteasyReactiveRequestContext;
 import org.jboss.resteasy.reactive.server.spi.ResteasyReactiveContainerRequestContext;
 
+import io.quarkus.csrf.reactive.CsrfExempt;
 import io.quarkus.runtime.LaunchMode;
+import io.quarkus.vertx.http.runtime.cors.CORSFilter;
 import io.quarkus.vertx.http.runtime.security.HttpSecurityUtils;
 import io.vertx.core.http.Cookie;
+import io.vertx.core.http.HttpHeaders;
+import io.vertx.core.http.HttpServerRequest;
 import io.vertx.ext.web.RoutingContext;
 
 public class CsrfRequestResponseReactiveFilter {
@@ -34,6 +38,10 @@ public class CsrfRequestResponseReactiveFilter {
      * CSRF token verification status.
      */
     private static final String CSRF_TOKEN_VERIFIED = "csrf_token_verified";
+
+    private static final String SEC_FETCH_SITE = "Sec-Fetch-Site";
+    private static final String CROSS_SITE = "cross-site";
+    private static final String BASIC = "Basic";
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -57,6 +65,7 @@ public class CsrfRequestResponseReactiveFilter {
      * <li>The request entity contains a form parameter with the name
      * {@value #CSRF_TOKEN_KEY} and value that is equal to the one supplied in the cookie.</li>
      * </ul>
+     * These requirements do not apply to requests without cookies that are matched to a {@link CsrfExempt} resource method.
      */
     @ServerRequestFilter
     @WithFormRead
@@ -113,6 +122,15 @@ public class CsrfRequestResponseReactiveFilter {
                 }
                 routing.put(NEW_COOKIE_REQUIRED, true);
             }
+        } else if (isExempt(requestContext, routing.request())) {
+            if (isOriginCheckRequired(requestContext, routing.request()) && isCrossOrigin(routing.request())) {
+                LOG.debugf("Cross-origin request to the CSRF exempt endpoint %s %s is rejected", requestContext.getMethod(),
+                        routing.normalizedPath());
+                requestContext.abortWith(badClientRequest());
+                return;
+            }
+            LOG.debugf("Skipping the CSRF token verification for the exempt endpoint %s %s", requestContext.getMethod(),
+                    routing.normalizedPath());
         } else if (config.verifyToken()) {
             // unsafe HTTP method, token is required
 
@@ -155,6 +173,51 @@ public class CsrfRequestResponseReactiveFilter {
             LOG.debug("CSRF token is not found");
             requestContext.abortWith(badClientRequest());
         }
+    }
+
+    /**
+     * Any cookie makes the exemption ineffective, because the filter can not know which cookies authenticate the user.
+     */
+    private static boolean isExempt(ResteasyReactiveContainerRequestContext requestContext, HttpServerRequest request) {
+        if (requestContext.getProperty(CsrfExemptHandler.VERIFY_ORIGIN_KEY) == null) {
+            return false;
+        }
+        if (request.headers().contains(HttpHeaders.COOKIE)) {
+            LOG.debug("Request to a CSRF exempt endpoint has cookies, the CSRF token is required");
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * {@link CsrfExempt#verifyOrigin()} can not disable the check for requests with Basic authentication credentials. OAuth2
+     * clients use them to authenticate, but a browser that has cached them also adds them to cross-origin requests.
+     */
+    private static boolean isOriginCheckRequired(ResteasyReactiveContainerRequestContext requestContext,
+            HttpServerRequest request) {
+        return Boolean.TRUE.equals(requestContext.getProperty(CsrfExemptHandler.VERIFY_ORIGIN_KEY))
+                || hasBasicCredentials(request);
+    }
+
+    private static boolean hasBasicCredentials(HttpServerRequest request) {
+        for (String authorization : request.headers().getAll(HttpHeaders.AUTHORIZATION)) {
+            if (authorization.regionMatches(true, 0, BASIC, 0, BASIC.length())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * {@code Sec-Fetch-Site: same-site} is not rejected on its own. A browser also sends the {@code Origin} header with such
+     * a request if it uses an unsafe HTTP method, and a sibling subdomain does not match the request's origin.
+     */
+    private static boolean isCrossOrigin(HttpServerRequest request) {
+        if (CROSS_SITE.equalsIgnoreCase(request.getHeader(SEC_FETCH_SITE))) {
+            return true;
+        }
+        String origin = request.getHeader(HttpHeaders.ORIGIN);
+        return origin != null && !CORSFilter.isSameOrigin(request, origin);
     }
 
     private void generateNewCsrfToken(RoutingContext routing, RestCsrfConfig config) {

@@ -125,7 +125,9 @@ public class OidcTestClient {
         var result = getClient().postAbs(getTokenUrl())
                 .putHeader("Content-Type", "application/x-www-form-urlencoded")
                 .sendBuffer(encodeForm(requestMap));
-        await().atMost(REQUEST_TIMEOUT).until(result::isComplete);
+        await().atMost(REQUEST_TIMEOUT)
+                .pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(5))
+                .until(result::isComplete);
 
         return result.result().bodyAsJsonObject().getString("access_token");
     }
@@ -156,7 +158,9 @@ public class OidcTestClient {
             getAuthServerUrl();
             var result = getClient().getAbs(authServerUrl + "/.well-known/openid-configuration")
                     .send();
-            await().atMost(REQUEST_TIMEOUT).until(result::isComplete);
+            await().atMost(REQUEST_TIMEOUT)
+                    .pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(5))
+                    .until(result::isComplete);
             tokenUrl = result.result().bodyAsJsonObject().getString("token_endpoint");
         }
         return tokenUrl;

@@ -56,6 +56,90 @@ public final class ClassNames {
     public static final DotName STATELESS_SESSION = createConstant("org.hibernate.StatelessSession");
     public static final DotName ENTITY_AGENT = createConstant("jakarta.persistence.EntityAgent");
     public static final DotName JAKARTA_DATA_REPOSITORY = createConstant("jakarta.data.repository.Repository");
+
+    public static final DotName DISCOVERABLE = createConstant("jakarta.persistence.spi.Discoverable");
+    public static final DotName REPEATABLE = createConstant("java.lang.annotation.Repeatable");
+
+    public static final DotName CONVERTER_REGISTRATION = createConstant("org.hibernate.annotations.ConverterRegistration");
+    public static final DotName CONVERTER_REGISTRATIONS = createConstant("org.hibernate.annotations.ConverterRegistrations");
+    public static final DotName JAVA_TYPE_REGISTRATION = createConstant("org.hibernate.annotations.JavaTypeRegistration");
+    public static final DotName JAVA_TYPE_REGISTRATIONS = createConstant("org.hibernate.annotations.JavaTypeRegistrations");
+    public static final DotName JDBC_TYPE_REGISTRATION = createConstant("org.hibernate.annotations.JdbcTypeRegistration");
+    public static final DotName JDBC_TYPE_REGISTRATIONS = createConstant("org.hibernate.annotations.JdbcTypeRegistrations");
+    public static final DotName TYPE_REGISTRATION = createConstant("org.hibernate.annotations.TypeRegistration");
+    public static final DotName TYPE_REGISTRATIONS = createConstant("org.hibernate.annotations.TypeRegistrations");
+    public static final DotName COMPOSITE_TYPE_REGISTRATION = createConstant(
+            "org.hibernate.annotations.CompositeTypeRegistration");
+    public static final DotName COMPOSITE_TYPE_REGISTRATIONS = createConstant(
+            "org.hibernate.annotations.CompositeTypeRegistrations");
+    public static final DotName EMBEDDABLE_INSTANTIATOR_REGISTRATION = createConstant(
+            "org.hibernate.annotations.EmbeddableInstantiatorRegistration");
+    public static final DotName EMBEDDABLE_INSTANTIATOR_REGISTRATIONS = createConstant(
+            "org.hibernate.annotations.EmbeddableInstantiatorRegistrations");
+
+    /**
+     * Annotation types meta-annotated with {@code @Discoverable} in Jakarta Persistence and Hibernate ORM.
+     * <p>
+     * Types and packages bearing any of these annotations must be passed to Hibernate ORM.
+     * <p>
+     * We need to list them explicitly because library JARs are generally not part of the Jandex index,
+     * so we cannot detect the {@code @Discoverable} meta-annotation on these annotation types.
+     * User-defined discoverable annotations, on the other hand, are detected through the Jandex index.
+     */
+    public static final List<DotName> DISCOVERABLE_ANNOTATIONS = List.of(
+            // Jakarta Persistence
+            JPA_ENTITY,
+            MAPPED_SUPERCLASS,
+            EMBEDDABLE,
+            CONVERTER,
+            createConstant("jakarta.persistence.EntityListener"),
+            createConstant("jakarta.persistence.EntityListeners"),
+            createConstant("jakarta.persistence.NamedQuery"),
+            createConstant("jakarta.persistence.NamedQueries"),
+            createConstant("jakarta.persistence.NamedNativeQuery"),
+            createConstant("jakarta.persistence.NamedNativeQueries"),
+            createConstant("jakarta.persistence.NamedStatement"),
+            createConstant("jakarta.persistence.NamedStatements"),
+            createConstant("jakarta.persistence.NamedNativeStatement"),
+            createConstant("jakarta.persistence.NamedNativeStatements"),
+            createConstant("jakarta.persistence.NamedStoredProcedureQuery"),
+            createConstant("jakarta.persistence.NamedStoredProcedureQueries"),
+            createConstant("jakarta.persistence.SqlResultSetMapping"),
+            createConstant("jakarta.persistence.SqlResultSetMappings"),
+            createConstant("jakarta.persistence.SequenceGenerator"),
+            createConstant("jakarta.persistence.TableGenerator"),
+            // Hibernate ORM
+            createConstant("org.hibernate.annotations.NamedQuery"),
+            createConstant("org.hibernate.annotations.NamedQueries"),
+            createConstant("org.hibernate.annotations.NamedNativeQuery"),
+            createConstant("org.hibernate.annotations.NamedNativeQueries"),
+            createConstant("org.hibernate.annotations.NamedEntityGraph"),
+            createConstant("org.hibernate.annotations.NamedEntityGraphs"),
+            createConstant("org.hibernate.annotations.DefaultListSemantics"),
+            CONVERTER_REGISTRATION,
+            CONVERTER_REGISTRATIONS,
+            JAVA_TYPE_REGISTRATION,
+            JAVA_TYPE_REGISTRATIONS,
+            JDBC_TYPE_REGISTRATION,
+            JDBC_TYPE_REGISTRATIONS,
+            TYPE_REGISTRATION,
+            TYPE_REGISTRATIONS,
+            COMPOSITE_TYPE_REGISTRATION,
+            COMPOSITE_TYPE_REGISTRATIONS,
+            EMBEDDABLE_INSTANTIATOR_REGISTRATION,
+            EMBEDDABLE_INSTANTIATOR_REGISTRATIONS);
+
+    /**
+     * Containers of repeatable annotations listed in {@link #DISCOVERABLE_ANNOTATIONS}
+     * that are not themselves meta-annotated with {@code @Discoverable}.
+     * <p>
+     * javac stores repeated annotations in their container annotation,
+     * so a type bearing e.g. two {@code @SequenceGenerator} annotations only bears {@code @SequenceGenerators}
+     * in bytecode; it must still be discovered.
+     */
+    public static final List<DotName> DISCOVERABLE_ANNOTATION_CONTAINERS = List.of(
+            createConstant("jakarta.persistence.SequenceGenerators"),
+            createConstant("jakarta.persistence.TableGenerators"));
     public static final Set<DotName> REPOSITORY_METHOD_ANNOTATIONS = Set.of(
             createConstant("jakarta.persistence.query.JakartaQuery"),
             createConstant("jakarta.persistence.query.NativeQuery"),
@@ -304,7 +388,7 @@ public final class ClassNames {
             createConstant("jakarta.persistence.query.JakartaQuery"),
             createConstant("jakarta.persistence.query.NativeQuery"),
             createConstant("jakarta.persistence.query.QueryOptions"),
-            createConstant("jakarta.persistence.spi.Discoverable"));
+            DISCOVERABLE);
 
     public static final List<DotName> HIBERNATE_MAPPING_ANNOTATIONS = List.of(
             createConstant("org.hibernate.annotations.Any"),

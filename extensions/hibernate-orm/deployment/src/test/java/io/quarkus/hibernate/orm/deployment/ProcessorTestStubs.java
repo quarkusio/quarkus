@@ -73,7 +73,7 @@ public final class ProcessorTestStubs {
 
     private static JpaModelBuildItem jpaModel(Set<String> packages, Set<String> entities, Set<String> managedClasses,
             Set<DotName> potentialCdiBeans) {
-        return new JpaModelBuildItem(packages, entities, managedClasses, potentialCdiBeans, Map.of());
+        return new JpaModelBuildItem(packages, entities, managedClasses, potentialCdiBeans, Set.of(), Map.of());
     }
 
     public static PersistenceUnitDescriptorBuildItem persistenceUnitDescriptor() {

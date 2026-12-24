@@ -5,8 +5,11 @@ import static io.quarkus.hibernate.orm.deployment.ProcessorTestStubs.hibernateOR
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -16,13 +19,22 @@ import jakarta.persistence.PersistenceUnitTransactionType;
 
 import org.hibernate.jpa.boot.internal.ParsedPersistenceXmlDescriptor;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import io.quarkus.deployment.ApplicationArchiveImpl;
 import io.quarkus.deployment.Capabilities;
+import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
+import io.quarkus.hibernate.orm.deployment.JpaModelBuildItem;
 import io.quarkus.hibernate.orm.deployment.JpaModelPerPersistenceUnitBuildItem;
+import io.quarkus.hibernate.orm.deployment.PersistenceUnitDescriptorBuildItem;
 import io.quarkus.hibernate.orm.deployment.PersistenceXmlDescriptorBuildItem;
 import io.quarkus.hibernate.orm.deployment.model.JpaModelPersistenceUnitContributionBuildItem;
 import io.quarkus.hibernate.orm.deployment.spi.AdditionalPersistenceUnitBuildItem;
+import io.quarkus.hibernate.orm.discoverable.DiscoverableTestUtils;
 import io.quarkus.hibernate.orm.runtime.PersistenceUnitUtil;
+import io.quarkus.paths.PathTree;
 import io.quarkus.runtime.configuration.ConfigurationException;
 import io.quarkus.runtime.util.Reason;
 
@@ -116,10 +128,50 @@ class PersistenceXmlProcessorTest {
                 .hasMessageContaining("also configured by the application");
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void discoveryPreservesExplicitDescriptorsAndBindsRegistrationHoldersFirst(boolean excludeUnlisted, @TempDir Path temp)
+            throws IOException {
+        var root = Files.createDirectory(temp.resolve("root"));
+        var library = Files.createDirectory(temp.resolve("other"));
+        var xml = new ParsedPersistenceXmlDescriptor(root.toUri().toURL());
+        xml.setName("inventory");
+        xml.addClasses(DefaultModel.class.getName());
+        xml.addPackageDescriptors(List.of("explicit.pkg"));
+        xml.addModuleDescriptors(List.of("explicit.module"));
+        xml.setExcludeUnlistedClasses(excludeUnlisted);
+        var model = new JpaModelBuildItem(Set.of("discovered.pkg"), Set.of("discovered.module", "other.module"),
+                Set.of(DefaultModel.class.getName()), Set.of(DefaultModel.class.getName()), Set.of(),
+                Set.of(UserModel.class.getName()), Map.of());
+        var result = new ArrayList<PersistenceUnitDescriptorBuildItem>();
+        try (var rootTree = PathTree.ofDirectoryOrFile(root).open();
+                var libraryTree = PathTree.ofDirectoryOrFile(library).open()) {
+            var archives = new ApplicationArchivesBuildItem(new ApplicationArchiveImpl(
+                    DiscoverableTestUtils.indexModule("discovered.module"), rootTree, null),
+                    List.of(
+                            new ApplicationArchiveImpl(DiscoverableTestUtils.indexModule("other.module"), libraryTree, null)));
+            processor.buildBlockingPersistenceUnitFromPersistenceXml(hibernateORMConfig(Map.of()),
+                    List.of(new PersistenceXmlDescriptorBuildItem(xml)), List.of(), List.of(), archives, model,
+                    new JpaModelPerPersistenceUnitBuildItem(Map.of(), Set.of(), Set.of(), Set.of()), new Capabilities(Set.of()),
+                    result::add, List.of());
+        }
+        var descriptor = result.getFirst().asOutputPersistenceUnitDefinition(List.of()).getPersistenceUnitDescriptor();
+        if (excludeUnlisted) {
+            assertThat(descriptor.getAllClassNames()).containsExactly(DefaultModel.class.getName());
+            assertThat(descriptor.getAllPackageDescriptors()).containsExactly("explicit.pkg");
+            assertThat(descriptor.getAllModuleDescriptors()).containsExactly("explicit.module");
+        } else {
+            assertThat(descriptor.getAllClassNames()).containsExactly(UserModel.class.getName(), DefaultModel.class.getName());
+            assertThat(descriptor.getAllPackageDescriptors()).containsExactly("explicit.pkg", "discovered.pkg");
+            assertThat(descriptor.getAllModuleDescriptors()).containsExactly("explicit.module", "discovered.module");
+        }
+    }
+
     private void buildPersistenceUnits(List<PersistenceXmlDescriptorBuildItem> descriptors,
             List<AdditionalPersistenceUnitBuildItem> additional) {
         processor.buildBlockingPersistenceUnitFromPersistenceXml(hibernateORMConfig(Map.of()), descriptors, List.of(),
-                additional, emptyJpaModel(), new JpaModelPerPersistenceUnitBuildItem(Map.of(), Set.of(), Set.of(), Set.of()),
+                additional, new ApplicationArchivesBuildItem(new ApplicationArchiveImpl(null, null, null), List.of()),
+                emptyJpaModel(), new JpaModelPerPersistenceUnitBuildItem(Map.of(), Set.of(), Set.of(), Set.of()),
                 new Capabilities(Set.of()), ignored -> {
                 }, List.of());
     }

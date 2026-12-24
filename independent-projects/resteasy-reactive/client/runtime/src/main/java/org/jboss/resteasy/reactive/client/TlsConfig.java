@@ -6,6 +6,7 @@ import java.util.Optional;
 import javax.net.ssl.SSLContext;
 
 import io.vertx.core.net.KeyCertOptions;
+import io.vertx.core.net.SSLEngineOptions;
 import io.vertx.core.net.SSLOptions;
 import io.vertx.core.net.TrustOptions;
 
@@ -45,6 +46,15 @@ public interface TlsConfig {
      * @return the {@link SSLOptions}, {@code null} if not configured.
      */
     SSLOptions getSSLOptions();
+
+    /**
+     * Returns the (Vert.x) SSL engine options.
+     *
+     * @return the {@link SSLEngineOptions} if configured, or empty.
+     */
+    default Optional<SSLEngineOptions> getSslEngineOptions() {
+        return Optional.empty();
+    }
 
     /**
      * Creates and returns the SSL Context.

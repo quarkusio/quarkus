@@ -1323,10 +1323,12 @@ public abstract class ResteasyReactiveRequestContext
             return pathParams;
         }
 
+        // Walk the locators without changing the target of the request
+        RuntimeResource current = target;
         PreviousResource previousResource = null;
         Object paramValues = this.pathParamValues;
         do {
-            for (Map.Entry<String, Integer> pathParam : target.getPathParameterIndexes().entrySet()) {
+            for (Map.Entry<String, Integer> pathParam : current.getPathParameterIndexes().entrySet()) {
                 pathParams.add(pathParam.getKey(), doGetPathParam(pathParam.getValue(), paramValues, encoded));
             }
 
@@ -1339,7 +1341,7 @@ public abstract class ResteasyReactiveRequestContext
                 break;
             }
 
-            target = previousResource.locatorTarget;
+            current = previousResource.locatorTarget;
             paramValues = previousResource.locatorPathParamValues;
 
         } while (true);

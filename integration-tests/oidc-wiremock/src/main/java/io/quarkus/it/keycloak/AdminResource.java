@@ -67,6 +67,22 @@ public class AdminResource {
         return "granted:" + identity.getRoles();
     }
 
+    @Path("bearer-introspection-roles")
+    @GET
+    @RolesAllowed("admin")
+    @Produces(MediaType.APPLICATION_JSON)
+    public String adminIntrospectionRoles() {
+        return "granted:" + identity.getRoles();
+    }
+
+    @Path("bearer-introspection-roles-local-jwt")
+    @GET
+    @RolesAllowed("admin")
+    @Produces(MediaType.APPLICATION_JSON)
+    public String adminIntrospectionRolesLocalJwt() {
+        return "granted:" + identity.getRoles();
+    }
+
     @Path("bearer-issuer-resolver/issuer") // don't change the path, avoid default tenant resolver
     @GET
     @RolesAllowed("admin")

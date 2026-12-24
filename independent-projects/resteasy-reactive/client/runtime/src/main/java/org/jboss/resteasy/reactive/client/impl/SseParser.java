@@ -63,6 +63,10 @@ public class SseParser implements Handler<Buffer> {
      */
     private final StringBuffer dataBuffer = new StringBuffer();
     /**
+     * True if we've read at least one "data" field for the current event, even if it was empty
+     */
+    private boolean seenData = false;
+    /**
      * The event's last id we're reading. Defaults to null and changes with "id" fields (cannot be reset)
      */
     private String lastEventId;
@@ -114,6 +118,7 @@ public class SseParser implements Handler<Buffer> {
             valueBuffer.setLength(0);
             commentBuffer.setLength(0);
             dataBuffer.setLength(0);
+            seenData = false;
             contentType = contentTypeHeader;
             // SSE spec says default is "message" but JAX-RS says null
             eventType = null;
@@ -265,10 +270,11 @@ public class SseParser implements Handler<Buffer> {
                 contentType = value;
                 break;
             case "data":
-                if (dataBuffer.length() > 0) {
+                if (seenData) {
                     dataBuffer.append((char) LF);
                 }
                 dataBuffer.append(value);
+                seenData = true;
                 break;
             case "id":
                 if (value.indexOf(0) == -1) {

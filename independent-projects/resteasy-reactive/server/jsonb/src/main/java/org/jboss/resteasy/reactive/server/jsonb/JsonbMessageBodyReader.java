@@ -68,10 +68,13 @@ public class JsonbMessageBodyReader extends AbstractJsonMessageBodyReader implem
                 // the built-in JsonParsingException mapper can report the failure details
                 throw parsingException;
             }
-            if (isInputTooDeeplyNestedException(e) || isInputMismatch(e)) {
-                // Excessive nesting and input mismatches are client errors. Other JsonbExceptions
+            if (isInputTooDeeplyNestedException(e)) {
+                // Excessive nesting is a client error. Other JsonbExceptions
                 // (e.g. type definition problems) are server errors.
                 throw new WebApplicationException(e, Response.Status.BAD_REQUEST);
+            }
+            if (isInputMismatch(e)) {
+                throw new JsonbInputMismatchException(e);
             }
             throw e;
         } catch (StackOverflowError e) {

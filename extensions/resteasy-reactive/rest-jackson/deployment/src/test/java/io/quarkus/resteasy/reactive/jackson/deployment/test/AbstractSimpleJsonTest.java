@@ -207,8 +207,29 @@ public abstract class AbstractSimpleJsonTest {
 
     @Test
     public void testJsonMulti() {
+        // the 'last' field is a @SecureField that only admins are allowed to see, also when the response is streamed
         RestAssured
                 .with()
+                .get("/simple/multi2")
+                .then()
+                .statusCode(200)
+                .contentType("application/json")
+                .body("[0].first", Matchers.equalTo("Bob"))
+                .body("[0].last", nullValue())
+                .body("[1].first", Matchers.equalTo("Bob2"))
+                .body("[1].last", nullValue());
+        RestAssured
+                .with()
+                .get("/simple/multi1")
+                .then()
+                .statusCode(200)
+                .contentType("application/json")
+                .body("[0].first", Matchers.equalTo("Bob"))
+                .body("[0].last", nullValue());
+        TestIdentityController.resetRoles().add("max", "max", "admin");
+        RestAssured
+                .with()
+                .auth().preemptive().basic("max", "max")
                 .get("/simple/multi2")
                 .then()
                 .statusCode(200)
@@ -217,14 +238,6 @@ public abstract class AbstractSimpleJsonTest {
                 .body("[0].last", Matchers.equalTo("Builder"))
                 .body("[1].first", Matchers.equalTo("Bob2"))
                 .body("[1].last", Matchers.equalTo("Builder2"));
-        RestAssured
-                .with()
-                .get("/simple/multi1")
-                .then()
-                .statusCode(200)
-                .contentType("application/json")
-                .body("[0].first", Matchers.equalTo("Bob"))
-                .body("[0].last", Matchers.equalTo("Builder"));
         RestAssured
                 .with()
                 .get("/simple/multi0")

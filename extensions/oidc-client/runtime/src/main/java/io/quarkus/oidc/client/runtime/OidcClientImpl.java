@@ -76,6 +76,7 @@ public class OidcClientImpl implements OidcClient {
     private final Map<OidcEndpoint.Type, List<OidcResponseFilter>> responseFilters;
     private final ClientAssertionProvider clientAssertionProvider;
     // The JWT bearer or SPIFFE JWT-SVID token sent as a grant parameter, such as the JWT bearer grant assertion
+    // or the token exchange grant subject token
     private final GrantParameterToken grantParameterToken;
     private volatile boolean closed;
     private volatile String clientSecret;
@@ -256,7 +257,8 @@ public class OidcClientImpl implements OidcClient {
             body = copyMultiMap(body).set(OidcConstants.CLIENT_ID, oidcConfig.clientId().get());
         }
         if (grantParameterToken != null && op == Operation.GET) {
-            // The provided JWT bearer or SPIFFE token is sent as a grant parameter, such as the JWT bearer grant assertion.
+            // The provided JWT bearer or SPIFFE token is sent as a grant parameter, such as the JWT bearer grant assertion
+            // or the token exchange grant subject token.
             // Currently, the only request which accepts the grant parameter token is the Operation.GET token grant request,
             // no evidence that either refresh or revoke token requests need it.
             body = copyMultiMap(body);
@@ -545,7 +547,22 @@ public class OidcClientImpl implements OidcClient {
             // No JWT bearer or SPIFFE token is provided, the client JWT, if required, is generated from the client key
             jwtClientAssertionProvided = false;
             clientAssertionProvider = null;
-            grantParameterToken = null;
+            if (OidcClientUtils.isSubjectTokenProvided(oidcClientConfig)) {
+                // The provided JWT bearer or SPIFFE token is a token exchange grant subject token, not a client credential
+                grantParameterToken = new GrantParameterToken(OidcConstants.EXCHANGE_GRANT_SUBJECT_TOKEN,
+                        OidcClientUtils.getSubjectTokenProvider(client, oidcClientConfig, vertx));
+            } else {
+                grantParameterToken = null;
+            }
+        } else if (OidcClientUtils.isSubjectTokenProvided(oidcClientConfig)) {
+            // Another JWT bearer or SPIFFE token is provided to authenticate the client as a client assertion,
+            // loading both the client assertion and the subject token for the same token grant request is not supported
+            client.close();
+            throw new ConfigurationException(String.format(
+                    "%s OidcClient can not use the JWT bearer or SPIFFE token configured with the 'credentials.jwt'"
+                            + " properties when the token exchange grant subject token is loaded by Quarkus."
+                            + " You must authenticate the client with a client secret.",
+                    oidcClientConfig.id().get()));
         } else if (OidcCommonUtils.isJwtAssertion(oidcClientConfig.credentials())) {
             // The provided JWT bearer or SPIFFE token is a JWT bearer grant assertion, not a client credential,
             // the client itself can be authenticated with a client secret
@@ -605,6 +622,7 @@ public class OidcClientImpl implements OidcClient {
      * JWT bearer or SPIFFE JWT-SVID token sent as a grant parameter.
      *
      * @param param name of the grant parameter, for example, the JWT bearer grant `assertion`
+     *        or the token exchange grant `subject_token`
      * @param provider provider of the token, null if the token is not available
      */
     record GrantParameterToken(String param, ClientAssertionProvider provider) {

@@ -1057,33 +1057,46 @@ public class OidcCommonUtils {
     public static ClientAssertionProvider getClientAssertionProvider(io.vertx.core.Vertx vertx,
             Credentials credentialsConfig, Optional<String> authServerUrl) {
         var jwtConfig = credentialsConfig.jwt();
-        if (jwtConfig.source() != Source.CLIENT && jwtConfig.tokenPath().isPresent()) {
-            var clientAssertionProvider = new KubernetesServiceClientAssertionProvider(vertx, jwtConfig.tokenPath().get(),
-                    jwtConfig.source());
+        // The default audiences configured for the SPIFFE client are only preferred when the JWT-SVID is a grant parameter,
+        // such as the JWT bearer grant assertion or the token exchange grant subject token, and not a client assertion
+        return getClientAssertionProvider(vertx, jwtConfig.source(), jwtConfig.tokenPath(), jwtConfig.audience(),
+                authServerUrl, jwtConfig.assertion(), "credentials.jwt.");
+    }
+
+    /**
+     * Get a provider of the JWT bearer or SPIFFE JWT-SVID tokens which are loaded from the file system or fetched from
+     * the SPIFFE Workload API.
+     *
+     * @return provider, null if the source is {@link Source#CLIENT} or if the token path is not set for the
+     *         {@link Source#BEARER} source
+     */
+    public static ClientAssertionProvider getClientAssertionProvider(io.vertx.core.Vertx vertx, Source source,
+            Optional<Path> tokenPath, Optional<String> audience, Optional<String> authServerUrl,
+            boolean spiffeDefaultAudiences, String propertyPrefix) {
+        if (source != Source.CLIENT && tokenPath.isPresent()) {
+            var clientAssertionProvider = new KubernetesServiceClientAssertionProvider(vertx, tokenPath.get(), source);
             if (clientAssertionProvider.getAvailableClientAssertion() == null) {
                 LOG.warnf("Cannot find a valid %s token at path: %s, deferring token loading to request time",
-                        jwtConfig.source() == Source.SPIFFE_JWT ? "SPIFFE JWT-SVID" : "JWT bearer",
-                        jwtConfig.tokenPath().get());
+                        getClientAssertionTokenType(source), tokenPath.get());
             }
             return clientAssertionProvider;
-        } else if (jwtConfig.source() == Source.SPIFFE_JWT) {
-            final String audience;
-            if (jwtConfig.audience().isEmpty() && jwtConfig.assertion()
-                    && SpiffeClientAssertionProvider.hasDefaultAudiences()) {
-                // The JWT-SVID is a JWT bearer grant assertion, prefer the default audiences configured for the SPIFFE client
-                // over the auth-server-url
-                audience = null;
+        } else if (source == Source.SPIFFE_JWT) {
+            final String svidAudience;
+            if (audience.isEmpty() && spiffeDefaultAudiences && SpiffeClientAssertionProvider.hasDefaultAudiences()) {
+                // The JWT-SVID is a grant assertion or subject token, prefer the default audiences configured
+                // for the SPIFFE client over the auth-server-url
+                svidAudience = null;
             } else {
-                audience = jwtConfig.audience().or(() -> authServerUrl).orElseThrow(
+                svidAudience = audience.or(() -> authServerUrl).orElseThrow(
                         () -> new ConfigurationException(
-                                "'credentials.jwt.source' is set to 'spiffe-jwt', but no audience is available."
-                                        + " Either set 'credentials.jwt.audience' or 'auth-server-url'"));
+                                "'" + propertyPrefix + "source' is set to 'spiffe-jwt', but no audience is available."
+                                        + " Either set '" + propertyPrefix + "audience' or 'auth-server-url'"));
             }
-            var clientAssertionProvider = SpiffeClientAssertionProvider.forAudience(vertx, audience);
+            var clientAssertionProvider = SpiffeClientAssertionProvider.forAudience(vertx, svidAudience);
             if (clientAssertionProvider == null) {
                 throw new ConfigurationException(
-                        "'credentials.jwt.source' is set to 'spiffe-jwt', but no SPIFFE JWT-SVID provider is available."
-                                + " Either set 'credentials.jwt.token-path' to a file containing the JWT-SVID,"
+                        "'" + propertyPrefix + "source' is set to 'spiffe-jwt', but no SPIFFE JWT-SVID provider is available."
+                                + " Either set '" + propertyPrefix + "token-path' to a file containing the JWT-SVID,"
                                 + " or add the 'quarkus-spiffe-client' extension to fetch JWT-SVIDs"
                                 + " from the SPIFFE Workload API");
             }

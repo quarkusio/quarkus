@@ -153,6 +153,8 @@ public interface ProxyConfig {
      * <li>`localhost:8084`</li>
      * </ul>
      * <p>
+     * In this form, an IPv6 address must be enclosed in square brackets. An IPv6 zone, such as `%eth0`, is not supported.
+     * <p>
      * Examples of a CIDR notation:
      *
      * <ul>

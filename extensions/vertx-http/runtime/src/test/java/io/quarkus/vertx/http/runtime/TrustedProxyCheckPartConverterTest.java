@@ -5,6 +5,8 @@ import java.net.UnknownHostException;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class TrustedProxyCheckPartConverterTest {
 
@@ -85,6 +87,20 @@ public class TrustedProxyCheckPartConverterTest {
         Assertions.assertFalse(part.proxyCheck.test(InetAddress.getByName("2001:4860:4860:0000:0000:0000:0000:8888"), 8000));
         Assertions.assertFalse(part.proxyCheck.test(InetAddress.getByName("2001:4860:FFFF:FFFF:FFFF:FFFF:FFFF:FFFF"), 8085));
         Assertions.assertFalse(part.proxyCheck.test(InetAddress.getByName("2005:4860:FFFF:FFFF:FFFF:FFFF:FFFF:FFFF"), 8085));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "::1", "2001:db8::1", "fd00::242:ac11:2", "::1:8080", "[::1", "[2001:db8::zz]" })
+    public void testInvalidIPv6(String address) {
+        var e = Assertions.assertThrows(IllegalArgumentException.class, () -> CONVERTER.convert(address));
+        Assertions.assertTrue(e.getMessage().contains("must be enclosed in square brackets"), e.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "fe80::1%eth0", "[fe80::1%eth0]", "[fe80::1%eth0]:8080", "fe80::1%eth0/64" })
+    public void testIPv6Zone(String address) {
+        var e = Assertions.assertThrows(IllegalArgumentException.class, () -> CONVERTER.convert(address));
+        Assertions.assertTrue(e.getMessage().contains("an IPv6 zone is not supported"), e.getMessage());
     }
 
     @Test

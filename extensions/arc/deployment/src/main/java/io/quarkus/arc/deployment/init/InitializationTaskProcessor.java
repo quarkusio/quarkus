@@ -27,6 +27,10 @@ public class InitializationTaskProcessor {
                 .atPhase(Phase.INIT)
                 .require(InitRuntimeConfig.class)
                 .afterBuildItem(SyntheticBeansRuntimeInitBuildItem.class)
+                // exit once the initialization tasks are done, not while they are still running:
+                // services start as soon as their own dependencies are satisfied, so consuming
+                // InitTaskCompletedBuildItem in this build step does not order the service itself
+                .afterBuildItem(InitTaskCompletedBuildItem.class)
                 .onStart((ctx, config) -> InitializationTaskRecorder.exitIfNeeded(config));
     }
 }

@@ -58,6 +58,7 @@ import org.junit.jupiter.api.extension.TestInstantiationException;
 import org.junit.platform.commons.support.AnnotationSupport;
 
 import io.quarkus.bootstrap.app.CuratedApplication;
+import io.quarkus.bootstrap.app.RunningQuarkusApplication;
 import io.quarkus.bootstrap.app.StartupAction;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
 import io.quarkus.bootstrap.logging.InitialConfigurator;
@@ -278,6 +279,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
                         actualTestInstance = null;
                         outerInstances.clear();
                         currentJUnitTestClass = null;
+                        runningQuarkusApplication = null;
                     }
                 }
             };
@@ -1156,8 +1158,9 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         @Override
         protected void doClose() {
             ClassLoader old = Thread.currentThread().getContextClassLoader();
-            if (runningQuarkusApplication != null) {
-                Thread.currentThread().setContextClassLoader(runningQuarkusApplication.getClassLoader());
+            RunningQuarkusApplication application = runningQuarkusApplication;
+            if (application != null) {
+                Thread.currentThread().setContextClassLoader(application.getClassLoader());
             }
             try {
                 // this will close the application, the test resources, the class loader...
@@ -1165,9 +1168,9 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
             } catch (Throwable e) {
                 log.error("Failed to shutdown Quarkus", e);
             } finally {
-                if (runningQuarkusApplication != null) {
+                if (application != null) {
                     ((SmallRyeConfigProviderResolver) ConfigProviderResolver.instance())
-                            .releaseConfig(runningQuarkusApplication.getClassLoader());
+                            .releaseConfig(application.getClassLoader());
                 }
                 runningQuarkusApplication = null;
                 Thread.currentThread().setContextClassLoader(old);

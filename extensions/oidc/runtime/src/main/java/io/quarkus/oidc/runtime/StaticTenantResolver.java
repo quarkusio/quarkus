@@ -6,6 +6,7 @@ import static io.vertx.core.http.HttpHeaders.AUTHORIZATION;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -441,7 +442,8 @@ final class StaticTenantResolver {
         @Override
         public String resolve(RoutingContext context) {
             for (String headerName : context.request().headers().names()) {
-                String tenantId = headerNameToTenantId.get(headerName);
+                // header names are case-insensitive, and HTTP/2 clients send them in lower case
+                String tenantId = headerNameToTenantId.get(headerName.toLowerCase(Locale.ROOT));
                 if (tenantId != null) {
                     if (LOG.isDebugEnabled()) {
                         LOG.debugf("Resolved the '%s' OIDC tenant based on the matching header '%s'", tenantId, headerName);
@@ -466,7 +468,7 @@ final class StaticTenantResolver {
             for (OidcTenantConfig tc : tenantsWitEnabledHeaderResolution) {
                 String headerName = tc.token().header().get();
                 String tenantId = tc.tenantId().get();
-                String previousTenantId = headerToTenant.putIfAbsent(headerName, tenantId);
+                String previousTenantId = headerToTenant.putIfAbsent(headerName.toLowerCase(Locale.ROOT), tenantId);
                 if (previousTenantId != null) {
                     if (LOG.isDebugEnabled()) {
                         LOG.debugf("OIDC tenants '%s' and '%s' are using the same custom HTTP header '%s'. " +

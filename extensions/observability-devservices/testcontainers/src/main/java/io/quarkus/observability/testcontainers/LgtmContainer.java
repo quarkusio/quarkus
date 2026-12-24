@@ -7,6 +7,8 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Predicate;
 
+import org.testcontainers.Testcontainers;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.output.OutputFrame;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.containers.wait.strategy.WaitAllStrategy;
@@ -18,7 +20,6 @@ import io.quarkus.observability.common.config.AbstractGrafanaConfig;
 import io.quarkus.observability.common.config.LgtmComponent;
 import io.quarkus.observability.common.config.LgtmConfig;
 import io.quarkus.runtime.LaunchMode;
-import io.smallrye.common.os.OS;
 import io.smallrye.config.Config;
 
 @SuppressWarnings("resource")
@@ -60,7 +61,7 @@ public class LgtmContainer extends GrafanaContainer<LgtmContainer, LgtmConfig> {
     protected static final String PROMETHEUS_CONFIG_SCRAPE = """
             scrape_configs:
               - job_name: '%s'
-                metrics_path: '%s%s'
+                metrics_path: '%s'
                 scrape_interval: %s
                 static_configs:
                   - targets: ['%s:%d']
@@ -94,6 +95,10 @@ public class LgtmContainer extends GrafanaContainer<LgtmContainer, LgtmConfig> {
 
     private final boolean scrapingRequired;
     private final Set<String> customDashboards = new LinkedHashSet<>();
+    /**
+     * Application port Prometheus scrapes through the Testcontainers host tunnel, or 0 when not scraping.
+     */
+    private int scrapedHostPort;
 
     public Set<String> getCustomDashboards() {
         return customDashboards;
@@ -243,26 +248,80 @@ public class LgtmContainer extends GrafanaContainer<LgtmContainer, LgtmConfig> {
         if (config.forceScraping().orElse(scrapingRequired)) {
             boolean isTest = LaunchMode.current() == LaunchMode.TEST;
             Config runtimeConfig = Config.get();
-            String rootPath = runtimeConfig.getOptionalValue("quarkus.management.root-path", String.class).orElse("/q");
-            String metricsPath = runtimeConfig.getOptionalValue("quarkus.management.metrics.path", String.class)
-                    .orElse("/metrics");
-            String httpPortKey = isTest ? "quarkus.http.test-port" : "quarkus.http.port";
-            Optional<Integer> optionalValue = runtimeConfig.getOptionalValue(httpPortKey, Integer.class);
-            int httpPort = optionalValue.orElse(isTest ? 8081 : 8080); // when not set use default
-
-            // On Linux, you can’t automatically resolve host.docker.internal,
-            // you need to provide the following run flag when you start the container:
-            //--add-host=host.docker.internal:host-gateway
-            if (OS.current() == OS.LINUX) {
-                withCreateContainerCmdModifier(cmd -> cmd
-                        .getHostConfig()
-                        .withExtraHosts("host.docker.internal:host-gateway"));
+            boolean management = runtimeConfig.getOptionalValue("quarkus.management.enabled", Boolean.class)
+                    .orElse(false);
+            int port = scrapePort(runtimeConfig, management, isTest);
+            if (port <= 0) {
+                log.warnf("Cannot configure Prometheus scraping: the application port is not known before startup "
+                        + "(random port %d). Set a fixed port, or provide quarkus.observability.lgtm.prometheus-config.",
+                        port);
+                return prometheusConfig;
             }
+            // Exposed to the container in configure(), so nothing is started until the container itself starts
+            scrapedHostPort = port;
 
-            prometheusConfig += String.format(PROMETHEUS_CONFIG_SCRAPE, config.serviceName(), rootPath, metricsPath, scraping,
-                    "host.docker.internal", httpPort);
+            prometheusConfig += String.format(PROMETHEUS_CONFIG_SCRAPE, config.serviceName(),
+                    metricsPath(runtimeConfig, management), scraping, GenericContainer.INTERNAL_HOST_HOSTNAME, port);
         }
         return prometheusConfig;
+    }
+
+    @Override
+    protected void configure() {
+        super.configure();
+        if (scrapedHostPort > 0) {
+            // Dev and test mode bind the application to localhost by default. host.docker.internal resolves to the
+            // Docker bridge gateway on Linux, where nothing listens, so scraping only worked on Docker Desktop.
+            // Testcontainers' host port forwarding reaches the host loopback on every platform.
+            Testcontainers.exposeHostPorts(scrapedHostPort);
+            withAccessToHost(true);
+        }
+    }
+
+    /**
+     * The port serving the metrics endpoint: the management interface port when it is enabled, otherwise the HTTP port.
+     */
+    private static int scrapePort(Config runtimeConfig, boolean management, boolean isTest) {
+        String prefix = management ? "quarkus.management." : "quarkus.http.";
+        String key = prefix + (isTest ? "test-port" : "port");
+        int defaultPort = management ? (isTest ? 9001 : 9000) : (isTest ? 8081 : 8080);
+        return runtimeConfig.getOptionalValue(key, Integer.class).orElse(defaultPort);
+    }
+
+    /**
+     * The Prometheus endpoint path, resolved the way Quarkus serves it.
+     * <p>
+     * {@code quarkus.micrometer.export.prometheus.path} is relative to the non-application root
+     * ({@code quarkus.http.root-path} + {@code quarkus.http.non-application-root-path}), or to
+     * {@code quarkus.management.root-path} when the management interface is enabled. An absolute value, for either the
+     * endpoint or the non-application root, is served from the server root.
+     */
+    static String metricsPath(Config runtimeConfig, boolean management) {
+        String metrics = runtimeConfig.getOptionalValue("quarkus.micrometer.export.prometheus.path", String.class)
+                .orElse("metrics");
+        if (metrics.startsWith("/")) {
+            return join("/", metrics);
+        }
+        String base;
+        if (management) {
+            base = join("/", runtimeConfig.getOptionalValue("quarkus.management.root-path", String.class).orElse("/q"));
+        } else {
+            String nonApplicationRoot = runtimeConfig
+                    .getOptionalValue("quarkus.http.non-application-root-path", String.class).orElse("q");
+            base = nonApplicationRoot.startsWith("/")
+                    ? nonApplicationRoot
+                    : join(runtimeConfig.getOptionalValue("quarkus.http.root-path", String.class).orElse("/"),
+                            nonApplicationRoot);
+        }
+        return join(base, metrics);
+    }
+
+    /**
+     * Joins path segments with single slashes, always returning an absolute path without a trailing slash.
+     */
+    private static String join(String base, String path) {
+        String joined = ("/" + base + "/" + path).replaceAll("/{2,}", "/");
+        return joined.length() > 1 && joined.endsWith("/") ? joined.substring(0, joined.length() - 1) : joined;
     }
 
     protected static class LgtmConfigImpl extends AbstractGrafanaConfig implements LgtmConfig {

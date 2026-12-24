@@ -90,8 +90,40 @@ This is how you decide whether a method is to be running within or outside a tra
 Make sure to check the JavaDoc for the precise semantic.
 
 The transaction context is propagated to all calls nested in the `@Transactional` method as you would expect (in this example `childDAO.addToGiftList()` and `santaDAO.addToSantaTodoList()`).
-The transaction will commit unless a runtime exception crosses the method boundary.
+The transaction will commit unless an exception crosses the method boundary.
 You can override whether an exception forces the rollback or not by using `@Transactional(dontRollbackOn=SomeException.class)` (or `rollbackOn`).
+
+[[rollback-on-checked-exceptions]]
+==== Rollback on checked exceptions
+
+The Jakarta Transactions specification only requires a transaction to rollback for unchecked exception. If a checked exception crosses the boundary of a `@Transactional` method the transaction still commits which can be suprising to many users, particularly if the application catches it and reports a failure.
+
+Quarkus maintains the spec behavior, but by default it warns the first time a checked exception escapes a `@Transactional` method without a rollback, and intends to change the default to roll back on checked exceptions too in a future major version.
+
+Set `quarkus.transactional.checked-exceptions` to change this default behavior:
+
+[source,properties]
+----
+# do not roll back on checked exceptions, and warn the first time this happens (default)
+quarkus.transactional.checked-exceptions=no-rollback-warn
+# do not roll back on checked exceptions, and do not warn
+quarkus.transactional.checked-exceptions=no-rollback
+# roll back on checked exceptions too, just like unchecked exceptions
+quarkus.transactional.checked-exceptions=rollback
+----
+
+This setting is only a default and is ignored whenever the application states its intent explicitly, either with `rollbackOn`/`dontRollbackOn` on `@Transactional`, or by annotating the exception class itself:
+
+[source,java]
+----
+import io.quarkus.transaction.annotations.Rollback;
+
+@Rollback(false) // this exception type never rolls back the transaction
+public class GiftOutOfStockException extends Exception {
+}
+----
+
+Unchecked exceptions are unaffected by `quarkus.transactional.checked-exceptions` and they always roll back the transaction unless `dontRollbackOn` or `@Rollback(false)` says otherwise.
 
 You can also programmatically ask for a transaction to be marked for rollback.
 Inject a `TransactionManager` for this.
@@ -524,4 +556,5 @@ The end result is that the difficulties of running Hibernate ORM + CDI + a trans
 [[configuration-reference]]
 == Configuration Reference for Transactions
 
-include::{generated-dir}/config/quarkus-narayana-jta.adoc[opts=optional, leveloffset=+2]
+include::{generated-dir}/config/quarkus-narayana-jta_quarkus.transaction-manager.adoc[opts=optional, leveloffset=+2]
+include::{generated-dir}/config/quarkus-narayana-jta_quarkus.transactional.adoc[opts=optional, leveloffset=+2]

@@ -20,6 +20,10 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
+import io.netty.handler.codec.compression.DeflateOptions;
+import io.netty.handler.codec.compression.GzipOptions;
+import io.netty.handler.codec.compression.StandardCompressionOptions;
+import io.netty.handler.codec.compression.ZstdOptions;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.configuration.MemorySize;
 import io.quarkus.vertx.http.runtime.ProxyConfig;
@@ -69,6 +73,42 @@ class HttpServerOptionsUtilsTest {
         assertThat(config.getCompressionConfig()).isNotNull();
         assertThat(config.getCompressionConfig().isCompressionEnabled()).isTrue();
         assertThat(config.getCompressionConfig().getCompressors()).hasSize(1);
+    }
+
+    @Test
+    void applyCommonOptionsWithZstdDefaultLevel() {
+        HttpServerConfig config = new HttpServerConfig();
+        VertxHttpBuildTimeConfig buildTimeConfig = buildTimeConfig(true, Optional.of(List.of("zstd")), OptionalInt.empty());
+
+        applyCommonOptions(config, buildTimeConfig, minimalHttpConfig(), Collections.emptyList(), "localhost", true);
+
+        assertThat(config.getCompressionConfig().isCompressionEnabled()).isTrue();
+        assertThat(config.getCompressionConfig().getCompressors()).singleElement()
+                .isInstanceOfSatisfying(ZstdOptions.class,
+                        options -> assertThat(options.compressionLevel())
+                                .isEqualTo(StandardCompressionOptions.zstd().compressionLevel()));
+    }
+
+    @Test
+    void applyCommonOptionsWithZstdCustomLevel() {
+        HttpServerConfig config = new HttpServerConfig();
+        VertxHttpBuildTimeConfig buildTimeConfig = buildTimeConfig(true, Optional.of(List.of("ZSTD")), OptionalInt.of(7));
+
+        applyCommonOptions(config, buildTimeConfig, minimalHttpConfig(), Collections.emptyList(), "localhost", true);
+
+        assertThat(config.getCompressionConfig().getCompressors()).singleElement()
+                .isInstanceOfSatisfying(ZstdOptions.class, options -> assertThat(options.compressionLevel()).isEqualTo(7));
+    }
+
+    @Test
+    void applyCommonOptionsWithAbsentCompressors() {
+        HttpServerConfig config = new HttpServerConfig();
+        VertxHttpBuildTimeConfig buildTimeConfig = buildTimeConfig(true, Optional.empty(), OptionalInt.empty());
+
+        applyCommonOptions(config, buildTimeConfig, minimalHttpConfig(), Collections.emptyList(), "localhost", true);
+
+        assertThat(config.getCompressionConfig().getCompressors())
+                .extracting(Object::getClass).containsExactlyInAnyOrder(GzipOptions.class, DeflateOptions.class);
     }
 
     @Test

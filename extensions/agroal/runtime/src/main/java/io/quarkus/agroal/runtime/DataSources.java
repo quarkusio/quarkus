@@ -93,25 +93,6 @@ public class DataSources {
         this.agroalOpenTelemetryWrapper = agroalOpenTelemetryWrapper;
     }
 
-    /**
-     * Meant to be used from recorders that create synthetic beans that need access to {@code Datasource}.
-     * In such using {@code Arc.container.instance(DataSource.class)} is not possible because
-     * {@code Datasource} is itself a synthetic bean.
-     * <p>
-     * This method relies on the fact that {@code DataSources} should - given the same input -
-     * always return the same {@code AgroalDataSource} no matter how many times it is invoked
-     * (which makes sense because {@code DataSource} is a {@code Singleton} bean).
-     * <p>
-     * This method is thread-safe
-     *
-     * @deprecated Use {@link AgroalDataSourceUtil#dataSourceInstance(String)} instead.
-     *             This method should not be used as it can very easily lead to timing issues during bean creation.
-     */
-    @Deprecated
-    public static AgroalDataSource fromName(String dataSourceName) {
-        return AgroalDataSourceUtil.dataSourceInstance(dataSourceName).get();
-    }
-
     @SuppressWarnings("resource")
     public AgroalDataSource createDataSource(String dataSourceName, boolean otelEnabled,
             Map<String, String> buildTimeJdbcProperties) {

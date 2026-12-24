@@ -5,9 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigInteger;
 import java.util.List;
-import java.util.Map;
-
-import jakarta.enterprise.context.spi.CreationalContext;
 
 import org.jboss.jandex.ClassType;
 import org.jboss.jandex.DotName;
@@ -18,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.arc.BeanCreator;
+import io.quarkus.arc.SyntheticCreationalContext;
 import io.quarkus.arc.processor.BeanRegistrar;
 import io.quarkus.arc.test.ArcTestContainer;
 
@@ -57,7 +55,7 @@ public class SyntheticInjectionPointValidationTest {
     public static class ListCreator implements BeanCreator<List<String>> {
 
         @Override
-        public List<String> create(CreationalContext<List<String>> creationalContext, Map<String, Object> params) {
+        public List<String> create(SyntheticCreationalContext<List<String>> context) {
             return List.of();
         }
 

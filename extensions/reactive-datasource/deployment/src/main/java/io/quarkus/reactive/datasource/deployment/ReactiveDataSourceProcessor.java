@@ -92,7 +92,6 @@ class ReactiveDataSourceProcessor {
     /**
      * Consume {@link ReactivePoolBuildItem}s produced by each DB-specific extension (PG, MySQL, etc.)
      * and register generic synthetic CDI beans for {@link Pool} and Mutiny Pool.
-     * Also produces a {@link VertxPoolBuildItem} for backwards compatibility with Hibernate Reactive.
      */
     @BuildStep
     @Record(ExecutionTime.RUNTIME_INIT)
@@ -100,8 +99,7 @@ class ReactiveDataSourceProcessor {
             ReactivePoolRecorder recorder,
             ServiceRegistrar serviceRegistrar,
             List<ReactivePoolBuildItem> poolBuildItems,
-            BuildProducer<SyntheticBeanBuildItem> syntheticBeans,
-            BuildProducer<VertxPoolBuildItem> vertxPool) {
+            BuildProducer<SyntheticBeanBuildItem> syntheticBeans) {
 
         if (poolBuildItems.isEmpty()) {
             return;
@@ -159,9 +157,6 @@ class ReactiveDataSourceProcessor {
                 .serviceValue(ReactivePoolsHealthConfig.class)
                 .setRuntimeInit()
                 .done());
-
-        // Produce VertxPoolBuildItem for backwards compatibility (Hibernate Reactive consumes it)
-        vertxPool.produce(new VertxPoolBuildItem());
     }
 
     /**

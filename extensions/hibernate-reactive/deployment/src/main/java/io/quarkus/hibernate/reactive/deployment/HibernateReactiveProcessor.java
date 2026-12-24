@@ -32,7 +32,6 @@ import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.BuildSteps;
-import io.quarkus.deployment.annotations.Consume;
 import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
 import io.quarkus.deployment.builditem.HotDeploymentWatchedFileBuildItem;
@@ -61,7 +60,6 @@ import io.quarkus.hibernate.reactive.runtime.HibernateReactivePersistenceUnitPro
 import io.quarkus.hibernate.reactive.runtime.HibernateReactiveRecorder;
 import io.quarkus.hibernate.reactive.runtime.transaction.HibernateActionsStrategy;
 import io.quarkus.reactive.datasource.deployment.ReactiveDataSourceBuildItem;
-import io.quarkus.reactive.datasource.deployment.VertxPoolBuildItem;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.configuration.ConfigurationException;
 import io.quarkus.runtime.util.ProgrammingParadigm;
@@ -218,12 +216,9 @@ public final class HibernateReactiveProcessor {
     }
 
     @BuildStep
-    @Consume(VertxPoolBuildItem.class)
-    void waitForVertxPool(List<PersistenceUnitDescriptorBuildItem> persistenceUnitDescriptorBuildItems,
+    void runtimeConfigured(List<PersistenceUnitDescriptorBuildItem> persistenceUnitDescriptorBuildItems,
             BuildProducer<HibernateOrmIntegrationRuntimeConfiguredBuildItem> runtimeConfigured) {
         for (PersistenceUnitDescriptorBuildItem puDescriptor : persistenceUnitDescriptorBuildItems) {
-            // Define a dependency on VertxPoolBuildItem to ensure that any Pool instances are available
-            // when HibernateORM starts its persistence units
             runtimeConfigured.produce(HibernateOrmIntegrationRuntimeConfiguredBuildItem.builder(HIBERNATE_REACTIVE,
                     puDescriptor.getPersistenceUnitName())
                     .build());
@@ -233,7 +228,7 @@ public final class HibernateReactiveProcessor {
     @SuppressWarnings("deprecation")
     @BuildStep
     @Record(RUNTIME_INIT)
-    PersistenceProviderSetUpBuildItem setUpPersistenceProviderAndWaitForVertxPool(HibernateReactiveRecorder recorder,
+    PersistenceProviderSetUpBuildItem setUpPersistenceProvider(HibernateReactiveRecorder recorder,
             List<io.quarkus.hibernate.orm.deployment.integration.HibernateOrmIntegrationRuntimeConfiguredBuildItem> integrationBuildItems) {
         recorder.initializePersistenceProvider(
                 io.quarkus.hibernate.orm.deployment.integration.HibernateOrmIntegrationRuntimeConfiguredBuildItem

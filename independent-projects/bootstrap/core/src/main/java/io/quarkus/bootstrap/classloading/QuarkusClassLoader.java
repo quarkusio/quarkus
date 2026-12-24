@@ -812,6 +812,7 @@ public class QuarkusClassLoader extends ClassLoader implements Closeable {
         // parentFirstElements are part of elements so no need to close them
         closeClassPathElements(lesserPriorityElements);
         closeClassPathElements(bannedElements);
+        closeClassPathElements(List.of(transformedClasses));
 
         ResourceBundle.clearCache(this);
 

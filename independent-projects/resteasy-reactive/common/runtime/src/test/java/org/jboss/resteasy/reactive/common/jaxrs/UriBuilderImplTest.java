@@ -4,9 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URI;
 import java.util.Map;
 
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.core.UriBuilder;
 
 import org.junit.jupiter.api.Test;
 
@@ -100,5 +102,48 @@ public class UriBuilderImplTest {
                 Map.of(SampleResource.class.getName(), Map.of("getIt", "/recorded")));
         ResourceMethodPathRegistry.clear();
         assertEquals("/get", new UriBuilderImpl().path(SampleResource.class, "getIt").toTemplate());
+    }
+
+    @Test
+    void resolvesTemplatesWhenRegexContainsQuestionMark() {
+        assertEquals("http://localhost:8080/test/abc/1234.png",
+                new UriBuilderImpl().uriTemplate("http://localhost:8080")
+                        .path("test/{token}/{checksum}{extension:(\\.png)?}")
+                        .resolveTemplate("token", "abc")
+                        .resolveTemplate("checksum", 1234)
+                        .resolveTemplate("extension", ".png")
+                        .build().toString());
+    }
+
+    @Test
+    void resolvesTemplatesWhenRegexContainsHash() {
+        assertEquals("http://localhost:8080/abc/c%23",
+                new UriBuilderImpl().uriTemplate("http://localhost:8080")
+                        .path("{token}/{language:[a-z]{1,2}#?}")
+                        .resolveTemplate("token", "abc")
+                        .resolveTemplate("language", "c#")
+                        .build().toString());
+    }
+
+    @Test
+    void findsQueryAndFragmentAfterRegexWithTheirDelimiters() {
+        UriBuilder builder = new UriBuilderImpl()
+                .uriTemplate("http://localhost:8080/{name}{extension:(\\.png|#)?}?size={size:\\d+?}#{anchor}");
+        assertEquals("http://localhost:8080/logo.png?size=10#top", builder.build("logo", ".png", 10, "top").toString());
+        assertEquals("http://localhost:8080/logo.png#top", builder.replaceQuery(null).build("logo", ".png", "top").toString());
+    }
+
+    @Test
+    void keepsRegexesOfUnresolvedTemplates() {
+        String template = "http://{host:a?b}/{extension:(\\.png)?}?size={size:\\d+?}#{anchor:#?top}";
+        assertEquals(template, new UriBuilderImpl().uriTemplate(template).toTemplate());
+    }
+
+    @Test
+    void bracesThatAreNotATemplateParameterDoNotHideTheFragment() {
+        URI uri = new UriBuilderImpl().uriTemplate("http://localhost:8080/search?filter={\"a\":\"b?c\"#top}").build();
+        assertEquals("/search", uri.getPath());
+        assertEquals("filter={\"a\":\"b?c\"", uri.getQuery());
+        assertEquals("top}", uri.getFragment());
     }
 }

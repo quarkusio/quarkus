@@ -31,6 +31,11 @@ public class BeanWithBeanMethodChecks {
         return "anotherWithParams";
     }
 
+    @PreAuthorize("@personChecker.check(#person, #input) && hasRole('admin')")
+    public String withParamsAndSymbolicAnd(String input, Person person) {
+        return "withParamsAndSymbolicAnd";
+    }
+
     @PreAuthorize("@principalChecker.isSame(#input, authentication.principal.username)")
     public String principalChecker(String input) {
         return "principalChecker";

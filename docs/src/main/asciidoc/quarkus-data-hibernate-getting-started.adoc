@@ -59,16 +59,12 @@ These two data access layers are mutually
 exclusive, so pick only one of them.
 ====
 
---
-
-. Add the annotation processor configuration to your build file.
-+
---
-Quarkus Data Hibernate uses the Quarkus Data annotation processor, a key component that reads your repository interfaces at compile time, validates queries, and generates implementation classes.
+The command also configures the Quarkus Data annotation processor.
+It reads your repository interfaces at compile time, validates queries, and generates implementation classes.
 These generated classes are compiled together with your code and wired up automatically by Quarkus.
 They are also simple to read if you want to understand how they work internally.
 
-include::{includes}/quarkus-data-processor-config.adoc[]
+If you added the dependency manually, xref:quarkus-data-hibernate.adoc#installation[configure the annotation processor] in your build file.
 --
 
 . In a separate terminal, start Quarkus continuous testing:

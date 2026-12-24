@@ -54,10 +54,8 @@ For other databases, choose the corresponding `quarkus-jdbc-*` driver (see xref:
 Quarkus Data Hibernate uses the Quarkus Data annotation processor, which reads your repository interfaces at compile time and generates implementation classes.
 These generated classes are compiled together with your code and wired up automatically by Quarkus. They are also simple to read, in case you want to understand how it works internally.
 
-To enable it, add the annotation processor configuration to your build file.
-For Maven, merge the configuration into the existing `maven-compiler-plugin` entry:
-
-include::{includes}/quarkus-data-processor-config.adoc[]
+The command above configures the annotation processor automatically.
+If you added the dependency manually, xref:quarkus-data-hibernate.adoc#installation[configure the annotation processor] in your build file.
 
 Now run xref:continuous-testing.adoc[Quarkus continuous testing] from the project directory in a separate tab of your terminal:
 

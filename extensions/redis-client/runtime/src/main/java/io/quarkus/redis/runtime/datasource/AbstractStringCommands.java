@@ -31,17 +31,6 @@ class AbstractStringCommands<K, V> extends AbstractRedisCommands {
         return execute(cmd);
     }
 
-    Uni<Response> _set(K key, V value, io.quarkus.redis.datasource.string.SetArgs setArgs) {
-        nonNull(key, "key");
-        nonNull(value, "value");
-        nonNull(setArgs, "setArgs");
-        RedisCommand cmd = RedisCommand.of(Command.SET);
-        cmd.put(marshaller.encode(key));
-        cmd.put(marshaller.encode(value));
-        cmd.putArgs(setArgs);
-        return execute(cmd);
-    }
-
     Uni<Response> _set(K key, V value, io.quarkus.redis.datasource.value.SetArgs setArgs) {
         nonNull(key, "key");
         nonNull(value, "value");
@@ -59,23 +48,12 @@ class AbstractStringCommands<K, V> extends AbstractRedisCommands {
         RedisCommand cmd = RedisCommand.of(Command.SET);
         cmd.put(marshaller.encode(key));
         cmd.put(marshaller.encode(value));
-        cmd.putArgs(new io.quarkus.redis.datasource.string.SetArgs().get());
+        cmd.putArgs(new io.quarkus.redis.datasource.value.SetArgs().get());
         return execute(cmd);
     }
 
     V decodeV(Response r) {
         return marshaller.decode(typeOfValue, r);
-    }
-
-    Uni<Response> _setGet(K key, V value, io.quarkus.redis.datasource.string.SetArgs setArgs) {
-        nonNull(key, "key");
-        nonNull(value, "value");
-        nonNull(setArgs, "setArgs");
-        RedisCommand cmd = RedisCommand.of(Command.SET);
-        cmd.put(marshaller.encode(key));
-        cmd.put(marshaller.encode(value));
-        cmd.putArgs(setArgs.get());
-        return execute(cmd);
     }
 
     Uni<Response> _setGet(K key, V value, io.quarkus.redis.datasource.value.SetArgs setArgs) {
@@ -156,15 +134,6 @@ class AbstractStringCommands<K, V> extends AbstractRedisCommands {
         nonNull(key, "key");
         return execute(RedisCommand.of(Command.GETDEL)
                 .put(marshaller.encode(key)));
-    }
-
-    Uni<Response> _getex(K key, io.quarkus.redis.datasource.string.GetExArgs args) {
-        nonNull(key, "key");
-        nonNull(args, "args");
-        RedisCommand cmd = RedisCommand.of(Command.GETEX);
-        cmd.put(marshaller.encode(key));
-        cmd.putArgs(args);
-        return execute(cmd);
     }
 
     Uni<Response> _getex(K key, io.quarkus.redis.datasource.value.GetExArgs args) {

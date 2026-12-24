@@ -24,7 +24,7 @@ import jakarta.inject.Qualifier;
  * <pre>
  *     &#64Inject
  *     &#64RedisClientName("client1")
- *     RedisClient client;
+ *     RedisDataSource client;
  * </pre>
  */
 @Target({ ElementType.TYPE, ElementType.METHOD, ElementType.FIELD, ElementType.PARAMETER })

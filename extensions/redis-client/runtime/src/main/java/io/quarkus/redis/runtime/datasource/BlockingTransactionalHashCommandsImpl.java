@@ -64,12 +64,6 @@ public class BlockingTransactionalHashCommandsImpl<K, F, V> extends AbstractTran
         this.reactive.hmget(key, fields).await().atMost(this.timeout);
     }
 
-    @Deprecated
-    @Override
-    public void hmset(K key, Map<F, V> map) {
-        this.reactive.hmset(key, map).await().atMost(this.timeout);
-    }
-
     @Override
     public void hrandfield(K key) {
         this.reactive.hrandfield(key).await().atMost(this.timeout);

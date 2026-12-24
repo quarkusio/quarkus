@@ -8,9 +8,7 @@ import org.jboss.shrinkwrap.api.spec.JavaArchive;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-import io.quarkus.redis.client.RedisClient;
 import io.quarkus.redis.client.RedisClientName;
-import io.quarkus.redis.client.reactive.ReactiveRedisClient;
 import io.quarkus.test.QuarkusExtensionTest;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.vertx.mutiny.redis.client.Redis;
@@ -24,20 +22,6 @@ public class ClientInjectionTest {
             .setArchiveProducer(() -> ShrinkWrap.create(JavaArchive.class))
             .overrideConfigKey("quarkus.redis.hosts", "${quarkus.redis.tr}")
             .overrideConfigKey("quarkus.redis.my-redis.hosts", "${quarkus.redis.tr}");
-
-    @Inject
-    RedisClient legacyClient;
-
-    @Inject
-    @RedisClientName("my-redis")
-    RedisClient legacyClient2;
-
-    @Inject
-    ReactiveRedisClient legacyReactiveClient;
-
-    @Inject
-    @RedisClientName("my-redis")
-    ReactiveRedisClient legacyReactiveClient2;
 
     @Inject
     Redis redis;
@@ -73,8 +57,6 @@ public class ClientInjectionTest {
         Assertions.assertThat(bareRedis).isNotNull();
         Assertions.assertThat(api).isNotNull();
         Assertions.assertThat(bareRedisAPI).isNotNull();
-        Assertions.assertThat(legacyClient).isNotNull();
-        Assertions.assertThat(legacyReactiveClient).isNotNull();
     }
 
     @Test
@@ -83,7 +65,5 @@ public class ClientInjectionTest {
         Assertions.assertThat(myBareRedis).isNotNull();
         Assertions.assertThat(myapi).isNotNull();
         Assertions.assertThat(myBareRedisAPI).isNotNull();
-        Assertions.assertThat(legacyClient2).isNotNull();
-        Assertions.assertThat(legacyReactiveClient2).isNotNull();
     }
 }

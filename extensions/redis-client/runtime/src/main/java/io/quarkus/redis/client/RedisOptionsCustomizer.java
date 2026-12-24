@@ -4,7 +4,7 @@ import io.vertx.redis.client.RedisOptions;
 
 /**
  * Beans exposing the {@code RedisClientOptionsCustomizer} interface has the possibility to extend/modify the
- * {@link io.vertx.redis.client.RedisOptions} before they are used to create the {@code RedisClient} or
+ * {@link io.vertx.redis.client.RedisOptions} before they are used to create the Redis client or
  * {@code RedisDataSource}.
  */
 public interface RedisOptionsCustomizer {

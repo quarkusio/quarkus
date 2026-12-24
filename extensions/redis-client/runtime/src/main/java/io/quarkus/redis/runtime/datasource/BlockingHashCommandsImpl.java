@@ -73,12 +73,6 @@ public class BlockingHashCommandsImpl<K, F, V> extends AbstractRedisCommandGroup
     }
 
     @Override
-    public void hmset(K key, Map<F, V> map) {
-        reactive.hmset(key, map)
-                .await().atMost(timeout);
-    }
-
-    @Override
     public F hrandfield(K key) {
         return reactive.hrandfield(key)
                 .await().atMost(timeout);

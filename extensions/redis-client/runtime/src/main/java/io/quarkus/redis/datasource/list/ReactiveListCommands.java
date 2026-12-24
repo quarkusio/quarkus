@@ -92,21 +92,6 @@ public interface ReactiveListCommands<K, V> extends ReactiveRedisCommands {
     Uni<KeyValue<K, V>> brpop(Duration timeout, K... keys);
 
     /**
-     * Execute the command <a href="https://redis.io/commands/brpoplpush">BRPOPLPUSH</a>.
-     * Summary: Pop an element from a list, push it to another list and return it; or block until one is available
-     * Group: list
-     * Requires Redis 2.2.0
-     *
-     * @param timeout the timeout, in seconds
-     * @param source the source key
-     * @param destination the detination key
-     * @return the element being popped from source and pushed to destination. If timeout is reached, a Null reply is returned.
-     * @deprecated See https://redis.io/commands/brpoplpush
-     **/
-    @Deprecated
-    Uni<V> brpoplpush(Duration timeout, K source, K destination);
-
-    /**
      * Execute the command <a href="https://redis.io/commands/lindex">LINDEX</a>.
      * Summary: Get an element from a list by its index
      * Group: list
@@ -370,20 +355,6 @@ public interface ReactiveListCommands<K, V> extends ReactiveRedisCommands {
      * @return the list of popped elements, or {@code null} when key does not exist.
      **/
     Uni<List<V>> rpop(K key, int count);
-
-    /**
-     * Execute the command <a href="https://redis.io/commands/rpoplpush">RPOPLPUSH</a>.
-     * Summary: Remove the last element in a list, prepend it to another list and return it
-     * Group: list
-     * Requires Redis 1.2.0
-     *
-     * @param source the key
-     * @param destination the key
-     * @return the element being popped and pushed, or {@code null} if the source does not exist
-     * @deprecated See https://redis.io/commands/rpoplpush
-     **/
-    @Deprecated
-    Uni<V> rpoplpush(K source, K destination);
 
     /**
      * Execute the command <a href="https://redis.io/commands/rpush">RPUSH</a>.

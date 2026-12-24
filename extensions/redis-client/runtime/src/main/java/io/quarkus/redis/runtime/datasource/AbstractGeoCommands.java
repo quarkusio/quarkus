@@ -1,7 +1,6 @@
 package io.quarkus.redis.runtime.datasource;
 
 import static io.quarkus.redis.runtime.datasource.Validation.notNullOrEmpty;
-import static io.quarkus.redis.runtime.datasource.Validation.positive;
 import static io.quarkus.redis.runtime.datasource.Validation.validateLatitude;
 import static io.quarkus.redis.runtime.datasource.Validation.validateLongitude;
 import static io.smallrye.mutiny.helpers.ParameterValidation.doesNotContainNull;
@@ -12,7 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.OptionalLong;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 import io.quarkus.redis.datasource.codecs.Codec;
@@ -20,8 +18,6 @@ import io.quarkus.redis.datasource.codecs.Codecs;
 import io.quarkus.redis.datasource.geo.GeoAddArgs;
 import io.quarkus.redis.datasource.geo.GeoItem;
 import io.quarkus.redis.datasource.geo.GeoPosition;
-import io.quarkus.redis.datasource.geo.GeoRadiusArgs;
-import io.quarkus.redis.datasource.geo.GeoRadiusStoreArgs;
 import io.quarkus.redis.datasource.geo.GeoSearchArgs;
 import io.quarkus.redis.datasource.geo.GeoSearchStoreArgs;
 import io.quarkus.redis.datasource.geo.GeoUnit;
@@ -33,7 +29,6 @@ import io.vertx.redis.client.Response;
 class AbstractGeoCommands<K, V> extends AbstractRedisCommands {
 
     protected final Type typeOfValue;
-    protected final Codec keyCodec;
     protected final Codec valueCodec;
 
     private static final Pattern NOISE_REMOVER_PATTERN = Pattern.compile("[^a-zA-Z0-9\\.]");
@@ -41,7 +36,6 @@ class AbstractGeoCommands<K, V> extends AbstractRedisCommands {
     AbstractGeoCommands(RedisCommandExecutor redis, Type k, Type v) {
         super(redis, new Marshaller(k, v));
         this.typeOfValue = v;
-        this.keyCodec = Codecs.getDefaultCodecFor(k);
         this.valueCodec = Codecs.getDefaultCodecFor(v);
     }
 
@@ -137,78 +131,6 @@ class AbstractGeoCommands<K, V> extends AbstractRedisCommands {
         return execute(cmd);
     }
 
-    Uni<Response> _georadius(K key, double longitude, double latitude, double radius, GeoUnit unit) {
-        nonNull(key, "key");
-        positive(radius, "radius");
-        validateLongitude(longitude);
-        validateLatitude(latitude);
-        nonNull(unit, "unit");
-
-        return execute(RedisCommand.of(Command.GEORADIUS)
-                .put(marshaller.encode(key)).put(longitude).put(latitude).put(radius)
-                .put(unit.toString()));
-    }
-
-    Uni<Response> _georadius(K key, double longitude, double latitude, double radius, GeoUnit unit,
-            GeoRadiusArgs geoArgs) {
-        nonNull(key, "key");
-        validateLongitude(longitude);
-        validateLatitude(latitude);
-        positive(radius, "radius");
-        nonNull(unit, "unit");
-        nonNull(geoArgs, "geoArgs");
-        return execute(RedisCommand.of(Command.GEORADIUS)
-                .put(marshaller.encode(key)).put(longitude).put(latitude).put(radius)
-                .put(unit.toString())
-                .putArgs(geoArgs));
-    }
-
-    Uni<Response> _georadius(K key, double longitude, double latitude, double radius, GeoUnit unit,
-            GeoRadiusStoreArgs<K> geoArgs) {
-        nonNull(key, "key");
-        validateLongitude(longitude);
-        validateLatitude(latitude);
-        positive(radius, "radius");
-        nonNull(unit, "unit");
-        nonNull(geoArgs, "geoArgs");
-        return execute(RedisCommand.of(Command.GEORADIUS)
-                .put(marshaller.encode(key)).put(longitude).put(latitude).put(radius)
-                .put(unit.toString())
-                .putArgs(geoArgs, keyCodec));
-    }
-
-    Uni<Response> _georadiusbymember(K key, V member, double distance, GeoUnit unit, GeoRadiusArgs geoArgs) {
-        nonNull(key, "key");
-        nonNull(member, "member");
-        positive(distance, "distance");
-        nonNull(unit, "unit");
-        nonNull(geoArgs, "geoArgs");
-        return execute(RedisCommand.of(Command.GEORADIUSBYMEMBER).put(marshaller.encode(key)).put(marshaller.encode(member))
-                .put(distance).put(unit.toString())
-                .putArgs(geoArgs));
-    }
-
-    Uni<Response> _georadiusbymember(K key, V member, double distance, GeoUnit unit) {
-        nonNull(key, "key");
-        nonNull(member, "member");
-        positive(distance, "distance");
-        nonNull(unit, "unit");
-        return execute(RedisCommand.of(Command.GEORADIUSBYMEMBER).put(marshaller.encode(key))
-                .put(marshaller.encode(member)).put(distance).put(unit.toString()));
-    }
-
-    Uni<Response> _georadiusbymember(K key, V member, double distance, GeoUnit unit, GeoRadiusStoreArgs<K> geoArgs) {
-        nonNull(key, "key");
-        nonNull(member, "member");
-        positive(distance, "distance");
-        nonNull(unit, "unit");
-        nonNull(geoArgs, "geoArgs");
-        return execute(RedisCommand.of(Command.GEORADIUSBYMEMBER).put(marshaller.encode(key))
-                .put(marshaller.encode(member))
-                .put(distance).put(unit.toString())
-                .putArgs(geoArgs, keyCodec));
-    }
-
     Uni<Response> _geosearch(K key, GeoSearchArgs<V> geoArgs) {
         nonNull(key, "key");
         nonNull(geoArgs, "geoArgs");
@@ -227,10 +149,6 @@ class AbstractGeoCommands<K, V> extends AbstractRedisCommands {
 
     List<String> decodeHashList(Response r) {
         return marshaller.decodeAsList(r, Response::toString);
-    }
-
-    Set<V> decodeRadiusSet(Response response) {
-        return marshaller.decodeAsSet(response, typeOfValue);
     }
 
     Double decodeDistance(Response r) {

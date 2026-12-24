@@ -17,6 +17,7 @@ import org.jboss.resteasy.reactive.RestPath;
 import io.quarkus.it.hibernate.processor.data.puother.AuthenticatedMyOtherRepository;
 import io.quarkus.it.hibernate.processor.data.puother.DenyAllMyOtherRepository;
 import io.quarkus.it.hibernate.processor.data.puother.MyOtherEntity;
+import io.quarkus.it.hibernate.processor.data.puother.OverriddenMethodSecurityMyOtherRepository;
 import io.quarkus.it.hibernate.processor.data.puother.ParentClassSecurityMyOtherRepository;
 import io.quarkus.it.hibernate.processor.data.puother.ParentMethodSecurityMyOtherRepository;
 import io.quarkus.it.hibernate.processor.data.puother.PermissionsAllowedMetaAnnotationOtherRepository;
@@ -49,6 +50,9 @@ public class SecuredMyOtherEntityResource {
 
     @Inject
     ParentClassSecurityMyOtherRepository parentClassSecurityMyOtherRepository;
+
+    @Inject
+    OverriddenMethodSecurityMyOtherRepository overriddenMethodSecurityMyOtherRepository;
 
     @GET
     @Transactional
@@ -104,6 +108,20 @@ public class SecuredMyOtherEntityResource {
     @Path("/by/name/{name}/parent-class-security")
     public MyOtherEntity getByNameParentClassSecurity(@RestPath String name) {
         return findByName(name, parentClassSecurityMyOtherRepository::findByName);
+    }
+
+    @GET
+    @Transactional
+    @Path("/by/name/{name}/authenticated-default-method")
+    public MyOtherEntity getByNameAuthenticatedDefaultMethod(@RestPath String name) {
+        return findByName(name, authenticatedMyOtherRepository::findByNameWithDefaultMethod);
+    }
+
+    @GET
+    @Transactional
+    @Path("/by/name/{name}/overridden-method-security")
+    public MyOtherEntity getByNameOverriddenMethodSecurity(@RestPath String name) {
+        return findByName(name, overriddenMethodSecurityMyOtherRepository::findByName);
     }
 
     private static MyOtherEntity findByName(String name, Function<String, List<MyOtherEntity>> repoFunction) {

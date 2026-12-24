@@ -15,4 +15,9 @@ public interface AuthenticatedMyOtherRepository extends CrudRepository<MyOtherEn
     @Query("select e from MyOtherEntity e where e.name like :name")
     List<MyOtherEntity> findByName(String name);
 
+    // only calls a method inherited from CrudRepository, which the class-level annotation does not secure
+    default List<MyOtherEntity> findByNameWithDefaultMethod(String name) {
+        return findAll().filter(e -> name.equals(e.name)).toList();
+    }
+
 }

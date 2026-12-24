@@ -338,6 +338,43 @@ public class HibernateOrmDataSecurityTest {
         testFindByNameWithSecurityAnnotation("parent-class-security").statusCode(401);
     }
 
+    @TestSecurity(user = "hudson")
+    @TestHTTPEndpoint(SecuredMyOtherEntityResource.class)
+    @Test
+    void testClassLevelAuthenticatedDefaultMethod_accessGranted() {
+        // the class-level security annotation of the repository also secures its default methods
+        testFindByNameWithSecurityAnnotation("authenticated-default-method").statusCode(404);
+    }
+
+    @TestHTTPEndpoint(SecuredMyOtherEntityResource.class)
+    @Test
+    void testClassLevelAuthenticatedDefaultMethod_accessDenied() {
+        // the class-level security annotation of the repository also secures its default methods
+        testFindByNameWithSecurityAnnotation("authenticated-default-method").statusCode(401);
+    }
+
+    @TestSecurity(user = "hudson", roles = "admin")
+    @TestHTTPEndpoint(SecuredMyOtherEntityResource.class)
+    @Test
+    void testRepositoryOverriddenMethodSecured_accessGranted() {
+        // here the repository overrides a secured method of its parent interface with a stricter security annotation
+        testFindByNameWithSecurityAnnotation("overridden-method-security").statusCode(404);
+    }
+
+    @TestSecurity(user = "hudson")
+    @TestHTTPEndpoint(SecuredMyOtherEntityResource.class)
+    @Test
+    void testRepositoryOverriddenMethodSecured_accessForbidden() {
+        // authenticated is enough for the parent interface, but the repository requires the 'admin' role
+        testFindByNameWithSecurityAnnotation("overridden-method-security").statusCode(403);
+    }
+
+    @TestHTTPEndpoint(SecuredMyOtherEntityResource.class)
+    @Test
+    void testRepositoryOverriddenMethodSecured_accessDenied() {
+        testFindByNameWithSecurityAnnotation("overridden-method-security").statusCode(401);
+    }
+
     @TestSecurity(user = "hudson", permissions = "find-all")
     @TestHTTPEndpoint(SecuredMyEntityResource.class)
     @Test

@@ -279,6 +279,11 @@ public class QuarkusExtensionTest
         return this;
     }
 
+    /**
+     * Selects the log records that are captured for {@link #assertLogRecords(Consumer)}.
+     *
+     * @see LogRecordAssertions to assert the captured records by message pattern and arguments
+     */
     public QuarkusExtensionTest setLogRecordPredicate(Predicate<LogRecord> predicate) {
         this.inMemoryLogHandler = new InMemoryLogHandler(predicate);
         return this;
@@ -296,6 +301,12 @@ public class QuarkusExtensionTest
         return this;
     }
 
+    /**
+     * Asserts the log records captured with {@link #setLogRecordPredicate(Predicate)}, after the application stopped.
+     *
+     * @see LogRecordAssertions#assertLogged(List, String, Object...) to assert a record by message pattern and arguments
+     * @see LogRecordAssertions#assertNotLogged(List, String, Object...)
+     */
     public QuarkusExtensionTest assertLogRecords(Consumer<List<LogRecord>> assertLogRecords) {
         if (this.assertLogRecords != null) {
             throw new IllegalStateException("Don't set the a log record assertion twice"

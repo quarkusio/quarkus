@@ -20,9 +20,10 @@ import org.jboss.logging.Logger;
 
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
-import io.quarkus.deployment.IsDevelopment;
+import io.quarkus.deployment.IsLocalDevelopment;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
+import io.quarkus.deployment.annotations.BuildSteps;
 import io.quarkus.deployment.annotations.Consume;
 import io.quarkus.deployment.annotations.Produce;
 import io.quarkus.deployment.builditem.ConsoleCommandBuildItem;
@@ -40,6 +41,7 @@ import io.quarkus.deployment.ide.Ide;
 import io.quarkus.dev.console.QuarkusConsole;
 import io.smallrye.common.process.ProcessBuilder;
 
+@BuildSteps(onlyIf = IsLocalDevelopment.class)
 public class ConsoleProcessor {
 
     private static final Logger log = Logger.getLogger(ConsoleProcessor.class);
@@ -54,7 +56,7 @@ public class ConsoleProcessor {
      * This is only installed for dev and test mode, and runs in the build process rather than
      * a recorder to install this as early as possible
      */
-    @BuildStep(onlyIf = IsDevelopment.class)
+    @BuildStep
     @Produce(TestSetupBuildItem.class)
     ConsoleInstalledBuildItem setupConsole(
             final TestConfig config,

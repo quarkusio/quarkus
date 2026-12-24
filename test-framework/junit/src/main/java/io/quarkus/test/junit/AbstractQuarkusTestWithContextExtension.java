@@ -1,8 +1,11 @@
 package io.quarkus.test.junit;
 
+import static io.quarkus.test.junit.IntegrationTestUtil.activateLogging;
 import static org.junit.jupiter.api.extension.ExtensionContext.Namespace.GLOBAL;
 
+import java.io.Closeable;
 import java.io.IOException;
+import java.lang.annotation.Annotation;
 import java.util.List;
 import java.util.function.Function;
 
@@ -12,9 +15,12 @@ import org.junit.jupiter.api.extension.LifecycleMethodExecutionExceptionHandler;
 import org.junit.jupiter.api.extension.ParameterContext;
 import org.junit.jupiter.api.extension.TestExecutionExceptionHandler;
 import org.junit.jupiter.api.extension.TestWatcher;
+import org.junit.platform.commons.support.AnnotationSupport;
 import org.opentest4j.TestAbortedException;
 
+import io.quarkus.bootstrap.logging.InitialConfigurator;
 import io.quarkus.test.common.TestResourceManager;
+import io.quarkus.test.common.http.TestHTTPEndpoint;
 import io.quarkus.test.common.http.TestHTTPResourceManager;
 import io.quarkus.test.config.ConfigInjector;
 import io.quarkus.test.config.ValueRegistryInjector;
@@ -129,6 +135,14 @@ public abstract class AbstractQuarkusTestWithContextExtension extends AbstractTe
     }
 
     /**
+     * Whether the test class, or one of its enclosing test classes, is annotated with the annotation.
+     */
+    protected static boolean isTestClassAnnotated(ExtensionContext context, Class<? extends Annotation> annotationType) {
+        return AnnotationSupport.findAnnotation(context.getRequiredTestClass(), annotationType,
+                context.getEnclosingTestClasses()).isPresent();
+    }
+
+    /**
      * Whether the parameter is a {@link ValueRegistry} (or a value registered in it) or a {@link Config}, which every
      * Quarkus testing type resolves.
      */
@@ -169,6 +183,129 @@ public abstract class AbstractQuarkusTestWithContextExtension extends AbstractTe
                     "An unexpected situation occurred while trying to instantiate the testing infrastructure. Have you perhaps mixed @QuarkusTest and @QuarkusIntegrationTest in the same test run?");
         }
         ((TestResourceManager) testResourceManager).inject(valueRegistry, testInstance);
+    }
+
+    /**
+     * The path of the endpoint set with {@code @TestHTTPEndpoint} in the test method, the test class, its superclasses
+     * or its enclosing classes, or {@code null} if there is none.
+     */
+    public static String getEndpointPath(ExtensionContext context, List<Function<Class<?>, String>> testHttpEndpointProviders) {
+        String endpointPath = null;
+
+        TestHTTPEndpoint testHTTPEndpoint = context.getRequiredTestMethod().getAnnotation(TestHTTPEndpoint.class);
+
+        // the hierarchy is searched by hand, because @TestHTTPEndpoint is not @Inherited and JUnit's AnnotationSupport
+        // only searches the superclasses for inherited annotations
+        if (testHTTPEndpoint == null) {
+            Class<?> clazz = context.getRequiredTestClass();
+            while (true) {
+                // go up the hierarchy because most Native tests extend from a regular Quarkus test
+                testHTTPEndpoint = clazz.getAnnotation(TestHTTPEndpoint.class);
+                if (testHTTPEndpoint != null) {
+                    break;
+                }
+                clazz = clazz.getSuperclass();
+                if (clazz == Object.class) {
+                    break;
+                }
+            }
+        }
+        if (testHTTPEndpoint == null) {
+            Class<?> enclosing = context.getRequiredTestClass().getEnclosingClass();
+            while (enclosing != null) {
+                testHTTPEndpoint = enclosing.getAnnotation(TestHTTPEndpoint.class);
+                if (testHTTPEndpoint != null) {
+                    break;
+                }
+                enclosing = enclosing.getEnclosingClass();
+            }
+        }
+        if (testHTTPEndpoint != null) {
+            Class<?> value = testHTTPEndpoint.value();
+            for (Function<Class<?>, String> i : testHttpEndpointProviders) {
+                endpointPath = i.apply(value);
+                if (endpointPath != null) {
+                    break;
+                }
+            }
+            if (endpointPath == null) {
+                throw new RuntimeException("Cannot determine HTTP path for endpoint " + value
+                        + " for test method " + context.getRequiredTestMethod());
+            }
+
+        }
+        if (endpointPath != null) {
+            if (endpointPath.indexOf(':') != -1) {
+                return sanitizeEndpointPath(endpointPath);
+            }
+        }
+
+        return endpointPath;
+    }
+
+    /**
+     * Remove any sort of regex restrictions from "variables in the path"
+     */
+    private static String sanitizeEndpointPath(String path) {
+        int openBrackets = 0;
+        boolean inRegex = false;
+        StringBuilder replaced = new StringBuilder(path.length() - 1);
+        for (int i = 0; i < path.length(); i++) {
+            char c = path.charAt(i);
+            if (c == '{') {
+                openBrackets++;
+            } else if (c == '}') {
+                openBrackets--;
+                if (openBrackets == 0) {
+                    inRegex = false;
+                }
+            } else if ((c == ':') && (openBrackets > 0)) {
+                inRegex = true;
+            }
+            if (!inRegex) {
+                replaced.append(c);
+            }
+
+        }
+        return replaced.toString();
+    }
+
+    /**
+     * Handles a failure to start the application: activates the logging, so the log records of the failed start are
+     * printed, and closes the test resources.
+     *
+     * @return the exception to throw
+     */
+    protected Throwable startFailed(Throwable failure, Closeable testResourceManager) {
+        if (!InitialConfigurator.DELAYED_HANDLER.isActivated()) {
+            activateLogging();
+        }
+
+        Throwable effectiveException = determineEffectiveException(failure);
+
+        try {
+            if (testResourceManager != null) {
+                testResourceManager.close();
+            }
+        } catch (Exception ex) {
+            effectiveException.addSuppressed(determineEffectiveException(ex));
+        }
+
+        return effectiveException;
+    }
+
+    /**
+     * The exception to report for a failure to start the application or to close the test resources.
+     */
+    protected Throwable determineEffectiveException(Throwable e) {
+        return e;
+    }
+
+    /**
+     * Registers the cleanup of a failed boot, which runs when the test run ends.
+     */
+    protected void registerFailedCleanup(ExtensionContext context, Runnable cleanup) {
+        getStoreFromContext(context).put(getTestingType().getName() + "$FailedCleanup", new FailedCleanup(cleanup));
     }
 
     /**
@@ -213,6 +350,23 @@ public abstract class AbstractQuarkusTestWithContextExtension extends AbstractTe
         // visible for testing
         Throwable firstException() {
             return firstException;
+        }
+    }
+
+    /**
+     * Stored in the root store, which JUnit closes when the test run ends.
+     */
+    private static final class FailedCleanup implements AutoCloseable {
+
+        private final Runnable cleanup;
+
+        FailedCleanup(Runnable cleanup) {
+            this.cleanup = cleanup;
+        }
+
+        @Override
+        public void close() {
+            cleanup.run();
         }
     }
 }

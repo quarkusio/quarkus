@@ -124,6 +124,8 @@ public class ClientSendRequestHandler implements ClientRestHandler {
         future.subscribe().with(new Consumer<>() {
             @Override
             public void accept(HttpClientRequest httpClientRequest) {
+                httpClientRequest.exceptionHandler(
+                        t -> log.debugf(t, "REST Client request failed before it was sent: %s", t.getMessage()));
                 if (requestContext.isUserCanceled()) {
                     httpClientRequest.reset();
                     return;

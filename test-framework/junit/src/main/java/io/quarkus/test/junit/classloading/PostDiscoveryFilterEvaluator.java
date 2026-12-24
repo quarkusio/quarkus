@@ -52,6 +52,8 @@ final class PostDiscoveryFilterEvaluator {
     private final Method tagAnnotationValue;
     private final Class<? extends Annotation> testableAnnotation;
     private final Class<? extends Annotation> nestedAnnotation;
+    private final Class<? extends Annotation> testTemplateAnnotation;
+    private final Class<? extends Annotation> testFactoryAnnotation;
 
     private volatile List<? extends PostDiscoveryFilter> filters = List.of();
 
@@ -62,6 +64,10 @@ final class PostDiscoveryFilterEvaluator {
         testableAnnotation = (Class<? extends Annotation>) annotationLoader
                 .loadClass("org.junit.platform.commons.annotation.Testable");
         nestedAnnotation = (Class<? extends Annotation>) annotationLoader.loadClass("org.junit.jupiter.api.Nested");
+        testTemplateAnnotation = (Class<? extends Annotation>) annotationLoader
+                .loadClass("org.junit.jupiter.api.TestTemplate");
+        testFactoryAnnotation = (Class<? extends Annotation>) annotationLoader
+                .loadClass("org.junit.jupiter.api.TestFactory");
     }
 
     void setFilters(List<? extends PostDiscoveryFilter> filters) {
@@ -98,7 +104,7 @@ final class PostDiscoveryFilterEvaluator {
         for (Method method : AnnotationSupport.findAnnotatedMethods(clazz, testableAnnotation,
                 HierarchyTraversalMode.TOP_DOWN)) {
             Set<TestTag> tags = union(classTags, tagsOf(method));
-            if (filter.apply(new LeafTestDescriptor(classId, clazz, method, tags)).included()) {
+            if (filter.apply(new LeafTestDescriptor(classId, segmentTypeOf(method), clazz, method, tags)).included()) {
                 return false;
             }
         }
@@ -130,6 +136,20 @@ final class PostDiscoveryFilterEvaluator {
             return uniqueIdOf(clazz.getEnclosingClass()).append("nested-class", clazz.getSimpleName());
         }
         return UniqueId.forEngine(JUPITER_ENGINE_ID).append("class", clazz.getName());
+    }
+
+    /**
+     * The segment type JUnit Jupiter gives to the unique id of a test method. Filters that select tests by unique id,
+     * as continuous testing does, need it to be the real one.
+     */
+    private String segmentTypeOf(Method method) {
+        if (AnnotationSupport.isAnnotated(method, testTemplateAnnotation)) {
+            return "test-template";
+        }
+        if (AnnotationSupport.isAnnotated(method, testFactoryAnnotation)) {
+            return "test-factory";
+        }
+        return "method";
     }
 
     // Same rules as JUnit: repeatable, meta-annotations and (for classes) inheritance are honoured, invalid tags ignored
@@ -164,10 +184,10 @@ final class PostDiscoveryFilterEvaluator {
         private final MethodSource source;
         private final Set<TestTag> tags;
 
-        LeafTestDescriptor(UniqueId classId, Class<?> clazz, Method method, Set<TestTag> tags) {
+        LeafTestDescriptor(UniqueId classId, String segmentType, Class<?> clazz, Method method, Set<TestTag> tags) {
             String parameterTypes = Arrays.stream(method.getParameterTypes()).map(Class::getName)
                     .collect(Collectors.joining(", "));
-            this.uniqueId = classId.append("method", method.getName() + "(" + parameterTypes + ")");
+            this.uniqueId = classId.append(segmentType, method.getName() + "(" + parameterTypes + ")");
             this.method = method;
             this.source = MethodSource.from(clazz, method);
             this.tags = Collections.unmodifiableSet(tags);

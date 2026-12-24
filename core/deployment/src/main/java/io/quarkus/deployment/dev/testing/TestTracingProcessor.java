@@ -21,6 +21,7 @@ import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.junit.jupiter.api.Tag;
 import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
@@ -123,22 +124,30 @@ public class TestTracingProcessor {
             return;
         }
 
+        Set<String> appClasses = new HashSet<>();
         for (ClassInfo clazz : combinedIndexBuildItem.getIndex().getKnownClasses()) {
             String theClassName = clazz.name().toString();
             if (isAppClass(theClassName)) {
-                transformerProducer.produce(new BytecodeTransformerBuildItem.Builder()
-                        .setClassToTransform(theClassName)
-                        .setVisitorFunction(
-                                new BiFunction<String, ClassVisitor, ClassVisitor>() {
-                                    @Override
-                                    public ClassVisitor apply(String s, ClassVisitor classVisitor) {
-                                        return new TracingClassVisitor(classVisitor, theClassName);
-                                    }
-                                })
-                        .setCacheable(true)
-                        .setContinueOnFailure(true)
-                        .build());
+                appClasses.add(theClassName);
             }
+        }
+        Set<String> appClassInternalNames = new HashSet<>();
+        for (String appClass : appClasses) {
+            appClassInternalNames.add(appClass.replace('.', '/'));
+        }
+        for (String theClassName : appClasses) {
+            transformerProducer.produce(new BytecodeTransformerBuildItem.Builder()
+                    .setClassToTransform(theClassName)
+                    .setVisitorFunction(
+                            new BiFunction<String, ClassVisitor, ClassVisitor>() {
+                                @Override
+                                public ClassVisitor apply(String s, ClassVisitor classVisitor) {
+                                    return new TracingClassVisitor(classVisitor, theClassName, appClassInternalNames);
+                                }
+                            })
+                    .setCacheable(true)
+                    .setContinueOnFailure(true)
+                    .build());
         }
 
     }
@@ -164,11 +173,25 @@ public class TestTracingProcessor {
     }
 
     public static class TracingClassVisitor extends ClassVisitor {
+        private static final String TRACING_HANDLER = TracingHandler.class.getName().replace(".", "/");
+
         private final String theClassName;
+        private final String theClassInternalName;
+        private final Set<String> appClassInternalNames;
 
         public TracingClassVisitor(ClassVisitor classVisitor, String theClassName) {
+            this(classVisitor, theClassName, Set.of());
+        }
+
+        /**
+         * @param appClassInternalNames the application classes whose methods count as used by the caller when they are
+         *        called, even if the call is intercepted and the method itself is never entered
+         */
+        public TracingClassVisitor(ClassVisitor classVisitor, String theClassName, Set<String> appClassInternalNames) {
             super(Gizmo.ASM_API_VERSION, classVisitor);
             this.theClassName = theClassName;
+            this.theClassInternalName = theClassName.replace('.', '/');
+            this.appClassInternalNames = appClassInternalNames;
         }
 
         @Override
@@ -182,10 +205,35 @@ public class TestTracingProcessor {
                 @Override
                 public void visitCode() {
                     super.visitCode();
-                    visitLdcInsn(theClassName);
-                    visitMethodInsn(Opcodes.INVOKESTATIC,
-                            TracingHandler.class.getName().replace(".", "/"), "trace",
-                            "(Ljava/lang/String;)V", false);
+                    trace(theClassName);
+                }
+
+                @Override
+                public void visitMethodInsn(int opcode, String owner, String name, String descriptor,
+                        boolean isInterface) {
+                    if (opcode != Opcodes.INVOKESPECIAL && !owner.equals(theClassInternalName)
+                            && appClassInternalNames.contains(owner)) {
+                        trace(owner.replace('/', '.'));
+                    }
+                    super.visitMethodInsn(opcode, owner, name, descriptor, isInterface);
+                }
+
+                @Override
+                public void visitInvokeDynamicInsn(String name, String descriptor, Handle bootstrapMethodHandle,
+                        Object... bootstrapMethodArguments) {
+                    for (Object argument : bootstrapMethodArguments) {
+                        if (argument instanceof Handle handle && !handle.getOwner().equals(theClassInternalName)
+                                && appClassInternalNames.contains(handle.getOwner())) {
+                            trace(handle.getOwner().replace('/', '.'));
+                        }
+                    }
+                    super.visitInvokeDynamicInsn(name, descriptor, bootstrapMethodHandle, bootstrapMethodArguments);
+                }
+
+                private void trace(String className) {
+                    super.visitLdcInsn(className);
+                    super.visitMethodInsn(Opcodes.INVOKESTATIC, TRACING_HANDLER, "trace", "(Ljava/lang/String;)V",
+                            false);
                 }
             };
         }

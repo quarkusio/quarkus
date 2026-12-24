@@ -109,11 +109,16 @@ public class MicrometerProcessor {
                 .build());
     }
 
+    /**
+     * The path must match the route registered by {@link PrometheusRegistryProcessor#createPrometheusRoute}. It is a
+     * management route, so it is under the root path of the management interface if that is enabled, and under the
+     * non-application root path of the main server otherwise.
+     */
     @BuildStep(onlyIf = { PrometheusRegistryProcessor.PrometheusEnabled.class })
     MetricsCapabilityBuildItem metricsCapabilityPrometheusBuildItem(
             NonApplicationRootPathBuildItem nonApplicationRootPathBuildItem) {
         return new MetricsCapabilityBuildItem(MetricsFactory.MICROMETER::equals,
-                nonApplicationRootPathBuildItem.resolvePath(mConfig.export().prometheus().path()));
+                nonApplicationRootPathBuildItem.resolveManagementPath(mConfig.export().prometheus().path()));
     }
 
     @BuildStep

@@ -1,5 +1,6 @@
 package io.quarkus.observability.testcontainers;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.Optional;
@@ -11,15 +12,14 @@ import org.testcontainers.containers.output.OutputFrame;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.containers.wait.strategy.WaitAllStrategy;
 import org.testcontainers.containers.wait.strategy.WaitStrategy;
+import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.utility.MountableFile;
 
 import io.quarkus.observability.common.ContainerConstants;
 import io.quarkus.observability.common.config.AbstractGrafanaConfig;
 import io.quarkus.observability.common.config.LgtmComponent;
 import io.quarkus.observability.common.config.LgtmConfig;
-import io.quarkus.runtime.LaunchMode;
 import io.smallrye.common.os.OS;
-import io.smallrye.config.Config;
 
 @SuppressWarnings("resource")
 public class LgtmContainer extends GrafanaContainer<LgtmContainer, LgtmConfig> {
@@ -60,10 +60,22 @@ public class LgtmContainer extends GrafanaContainer<LgtmContainer, LgtmConfig> {
     protected static final String PROMETHEUS_CONFIG_SCRAPE = """
             scrape_configs:
               - job_name: '%s'
-                metrics_path: '%s%s'
                 scrape_interval: %s
-                static_configs:
-                  - targets: ['%s:%d']
+                # only used for https targets, which likely have a self-signed certificate
+                tls_config:
+                  insecure_skip_verify: true
+                file_sd_configs:
+                  - files: ['%s']
+                    refresh_interval: 5s
+            """;
+
+    /**
+     * The scrape targets are in their own file, which Prometheus watches, so they can be set while it is running.
+     */
+    protected static final String PROMETHEUS_TARGETS_PATH = "/otel-lgtm/prometheus-quarkus-targets.json";
+
+    private static final String PROMETHEUS_TARGETS = """
+            [{"targets": ["host.docker.internal:%d"], "labels": {"__scheme__": "%s", "__metrics_path__": "%s"}}]
             """;
 
     protected static final String DASHBOARDS_CONFIG = """
@@ -237,19 +249,37 @@ public class LgtmContainer extends GrafanaContainer<LgtmContainer, LgtmConfig> {
         }
     }
 
+    /**
+     * Sets the metrics endpoint to scrape, which is only known once the application starts, after this container.
+     *
+     * @param endpoint the URL of the metrics endpoint, or an empty string to stop scraping. The host is ignored, since the
+     *        container reaches the application through the Docker host
+     */
+    public void scrapeMetrics(String endpoint) {
+        if (!isScraping()) {
+            return;
+        }
+        String targets = "[]";
+        if (!endpoint.isEmpty()) {
+            URI uri = URI.create(endpoint);
+            targets = String.format(PROMETHEUS_TARGETS, uri.getPort(), uri.getScheme(), uri.getRawPath());
+        }
+        try {
+            copyFileToContainer(Transferable.of(targets), PROMETHEUS_TARGETS_PATH);
+        } catch (RuntimeException e) {
+            // the application works without its metrics being scraped
+            log.warnf(e, "Unable to set the Prometheus scrape target to %s", endpoint);
+        }
+    }
+
+    private boolean isScraping() {
+        return config.forceScraping().orElse(scrapingRequired);
+    }
+
     private String getPrometheusConfig() {
         String scraping = config.scrapingInterval() + "s";
         String prometheusConfig = String.format(PROMETHEUS_CONFIG_DEFAULT, scraping);
-        if (config.forceScraping().orElse(scrapingRequired)) {
-            boolean isTest = LaunchMode.current() == LaunchMode.TEST;
-            Config runtimeConfig = Config.get();
-            String rootPath = runtimeConfig.getOptionalValue("quarkus.management.root-path", String.class).orElse("/q");
-            String metricsPath = runtimeConfig.getOptionalValue("quarkus.management.metrics.path", String.class)
-                    .orElse("/metrics");
-            String httpPortKey = isTest ? "quarkus.http.test-port" : "quarkus.http.port";
-            Optional<Integer> optionalValue = runtimeConfig.getOptionalValue(httpPortKey, Integer.class);
-            int httpPort = optionalValue.orElse(isTest ? 8081 : 8080); // when not set use default
-
+        if (isScraping()) {
             // On Linux, you can’t automatically resolve host.docker.internal,
             // you need to provide the following run flag when you start the container:
             //--add-host=host.docker.internal:host-gateway
@@ -259,8 +289,8 @@ public class LgtmContainer extends GrafanaContainer<LgtmContainer, LgtmConfig> {
                         .withExtraHosts("host.docker.internal:host-gateway"));
             }
 
-            prometheusConfig += String.format(PROMETHEUS_CONFIG_SCRAPE, config.serviceName(), rootPath, metricsPath, scraping,
-                    "host.docker.internal", httpPort);
+            prometheusConfig += String.format(PROMETHEUS_CONFIG_SCRAPE, config.serviceName(), scraping,
+                    PROMETHEUS_TARGETS_PATH);
         }
         return prometheusConfig;
     }

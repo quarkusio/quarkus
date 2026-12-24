@@ -174,7 +174,6 @@ public class SwaggerUiProcessor {
                     .management("quarkus.smallrye-openapi.management.enabled")
                     .route(swaggerUiConfig.path())
                     .displayOnNotFoundPage("Open API UI")
-                    .routeConfigKey("quarkus.swagger-ui.path")
                     .handler(handler)
                     .build());
 

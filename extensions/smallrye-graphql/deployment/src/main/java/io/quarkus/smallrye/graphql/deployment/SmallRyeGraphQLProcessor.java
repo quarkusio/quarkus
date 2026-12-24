@@ -987,7 +987,6 @@ public class SmallRyeGraphQLProcessor {
         HttpRootPathBuildItem.Builder requestBuilder = httpRootPathBuildItem.routeBuilder()
                 .routeFunction(graphQLConfig.rootPath(), recorder.routeFunction(bodyHandlerBuildItem.getHandler()))
                 .handler(executionHandler)
-                .routeConfigKey("quarkus.smallrye-graphql.root-path")
                 .displayOnNotFoundPage("MicroProfile GraphQL Endpoint");
 
         if (runBlocking) {
@@ -1347,7 +1346,6 @@ public class SmallRyeGraphQLProcessor {
             routeProducer.produce(nonApplicationRootPathBuildItem.routeBuilder()
                     .route(graphQLConfig.ui().rootPath())
                     .displayOnNotFoundPage("GraphQL UI")
-                    .routeConfigKey("quarkus.smallrye-graphql.ui.root-path")
                     .handler(handler)
                     .build());
 

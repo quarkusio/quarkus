@@ -323,7 +323,6 @@ public class InfoProcessor {
         infoEndpointProducer.produce(new InfoEndpointBuildItem(
                 nonApplicationRootPathBuildItem.resolveManagementUrl(buildTimeConfig.path())));
         return RouteBuildItem.newManagementRoute(buildTimeConfig.path())
-                .withRoutePathConfigKey("quarkus.info.path")
                 .withRequestHandler(recorder.handler(finalBuildInfo))
                 .displayOnNotFoundPage("Info")
                 .build();

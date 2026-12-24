@@ -87,26 +87,6 @@ public final class RouteBuildItem extends MultiBuildItem {
     private final String routeConfigKey;
 
     @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
-    @Deprecated(since = "3.25", forRemoval = true)
-    public RouteBuildItem(RouteType typeOfRoute, String path, Consumer<Route> customizer,
-            boolean isManagement,
-            Handler<RoutingContext> handler,
-            boolean displayOnNotFoundPage,
-            String notFoundPageTitle,
-            String routeConfigKey, OptionalInt order) {
-        this.order = order;
-        this.typeOfRoute = typeOfRoute;
-        this.typeOfHandler = HandlerType.NORMAL;
-        this.path = path;
-        this.handler = handler;
-        this.displayOnNotFoundPage = displayOnNotFoundPage;
-        this.notFoundPageTitle = notFoundPageTitle;
-        this.routeConfigKey = routeConfigKey;
-        this.customizer = customizer;
-        this.isManagement = isManagement;
-    }
-
-    @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
     private RouteBuildItem(Builder builder) {
         this.order = builder.order;
         this.typeOfRoute = builder.typeOfRoute;
@@ -136,10 +116,18 @@ public final class RouteBuildItem extends MultiBuildItem {
         }
     }
 
+    /**
+     * @deprecated The configuration key is not used by Quarkus. There is no replacement.
+     */
+    @Deprecated(since = "4.1", forRemoval = true)
     public boolean hasRouteConfigKey() {
         return routeConfigKey != null;
     }
 
+    /**
+     * @deprecated The configuration key is not used by Quarkus. There is no replacement.
+     */
+    @Deprecated(since = "4.1", forRemoval = true)
     public String getRouteConfigKey() {
         return routeConfigKey;
     }
@@ -389,7 +377,9 @@ public final class RouteBuildItem extends MultiBuildItem {
          *
          * @param attributeName the name of the property configuring the route path
          * @return the current builder
+         * @deprecated The configuration key is not used by Quarkus. There is no replacement.
          */
+        @Deprecated(since = "4.1", forRemoval = true)
         public Builder withRoutePathConfigKey(String attributeName) {
             this.routeConfigKey = attributeName;
             return this;

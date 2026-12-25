@@ -1,0 +1,160 @@
+= Resolve Native Image options on the builder
+
+* Status: proposed
+* Date: 2026-12-22
+
+== Context and Problem Statement
+
+A CI job can export `native-sources` before the compiler, operating system or CPU architecture of the final builder is known.
+For direct builds, `NativeImageBuildStep` obtains the GraalVM version from `buildRunner.getGraalVMVersion()`.
+For exports, it passes `GraalVM.Version.CURRENT` to `NativeImageInvokerInfo.Builder` instead.
+Today that constant is `VERSION_25_0_4` with `Distribution.GRAALVM`.
+By the time the builder reads `native-image.args`, that assumption has already affected the build, e.g.:
+
+* *PGO:* Export with `quarkus.native.pgo.enabled=true` always fails the Oracle GraalVM check, even if the eventual builder is Oracle GraalVM.
+* *Single-callsite inlining:* Quarkus adds `-H:+AOTSingleCallsiteInline` for Mandrel before 25.1 unless the user explicitly disables it by passing `-H:-AOTSingleCallsiteInline` in the additional build arguments.
+Exports never get this default because `CURRENT` is not Mandrel.
+* *Fallback images:* Before 25.1, `enableFallbackImages` selects `--auto-fallback` when enabled and `--no-fallback` otherwise.
+From 25.1 onwards, Quarkus emits neither flag and warns if fallback was requested.
+Exports always take the pre-25.1 branch.
+
+== Decision Drivers
+
+* Reuse one export across builders supported by the exporting Quarkus version without requiring a local GraalVM installation.
+* Deprecate but keep `native-image @native-image.args` usable by existing pipelines.
+* Apply the same rules to direct and deferred builds, including explicit user overrides.
+
+== Considered Options
+
+* *Pin the builder at export.* This prevents reuse across toolchains and cannot establish which CPU features will be visible during compilation.
+* *Resolve options through the raw argument file.* Native Image expands arguments from the file but cannot evaluate conditions in it. Appending overrides cannot remove an obsolete option.
+* *Ship platform-specific scripts.* This duplicates version parsing, option ordering and quoting across scripts and direct builds.
+* *Share a Java resolver and ship it with the export.* The builder already has a JDK. This requires a new invocation only for pipelines that want automatic resolution.
+
+== Decision
+
+Prefer upstream defaults wherever available.
+For decisions Quarkus still needs to make, collect intent during augmentation and resolve it immediately before compilation on the builder using a Java resolver.
+
+Put the resolver and launcher in a standalone `core/native-image-builder` module with only JDK dependencies.
+Compile with `--release ${maven.compiler.release}` to inherit the same Java baseline as `core/deployment` (currently JDK 21).
+`core/deployment` depends on this module and copies its executable JAR from the deployment class path into the export as `quarkus-native-builder.jar`.
+Extract the shared version parsing and compatibility checks into the module rather than bringing deployment classes into the launcher.
+
+=== Export format
+
+Build one ordered sequence of literal arguments and named decisions.
+Render it twice:
+
+* `native-image.args` remains a complete static invocation, using the existing export assumptions for defaults and the existing argument-file quoting.
+  Keep `NativeImageSourcesBuildItem` consistent with this file.
+  Deprecate `graalvm.version` and retain its `CURRENT` value solely for compatibility until static file support is retired.
+  Neither that value nor `native-builder.image` identifies the actual compiler.
+* `native-image.plan` retains the inputs to each decision at its original position in the sequence.
+  A decision can produce zero or more arguments and diagnostics without reordering surrounding options.
+
+Use a line-oriented UTF-8 format that can be parsed with the JDK alone.
+A `.properties` file would need numbered keys to preserve order and repeated arguments, and escaping for literal backslashes.
+NUL-separated arguments preserve boundaries but are awkward to inspect in text editors and still need a way to distinguish decisions from literal arguments.
+
+The first line declares the format version. For example:
+
+[source,text]
+----
+quarkus-native-plan 1
+args-sha256 5a1c9b463613ae732a54b265e889f0ab32da8a43ec0d1479e748923468c0e8cf
+decide mandrel-inliner
+arg -J-Xmx4g
+arg -Dname=a b
+arg -Dmessage=first line
+    second line
+    arg third line
+arg -H:IncludeResources=.*\.properties$
+decide fallback true
+----
+
+When exporting `native-image.args`, write `args-sha256` on the second line followed by one ASCII space and the SHA-256 checksum of the exact file bytes as 64 lowercase hexadecimal digits.
+Omit this line for direct container builds that do not produce a static file.
+
+Write LF line endings on every platform, including a final LF.
+Accept a missing final LF and normalize CRLF to LF on input so that a Git checkout with `core.autocrlf` does not change argument values.
+Reject literal CR in argument values at export and bare CR when reading a plan.
+
+Each subsequent record starts with `arg` or `decide` in the first column, followed by one ASCII space.
+
+* `arg` takes the rest of the line verbatim as one argument. An empty payload denotes an empty argument.
+  Only an `arg` record may have continuation lines.
+  For each, strip exactly four leading ASCII spaces and append one LF followed by the remaining text, preserving any additional whitespace.
+  A line of exactly four spaces therefore appends just one LF. In the example, `arg third line` is part of the message, not a new argument.
+* `decide` takes a decision identifier followed by zero or more inputs on the same line. Separate tokens with exactly one ASCII space, without quoting or escaping.
+  Each decision defines the number and types of its inputs.
+  In version 1, `mandrel-inliner` takes none. `fallback` and `pgo` each take one boolean, either `true` or `false`.
+  Reject empty tokens, extra inputs and invalid values.
+
+Reject blank lines, lines indented by one to three spaces and continuations without a preceding `arg` record.
+Do not trim lines before parsing.
+
+Reject malformed records, unknown decisions and unsupported versions before compilation.
+The plan contains no executable expressions or serialized Quarkus configuration.
+
+=== Running on the builder
+
+From the exported directory, run:
+
+[source,shell]
+----
+java -jar quarkus-native-builder.jar
+----
+
+The launcher probes the `native-image` executable selected from `PATH`, invokes that same executable with the resolved argument list and returns its exit status.
+Optional arguments after `--` are passed through to Native Image, e.g. `-- -J-Xmx4g`.
+The launcher resolves arguments exclusively from the plan and never rewrites the export.
+If the plan contains `args-sha256` and `native-image.args` is present, compare its checksum before compilation.
+On mismatch, warn that edits to `native-image.args` are ignored and direct the user to pass overrides after `--`. Continue with the plan.
+The static file is not required to run the launcher.
+
+Users/Pipelines remain responsible for mounting the export and selecting the entry point.
+For images such as `quarkus/ubi-quarkus-mandrel-builder-image` that default to `native-image`, override the entry point with `java`:
+
+[source,shell]
+----
+podman run --rm -v "$PWD:/project:Z" -w /project --entrypoint java \
+  "$BUILDER_IMAGE" -jar quarkus-native-builder.jar
+----
+
+For local direct builds, the runner calls the resolver in process using facts from the local toolchain.
+For direct container builds, stage the launcher and plan with the runner JAR and run the launcher in the compilation container.
+`NativeImageBuildRemoteContainerRunner` already copies the entire output directory into a volume mounted at `/project`.
+Stage both files before that copy. The temporary container used for the copy is not the builder: probe and compile in the subsequent run using that volume.
+
+=== Resolution rules
+
+* Validate builder-independent inputs at augmentation. Check required features against the actual compiler and fail with an actionable diagnostic if support cannot be established.
+* Before selecting defaults, inspect typed settings, additional arguments and launcher pass-through arguments. Preserve explicit choices and existing argument order.
+  Skip an optional default if an opaque input such as a nested `@file` could override it or if the required builder facts are unknown.
+* Log the detected builder and reasons for decisions at debug level without dumping user arguments. Don't retry a failed build with different options.
+
+=== PGO workflow
+
+Export the instrumentation request instead of checking `CURRENT` for Oracle GraalVM.
+The launcher validates the distribution before emitting `--pgo-instrument`; the static file includes the flag and leaves validation to Native Image.
+
+The launcher covers instrumentation only. Profile collection and the optimized rebuild remain outside its scope.
+For direct builds, save the resolved Native Image arguments, not the launcher command, in `native-image-pgo-args.txt` and retain the original working directory in `native-image-pgo-outputdir.txt`.
+When resolution runs in a container, return the resolved arguments to the runner before removing the volume.
+The existing local rebuild replaces `--pgo-instrument` with `--pgo=<profile>` and reuses the other arguments without resolving them against a different builder.
+
+== Consequences
+
+The exported JAR fixes the resolution rules at export time.
+Reuse is limited to builders known to and supported by that Quarkus version.
+A newer builder may require rules the bundled resolver lacks.
+Regenerate the export with a Quarkus version that supports the new builder before switching to it.
+
+The new module must be maintained and tested against supported Native Image versions and distributions.
+Container runners must also stage the plan and launcher, override the entry point and, for PGO, retrieve the resolved arguments before cleanup.
+
+Existing pipelines can keep editing and consuming `native-image.args`, but those edits do not affect the launcher.
+To use automatic resolution, pipelines must copy the plan and JAR, allow the launcher to run and supply overrides through configuration or pass-through arguments.
+Caches of compiled binaries must account for the actual toolchain, target and resolved options, not just the export checksum.
+This does not make platform-specific dependencies portable or provide cross-compilation.

@@ -1,5 +1,6 @@
 package io.quarkus.keycloak.admin.client.common.runtime;
 
+import java.util.Locale;
 import java.util.Optional;
 
 import io.quarkus.runtime.annotations.ConfigPhase;
@@ -69,7 +70,7 @@ public interface KeycloakAdminClientConfig {
         CLIENT_CREDENTIALS;
 
         public String asString() {
-            return this.toString().toLowerCase();
+            return this.toString().toLowerCase(Locale.ROOT);
         }
     }
 

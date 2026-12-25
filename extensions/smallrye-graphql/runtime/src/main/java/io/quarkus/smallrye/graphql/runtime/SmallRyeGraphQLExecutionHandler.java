@@ -4,6 +4,7 @@ import static io.quarkus.jsonp.JsonProviderHolder.jsonProvider;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -67,14 +68,18 @@ public class SmallRyeGraphQLExecutionHandler extends SmallRyeGraphQLAbstractHand
         HttpServerResponse response = ctx.response();
 
         String accept = getRequestAccept(ctx);
-        String requestedCharset = getCharset(accept);
+        String acceptCharset = parseCharset(accept);
+        String requestedCharset = getSupportedCharset(acceptCharset);
 
         boolean isValid = isValidAcceptRequest(accept);
 
         if (!isValid) {
             handleInvalidAcceptRequest(response);
         } else {
-            response.headers().set(HttpHeaders.CONTENT_TYPE, accept);
+            // the parameters of the accepted value are not sent back, except the charset the response is encoded with
+            String mediaType = withoutParameters(accept);
+            response.headers().set(HttpHeaders.CONTENT_TYPE,
+                    acceptCharset == null ? mediaType : mediaType + "; " + CHARSET_TOKEN + requestedCharset);
 
             switch (request.method().name()) {
                 case "OPTIONS":
@@ -281,12 +286,25 @@ public class SmallRyeGraphQLExecutionHandler extends SmallRyeGraphQLAbstractHand
         return mimeType.substring(charsetValueStart, charsetValueStart + charsetLen);
     }
 
-    private static String getCharset(String mimeType) {
-        final String parsedCharset = parseCharset(mimeType);
-        if (parsedCharset != null) {
-            return parsedCharset;
+    /**
+     * The charset of the Accept header value if the response can be encoded with it, UTF-8 otherwise.
+     */
+    private static String getSupportedCharset(String charset) {
+        if (charset != null) {
+            try {
+                if (Charset.isSupported(charset)) {
+                    return charset;
+                }
+            } catch (IllegalArgumentException e) {
+                // not a charset name
+            }
         }
         return StandardCharsets.UTF_8.name();
+    }
+
+    private static String withoutParameters(String mimeType) {
+        int parametersStart = mimeType.indexOf(';');
+        return parametersStart == -1 ? mimeType : mimeType.substring(0, parametersStart).trim();
     }
 
     private boolean isValidAcceptRequest(String mimeType) {

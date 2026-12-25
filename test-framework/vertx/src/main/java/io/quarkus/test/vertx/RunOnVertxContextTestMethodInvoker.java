@@ -22,6 +22,8 @@ import io.vertx.core.Vertx;
 
 public class RunOnVertxContextTestMethodInvoker implements TestMethodInvoker {
 
+    private static final long DEFAULT_TIMEOUT_SECONDS = 30;
+
     private UniAsserter uniAsserter;
 
     @Override
@@ -97,17 +99,18 @@ public class RunOnVertxContextTestMethodInvoker implements TestMethodInvoker {
             VertxContextSafetyToggle.setContextSafe(context, true);
         }
 
+        long timeoutSeconds = timeoutSeconds(testClass, actualTestMethod);
         if (shouldRunOnEventLoop(testClass, actualTestMethod)) {
             Promise<Object> promise = Promise.promise();
             var handler = new RunTestMethodOnVertxEventLoopContextHandler(actualTestInstance, actualTestMethod,
                     actualTestMethodArgs, uniAsserter, promise);
             context.runOnContext(handler);
-            return promise.future().await(30, TimeUnit.SECONDS);
+            return promise.future().await(timeoutSeconds, TimeUnit.SECONDS);
         } else {
             var handler = new RunTestMethodOnVertxBlockingContextHandler(actualTestInstance, actualTestMethod,
-                    actualTestMethodArgs, uniAsserter);
+                    actualTestMethodArgs, uniAsserter, timeoutSeconds);
             Future<Object> future = context.executeBlocking(handler::execute, false);
-            return future.await(30, TimeUnit.SECONDS);
+            return future.await(timeoutSeconds, TimeUnit.SECONDS);
         }
     }
 
@@ -135,6 +138,17 @@ public class RunOnVertxContextTestMethodInvoker implements TestMethodInvoker {
         } else {
             return runOnVertxContext.runOnEventLoop();
         }
+    }
+
+    static long timeoutSeconds(Class<?> c, Method m) {
+        RunOnVertxContext runOnVertxContext = m.getAnnotation(RunOnVertxContext.class);
+        if (runOnVertxContext == null) {
+            runOnVertxContext = c.getAnnotation(RunOnVertxContext.class);
+        }
+        if (runOnVertxContext == null) {
+            return DEFAULT_TIMEOUT_SECONDS;
+        }
+        return runOnVertxContext.timeoutSeconds();
     }
 
     public static class RunTestMethodOnVertxEventLoopContextHandler implements Handler<Void> {
@@ -211,13 +225,15 @@ public class RunOnVertxContextTestMethodInvoker implements TestMethodInvoker {
         private final Method targetMethod;
         private final List<Object> methodArgs;
         private final UnwrappableUniAsserter uniAsserter;
+        private final long timeoutSeconds;
 
         public RunTestMethodOnVertxBlockingContextHandler(Object testInstance, Method targetMethod, List<Object> methodArgs,
-                UniAsserter uniAsserter) {
+                UniAsserter uniAsserter, long timeoutSeconds) {
             this.testInstance = testInstance;
             this.targetMethod = targetMethod;
             this.methodArgs = methodArgs;
             this.uniAsserter = (UnwrappableUniAsserter) uniAsserter;
+            this.timeoutSeconds = timeoutSeconds;
         }
 
         public Object execute() {
@@ -239,7 +255,7 @@ public class RunOnVertxContextTestMethodInvoker implements TestMethodInvoker {
             try {
                 Object testMethodResult = targetMethod.invoke(testInstance, methodArgs.toArray(new Object[0]));
                 if (uniAsserter != null) {
-                    uniAsserter.asUni().await().atMost(Duration.ofSeconds(30));
+                    uniAsserter.asUni().await().atMost(Duration.ofSeconds(timeoutSeconds));
                 }
                 onTerminate.run();
                 return testMethodResult;

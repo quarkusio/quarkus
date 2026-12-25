@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -623,7 +624,7 @@ public class MongoClients {
     private AuthenticationMechanism getAuthenticationMechanism(String authMechanism) {
         AuthenticationMechanism mechanism;
         try {
-            mechanism = AuthenticationMechanism.fromMechanismName(authMechanism.toUpperCase());
+            mechanism = AuthenticationMechanism.fromMechanismName(authMechanism.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Invalid authMechanism '" + authMechanism + "'");
         }

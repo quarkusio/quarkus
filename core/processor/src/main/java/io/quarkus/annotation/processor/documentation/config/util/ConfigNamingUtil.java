@@ -210,7 +210,7 @@ public final class ConfigNamingUtil {
                 sb.append('_');
             }
         }
-        return sb.toString().toUpperCase();
+        return sb.toString().toUpperCase(Locale.ROOT);
     }
 
     public static String getMapKey(String mapKey) {

@@ -14,6 +14,7 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -257,12 +258,12 @@ public class ComposeDevServicesProcessor {
 
     private static String computeProjectName(ComposeDevServiceCfg cfg, ComposeFiles composeFiles,
             String appName, LaunchMode launchMode) {
-        String projectName = (PROJECT_PREFIX + "-" + appName).toLowerCase();
+        String projectName = (PROJECT_PREFIX + "-" + appName).toLowerCase(Locale.ROOT);
         if (launchMode != LaunchMode.DEVELOPMENT && !cfg.reuseProjectForTests) {
             if (composeFiles.getProjectName() != null) {
                 projectName = composeFiles.getProjectName();
             }
-            projectName = projectName + "-" + RandomStringUtils.insecure().nextAlphabetic(6).toLowerCase();
+            projectName = projectName + "-" + RandomStringUtils.insecure().nextAlphabetic(6).toLowerCase(Locale.ROOT);
         } else {
             if (cfg.project != null) {
                 projectName = cfg.project;

@@ -445,6 +445,22 @@ triage:
       body: "Mandrel or GraalVM version"
       notify: [zakkak, Karm, galderz]
       notifyInPullRequest: true
+    - id: native-image-jfr-nmt-inlining
+      labels: []
+      expression: |
+        (matches("native.?image", titleBody)
+          || matches("mandrel", titleBody)
+          || matches("graalvm", titleBody))
+        && (matches("\\bjfr\\b", titleBody)
+          || matches("flight.recorder", titleBody)
+          || matches("\\bnmt\\b", titleBody)
+          || matches("native.memory.tracking", titleBody)
+          || matches("\\bjcmd\\b", titleBody)
+          || matches("\\bsci\\b", titleBody)
+          || matches("inlining", titleBody)
+          || matches("inliner", titleBody))
+      notify: [roberttoyonaga]
+      notifyInPullRequest: true
     - id: awt
       labels: [area/graphics]
       expression: |

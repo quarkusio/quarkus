@@ -81,7 +81,7 @@ public class QueryParameterAttribute implements ExchangeAttribute {
      * which would let a client add lines to the access log. The backslash is escaped as well, so that a backslash sent
      * by the client cannot be taken for an escaped character.
      */
-    private static String escapeControlCharacters(String value) {
+    static String escapeControlCharacters(String value) {
         StringBuilder escaped = null;
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);

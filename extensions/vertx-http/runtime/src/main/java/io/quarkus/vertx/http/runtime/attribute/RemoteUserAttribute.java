@@ -28,10 +28,13 @@ public class RemoteUserAttribute implements ExchangeAttribute {
         }
         if (user instanceof QuarkusHttpUser quarkusUser) {
             var principal = quarkusUser.getSecurityIdentity().getPrincipal();
-            return principal != null ? principal.getName() : null;
+            // the name comes from the credentials or from a token: it must not add lines to the access log
+            String name = principal != null ? principal.getName() : null;
+            return name != null ? QueryParameterAttribute.escapeControlCharacters(name) : null;
         } else {
             var principal = user.principal();
-            return principal != null ? principal.getString(VERTX_USER_NAME) : null;
+            String name = principal != null ? principal.getString(VERTX_USER_NAME) : null;
+            return name != null ? QueryParameterAttribute.escapeControlCharacters(name) : null;
         }
     }
 

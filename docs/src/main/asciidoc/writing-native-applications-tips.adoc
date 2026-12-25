@@ -447,6 +447,10 @@ is a clear indicator that your application might suffer from similar problems.
 These type of dependencies should be avoided,
 and instead code that interacts with optional dependencies should be moved into separate modules.
 
+For example, when you use Apache PDFBox with `quarkus-awt`, you do not need to add Bouncy Castle just to process unencrypted PDFs in a native executable.
+If Bouncy Castle is absent, Quarkus disables PDFBox's built-in public-key security handler in the native build.
+If your application processes PDFs encrypted with public keys, keep PDFBox's optional Bouncy Castle dependencies on the classpath.
+
 [[enforcing-singletons]]
 === Enforcing Singletons
 

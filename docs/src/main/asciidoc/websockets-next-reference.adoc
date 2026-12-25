@@ -1807,6 +1807,7 @@ To enable traffic logging for the client, set the `quarkus.websockets-next.clien
 The payload of text messages is logged as well.
 However, the number of logged characters is limited.
 The default limit is 100, but you can change this limit with the `quarkus.websockets-next.server.traffic-logging.text-payload-limit` and `quarkus.websockets-next.client.traffic-logging.text-payload-limit` configuration property, respectively.
+The headers of the handshake request are logged when a connection is opened, except for the values of the `Authorization`, `Proxy-Authorization` and `Cookie` headers, which are replaced with `<hidden>`.
 
 TIP: The messages are only logged if the `DEBUG` level is enabled for the logger `io.quarkus.websockets.next.traffic`.
 

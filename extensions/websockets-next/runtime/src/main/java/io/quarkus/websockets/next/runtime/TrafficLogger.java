@@ -3,6 +3,7 @@ package io.quarkus.websockets.next.runtime;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
 
 import org.jboss.logging.Logger;
 
@@ -26,6 +27,11 @@ class TrafficLogger {
     }
 
     private static final Logger LOG = Logger.getLogger("io.quarkus.websockets.next.traffic");
+
+    // the names of the handshake request headers are lower case
+    private static final Set<String> CREDENTIAL_HEADERS = Set.of("authorization", "proxy-authorization", "cookie");
+
+    private static final String HIDDEN_VALUE = "<hidden>";
 
     private final Type type;
 
@@ -97,7 +103,7 @@ class TrafficLogger {
         } else if (textPayloadLimit < 0 || payload.length() <= textPayloadLimit) {
             return payload;
         } else {
-            return payload.substring(0, payload.length()) + "...";
+            return payload.substring(0, textPayloadLimit) + "...";
         }
     }
 
@@ -109,7 +115,8 @@ class TrafficLogger {
         StringBuilder builder = new StringBuilder();
         for (Entry<String, List<String>> e : headers.entrySet()) {
             for (String value : e.getValue()) {
-                builder.append(" ").append(e.getKey()).append("=").append(value);
+                builder.append(" ").append(e.getKey()).append("=")
+                        .append(CREDENTIAL_HEADERS.contains(e.getKey()) ? HIDDEN_VALUE : value);
             }
         }
         return builder.toString();

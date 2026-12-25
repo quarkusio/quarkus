@@ -1,0 +1,23 @@
+[source,bash,role="primary asciidoc-tabs-sync-cli"]
+.CLI
+----
+quarkus test
+----
+[source,bash,role="secondary asciidoc-tabs-sync-maven"]
+.Maven
+----
+./mvnw quarkus:test
+----
+[source,bash,role="secondary asciidoc-tabs-sync-gradle"]
+.Gradle
+----
+./gradlew quarkusTest
+----
+
+There are no tests yet.
+Leave this terminal running so Quarkus can detect new tests and rerun affected tests when you save changes.
+
+TIP: Database connections are called "data sources" in Quarkus.
+In dev and test modes, if you do not configure a database connection, xref:dev-services.adoc[Dev Services] starts a PostgreSQL container and configures the datasource for you.
+With Dev Services, you can run `quarkus dev` and start coding without installing or configuring a database.
+For more information, see the xref:datasource.adoc[Datasource guide].

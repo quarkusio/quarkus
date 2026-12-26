@@ -624,6 +624,8 @@ By default, every file part is written to the uploads directory. Setting `quarku
 such parts are reported by `FileItem#isInMemory()` and are only written to the uploads directory if their file is requested, e.g. through `FileUpload#uploadedFile()`.
 Parameters of type `byte[]`, `String` or `InputStream` read them directly from memory.
 
+A part is handled as a file when it has a file name, or when its media type is listed in `quarkus.http.body.multipart.file-content-types` (compared without parameters and ignoring case).
+That setting only decides how a part is parsed; it does not restrict the content types that are accepted, and no part is rejected because of its content type.
 
 [TIP]
 ====

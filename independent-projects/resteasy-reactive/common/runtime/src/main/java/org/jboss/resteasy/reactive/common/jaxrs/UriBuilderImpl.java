@@ -192,13 +192,40 @@ public class UriBuilderImpl extends UriBuilder {
             this.ssp = opaque.group(2);
             return this;
         } else {
-            Matcher match = hierarchicalUri.matcher(uriTemplate);
+            Matcher match = hierarchicalUri.matcher(maskDelimitersInParamRegexes(uriTemplate));
             if (match.matches()) {
                 ssp = null;
                 return parseHierarchicalUri(uriTemplate, match);
             }
         }
         throw new IllegalArgumentException("Illegal URI template" + uriTemplate);
+    }
+
+    /**
+     * The regex of a template parameter can contain {@code ?} and {@code #}, which do not start the query or the fragment.
+     * Masking them keeps the length of the template, so the groups matched on the result have the same positions in the
+     * original.
+     */
+    private static CharSequence maskDelimitersInParamRegexes(CharSequence uriTemplate) {
+        String template = uriTemplate.toString();
+        if (template.indexOf('{') == -1 || (template.indexOf('?') == -1 && template.indexOf('#') == -1)) {
+            return template;
+        }
+        StringBuilder masked = new StringBuilder(template);
+        Matcher matcher = createUriParamMatcher(template);
+        while (matcher.find()) {
+            for (int i = matcher.start(3); i < matcher.end(3); i++) {
+                char c = template.charAt(i);
+                if (c == '?' || c == '#') {
+                    masked.setCharAt(i, '_');
+                }
+            }
+        }
+        return masked;
+    }
+
+    private static String originalGroup(CharSequence uriTemplate, Matcher match, int group) {
+        return uriTemplate.subSequence(match.start(group), match.end(group)).toString();
     }
 
     protected UriBuilder parseHierarchicalUri(CharSequence uriTemplate, Matcher match) {
@@ -208,7 +235,7 @@ public class UriBuilderImpl extends UriBuilder {
         String authority = match.group(4);
         if (authority != null) {
             this.authority = null;
-            String host = match.group(4);
+            String host = originalGroup(uriTemplate, match, 4);
             int at = host.indexOf('@');
             if (at > -1) {
                 String user = host.substring(0, at);
@@ -242,7 +269,7 @@ public class UriBuilderImpl extends UriBuilder {
             }
         }
         if (match.group(5) != null) {
-            String group = match.group(5);
+            String group = originalGroup(uriTemplate, match, 5);
             if (!scheme && !"".equals(group) && !group.startsWith("/") && group.indexOf(':') > -1 &&
                     group.indexOf('/') > -1 && group.indexOf(':') < group.indexOf('/'))
                 throw new IllegalArgumentException("Illegal URI template" + uriTemplate);
@@ -250,9 +277,9 @@ public class UriBuilderImpl extends UriBuilder {
                 replacePath(group);
         }
         if (match.group(7) != null)
-            replaceQuery(match.group(7));
+            replaceQuery(originalGroup(uriTemplate, match, 7));
         if (match.group(9) != null)
-            fragment(match.group(9));
+            fragment(originalGroup(uriTemplate, match, 9));
         return this;
     }
 

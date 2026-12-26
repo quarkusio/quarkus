@@ -37,7 +37,7 @@ public final class CuratedApplicationShutdownBuildItem extends SimpleBuildItem {
      *        being added for every build.
      */
     public synchronized void addCloseTask(Runnable task, boolean firstRunOnly) {
-        if (firstRunOnly || firstRun) {
+        if (!firstRunOnly || firstRun) {
             if (!registered) {
                 registered = true;
                 baseCl.addCloseTask(new Runnable() {

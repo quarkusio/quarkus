@@ -89,6 +89,9 @@ public class DevServicesRestClientHttpProxyProcessor {
             List<DevServicesRestClientProxyProvider.BuildItem> restClientProxyProviderBuildItems,
             BuildProducer<DevServicesResultBuildItem> devServicePropertiesProducer,
             CuratedApplicationShutdownBuildItem closeBuildItem) {
+        // the task is only added for the first augmentation, so add it even if no proxy is needed yet:
+        // a live reload can enable one
+        closeBuildItem.addCloseTask(new CloseTask(providerCloseables, runningProviders), true);
         if (restClientHttpProxyBuildItems.isEmpty()) {
             return;
         }
@@ -177,8 +180,6 @@ public class DevServicesRestClientHttpProxyProcessor {
                             })
                     .build());
         }
-
-        closeBuildItem.addCloseTask(new CloseTask(providerCloseables, runningProviders), true);
     }
 
     /**

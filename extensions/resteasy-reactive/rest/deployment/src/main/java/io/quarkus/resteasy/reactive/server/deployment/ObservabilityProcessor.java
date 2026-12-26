@@ -17,9 +17,11 @@ import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.ExecutionTime;
 import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.metrics.MetricsCapabilityBuildItem;
+import io.quarkus.resteasy.reactive.server.runtime.RuntimeResourceMatcher;
 import io.quarkus.resteasy.reactive.server.runtime.observability.ObservabilityCustomizer;
 import io.quarkus.resteasy.reactive.server.runtime.observability.ObservabilityIntegrationRecorder;
 import io.quarkus.resteasy.reactive.server.spi.MethodScannerBuildItem;
+import io.quarkus.runtime.RuntimeValue;
 import io.quarkus.runtime.metrics.MetricsFactory;
 import io.quarkus.vertx.http.deployment.FilterBuildItem;
 
@@ -54,9 +56,10 @@ public class ObservabilityProcessor {
             return;
         }
 
+        RuntimeValue<RuntimeResourceMatcher> templatePathMatcher = recorder.resourceMatcher(deployment.getDeployment());
         filterProducer.produce(FilterBuildItem.ofPreAuthenticationFailureHandler(
-                recorder.preAuthFailureHandler(deployment.getDeployment())));
-        observabilityIntegrationProducer.produce(new ObservabilityIntegrationBuildItem());
+                recorder.preAuthFailureHandler(deployment.getDeployment(), templatePathMatcher)));
+        observabilityIntegrationProducer.produce(new ObservabilityIntegrationBuildItem(templatePathMatcher));
     }
 
     private boolean integrationNeeded(Capabilities capabilities,

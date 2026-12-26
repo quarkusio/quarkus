@@ -139,6 +139,12 @@ class PrometheusMetricsRegistryTest {
                         entry("status", "200"), entry("uri", "/secured/item/{id}"))
                 .hasMetricWithLabels("http_server_requests_seconds_count",
                         entry("status", "401"), entry("uri", "/secured/item/{id}"))
+                // the anonymous request denied by the HTTP permission and the failed authentication use the template
+                // as well
+                .doesNotHaveMetricWithLabels("http_server_requests_seconds_count",
+                        entry("uri", "/secured/item/123"))
+                .doesNotHaveMetricWithLabels("http_server_requests_seconds_count",
+                        entry("uri", "/secured/item/321"))
                 .hasMetricWithLabels("http_server_requests_seconds_count",
                         entry("dummy", "value"))
                 .hasMetricWithLabels("http_server_requests_seconds_count",

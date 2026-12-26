@@ -41,10 +41,10 @@ public interface InstrumentBuildTimeConfig {
      * <p>
      * When enabled, the following metrics are added to the JMX based JVM metrics:
      * <ul>
-     * <li>{@code jvm.cpu.context_switch}, {@code jvm.cpu.limit}, {@code jvm.cpu.longlock}, {@code jvm.network.io} and
-     * {@code jvm.network.time};</li>
-     * <li>in native mode only, {@code jvm.system.cpu.utilization} and {@code jvm.memory.allocation}, and the JFR versions
-     * of {@code jvm.thread.count} and {@code jvm.class.*}, which replace the JMX ones.</li>
+     * <li>{@code jvm.cpu.limit}, {@code jvm.cpu.longlock}, {@code jvm.network.io} and {@code jvm.network.time};</li>
+     * <li>in JVM mode only, {@code jvm.cpu.context_switch};</li>
+     * <li>in native mode only, {@code jvm.memory.allocation}, and the JFR versions of {@code jvm.thread.count} and
+     * {@code jvm.class.*}, which replace the JMX ones.</li>
      * </ul>
      * In native mode, enabling this property also adds the {@code jfr} monitoring option to the native executable.
      * <p>

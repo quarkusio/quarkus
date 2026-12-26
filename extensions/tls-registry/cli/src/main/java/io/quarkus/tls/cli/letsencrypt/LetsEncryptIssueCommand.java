@@ -62,6 +62,10 @@ public class LetsEncryptIssueCommand implements Callable<Integer> {
             "--acme-staging-server-url" }, description = "Custom ACME staging server URL (default: Let's Encrypt staging)")
     String acmeStagingServerUrl;
 
+    @CommandLine.Option(names = {
+            "--key-algorithm" }, description = "The algorithm of the certificate key: RSA-2048, RSA-3072, RSA-4096, EC-256 or EC-384 (default: RSA-2048)")
+    String keyAlgorithm;
+
     @Override
     public Integer call() {
         AcmeClient client = new AcmeClient(managementUrl, managementUser, managementPassword, tlsConfigurationName, insecure);
@@ -84,6 +88,14 @@ public class LetsEncryptIssueCommand implements Callable<Integer> {
             LOGGER.error("The .env file does not exist, please run the `quarkus tls letsencrypt prepare` command first");
             return 1;
         }
+        // - Make sure the key algorithm is valid
+        CertificateKeyAlgorithm certificateKeyAlgorithm;
+        try {
+            certificateKeyAlgorithm = CertificateKeyAlgorithm.resolve(keyAlgorithm, null);
+        } catch (IllegalArgumentException e) {
+            LOGGER.error(e.getMessage());
+            return 1;
+        }
         // - Make sure application is running
         if (!client.checkReadiness()) {
             return 1;
@@ -95,7 +107,7 @@ public class LetsEncryptIssueCommand implements Callable<Integer> {
         // Step 2 - run the challenge to obtain first certificate
         LOGGER.infof("\uD83D\uDD35 Requesting initial certificate from %s ACME server", (staging ? "staging" : "production"));
         issueCertificate(client, LETS_ENCRYPT_DIR, staging, domain, CERT_FILE, KEY_FILE, acmeServerUrl,
-                acmeStagingServerUrl);
+                acmeStagingServerUrl, certificateKeyAlgorithm);
         adjustPermissions(CERT_FILE, KEY_FILE);
 
         // Step 3 - Reload certificate

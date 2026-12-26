@@ -88,6 +88,25 @@ public class TrustedProxyCheckPartConverterTest {
     }
 
     @Test
+    public void testIPv6WithoutBrackets() throws UnknownHostException {
+        var part = CONVERTER.convert("2001:db8::1");
+        Assertions.assertNull(part.hostName);
+        Assertions.assertNotNull(part.proxyCheck);
+        Assertions.assertEquals(0, part.port);
+        Assertions.assertTrue(part.proxyCheck.test(InetAddress.getByName("2001:db8::1"), 0));
+        Assertions.assertTrue(part.proxyCheck.test(InetAddress.getByName("2001:db8::1"), 99));
+        Assertions.assertFalse(part.proxyCheck.test(InetAddress.getByName("2001:db8::2"), 0));
+
+        // the last group is a part of the address, not a port
+        part = CONVERTER.convert("::1:8080");
+        Assertions.assertNull(part.hostName);
+        Assertions.assertNotNull(part.proxyCheck);
+        Assertions.assertEquals(0, part.port);
+        Assertions.assertTrue(part.proxyCheck.test(InetAddress.getByName("::1:8080"), 99));
+        Assertions.assertFalse(part.proxyCheck.test(InetAddress.getByName("::1"), 8080));
+    }
+
+    @Test
     public void testHostName() {
         var part = CONVERTER.convert("quarkus.io");
         Assertions.assertNull(part.proxyCheck);

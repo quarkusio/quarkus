@@ -146,12 +146,15 @@ public interface ProxyConfig {
      *
      * <ul>
      * <li>`127.0.0.1:8084`</li>
+     * <li>`::1`</li>
      * <li>`[0:0:0:0:0:0:0:1]`</li>
      * <li>`[0:0:0:0:0:0:0:1]:8084`</li>
      * <li>`[::]`</li>
      * <li>`localhost`</li>
      * <li>`localhost:8084`</li>
      * </ul>
+     * <p>
+     * An IPv6 address needs the square brackets only when it is followed by a port.
      * <p>
      * Examples of a CIDR notation:
      *

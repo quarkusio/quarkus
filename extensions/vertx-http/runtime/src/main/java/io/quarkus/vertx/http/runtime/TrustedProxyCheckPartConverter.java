@@ -13,6 +13,7 @@ import org.eclipse.microprofile.config.spi.Converter;
 
 import io.quarkus.runtime.configuration.CidrAddressConverter;
 import io.quarkus.runtime.configuration.InetSocketAddressConverter;
+import io.smallrye.common.net.Inet;
 
 /**
  * Converts proxy address into {@link TrustedProxyCheck.TrustedProxyCheckPart}.
@@ -36,6 +37,11 @@ public final class TrustedProxyCheckPartConverter implements Converter<TrustedPr
             if ("localhost".equals(proxyAddress)) {
                 // prevents unnecessary localhost lookup, also default DNS does not know localhost
                 proxyAddress = "127.0.0.1";
+            }
+            // InetSocketAddressConverter would read the last group of an IPv6 address without brackets as the port
+            final InetAddress ipv6Address = Inet.parseInet6Address(proxyAddress.trim());
+            if (ipv6Address != null) {
+                return new TrustedProxyCheck.TrustedProxyCheckPart(createNewIpCheck(ipv6Address, 0));
             }
             final var inetSocketAddress = new InetSocketAddressConverter().convert(proxyAddress);
             final boolean useHostName = inetSocketAddress.isUnresolved() || inetSocketAddress.getAddress() == null;

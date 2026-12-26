@@ -153,18 +153,19 @@
         <!-- Dev Services Images -->
         <!-- TODO switch to apache/activemq-artemis to match the artemis version-->
         <amqp.image>quay.io/arkmq-org/arkmq-org-broker:artemis.2.57.0</amqp.image>
-        <apicurio-registry.image>quay.io/apicurio/apicurio-registry:3.3.1</apicurio-registry.image>
+        <apicurio-registry.image>quay.io/apicurio/apicurio-registry:3.3.6</apicurio-registry.image>
         <narayana-lra.image>quay.io/jbosstm/lra-coordinator:latest</narayana-lra.image>
+        <mqtt.image>docker.io/library/eclipse-mosquitto:2.0.23</mqtt.image>
         <rabbitmq.image>docker.io/library/rabbitmq:3.12-management</rabbitmq.image>
         <pulsar.image>docker.io/apachepulsar/pulsar:3.2.4</pulsar.image>
         <redis.image>docker.io/library/redis:8</redis.image>
         <infinispan.image>quay.io/infinispan/server:latest</infinispan.image>
         <mailpit.image>docker.io/axllent/mailpit:latest</mailpit.image>
         <kafka.redpanda.image>docker.io/redpandadata/redpanda:v26.1.12</kafka.redpanda.image>
-        <kafka.strimzi.image>quay.io/strimzi-test-container/test-container:0.115.0-kafka-4.2.0</kafka.strimzi.image>
+        <kafka.strimzi.image>quay.io/strimzi-test-container/test-container:0.117.0-kafka-4.2.1</kafka.strimzi.image>
         <kafka.native.image>quay.io/ogunalp/kafka-native:latest</kafka.native.image>
-        <kafka.upstream.image>docker.io/apache/kafka:4.2.0</kafka.upstream.image>
-        <kafka.upstream.native.image>docker.io/apache/kafka-native:4.2.0</kafka.upstream.native.image>
+        <kafka.upstream.image>docker.io/apache/kafka:4.2.2</kafka.upstream.image>
+        <kafka.upstream.native.image>docker.io/apache/kafka-native:4.2.2</kafka.upstream.native.image>
         <observability.lgtm.image>docker.io/grafana/otel-lgtm:0.31.0</observability.lgtm.image>
 
         <!-- Code Coverage Properties-->

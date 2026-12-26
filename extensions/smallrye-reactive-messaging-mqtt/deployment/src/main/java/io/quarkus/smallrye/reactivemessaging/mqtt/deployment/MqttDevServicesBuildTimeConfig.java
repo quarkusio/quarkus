@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 
+import io.quarkus.runtime.annotations.ConfigDocDefault;
 import io.quarkus.runtime.annotations.ConfigDocMapKey;
 import io.quarkus.runtime.annotations.ConfigGroup;
 import io.smallrye.config.WithDefault;
@@ -30,9 +31,11 @@ public interface MqttDevServicesBuildTimeConfig {
 
     /**
      * The image to use.
+     * Note that only official Eclipse Mosquitto images are supported.
+     * Specifically, the image repository must end with {@code eclipse-mosquitto}.
      */
-    @WithDefault("eclipse-mosquitto:2.0.15")
-    String imageName();
+    @ConfigDocDefault(value = "`{mqtt-image}`", escape = false)
+    Optional<String> imageName();
 
     /**
      * Indicates if the MQTT broker managed by Quarkus Dev Services is shared.

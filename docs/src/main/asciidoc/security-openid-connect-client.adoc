@@ -16,6 +16,21 @@ For more information about `OIDC Client` and `Token Propagation` support in Quar
 
 To protect your applications by using Bearer Token Authorization, see the xref:security-oidc-bearer-token-authentication.adoc[OpenID Connect (OIDC) Bearer token authentication] guide.
 
+This quickstart uses the Quarkus REST extensions.
+The following related extensions are covered in other guides:
+
+* RESTEasy Client - OpenID Connect Filter (`quarkus-resteasy-client-oidc-filter`) acquires and refreshes access tokens for RESTEasy Classic clients. See xref:security-openid-connect-client-reference.adoc#resteasy-client-oidc-filter[Use OidcClient in RestClient ClientFilter].
+* RESTEasy Client - OpenID Connect Token Propagation (`quarkus-resteasy-client-oidc-token-propagation`) propagates access tokens with RESTEasy Classic clients. See xref:security-openid-connect-client-reference.adoc#token-propagation-resteasy[Token Propagation for RESTEasy Classic].
+ifndef::no-quarkus-oidc-client-graphql[]
+* OpenID Connect Client integration for GraphQL client (`quarkus-oidc-client-graphql`) acquires and refreshes access tokens for GraphQL clients. See xref:security-openid-connect-client-reference.adoc#quarkus-oidc-client-graphql[GraphQL client integration].
+endif::no-quarkus-oidc-client-graphql[]
+ifndef::no-quarkus-oidc-db-token-state-manager[]
+* OpenID Connect Database Token State Manager (`quarkus-oidc-db-token-state-manager`) stores the tokens of an authorization code flow session in a database. See xref:security-oidc-code-flow-authentication.adoc#db-token-state-manager[Database TokenStateManager].
+endif::no-quarkus-oidc-db-token-state-manager[]
+ifndef::no-quarkus-oidc-redis-token-state-manager[]
+* OpenID Connect Redis Token State Manager (`quarkus-oidc-redis-token-state-manager`) stores the tokens of an authorization code flow session in Redis. See xref:security-oidc-code-flow-authentication.adoc#redis-token-state-manager[Redis TokenStateManager].
+endif::no-quarkus-oidc-redis-token-state-manager[]
+
 == Prerequisites
 
 :prerequisites-docker:

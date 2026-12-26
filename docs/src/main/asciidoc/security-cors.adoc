@@ -143,6 +143,14 @@ public class CorsProgrammaticConfig {
 }
 ----
 
+[[cors-management-origin-dev-mode]]
+== Origins allowed by extensions in dev mode
+
+In dev mode, an extension can allow the origin of the xref:management-interface-reference.adoc[management interface], in addition to the origins that you configure.
+For example, xref:openapi-swaggerui.adoc[SmallRye OpenAPI] does it so that Swagger UI, when served by the management interface, can call the application.
+This enables the CORS filter of the main HTTP server, even if `quarkus.http.cors.enabled` is not set.
+It also applies if you configure the CORS filter programmatically.
+
 [[debugging-cors]]
 == Debugging rejected CORS requests
 

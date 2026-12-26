@@ -258,7 +258,7 @@ public class ExceptionMapping {
 
         @Override
         public boolean test(Throwable t) {
-            return t.getClass().equals(throwable) && t.getMessage().contains(messagePart);
+            return t.getClass().equals(throwable) && t.getMessage() != null && t.getMessage().contains(messagePart);
         }
     }
 }

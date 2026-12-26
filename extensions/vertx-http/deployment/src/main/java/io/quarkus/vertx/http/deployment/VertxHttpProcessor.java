@@ -162,6 +162,10 @@ class VertxHttpProcessor {
                 if (route.getAbsolutePath() == null) {
                     continue;
                 }
+                // the endpoints of the management interface are not served by the main HTTP server
+                if (managementBuildTimeConfig.enabled() && route.isManagement()) {
+                    continue;
+                }
 
                 frameworkEndpoints.add(route.getAbsolutePath());
             }

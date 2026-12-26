@@ -29,4 +29,11 @@ public interface HttpServerConfigCustomizer {
         // NO-OP
     }
 
+    /**
+     * Allows customizing the servers of the management interface, including the one listening on a domain socket if any.
+     */
+    default void customizeManagementServer(HttpServerConfig config) {
+        // NO-OP
+    }
+
 }

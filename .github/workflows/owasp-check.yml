@@ -9,6 +9,9 @@ on:
   schedule:
     - cron: '0 0 * * 0,3'
 
+env:
+  MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
+
 jobs:
   owasp:
     name: OWASP Dependency Check Report

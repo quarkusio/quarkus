@@ -10,6 +10,9 @@ defaults:
   run:
     shell: bash
 
+env:
+  MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
+
 jobs:
   preview:
     runs-on: ubuntu-latest

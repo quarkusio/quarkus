@@ -32,6 +32,7 @@ public class VertxMeterBinderRecorder {
         HttpBinderConfiguration httpConfig = Arc.container().instance(HttpBinderConfiguration.class).get();
         OpenTelemetryContextUnwrapper openTelemetryContextUnwrapper = Arc.container()
                 .instance(OpenTelemetryContextUnwrapper.class).get();
+        binderAdapter.resetHttpServerMetrics();
         if (LaunchMode.current() == LaunchMode.DEVELOPMENT) {
             if (devModeConfig == null) {
                 // Create an object whose attributes we can update

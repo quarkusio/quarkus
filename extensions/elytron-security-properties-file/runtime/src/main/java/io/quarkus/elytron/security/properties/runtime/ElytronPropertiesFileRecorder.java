@@ -11,6 +11,7 @@ import java.security.Provider;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -130,7 +131,7 @@ public class ElytronPropertiesFileRecorder {
                 } catch (Exception e) {
                     throw new RuntimeException("Unable to register password for user:" + user
                             + " make sure it is a valid hex encoded "
-                            + runtimeConfig.algorithm().getName().toUpperCase() + " hash", e);
+                            + runtimeConfig.algorithm().getName().toUpperCase(Locale.ROOT) + " hash", e);
                 }
             }
 

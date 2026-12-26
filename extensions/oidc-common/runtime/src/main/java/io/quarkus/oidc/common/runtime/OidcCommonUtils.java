@@ -20,6 +20,7 @@ import java.util.Base64;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -234,21 +235,21 @@ public class OidcCommonUtils {
                     String.format(
                             "Only one of client secret or JWT bearer/SPIFFE authentication methods can be configured,"
                                     + " but '%1$scredentials' has both a client secret and '%1$scredentials.jwt.source=%2$s' set",
-                            configPrefix, creds.jwt().source().toString().toLowerCase()));
+                            configPrefix, creds.jwt().source().toString().toLowerCase(Locale.ROOT)));
         }
         if (jwtKeyConfigured && jwtBearerOrSpiffe) {
             throw new ConfigurationException(
                     String.format(
                             "Only one of JWT private key or JWT bearer/SPIFFE authentication methods can be configured,"
                                     + " but '%1$scredentials' has both a JWT key property and '%1$scredentials.jwt.source=%2$s' set",
-                            configPrefix, creds.jwt().source().toString().toLowerCase()));
+                            configPrefix, creds.jwt().source().toString().toLowerCase(Locale.ROOT)));
         }
         if (jwtSecretConfigured && jwtBearerOrSpiffe) {
             throw new ConfigurationException(
                     String.format(
                             "Only one of JWT secret or JWT bearer/SPIFFE authentication methods can be configured,"
                                     + " but '%1$scredentials' has both a JWT secret and '%1$scredentials.jwt.source=%2$s' set",
-                            configPrefix, creds.jwt().source().toString().toLowerCase()));
+                            configPrefix, creds.jwt().source().toString().toLowerCase(Locale.ROOT)));
         }
 
         Credentials.Jwt jwt = creds.jwt();
@@ -336,7 +337,7 @@ public class OidcCommonUtils {
 
     public static String getKeyStoreType(Optional<String> fileType, Path storePath) {
         if (fileType.isPresent()) {
-            return fileType.get().toUpperCase();
+            return fileType.get().toUpperCase(Locale.ROOT);
         }
         return inferKeyStoreTypeFromFileExtension(storePath.toString());
     }

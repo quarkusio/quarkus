@@ -11,6 +11,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -748,7 +749,8 @@ final class TenantContextFactory {
                                         return Uni.createFrom().failure(new ConfigurationException(exceptionMessage));
                                     }
                                     if (!LaunchMode.current().isDevOrTest()
-                                            && !"https".startsWith(metadata.getPushedAuthorizationRequestUri().toLowerCase())) {
+                                            && !"https".startsWith(
+                                                    metadata.getPushedAuthorizationRequestUri().toLowerCase(Locale.ROOT))) {
                                         LOG.debugf("OIDC tenant '%s' has the OpenID Provider PAR endpoint '%s', " +
                                                 "however the HTTPS scheme is required by the specification. Proceeding" +
                                                 " with HTTP assuming a secure internal network or proxy.", tenantId,

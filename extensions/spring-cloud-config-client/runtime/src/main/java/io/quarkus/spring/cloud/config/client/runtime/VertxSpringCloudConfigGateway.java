@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -159,7 +160,7 @@ public class VertxSpringCloudConfigGateway implements SpringCloudConfigClientGat
     }
 
     private static String determineStoreType(Path keyStorePath) {
-        String pathName = keyStorePath.toString().toLowerCase();
+        String pathName = keyStorePath.toString().toLowerCase(Locale.ROOT);
         if (pathName.endsWith(".p12") || pathName.endsWith(".pkcs12") || pathName.endsWith(".pfx")) {
             return PKS_12;
         }

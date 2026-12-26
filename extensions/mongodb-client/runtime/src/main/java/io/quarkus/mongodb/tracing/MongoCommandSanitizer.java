@@ -1,5 +1,6 @@
 package io.quarkus.mongodb.tracing;
 
+import java.util.Locale;
 import java.util.Map;
 
 import org.bson.BsonArray;
@@ -78,7 +79,7 @@ public class MongoCommandSanitizer {
             return sanitizeArray(value.asArray());
         } else {
             // Replace value with its type
-            return new BsonString("<" + value.getBsonType().name().toLowerCase() + ">");
+            return new BsonString("<" + value.getBsonType().name().toLowerCase(Locale.ROOT) + ">");
         }
     }
 

@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -222,10 +223,10 @@ public class CreateProjectHelper {
     }
 
     private static boolean containsSpringWeb(Collection<String> extensions) {
-        return extensions.stream().anyMatch(e -> e.toLowerCase().contains("spring-web"));
+        return extensions.stream().anyMatch(e -> e.toLowerCase(Locale.ROOT).contains("spring-web"));
     }
 
     private static boolean containsRESTEasy(Collection<String> extensions) {
-        return extensions.isEmpty() || extensions.stream().anyMatch(e -> e.toLowerCase().contains("resteasy"));
+        return extensions.isEmpty() || extensions.stream().anyMatch(e -> e.toLowerCase(Locale.ROOT).contains("resteasy"));
     }
 }

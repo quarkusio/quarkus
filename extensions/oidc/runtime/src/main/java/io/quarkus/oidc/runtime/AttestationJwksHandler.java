@@ -3,6 +3,7 @@ package io.quarkus.oidc.runtime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import jakarta.enterprise.event.Event;
@@ -110,7 +111,7 @@ public class AttestationJwksHandler implements Handler<RoutingContext> {
     static String getAttestationJwksPath(OidcTenantConfig oidcConfig, String configuredRootPath) {
         String path = OidcUtils.getRootPath(configuredRootPath) + ATTESTATION_JWKS_WELL_KNOWN_PATH;
         if (!OidcUtils.DEFAULT_TENANT_ID.equals(oidcConfig.tenantId().get())) {
-            path += OidcCommonUtils.prependSlash(oidcConfig.tenantId().get().toLowerCase());
+            path += OidcCommonUtils.prependSlash(oidcConfig.tenantId().get().toLowerCase(Locale.ROOT));
         }
         return path;
     }

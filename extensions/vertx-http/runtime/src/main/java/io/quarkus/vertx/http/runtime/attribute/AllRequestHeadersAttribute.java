@@ -1,5 +1,6 @@
 package io.quarkus.vertx.http.runtime.attribute;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.StringJoiner;
@@ -14,8 +15,8 @@ import io.vertx.ext.web.RoutingContext;
 
 public class AllRequestHeadersAttribute implements ExchangeAttribute {
 
-    private static final String AUTHORIZATION_HEADER = String.valueOf(HttpHeaders.AUTHORIZATION).toLowerCase();
-    private static final String COOKIE_HEADER = String.valueOf(HttpHeaders.COOKIE).toLowerCase();
+    private static final String AUTHORIZATION_HEADER = String.valueOf(HttpHeaders.AUTHORIZATION).toLowerCase(Locale.ROOT);
+    private static final String COOKIE_HEADER = String.valueOf(HttpHeaders.COOKIE).toLowerCase(Locale.ROOT);
     private static final String MASKED_VALUE = "<hidden>";
 
     private final Set<String> maskedHeaders;
@@ -35,7 +36,7 @@ public class AllRequestHeadersAttribute implements ExchangeAttribute {
     }
 
     private static Set<String> toLowerCaseStringSet(Set<String> set) {
-        return set.stream().map(String::toLowerCase).collect(Collectors.toSet());
+        return set.stream().map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
     }
 
     @Override
@@ -62,7 +63,7 @@ public class AllRequestHeadersAttribute implements ExchangeAttribute {
             return null;
         }
 
-        String headerNameLowerCase = headerName.toLowerCase();
+        String headerNameLowerCase = headerName.toLowerCase(Locale.ROOT);
 
         if (AUTHORIZATION_HEADER.equals(headerNameLowerCase)) {
             return maskAuthorizationHeaderValue(headerValue);
@@ -101,7 +102,7 @@ public class AllRequestHeadersAttribute implements ExchangeAttribute {
             int idx = trimmed.indexOf('=');
             String cookieName = idx > 0 ? trimmed.substring(0, idx).trim() : null;
 
-            if (cookieName != null && maskedCookies.contains(cookieName.toLowerCase())) {
+            if (cookieName != null && maskedCookies.contains(cookieName.toLowerCase(Locale.ROOT))) {
                 joiner.add(cookieName + "=" + MASKED_VALUE);
             } else {
                 joiner.add(trimmed);

@@ -1,6 +1,7 @@
 package io.quarkus.kubernetes.deployment;
 
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
@@ -27,7 +28,7 @@ public class PropertyUtil {
         }
 
         String platformCapitalized = platform.replace("openshift", "OpenShift");
-        platformCapitalized = platformCapitalized.substring(0, 1).toUpperCase() + platformCapitalized.substring(1);
+        platformCapitalized = platformCapitalized.substring(0, 1).toUpperCase(Locale.ROOT) + platformCapitalized.substring(1);
         T kubernetesValue = kubernetesProperty.getValue().orElse(null);
         if (kubernetesValue == null) {
             // If no kubernetes property is provided, this will be used instead.

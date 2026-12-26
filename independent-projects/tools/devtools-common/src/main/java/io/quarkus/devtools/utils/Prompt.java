@@ -1,6 +1,7 @@
 package io.quarkus.devtools.utils;
 
 import java.io.Console;
+import java.util.Locale;
 import java.util.Optional;
 
 public final class Prompt {
@@ -26,7 +27,7 @@ public final class Prompt {
             try {
                 Optional<Console> console = Optional.ofNullable(System.console());
                 String response = console
-                        .map(c -> c.readLine(prompt + choices + optionalQuestionMark, args).trim().toLowerCase())
+                        .map(c -> c.readLine(prompt + choices + optionalQuestionMark, args).trim().toLowerCase(Locale.ROOT))
                         .orElse(defaultValue ? "y" : "n");
                 if (response.isBlank()) {
                     return defaultValue;

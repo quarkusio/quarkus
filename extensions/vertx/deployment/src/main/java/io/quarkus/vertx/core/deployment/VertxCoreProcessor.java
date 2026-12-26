@@ -9,6 +9,7 @@ import java.net.ServerSocket;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ThreadFactory;
 import java.util.function.Consumer;
@@ -306,7 +307,7 @@ class VertxCoreProcessor {
                     "Native transport '%s' was requested (quarkus.vertx.native-transport-type=%s) "
                             + "but its dependency is not on the classpath. "
                             + "See the Native Transport Reference guide for the required dependency.",
-                    requestedType.transportName, requestedType.name().toLowerCase().replace('_', '-'));
+                    requestedType.transportName, requestedType.name().toLowerCase(Locale.ROOT).replace('_', '-'));
             if (mode == NativeTransportMode.REQUIRED) {
                 throw new ConfigurationException(msg);
             }

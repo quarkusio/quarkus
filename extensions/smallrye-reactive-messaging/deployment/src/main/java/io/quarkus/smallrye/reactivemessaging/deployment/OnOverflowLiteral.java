@@ -1,6 +1,7 @@
 package io.quarkus.smallrye.reactivemessaging.deployment;
 
 import java.lang.annotation.Annotation;
+import java.util.Locale;
 
 import jakarta.enterprise.util.AnnotationLiteral;
 
@@ -14,7 +15,7 @@ public class OnOverflowLiteral extends AnnotationLiteral<OnOverflow> implements 
     private final long buffer;
 
     OnOverflowLiteral(String strategy, long buffer) {
-        this.strategy = strategy == null ? Strategy.BUFFER : Strategy.valueOf(strategy.toUpperCase());
+        this.strategy = strategy == null ? Strategy.BUFFER : Strategy.valueOf(strategy.toUpperCase(Locale.ROOT));
         this.buffer = buffer;
     }
 

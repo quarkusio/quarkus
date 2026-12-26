@@ -4,6 +4,7 @@ import static io.quarkus.oidc.runtime.dev.ui.OidcDevServicesUtils.getTokens;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -138,8 +139,8 @@ public class OidcDevJsonRpcService {
                     // constant is "WEB_APP" while documented value is "web-app" and we expect users to use "web-app"
                     // if this get changed, we need to update qwc-oidc-provider.js as well
                     .map(at -> OidcTenantConfig.ApplicationType.WEB_APP == at ? "web-app"
-                            : at.name().toLowerCase())
-                    .orElse(OidcTenantConfig.ApplicationType.SERVICE.name().toLowerCase());
+                            : at.name().toLowerCase(Locale.ROOT))
+                    .orElse(OidcTenantConfig.ApplicationType.SERVICE.name().toLowerCase(Locale.ROOT));
         } else if (p.devServiceType() == DevServiceType.OIDC) {
             var oidcAuthServerUrl = config.getValue("quarkus.oidc.auth-server-url", String.class);
             authorizationUrl = oidcAuthServerUrl + "/authorize";

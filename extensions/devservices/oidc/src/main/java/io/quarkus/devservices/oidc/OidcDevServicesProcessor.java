@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -71,7 +72,7 @@ class OidcDevServicesProcessor {
         if (shouldStartServer(devServicesConfig, dockerStatusBuildItem)) {
             devServicesResultProducer.produce(DevServicesResultBuildItem.owned()
                     .feature(Feature.OIDC)
-                    .serviceName(Feature.OIDC.getName().toUpperCase())
+                    .serviceName(Feature.OIDC.getName().toUpperCase(Locale.ROOT))
                     .serviceConfig(getServiceConfigIdentifier(devServicesConfig))
                     .startable(new OidcServerSupplier(devServicesConfig))
                     .configProvider(OidcDevServicesProcessor::resolveApplicationConfig)

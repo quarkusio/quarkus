@@ -3,6 +3,7 @@ package io.quarkus.websockets.next.runtime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
@@ -116,7 +117,7 @@ class WebSocketConnectionImpl extends WebSocketConnectionBase implements WebSock
 
         @Override
         public List<String> headers(String name) {
-            return headers.getOrDefault(Objects.requireNonNull(name).toLowerCase(), List.of());
+            return headers.getOrDefault(Objects.requireNonNull(name).toLowerCase(Locale.ROOT), List.of());
         }
 
         @Override
@@ -162,7 +163,7 @@ class WebSocketConnectionImpl extends WebSocketConnectionBase implements WebSock
         static Map<String, List<String>> initHeaders(RoutingContext ctx) {
             Map<String, List<String>> headers = new HashMap<>();
             for (Entry<String, String> e : ctx.request().headers()) {
-                String key = e.getKey().toLowerCase();
+                String key = e.getKey().toLowerCase(Locale.ROOT);
                 List<String> values = headers.get(key);
                 if (values == null) {
                     values = new ArrayList<>();

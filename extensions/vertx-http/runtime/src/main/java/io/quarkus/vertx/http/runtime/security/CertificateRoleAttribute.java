@@ -8,6 +8,7 @@ import java.security.cert.CertificateParsingException;
 import java.security.cert.X509Certificate;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -24,7 +25,7 @@ public record CertificateRoleAttribute(Function<X509Certificate, Set<String>> ro
     private static final String SAN_PREFIX = "SAN_";
 
     public CertificateRoleAttribute(String configValue, Map<String, Set<String>> roles) {
-        this(of(configValue.toUpperCase(), Map.copyOf(roles)));
+        this(of(configValue.toUpperCase(Locale.ROOT), Map.copyOf(roles)));
     }
 
     private static Function<X509Certificate, Set<String>> of(String configValue, Map<String, Set<String>> roles) {

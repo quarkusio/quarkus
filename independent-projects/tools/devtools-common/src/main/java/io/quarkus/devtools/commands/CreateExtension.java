@@ -304,7 +304,7 @@ public class CreateExtension {
 
                 if (withCodestart) {
                     log.warn("\nExtension Codestart is not yet available for '%s' extension (skipped).\n",
-                            layoutType.toString().toLowerCase());
+                            layoutType.toString().toLowerCase(Locale.ROOT));
                 }
 
                 break;
@@ -368,7 +368,7 @@ public class CreateExtension {
 
         builder.addData(data);
 
-        log.info("\nDetected layout type is '%s' ", layoutType.toString().toLowerCase());
+        log.info("\nDetected layout type is '%s' ", layoutType.toString().toLowerCase(Locale.ROOT));
         log.info("Generated runtime artifactId is '%s'\n", runtimeArtifactId);
 
         if (LayoutType.QUARKUS_CORE.equals(layoutType) || LayoutType.OTHER_PLATFORM.equals(layoutType)) {

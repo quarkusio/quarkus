@@ -15,12 +15,12 @@ public class DuplicateResourceDetectionTest {
             .setArchiveProducer(() -> ShrinkWrap.create(JavaArchive.class)
                     .addClasses(GreetingResource.class, GreetingResource2.class, GreetingResource3.class))
             .assertException(throwable -> Assertions.assertThat(throwable)
-                    .hasMessage("GET /hello-resteasy is declared by :" + System.lineSeparator()
-                            + "io.quarkus.resteasy.reactive.server.test.duplicate.GreetingResource#helloGet consumes *, produces text/plain;charset=UTF-8"
+                    .hasMessage("GET /hello-resteasy is declared by more than one resource method:" + System.lineSeparator()
+                            + "    - io.quarkus.resteasy.reactive.server.test.duplicate.GreetingResource#helloGet (consumes *, produces text/plain;charset=UTF-8)"
                             + System.lineSeparator()
-                            + "io.quarkus.resteasy.reactive.server.test.duplicate.GreetingResource#helloGetNoExplicitMimeType consumes *, produces text/plain;charset=UTF-8"
+                            + "    - io.quarkus.resteasy.reactive.server.test.duplicate.GreetingResource#helloGetNoExplicitMimeType (consumes *, produces text/plain;charset=UTF-8)"
                             + System.lineSeparator()
-                            + "io.quarkus.resteasy.reactive.server.test.duplicate.GreetingResource2#helloGet consumes *, produces text/plain;charset=UTF-8"
+                            + "    - io.quarkus.resteasy.reactive.server.test.duplicate.GreetingResource2#helloGet (consumes *, produces text/plain;charset=UTF-8)"
                             + System.lineSeparator()));
 
     @Test

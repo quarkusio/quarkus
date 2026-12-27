@@ -18,7 +18,10 @@ public class DuplicateResourceDifferentPathParamNameTest {
     static QuarkusExtensionTest runner = new QuarkusExtensionTest()
             .setArchiveProducer(() -> ShrinkWrap.create(JavaArchive.class)
                     .addClasses(DuplicateResourceDifferentPathParamNameResource.class))
-            .assertException(throwable -> Assertions.assertThat(throwable).hasMessageContaining("is declared by"));
+            .assertException(throwable -> Assertions.assertThat(throwable)
+                    .hasMessageStartingWith("GET /api-path/v1/{parentId} is declared by more than one resource method:")
+                    .hasMessageContaining("DuplicateResourceDifferentPathParamNameResource#getByParentId")
+                    .hasMessageContaining("DuplicateResourceDifferentPathParamNameResource#getByProduct"));
 
     @Test
     public void dummy() {

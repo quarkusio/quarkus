@@ -8,6 +8,8 @@ import static io.quarkus.devtools.project.update.rewrite.QuarkusUpdatesRepositor
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,12 +18,14 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 
 import io.quarkus.devtools.messagewriter.MessageWriter;
 import io.quarkus.devtools.project.update.rewrite.QuarkusUpdatesRepository.VersionUpdate;
 import io.quarkus.platform.descriptor.loader.json.ClassPathResourceLoader;
+import io.quarkus.platform.descriptor.loader.json.DirectoryResourceLoader;
 
 class QuarkusUpdatesRepositoryTest {
 
@@ -31,6 +35,17 @@ class QuarkusUpdatesRepositoryTest {
             boolean expectedResult) {
         boolean result = shouldApplyRecipe(recipeVersion, currentVersion, targetVersion);
         assertEquals(expectedResult, result);
+    }
+
+    @Test
+    void testFinalRecipePrecedesServicePackWithExtendedQualifier(@TempDir Path dir) throws IOException {
+        Path core = Files.createDirectories(dir.resolve("quarkus-update/core"));
+        Files.writeString(core.resolve("1.0.0.SP1-redhat-00001.yaml"), "SP1");
+        Files.writeString(core.resolve("1.0.0.Final-redhat-00001.yaml"), "Final");
+
+        List<String> recipes = fetchUpdateRecipes(MessageWriter.info(), new DirectoryResourceLoader(dir), "quarkus-update",
+                Map.of("core", new VersionUpdate("0.9", "1.1")));
+        assertEquals(List.of("Final", "SP1"), recipes);
     }
 
     @Test

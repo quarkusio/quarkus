@@ -18,8 +18,11 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.apache.maven.artifact.versioning.ComparableVersion;
 import org.eclipse.aether.artifact.Artifact;
+import org.eclipse.aether.util.version.GenericVersionScheme;
+import org.eclipse.aether.version.InvalidVersionSpecificationException;
+import org.eclipse.aether.version.Version;
+import org.eclipse.aether.version.VersionScheme;
 
 import io.quarkus.bootstrap.resolver.maven.BootstrapMavenException;
 import io.quarkus.bootstrap.resolver.maven.MavenArtifactResolver;
@@ -38,6 +41,9 @@ public final class QuarkusUpdatesRepository {
 
     private static final String QUARKUS_UPDATE_RECIPES_GA = "io.quarkus:quarkus-update-recipes";
     private static final Pattern VERSION_EXTRACTION_PATTERN = Pattern.compile("[.][^.]+$");
+    private static final VersionScheme VERSION_SCHEME = new GenericVersionScheme();
+    private static final Comparator<Path> RECIPE_VERSION_COMPARATOR = Comparator.comparing(
+            path -> recipeVersion(path.getFileName().toString()));
 
     public static final String DEFAULT_UPDATE_RECIPES_VERSION = "LATEST";
 
@@ -170,12 +176,21 @@ public final class QuarkusUpdatesRepository {
         }
     }
 
+    private static Version parseVersion(String version) {
+        try {
+            return VERSION_SCHEME.parseVersion(version);
+        } catch (InvalidVersionSpecificationException e) {
+            throw new IllegalArgumentException("Invalid version: " + version, e);
+        }
+    }
+
+    private static Version recipeVersion(String recipeFileName) {
+        return parseVersion(VERSION_EXTRACTION_PATTERN.matcher(recipeFileName).replaceFirst(""));
+    }
+
     static boolean shouldApplyRecipe(String recipeFileName, String currentVersion, String targetVersion) {
-        String recipeVersion = VERSION_EXTRACTION_PATTERN.matcher(recipeFileName).replaceFirst("");
-        final ComparableVersion recipeAVersion = new ComparableVersion(recipeVersion);
-        final ComparableVersion currentAVersion = new ComparableVersion(currentVersion);
-        final ComparableVersion targetAVersion = new ComparableVersion(targetVersion);
-        return currentAVersion.compareTo(recipeAVersion) < 0 && targetAVersion.compareTo(recipeAVersion) >= 0;
+        Version version = recipeVersion(recipeFileName);
+        return parseVersion(currentVersion).compareTo(version) < 0 && version.compareTo(parseVersion(targetVersion)) <= 0;
     }
 
     static boolean shouldApplyRecipe(String recipeFileName, Set<VersionUpdate> versions) {
@@ -194,7 +209,7 @@ public final class QuarkusUpdatesRepository {
                                         .filter(QuarkusUpdatesRepository::isRecipeFile)
                                         .filter(p -> shouldApplyRecipe(p.getFileName().toString(),
                                                 versions))
-                                        .sorted(RecipeVersionComparator.INSTANCE)
+                                        .sorted(RECIPE_VERSION_COMPARATOR)
                                         .map(p -> {
                                             try {
                                                 log.info("    - '%s' (%s)",
@@ -267,20 +282,5 @@ public final class QuarkusUpdatesRepository {
             return Optional.empty();
         }
         return Optional.of(new RecipeDirectory(dir, matches));
-    }
-
-    private static class RecipeVersionComparator implements Comparator<Path> {
-
-        private static final RecipeVersionComparator INSTANCE = new RecipeVersionComparator();
-
-        @Override
-        public int compare(Path recipePath1, Path recipePath2) {
-            ComparableVersion recipeVersion1 = new ComparableVersion(
-                    VERSION_EXTRACTION_PATTERN.matcher(recipePath1.getFileName().toString()).replaceFirst(""));
-            ComparableVersion recipeVersion2 = new ComparableVersion(
-                    VERSION_EXTRACTION_PATTERN.matcher(recipePath2.getFileName().toString()).replaceFirst(""));
-
-            return recipeVersion1.compareTo(recipeVersion2);
-        }
     }
 }

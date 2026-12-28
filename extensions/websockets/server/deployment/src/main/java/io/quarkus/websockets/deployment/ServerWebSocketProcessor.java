@@ -111,7 +111,9 @@ public class ServerWebSocketProcessor {
         final IndexView index = indexBuildItem.getIndex();
         WebsocketClientProcessor.registerCodersForReflection(reflection, index.getAnnotations(SERVER_ENDPOINT));
 
-        int priority = 1 + SecurityHandlerPriorities.AUTHORIZATION;
+        // filters with a higher priority run first and this handler completes the handshake without calling next(),
+        // therefore it must run after the HTTP permission check
+        int priority = SecurityHandlerPriorities.AUTHORIZATION - 1;
         return new FilterBuildItem(
                 recorder.createHandler(webSocketDeploymentInfoBuildItem.get().getInfo(),
                         serverWebSocketContainerBuildItem.get().getContainer()),

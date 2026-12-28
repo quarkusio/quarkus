@@ -15,7 +15,8 @@ public abstract class AbstractAuthorizationPolicyTest {
             ForbidViewerMethodLevelPolicyResource.class, NoAuthorizationPolicyResource.class,
             PermitUserAuthorizationPolicy.class, ClassRolesAllowedMethodAuthZPolicyResource.class,
             ClassAuthZPolicyMethodRolesAllowedResource.class, ViewerAugmentingPolicy.class,
-            AuthorizationPolicyAndPathMatchingPoliciesResource.class };
+            AuthorizationPolicyAndPathMatchingPoliciesResource.class, ForbidViewerMetaAnnotation.class,
+            ForbidViewerMetaClassResource.class, ForbidViewerMetaMethodResource.class };
 
     protected static final String APPLICATION_PROPERTIES = """
             quarkus.http.auth.policy.admin-role.roles-allowed=admin
@@ -161,5 +162,27 @@ public abstract class AbstractAuthorizationPolicyTest {
         RestAssured.given().auth().preemptive().basic("user", "user")
                 .get("/authz-policy-and-path-matching-policies/roles-allowed-annotation")
                 .then().statusCode(403);
+    }
+
+    @Test
+    public void testMethodLevelAuthorizationPolicyMetaAnnotation() {
+        RestAssured.given().auth().preemptive().basic("admin", "admin")
+                .get("/forbid-viewer-meta-method")
+                .then().statusCode(403);
+
+        RestAssured.given().auth().preemptive().basic("viewer", "viewer")
+                .get("/forbid-viewer-meta-method")
+                .then().statusCode(200).body(Matchers.equalTo("viewer"));
+    }
+
+    @Test
+    public void testClassLevelAuthorizationPolicyMetaAnnotation() {
+        RestAssured.given().auth().preemptive().basic("admin", "admin")
+                .get("/forbid-viewer-meta-class")
+                .then().statusCode(403);
+
+        RestAssured.given().auth().preemptive().basic("viewer", "viewer")
+                .get("/forbid-viewer-meta-class")
+                .then().statusCode(200).body(Matchers.equalTo("viewer"));
     }
 }

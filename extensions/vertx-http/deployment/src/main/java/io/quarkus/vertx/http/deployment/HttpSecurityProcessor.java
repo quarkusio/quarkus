@@ -653,10 +653,26 @@ public class HttpSecurityProcessor {
             Optional<SecurityTransformerBuildItem> securityTransformerBuildItem) {
         SecurityTransformer securityTransformer = SecurityTransformerBuildItem.createSecurityTransformer(
                 combinedIndex.getIndex(), securityTransformerBuildItem);
-        var methodToPolicy = securityTransformer
-                // @AuthorizationPolicy(name = "policy-name")
-                .getAnnotations(AUTHORIZATION_POLICY)
-                .stream()
+
+        var authorizationPolicies = new ArrayList<>(
+                securityTransformer.getAnnotations(AUTHORIZATION_POLICY));
+
+        var metaAnnotations = authorizationPolicies.stream()
+                .filter(ai -> ai.target().kind() == AnnotationTarget.Kind.CLASS)
+                .filter(ai -> ai.target().asClass().isAnnotation())
+                .toList();
+
+        metaAnnotations.forEach(instanceOnMetaAnnotation -> {
+            var metaAnnotationName = instanceOnMetaAnnotation.target().asClass().name();
+            securityTransformer.getAnnotations(metaAnnotationName).stream()
+                    .map(ai -> AnnotationInstance.create(AUTHORIZATION_POLICY, ai.target(),
+                            instanceOnMetaAnnotation.values()))
+                    .forEach(authorizationPolicies::add);
+        });
+
+        var methodToPolicy = authorizationPolicies.stream()
+                .filter(ai -> !(ai.target().kind() == AnnotationTarget.Kind.CLASS
+                        && ai.target().asClass().isAnnotation()))
                 .flatMap(ai -> {
                     var policyName = ai.value("name").asString();
                     if (policyName.isBlank()) {

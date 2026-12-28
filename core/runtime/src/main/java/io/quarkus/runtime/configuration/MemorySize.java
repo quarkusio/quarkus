@@ -173,7 +173,7 @@ public final class MemorySize implements Comparable<MemorySize> {
      * @return the shifted value (not {@code null})
      */
     public static MemorySize shr(MemorySize a, int distance) {
-        if (distance == 0 || a.equals(ZERO) || a.equals(MINUS_1)) {
+        if (distance == 0 || a.equals(ZERO) || distance > 0 && a.equals(MINUS_1)) {
             return a;
         } else if (distance == Integer.MIN_VALUE) {
             return ZERO;
@@ -211,7 +211,7 @@ public final class MemorySize implements Comparable<MemorySize> {
         } else if (Long.bitCount(b) == 1 && b > 0) {
             int n = Long.numberOfTrailingZeros(b);
             if (a.isNegative()) {
-                if (n >= a.numberOfLeadingOnes() - 1) {
+                if (n >= a.numberOfLeadingOnes()) {
                     throw integerOverflow();
                 }
             } else {

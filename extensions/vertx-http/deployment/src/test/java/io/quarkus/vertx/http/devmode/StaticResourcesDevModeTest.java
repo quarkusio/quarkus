@@ -7,6 +7,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.test.QuarkusDevModeTest;
 import io.quarkus.vertx.http.AbstractStaticResourcesTest;
+import io.quarkus.vertx.http.EncodedSlashRoute;
 import io.restassured.RestAssured;
 
 public class StaticResourcesDevModeTest extends AbstractStaticResourcesTest {
@@ -14,6 +15,7 @@ public class StaticResourcesDevModeTest extends AbstractStaticResourcesTest {
     @RegisterExtension
     final static QuarkusDevModeTest test = new QuarkusDevModeTest()
             .withApplicationRoot((jar) -> jar
+                    .addClass(EncodedSlashRoute.class)
                     .add(new StringAsset("quarkus.http.enable-compression=true\n"),
                             "application.properties")
                     .addAsResource("static-file.html", "META-INF/resources/dir/file.txt")

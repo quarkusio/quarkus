@@ -370,6 +370,7 @@ class RestClientReactiveProcessor {
         // Collect global providers
         List<ProviderToRegister> globalProviders = new ArrayList<>();
         if (clientConfig.providerAutodiscovery()) {
+            Set<DotName> autoDiscoveredProviders = new HashSet<>();
             for (AnnotationInstance instance : index.getAnnotations(ResteasyReactiveDotNames.PROVIDER)) {
                 ClassInfo providerClass = instance.target().asClass();
 
@@ -390,6 +391,11 @@ class RestClientReactiveProcessor {
                 Integer priority = getDefaultPriority(index, responseExceptionMappers, className);
                 globalProviders.add(new ProviderToRegister(className, priority, true));
                 reflectiveClassesProducer.produce(ReflectiveClassBuildItem.builder(className).build());
+                autoDiscoveredProviders.add(providerClass.name());
+            }
+            if (!autoDiscoveredProviders.isEmpty()) {
+                // a provider that is a bean is only looked up programmatically when a client is built
+                unremovableBeansProducer.produce(UnremovableBeanBuildItem.beanTypes(autoDiscoveredProviders));
             }
         }
 

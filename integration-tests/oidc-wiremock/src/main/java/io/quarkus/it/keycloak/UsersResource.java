@@ -73,4 +73,12 @@ public class UsersResource {
     public User preferredUserNameWrongRolePath() {
         return new User(((JsonWebToken) identity.getPrincipal()).getClaim("preferred_username"));
     }
+
+    @GET
+    @Path("/me/custom-token-header")
+    @RolesAllowed("user")
+    @Produces(MediaType.APPLICATION_JSON)
+    public User principalNameCustomTokenHeader() {
+        return new User(identity.getPrincipal().getName());
+    }
 }

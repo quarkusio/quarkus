@@ -24,6 +24,7 @@ import java.util.ListIterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -122,6 +123,7 @@ public class MessageBundleProcessor {
     private static final String BUNDLE_LOCALE = "locale";
     private static final String MESSAGES = "messages";
     private static final String MESSAGE = "message";
+    private static final String RESOLVE_MESSAGE_METHOD = "$_qute_resolveMessage";
 
     @BuildStep
     AdditionalBeanBuildItem beans() {
@@ -735,7 +737,7 @@ public class MessageBundleProcessor {
             // take message templates not specified by Message#value from corresponding localized file
             Map<String, String> defaultKeyToMap = getLocalizedFileKeyToTemplate(bundle, bundleInterface,
                     bundle.getDefaultLocale(), bundleInterface.methods(), null, index);
-            MergeClassInfoWrapper bundleInterfaceWrapper = new MergeClassInfoWrapper(bundleInterface, null, null);
+            MergeClassInfoWrapper bundleInterfaceWrapper = new MergeClassInfoWrapper(bundleInterface, null, null, index);
 
             // Generate implementation for the default bundle interface
             String bundleImpl = generateImplementation(bundle, null, null, bundleInterfaceWrapper,
@@ -746,49 +748,129 @@ public class MessageBundleProcessor {
             String forwardingImpl = generateForwardingImplementation(bundle, defaultClassOutput);
             generatedTypes.put(forwardingImpl, ClassDesc.of(forwardingImpl));
 
-            // Generate imeplementation for each localized interface
-            for (Entry<String, ClassInfo> entry : bundle.getLocalizedInterfaces().entrySet()) {
-                ClassInfo localizedInterface = entry.getValue();
-
-                // take message templates not specified by Message#value from corresponding localized file
-                Map<String, String> keyToMap = getLocalizedFileKeyToTemplate(bundle, bundleInterface, entry.getKey(),
-                        localizedInterface.methods(), localizedInterface, index);
-                MergeClassInfoWrapper localizedInterfaceWrapper = new MergeClassInfoWrapper(localizedInterface, bundleInterface,
-                        keyToMap);
-
-                generatedTypes.put(entry.getValue().name().toString(),
-                        ClassDesc.of(generateImplementation(bundle, bundleInterface, bundleImpl, localizedInterfaceWrapper,
-                                defaultClassOutput, messageTemplateMethods, keyToMap, null, index)));
+            String normalizedDefaultLocale = normalizeLocaleTag(bundle.getDefaultLocale());
+            Map<String, String> normalizedToLocaleKey = new HashMap<>();
+            for (String locale : bundle.getLocalizedInterfaces().keySet()) {
+                normalizedToLocaleKey.put(normalizeLocaleTag(locale), locale);
             }
+            for (String locale : bundle.getLocalizedFiles().keySet()) {
+                normalizedToLocaleKey.putIfAbsent(normalizeLocaleTag(locale), locale);
+            }
+            Map<String, String> localeToImpl = new HashMap<>();
 
-            // Generate implementation for each localized file
-            for (Entry<String, List<MessageFile>> entry : bundle.getLocalizedFiles().entrySet()) {
-                List<MessageFile> localizedFiles = entry.getValue();
-                if (localizedFiles.isEmpty()) {
-                    continue;
-                }
-                var keyToTemplate = parseKeyToTemplateFromLocalizedFiles(bundleInterface, localizedFiles, index);
-
-                String locale = entry.getKey();
-                ClassOutput localeAwareGizmoAdaptor = new GeneratedClassGizmo2Adaptor(generatedClasses, generatedResources,
-                        generatedServiceProviders, constantBootstraps, new AppClassPredicate(new Function<String, String>() {
-                            @Override
-                            public String apply(String className) {
-                                String localeSuffix = "_" + locale;
-                                if (className.endsWith(localeSuffix)) {
-                                    // Remove the trailing locale suffix only, the package name may contain the same sequence
-                                    return className.substring(0, className.length() - localeSuffix.length());
-                                }
-                                return className;
-                            }
-                        }));
-                generatedTypes.put(localizedFiles.get(0).fileName(),
-                        ClassDesc.of(generateImplementation(bundle, bundleInterface, bundleImpl,
-                                new SimpleClassInfoWrapper(bundleInterface), localeAwareGizmoAdaptor, messageTemplateMethods,
-                                keyToTemplate, locale, index)));
+            // Generate localized bundle implementations in parent-first order
+            for (String locale : bundle.getLocalizedInterfaces().keySet()) {
+                generateLocalizedImplementation(locale, bundle, bundleInterface, bundleImpl, normalizedDefaultLocale,
+                        normalizedToLocaleKey, localeToImpl, generatedTypes, defaultClassOutput, generatedClasses,
+                        generatedResources, generatedServiceProviders, constantBootstraps, messageTemplateMethods, index);
+            }
+            for (String locale : bundle.getLocalizedFiles().keySet()) {
+                generateLocalizedImplementation(locale, bundle, bundleInterface, bundleImpl, normalizedDefaultLocale,
+                        normalizedToLocaleKey, localeToImpl, generatedTypes, defaultClassOutput, generatedClasses,
+                        generatedResources, generatedServiceProviders, constantBootstraps, messageTemplateMethods, index);
             }
         }
         return generatedTypes;
+    }
+
+    private String generateLocalizedImplementation(String locale, MessageBundleBuildItem bundle,
+            ClassInfo bundleInterface, String bundleImpl, String normalizedDefaultLocale,
+            Map<String, String> normalizedToLocaleKey, Map<String, String> localeToImpl,
+            Map<String, ClassDesc> generatedTypes, ClassOutput defaultClassOutput,
+            BuildProducer<GeneratedClassBuildItem> generatedClasses,
+            BuildProducer<GeneratedResourceBuildItem> generatedResources,
+            BuildProducer<GeneratedServiceProviderBuildItem> generatedServiceProviders,
+            BuildProducer<ConstantBootstrapBuildItem> constantBootstraps,
+            BuildProducer<MessageBundleMethodBuildItem> messageTemplateMethods, IndexView index) throws IOException {
+
+        String existingImpl = localeToImpl.get(locale);
+        if (existingImpl != null) {
+            return existingImpl;
+        }
+
+        // Resolve the closest parent locale bundle (e.g. it-CH -> it -> default bundle)
+        String parentImpl = bundleImpl;
+        for (String parentTag : candidateParentLocales(locale)) {
+            if (parentTag.equals(normalizedDefaultLocale)) {
+                parentImpl = bundleImpl;
+                break;
+            }
+            String parentLocaleKey = normalizedToLocaleKey.get(parentTag);
+            if (parentLocaleKey != null && !parentLocaleKey.equals(locale)) {
+                parentImpl = generateLocalizedImplementation(parentLocaleKey, bundle, bundleInterface, bundleImpl,
+                        normalizedDefaultLocale, normalizedToLocaleKey, localeToImpl, generatedTypes, defaultClassOutput,
+                        generatedClasses, generatedResources, generatedServiceProviders, constantBootstraps,
+                        messageTemplateMethods, index);
+                break;
+            }
+        }
+
+        String generatedImpl;
+        ClassInfo localizedInterface = bundle.getLocalizedInterfaces().get(locale);
+        if (localizedInterface != null) {
+            // take message templates not specified by Message#value from corresponding localized file
+            Map<String, String> keyToMap = getLocalizedFileKeyToTemplate(bundle, bundleInterface, locale,
+                    localizedInterface.methods(), localizedInterface, index);
+            MergeClassInfoWrapper localizedInterfaceWrapper = new MergeClassInfoWrapper(localizedInterface, bundleInterface,
+                    keyToMap, index);
+
+            generatedImpl = generateImplementation(bundle, bundleInterface, parentImpl, localizedInterfaceWrapper,
+                    defaultClassOutput, messageTemplateMethods, keyToMap, null, index);
+            generatedTypes.put(localizedInterface.name().toString(), ClassDesc.of(generatedImpl));
+        } else {
+            List<MessageFile> localizedFiles = bundle.getLocalizedFiles().get(locale);
+            var keyToTemplate = parseKeyToTemplateFromLocalizedFiles(bundleInterface, localizedFiles, index);
+
+            ClassOutput localeAwareGizmoAdaptor = new GeneratedClassGizmo2Adaptor(generatedClasses, generatedResources,
+                    generatedServiceProviders, constantBootstraps, new AppClassPredicate(new Function<String, String>() {
+                        @Override
+                        public String apply(String className) {
+                            String localeSuffix = "_" + locale;
+                            if (className.endsWith(localeSuffix)) {
+                                // Remove the trailing locale suffix only, the package name may contain the same sequence
+                                return className.substring(0, className.length() - localeSuffix.length());
+                            }
+                            return className;
+                        }
+                    }));
+            generatedImpl = generateImplementation(bundle, bundleInterface, parentImpl,
+                    new LocalizedFileClassInfoWrapper(bundleInterface, keyToTemplate, index,
+                            parentImpl.equals(bundleImpl)),
+                    localeAwareGizmoAdaptor,
+                    messageTemplateMethods, keyToTemplate, locale, index);
+            if (!localizedFiles.isEmpty()) {
+                generatedTypes.put(localizedFiles.get(0).fileName(), ClassDesc.of(generatedImpl));
+            }
+        }
+
+        localeToImpl.put(locale, generatedImpl);
+        return generatedImpl;
+    }
+
+    private static String normalizeLocaleTag(String locale) {
+        Locale parsed = Locale.forLanguageTag(locale.replace('_', '-'));
+        return Locale.ROOT.equals(parsed) ? locale : parsed.toLanguageTag();
+    }
+
+    private static List<String> candidateParentLocales(String localeTag) {
+        Locale locale = Locale.forLanguageTag(localeTag.replace('_', '-'));
+        if (Locale.ROOT.equals(locale)) {
+            return List.of();
+        }
+        List<Locale> candidates = ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT)
+                .getCandidateLocales("", locale);
+        String selfTag = locale.toLanguageTag();
+        List<String> parents = new ArrayList<>(candidates.size());
+        for (Locale candidate : candidates) {
+            if (Locale.ROOT.equals(candidate)) {
+                continue;
+            }
+            String tag = candidate.toLanguageTag();
+            if (!tag.equals(selfTag) && !parents.contains(tag)) {
+                parents.add(tag);
+            }
+        }
+        return parents;
     }
 
     /**
@@ -1011,7 +1093,7 @@ public class MessageBundleProcessor {
         String generatedClassName = bundleInterface.name()
                 + (locale != null ? "_" + locale : "")
                 + SUFFIX;
-        String resolveMethodPrefix = baseName + SUFFIX;
+        String resolveMethodPrefix = generatedClassName.replace('.', '_').replace('$', '_');
 
         Gizmo gizmo = Gizmo.create(classOutput)
                 .withDebugInfo(false)
@@ -1032,60 +1114,65 @@ public class MessageBundleProcessor {
             methods.sort(Comparator.comparing(MethodInfo::name).thenComparing(Comparator.comparing(MethodInfo::toString)));
 
             for (MethodInfo method : methods) {
+                if (!method.returnType().name().equals(DotNames.STRING)) {
+                    throw new MessageBundleException(
+                            String.format("A message bundle method must return java.lang.String: %s#%s",
+                                    bundleInterface, method.name()));
+                }
+                LOG.debugf("Found message bundle method %s on %s", method, bundleInterface);
+
+                AnnotationInstance messageAnnotation;
+                if (defaultBundleInterface != null) {
+                    MethodInfo defaultBundleMethod = bundleInterfaceWrapper.method(method.name(),
+                            method.parameterTypes().toArray(new Type[] {}));
+                    if (defaultBundleMethod == null) {
+                        throw new MessageBundleException(
+                                String.format("Default bundle method not found on %s: %s", bundleInterface, method));
+                    }
+                    messageAnnotation = defaultBundleMethod.annotation(Names.MESSAGE);
+                } else {
+                    messageAnnotation = method.annotation(Names.MESSAGE);
+                }
+
+                if (messageAnnotation == null) {
+                    LOG.debugf("@Message not declared on %s#%s - using the default key/value", bundleInterface, method);
+                    messageAnnotation = AnnotationInstance.builder(Names.MESSAGE).value(Message.DEFAULT_VALUE)
+                            .add("name", Message.DEFAULT_NAME).build();
+                }
+
+                String key = getKey(method, messageAnnotation, defaultKeyValue);
+                if (key.equals(MESSAGE)) {
+                    throw new MessageBundleException(String.format(
+                            "A message bundle interface method must not use the key 'message' which is reserved for dynamic lookup; defined for %s#%s()",
+                            bundleInterface, method.name()));
+                }
+
+                String rawTemplate = messageTemplates.get(method.name());
+                final String messageTemplate = rawTemplate != null ? rawTemplate
+                        : getMessageAnnotationValue(messageAnnotation, true);
+
+                ClassInfo enumType = messageTemplate == null ? enumParameterType(method, index) : null;
+                if (defaultBundleInterface != null && messageTemplate == null) {
+                    if (enumType == null || !hasEnumConstantOverride(method, messageTemplates, enumType)) {
+                        // Not overridden in this localized bundle; inherit implementation from parent/default bundle
+                        continue;
+                    }
+                }
+
+                if (keyMap.containsKey(key)) {
+                    throw new MessageBundleException(String.format("Duplicate key [%s] found on %s", key, bundleInterface));
+                }
+
                 cc.method(methodDescOf(method), mc -> {
                     List<ParamVar> params = new ArrayList<>(method.parametersCount());
                     for (int i = 0; i < method.parametersCount(); i++) {
                         String paramName = method.parameterName(i);
                         params.add(mc.parameter(paramName != null ? paramName : "arg" + i, i));
                     }
-                    if (!method.returnType().name().equals(DotNames.STRING)) {
-                        throw new MessageBundleException(
-                                String.format("A message bundle method must return java.lang.String: %s#%s",
-                                        bundleInterface, method.name()));
-                    }
-                    LOG.debugf("Found message bundle method %s on %s", method, bundleInterface);
-
-                    AnnotationInstance messageAnnotation;
-                    if (defaultBundleInterface != null) {
-                        MethodInfo defaultBundleMethod = bundleInterfaceWrapper.method(method.name(),
-                                method.parameterTypes().toArray(new Type[] {}));
-                        if (defaultBundleMethod == null) {
-                            throw new MessageBundleException(
-                                    String.format("Default bundle method not found on %s: %s", bundleInterface, method));
-                        }
-                        messageAnnotation = defaultBundleMethod.annotation(Names.MESSAGE);
-                    } else {
-                        messageAnnotation = method.annotation(Names.MESSAGE);
-                    }
-
-                    if (messageAnnotation == null) {
-                        LOG.debugf("@Message not declared on %s#%s - using the default key/value", bundleInterface, method);
-                        messageAnnotation = AnnotationInstance.builder(Names.MESSAGE).value(Message.DEFAULT_VALUE)
-                                .add("name", Message.DEFAULT_NAME).build();
-                    }
-
-                    String key = getKey(method, messageAnnotation, defaultKeyValue);
-                    if (key.equals(MESSAGE)) {
-                        throw new MessageBundleException(String.format(
-                                "A message bundle interface method must not use the key 'message' which is reserved for dynamic lookup; defined for %s#%s()",
-                                bundleInterface, method.name()));
-                    }
-                    if (keyMap.containsKey(key)) {
-                        throw new MessageBundleException(String.format("Duplicate key [%s] found on %s", key, bundleInterface));
-                    }
                     keyMap.put(key, new SimpleMessageMethod(method));
 
                     boolean generatedTemplate = false;
-                    String messageTemplate = messageTemplates.get(method.name());
-                    if (messageTemplate == null) {
-                        messageTemplate = getMessageAnnotationValue(messageAnnotation, true);
-                    }
-
-                    if (messageTemplate == null && defaultBundleInterface != null) {
-                        // method is annotated with @Message without value() -> fallback to default locale
-                        messageTemplate = getMessageAnnotationValue((defaultBundleInterface.method(method.name(),
-                                method.parameterTypes().toArray(new Type[] {}))).annotation(Names.MESSAGE), true);
-                    }
+                    String resolvedMessageTemplate = messageTemplate;
 
                     // We need some special handling for enum message bundle methods
                     // A message bundle method that accepts an enum and has no message template receives a generated template:
@@ -1096,51 +1183,47 @@ public class MessageBundleProcessor {
                     // {/when}
                     // Furthermore, a special message method is generated for each enum constant
                     // These methods are used to handle the {msg:myEnum$CONSTANT_1} and {msg:myEnum$CONSTANT_2}
-                    if (messageTemplate == null && method.parametersCount() == 1) {
-                        Type paramType = method.parameterType(0);
-                        if (paramType.kind() == org.jboss.jandex.Type.Kind.CLASS) {
-                            ClassInfo maybeEnum = index.getClassByName(paramType.name());
-                            if (maybeEnum != null && maybeEnum.isEnum()) {
-                                StringBuilder generatedMessageTemplate = new StringBuilder("{#when ")
-                                        .append(getParameterName(method, 0))
-                                        .append("}");
-                                Set<String> enumConstants = maybeEnum.fields().stream().filter(FieldInfo::isEnumConstant)
-                                        .map(FieldInfo::name).collect(Collectors.toSet());
-                                String separator = enumConstantSeparator(enumConstants);
-                                for (String enumConstant : enumConstants) {
-                                    // myEnum_CONSTANT
-                                    // myEnum_$CONSTANT_1
-                                    // myEnum_$CONSTANT$NEXT
-                                    String enumConstantKey = toEnumConstantKey(method.name(), separator, enumConstant);
-                                    String enumConstantTemplate = messageTemplates.get(enumConstantKey);
-                                    if (enumConstantTemplate == null) {
-                                        throw new TemplateException(
-                                                String.format("Enum constant message not found in bundle [%s] for key: %s",
-                                                        bundleName + (locale != null ? "_" + locale : ""), enumConstantKey));
-                                    }
-                                    generatedMessageTemplate.append("{#is ")
-                                            .append(enumConstant)
-                                            .append("}{")
-                                            .append(bundle.getName())
-                                            .append(":")
-                                            .append(enumConstantKey)
-                                            .append("}");
-                                    // For each constant we generate a method:
-                                    // myEnum_CONSTANT(MyEnum val)
-                                    // myEnum_$CONSTANT_1(MyEnum val)
-                                    // myEnum_$CONSTANT$NEXT(MyEnum val)
-                                    generateEnumConstantMessageMethod(cc, bundleName, locale, bundleInterface,
-                                            defaultBundleInterface, enumConstantKey, keyMap, enumConstantTemplate,
-                                            messageTemplateMethods);
-                                }
-                                generatedMessageTemplate.append("{/when}");
-                                messageTemplate = generatedMessageTemplate.toString();
-                                generatedTemplate = true;
+                    if (resolvedMessageTemplate == null && enumType != null) {
+                        StringBuilder generatedMessageTemplate = new StringBuilder("{#when ")
+                                .append(getParameterName(method, 0))
+                                .append("}");
+                        Set<String> enumConstants = enumType.fields().stream().filter(FieldInfo::isEnumConstant)
+                                .map(FieldInfo::name).collect(Collectors.toSet());
+                        String separator = enumConstantSeparator(enumConstants);
+                        for (String enumConstant : enumConstants) {
+                            // myEnum_CONSTANT
+                            // myEnum_$CONSTANT_1
+                            // myEnum_$CONSTANT$NEXT
+                            String enumConstantKey = toEnumConstantKey(method.name(), separator, enumConstant);
+                            String enumConstantTemplate = messageTemplates.get(enumConstantKey);
+                            if (enumConstantTemplate == null && defaultBundleInterface == null) {
+                                throw new TemplateException(
+                                        String.format("Enum constant message not found in bundle [%s] for key: %s",
+                                                bundleName + (locale != null ? "_" + locale : ""), enumConstantKey));
+                            }
+                            generatedMessageTemplate.append("{#is ")
+                                    .append(enumConstant)
+                                    .append("}{")
+                                    .append(bundle.getName())
+                                    .append(":")
+                                    .append(enumConstantKey)
+                                    .append("}");
+                            // For each constant we generate a method when overridden (or in the default bundle):
+                            // myEnum_CONSTANT(MyEnum val)
+                            // myEnum_$CONSTANT_1(MyEnum val)
+                            // myEnum_$CONSTANT$NEXT(MyEnum val)
+                            if (enumConstantTemplate != null) {
+                                generateEnumConstantMessageMethod(cc, bundleName, locale, bundleInterface,
+                                        defaultBundleInterface, enumConstantKey, keyMap, enumConstantTemplate,
+                                        messageTemplateMethods);
                             }
                         }
+                        generatedMessageTemplate.append("{/when}");
+                        resolvedMessageTemplate = generatedMessageTemplate.toString();
+                        generatedTemplate = true;
                     }
 
-                    if (messageTemplate == null) {
+                    if (resolvedMessageTemplate == null) {
                         throw new MessageBundleException(
                                 String.format("Message template for key [%s] is missing for default locale [%s]", key,
                                         bundle.getDefaultLocale()));
@@ -1148,7 +1231,7 @@ public class MessageBundleProcessor {
 
                     String templateId = null;
                     String defaultLocale = locale;
-                    if (messageTemplate.contains("}")) {
+                    if (resolvedMessageTemplate.contains("}")) {
                         // Qute is needed - at least one expression/section found
                         if (defaultBundleInterface != null) {
                             if (defaultLocale == null) {
@@ -1163,11 +1246,11 @@ public class MessageBundleProcessor {
 
                     MessageBundleMethodBuildItem messageBundleMethod = new MessageBundleMethodBuildItem(bundleName, key,
                             templateId,
-                            method, messageTemplate, defaultBundleInterface == null, generatedTemplate);
+                            method, resolvedMessageTemplate, defaultBundleInterface == null, generatedTemplate);
                     messageTemplateMethods
                             .produce(messageBundleMethod);
 
-                    String effectiveMessageTemplate = messageTemplate;
+                    String effectiveMessageTemplate = resolvedMessageTemplate;
                     String effectiveTemplateId = templateId;
                     String effectiveLocale = defaultLocale;
                     mc.body(bc -> {
@@ -1377,6 +1460,33 @@ public class MessageBundleProcessor {
             });
         }
 
+        bundleCreator.method(RESOLVE_MESSAGE_METHOD, mc -> {
+            mc.returning(CompletableFuture.class);
+            ParamVar key = mc.parameter("key", String.class);
+            ParamVar evaluatedParams = mc.parameter("evaluatedParams", EvaluatedParams.class);
+            ParamVar ret = mc.parameter("ret", CompletableFuture.class);
+
+            mc.body(bc -> {
+                if (!resolveGroups.isEmpty()) {
+                    LocalVar res0 = bc.localVar("res0", bc.invokeVirtual(
+                            ClassMethodDesc.of(ClassDesc.of(generatedClassName),
+                                    resolveMethodPrefix + "_resolve_0",
+                                    CompletableFuture.class, String.class,
+                                    EvaluatedParams.class, CompletableFuture.class),
+                            bundleCreator.this_(), key, evaluatedParams, ret));
+                    bc.ifNotNull(res0, resNotNull -> resNotNull.return_(res0));
+                }
+                if (defaultBundleImpl != null) {
+                    bc.return_(bc.invokeSpecial(
+                            ClassMethodDesc.of(ClassDesc.of(defaultBundleImpl), RESOLVE_MESSAGE_METHOD,
+                                    CompletableFuture.class, String.class, EvaluatedParams.class, CompletableFuture.class),
+                            bundleCreator.this_(), key, evaluatedParams, ret));
+                } else {
+                    bc.returnNull();
+                }
+            });
+        });
+
         bundleCreator.method("resolve", mc -> {
             mc.returning(CompletionStage.class);
             ParamVar evalContext = mc.parameter("ec", EvalContext.class);
@@ -1420,10 +1530,10 @@ public class MessageBundleProcessor {
                                         LocalVar evaluatedMessageParams = success.localVar("emp", success.invokeStatic(
                                                 Descriptors.EVALUATED_PARAMS_EVALUATE_MESSAGE_PARAMS,
                                                 capturedEvalContext));
-                                        // Delegate to BundleClassName_resolve_0 (the first group of messages)
+                                        // Delegate through this bundle and its parent locale chain
                                         Expr res0Ret = success.invokeVirtual(
                                                 ClassMethodDesc.of(ClassDesc.of(generatedClassName),
-                                                        resolveMethodPrefix + "_resolve_0",
+                                                        RESOLVE_MESSAGE_METHOD,
                                                         CompletableFuture.class, String.class,
                                                         EvaluatedParams.class, CompletableFuture.class),
                                                 capturedThis, result, evaluatedMessageParams, capturedRet);
@@ -1448,16 +1558,18 @@ public class MessageBundleProcessor {
                     dynamicMessage.return_(ret);
                 });
 
-                Expr evaluatedParams = bc.invokeStatic(Descriptors.EVALUATED_PARAMS_EVALUATE, evalContext);
-                LocalVar ret0 = bc.localVar("ret0", bc.invokeVirtual(
-                        ClassMethodDesc.of(ClassDesc.of(generatedClassName),
-                                resolveMethodPrefix + "_resolve_0",
-                                CompletableFuture.class, String.class,
-                                EvaluatedParams.class, CompletableFuture.class),
-                        bundleCreator.this_(), name, evaluatedParams, ret));
-                bc.ifNotNull(ret0, retNotNull -> retNotNull.return_(ret0));
+                if (!resolveGroups.isEmpty()) {
+                    Expr evaluatedParams = bc.invokeStatic(Descriptors.EVALUATED_PARAMS_EVALUATE, evalContext);
+                    LocalVar ret0 = bc.localVar("ret0", bc.invokeVirtual(
+                            ClassMethodDesc.of(ClassDesc.of(generatedClassName),
+                                    resolveMethodPrefix + "_resolve_0",
+                                    CompletableFuture.class, String.class,
+                                    EvaluatedParams.class, CompletableFuture.class),
+                            bundleCreator.this_(), name, evaluatedParams, ret));
+                    bc.ifNotNull(ret0, retNotNull -> retNotNull.return_(ret0));
+                }
 
-                // Proceed with generated messages
+                // Proceed with parent locale or default bundle
                 if (defaultBundleImpl != null) {
                     bc.return_(bc.invokeSpecial(
                             ClassMethodDesc.of(ClassDesc.of(defaultBundleImpl), "resolve", CompletionStage.class,
@@ -1743,12 +1855,60 @@ public class MessageBundleProcessor {
         MethodInfo method(String name, Type... parameters);
     }
 
-    private static class SimpleClassInfoWrapper implements ClassInfoWrapper {
+    private static ClassInfo enumParameterType(MethodInfo method, IndexView index) {
+        if (method.parametersCount() != 1) {
+            return null;
+        }
+        Type paramType = method.parameterType(0);
+        if (paramType.kind() == org.jboss.jandex.Type.Kind.CLASS) {
+            ClassInfo maybeEnum = index.getClassByName(paramType.name());
+            if (maybeEnum != null && maybeEnum.isEnum()) {
+                return maybeEnum;
+            }
+        }
+        return null;
+    }
+
+    private boolean hasEnumConstantOverride(MethodInfo method, Map<String, String> keyToTemplate, ClassInfo enumType) {
+        Set<String> enumConstants = enumType.fields().stream().filter(FieldInfo::isEnumConstant)
+                .map(FieldInfo::name).collect(Collectors.toSet());
+        String separator = enumConstantSeparator(enumConstants);
+        for (String enumConstant : enumConstants) {
+            if (keyToTemplate.containsKey(toEnumConstantKey(method.name(), separator, enumConstant))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean matchesLocalizedFile(MethodInfo method, Map<String, String> keyToTemplate, IndexView index) {
+        if (keyToTemplate.containsKey(method.name())) {
+            return true;
+        }
+        ClassInfo enumType = enumParameterType(method, index);
+        return enumType != null && hasEnumConstantOverride(method, keyToTemplate, enumType);
+    }
+
+    private boolean hasExplicitDefaultTemplate(MethodInfo method, IndexView index) {
+        if (enumParameterType(method, index) != null) {
+            return false;
+        }
+        AnnotationInstance messageAnnotation = method.annotation(Names.MESSAGE);
+        return messageAnnotation != null && getMessageAnnotationValue(messageAnnotation, false) != null;
+    }
+
+    private class LocalizedFileClassInfoWrapper implements ClassInfoWrapper {
 
         private final ClassInfo classInfo;
+        private final List<MethodInfo> methods;
 
-        SimpleClassInfoWrapper(ClassInfo classInfo) {
+        LocalizedFileClassInfoWrapper(ClassInfo classInfo, Map<String, String> localizedFileKeyToTemplate,
+                IndexView index, boolean includeExplicitDefaults) {
             this.classInfo = classInfo;
+            this.methods = classInfo.methods().stream()
+                    .filter(method -> matchesLocalizedFile(method, localizedFileKeyToTemplate, index)
+                            || (includeExplicitDefaults && hasExplicitDefaultTemplate(method, index)))
+                    .collect(Collectors.toCollection(ArrayList::new));
         }
 
         @Override
@@ -1757,18 +1917,17 @@ public class MessageBundleProcessor {
         }
 
         @Override
-        public final List<MethodInfo> methods() {
-            return classInfo.methods();
+        public List<MethodInfo> methods() {
+            return methods;
         }
 
         @Override
-        public final MethodInfo method(String name, Type... parameters) {
+        public MethodInfo method(String name, Type... parameters) {
             return classInfo.method(name, parameters);
         }
-
     }
 
-    private static class MergeClassInfoWrapper implements ClassInfoWrapper {
+    private class MergeClassInfoWrapper implements ClassInfoWrapper {
 
         private final ClassInfo classInfo;
 
@@ -1777,7 +1936,7 @@ public class MessageBundleProcessor {
         private final Map<String, MethodInfo> interfaceKeyToMethodInfo;
 
         MergeClassInfoWrapper(ClassInfo classInfo, ClassInfo interfaceClassInfo,
-                Map<String, String> localizedFileKeyToTemplate) {
+                Map<String, String> localizedFileKeyToTemplate, IndexView index) {
             this.classInfo = classInfo;
             this.interfaceClassInfo = interfaceClassInfo;
 
@@ -1788,7 +1947,7 @@ public class MessageBundleProcessor {
                         .methods()
                         .stream()
                         // keep method with message template in localized file
-                        .filter(method -> localizedFileKeyToTemplate.containsKey(method.name()))
+                        .filter(method -> matchesLocalizedFile(method, localizedFileKeyToTemplate, index))
                         // if method is overridden, prefer implementation
                         .filter(method -> classInfoMethods.stream()
                                 .noneMatch(m -> m.name().equals(method.name())))

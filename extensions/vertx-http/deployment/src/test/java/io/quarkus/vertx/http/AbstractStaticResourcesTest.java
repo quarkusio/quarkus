@@ -84,6 +84,18 @@ public abstract class AbstractStaticResourcesTest {
     }
 
     @Test
+    public void shouldPassEncodedSlashToOtherRoutes() {
+        // encoded path separators are only rejected when the path matches a static resource
+        RestAssured.given().urlEncodingEnabled(false).get("/route/dir%2Ffile.txt")
+                .then()
+                .statusCode(200)
+                .body(Matchers.is("dir/file.txt"));
+        RestAssured.given().urlEncodingEnabled(false).get("/missing%2Ffile.txt")
+                .then()
+                .statusCode(404);
+    }
+
+    @Test
     public void shouldWorkWithDoubleDot() throws IOException {
         RestAssured.given().urlEncodingEnabled(false).get("/hello/../static-file.html")
                 .then()

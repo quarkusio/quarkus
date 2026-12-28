@@ -38,6 +38,8 @@ public class OidcClientRegistrationImpl implements OidcClientRegistration {
     private static final String APPLICATION_JSON = "application/json";
     private static final String AUTHORIZATION_HEADER = String.valueOf(HttpHeaders.AUTHORIZATION);
     private static final String DEFAULT_ID = "Default";
+    private static final List<String> SECRET_PROPERTIES = List.of(OidcConstants.CLIENT_SECRET,
+            OidcConstants.REGISTRATION_ACCESS_TOKEN);
 
     private final OidcWebClient client;
     private final long connectionDelayInMillisecs;
@@ -88,7 +90,9 @@ public class OidcClientRegistrationImpl implements OidcClientRegistration {
 
     @Override
     public Uni<RegisteredClient> registerClient(ClientMetadata metadata) {
-        LOG.debugf("Register client metadata: %s", metadata.getMetadataString());
+        if (LOG.isDebugEnabled()) {
+            LOG.debugf("Register client metadata: %s", withoutSecrets(metadata.getMetadataString()));
+        }
         checkClosed();
         OidcRequestContextProperties requestProps = getRequestProps();
         return postRequest(requestProps, client, registrationUri, oidcConfig, requestFilters, metadata.getMetadataString())
@@ -157,6 +161,22 @@ public class OidcClientRegistrationImpl implements OidcClientRegistration {
         return OidcCommonUtils.filterHttpRequest(requestProps, request, body, filters, OidcEndpoint.Type.CLIENT_REGISTRATION);
     }
 
+    /**
+     * The metadata of a registered client holds its secret and the token that manages its registration: they must not
+     * be logged.
+     *
+     * @return the client metadata, as a JSON string, with the values of the secret properties replaced
+     */
+    static String withoutSecrets(String metadata) {
+        JsonObject json = new JsonObject(metadata);
+        for (String property : SECRET_PROPERTIES) {
+            if (json.containsKey(property)) {
+                json.put(property, "...");
+            }
+        }
+        return json.encode();
+    }
+
     static private Uni<RegisteredClient> newRegisteredClient(HttpResponse<Buffer> resp,
             OidcWebClient client, OidcClientRegistrationConfig oidcConfig,
             Map<Type, List<OidcRequestFilter>> requestFilters,
@@ -167,7 +187,9 @@ public class OidcClientRegistrationImpl implements OidcClientRegistration {
                 .flatMap(buffer -> {
                     if (resp.statusCode() == 200 || resp.statusCode() == 201) {
                         JsonObject json = buffer.toJsonObject();
-                        LOG.debugf("Client has been successfully registered: %s", json.toString());
+                        if (LOG.isDebugEnabled()) {
+                            LOG.debugf("Client has been successfully registered: %s", withoutSecrets(json.toString()));
+                        }
 
                         String registrationClientUri = (String) json.remove(OidcConstants.REGISTRATION_CLIENT_URI);
                         String registrationToken = (String) json.remove(OidcConstants.REGISTRATION_ACCESS_TOKEN);

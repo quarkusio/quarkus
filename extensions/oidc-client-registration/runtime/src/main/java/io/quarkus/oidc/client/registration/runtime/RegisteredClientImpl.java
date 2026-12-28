@@ -99,7 +99,10 @@ public class RegisteredClientImpl implements RegisteredClient {
         JsonObject newJsonObject = newMetadata.getJsonObject();
         JsonObject currentJsonObject = registeredMetadata.getJsonObject();
 
-        LOG.debugf("Current client metadata: %s", currentJsonObject.toString());
+        if (LOG.isDebugEnabled()) {
+            LOG.debugf("Current client metadata: %s",
+                    OidcClientRegistrationImpl.withoutSecrets(currentJsonObject.toString()));
+        }
 
         // Try to ensure the same order of properties as in the original metadata
         for (Map.Entry<String, JsonValue> entry : currentJsonObject.entrySet()) {
@@ -119,7 +122,9 @@ public class RegisteredClientImpl implements RegisteredClient {
         }
         JsonObject json = builder.build();
 
-        LOG.debugf("Updated client metadata: %s", json.toString());
+        if (LOG.isDebugEnabled()) {
+            LOG.debugf("Updated client metadata: %s", OidcClientRegistrationImpl.withoutSecrets(json.toString()));
+        }
 
         HttpRequest<Buffer> request = client.putAbs(registrationClientUri);
         request.putHeader(HttpHeaders.CONTENT_TYPE.toString(), APPLICATION_JSON);
@@ -184,7 +189,10 @@ public class RegisteredClientImpl implements RegisteredClient {
                 .flatMap(buffer -> {
                     if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
                         io.vertx.core.json.JsonObject json = buffer.toJsonObject();
-                        LOG.debugf("Client metadata has been successfully updated: %s", json.toString());
+                        if (LOG.isDebugEnabled()) {
+                            LOG.debugf("Client metadata has been successfully updated: %s",
+                                    OidcClientRegistrationImpl.withoutSecrets(json.toString()));
+                        }
 
                         String newRegistrationClientUri = (String) json.remove(OidcConstants.REGISTRATION_CLIENT_URI);
                         String newRegistrationToken = (String) json.remove(OidcConstants.REGISTRATION_ACCESS_TOKEN);

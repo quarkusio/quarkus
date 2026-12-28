@@ -32,7 +32,7 @@ jobs:
           java-version: 25
       - name: Publish Maven Build Scans
         id: publish
-        uses: gradle/develocity-actions/maven-publish-build-scan@b8f7a85ff7bd4e08e804f3e5331e5c48b2e6eb17 # v2.6
+        uses: gradle/develocity-actions/maven-publish-build-scan@884a7500a663acea401aa4a324b2b6aa361209fa # v2.8
         with:
           develocity-url: 'https://develocity.quarkus.io'
           develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}

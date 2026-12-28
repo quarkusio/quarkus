@@ -8,15 +8,13 @@ import java.util.List;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 
-import org.jboss.resteasy.reactive.common.util.RestMediaType;
-
 import io.quarkus.resteasy.reactive.links.InjectRestLinks;
 import io.quarkus.resteasy.reactive.links.RestLink;
 import io.quarkus.resteasy.reactive.links.RestLinkType;
 import io.smallrye.mutiny.Uni;
 
 @Path("/recordsNoId")
-@Produces({ MediaType.APPLICATION_JSON, RestMediaType.APPLICATION_HAL_JSON })
+@Produces(MediaType.APPLICATION_JSON)
 public class TestResourceNoId {
 
     private static final List<TestRecordNoId> RECORDS = new LinkedList<>(Arrays.asList(

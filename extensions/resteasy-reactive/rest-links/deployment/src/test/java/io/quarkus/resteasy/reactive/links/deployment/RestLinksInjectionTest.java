@@ -11,6 +11,8 @@ import jakarta.ws.rs.core.UriBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import io.quarkus.builder.Version;
+import io.quarkus.maven.dependency.Dependency;
 import io.quarkus.test.QuarkusExtensionTest;
 import io.quarkus.test.common.http.TestHTTPResource;
 
@@ -22,7 +24,9 @@ public class RestLinksInjectionTest {
                     .addClasses(AbstractId.class, AbstractEntity.class, TestRecord.class, TestResource.class,
                             TestRecordWithIdAndPersistenceIdAndRestLinkId.class, TestRecordWithIdAndRestLinkId.class,
                             TestRecordWithIdAndPersistenceId.class, TestRecordWithPersistenceId.class,
-                            TestRecordWithRestLinkId.class, TestRecordWithPersistenceIdAndRestLinkId.class));
+                            TestRecordWithRestLinkId.class, TestRecordWithPersistenceIdAndRestLinkId.class))
+            .setForcedDependencies(List.of(
+                    Dependency.of("io.quarkus", "quarkus-rest-jackson", Version.getVersion())));
 
     @TestHTTPResource("records")
     String recordsUrl;

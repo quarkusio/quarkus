@@ -46,6 +46,21 @@ public class QuarkusUpdateCommand {
 
     public static String ADDITIONAL_SOURCE_FILES = String.join(",", ADDITIONAL_SOURCE_FILES_SET);
 
+    /**
+     * The patch file written by OpenRewrite in dry-run mode: the Maven plugin writes it to {@code target/rewrite}, the
+     * Gradle plugin to {@code build/reports/rewrite}.
+     *
+     * @param buildTool the build tool of the project
+     * @param projectDir the directory the rewrite was run in
+     * @return the path of the patch file, which may not exist
+     */
+    public static Path getDryRunPatchFile(BuildTool buildTool, Path projectDir) {
+        final Path buildDir = projectDir.resolve(buildTool.getBuildDirectory());
+        return buildTool.isAnyGradle()
+                ? buildDir.resolve("reports").resolve("rewrite").resolve("rewrite.patch")
+                : buildDir.resolve("rewrite").resolve("rewrite.patch");
+    }
+
     public static String goal(boolean dryRun) {
         return dryRun ? "dryRun" : "run";
     }

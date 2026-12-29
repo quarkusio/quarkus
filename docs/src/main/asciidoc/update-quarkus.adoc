@@ -76,6 +76,9 @@ ifdef::devtools-wrapped[+]
 
 . Ensure the project builds without errors, all tests pass, and the application functions as required before deploying to production.
 
+TIP: When the application runs in dev mode, you can also check for, preview, and apply an update from the Dev UI, without installing the {project-name} CLI.
+See xref:dev-ui.adoc#dev-ui-updates[Quarkus updates in Dev UI].
+
 == Update recipes
 
 The OpenRewrite recipes used by the update command are maintained in the https://github.com/quarkusio/quarkus-updates[Quarkus Updates] repository.

@@ -26,6 +26,7 @@ public class UpdateProject {
     public static final String REWRITE_QUARKUS_UPDATE_RECIPES = "quarkus.update-project.rewrite.quarkus-update-recipes";
     public static final String REWRITE_ADDITIONAL_UPDATE_RECIPES = "quarkus.update-project.rewrite.additional-update-recipes";
     public static final String REWRITE_DRY_RUN = "quarkus.update-project.rewrite.dry-run";
+    public static final String CHECK_ONLY = "quarkus.update-project.check-only";
 
     private final QuarkusCommandInvocation invocation;
     private final UpdateProjectCommandHandler handler = new UpdateProjectCommandHandler();
@@ -71,6 +72,19 @@ public class UpdateProject {
 
     public UpdateProject rewriteDryRun(boolean rewriteDryRun) {
         invocation.setValue(REWRITE_DRY_RUN, rewriteDryRun);
+        return this;
+    }
+
+    /**
+     * Only check whether the project can be updated, without logging the suggested updates, generating the update
+     * recipe or applying it. The result of the command is then a
+     * {@link io.quarkus.devtools.project.update.ProjectUpdateCheck}.
+     *
+     * @param checkOnly whether to only check for updates
+     * @return this instance
+     */
+    public UpdateProject checkOnly(boolean checkOnly) {
+        invocation.setValue(CHECK_ONLY, checkOnly);
         return this;
     }
 

@@ -4,7 +4,6 @@ import static io.quarkus.deployment.util.JandexUtil.resolveTypeParameters;
 import static org.jboss.jandex.DotName.createSimple;
 
 import java.lang.reflect.Modifier;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -37,7 +36,6 @@ import io.quarkus.deployment.annotations.Consume;
 import io.quarkus.deployment.annotations.ExecutionTime;
 import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.bean.JavaBeanUtil;
-import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
 import io.quarkus.deployment.builditem.BytecodeTransformerBuildItem;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.ServiceStartBuildItem;
@@ -49,12 +47,12 @@ import io.quarkus.gizmo.DescriptorUtils;
 import io.quarkus.jackson.spi.JacksonModuleBuildItem;
 import io.quarkus.jsonb.spi.JsonbDeserializerBuildItem;
 import io.quarkus.jsonb.spi.JsonbSerializerBuildItem;
-import io.quarkus.mongodb.deployment.MongoUnremovableClientsBuildItem;
-import io.quarkus.mongodb.deployment.spi.MongoClientBuildItem;
+import io.quarkus.mongodb.deployment.spi.MongoClientRequestBuildItem;
 import io.quarkus.mongodb.deployment.spi.MongoClientSchemaReadyBuildItem;
 import io.quarkus.mongodb.panache.common.PanacheMongoRecorder;
 import io.quarkus.mongodb.panache.common.jackson.ObjectIdDeserializer;
 import io.quarkus.mongodb.panache.common.jackson.ObjectIdSerializer;
+import io.quarkus.mongodb.runtime.MongoConfig;
 import io.quarkus.panache.common.deployment.EntityField;
 import io.quarkus.panache.common.deployment.EntityModel;
 import io.quarkus.panache.common.deployment.MetamodelInfo;
@@ -65,6 +63,7 @@ import io.quarkus.panache.common.deployment.PanacheMethodCustomizer;
 import io.quarkus.panache.common.deployment.PanacheMethodCustomizerBuildItem;
 import io.quarkus.panache.common.deployment.PanacheRepositoryEnhancer;
 import io.quarkus.panache.common.deployment.TypeBundle;
+import io.quarkus.runtime.util.ProgrammingParadigm;
 
 public abstract class BasePanacheMongoResourceProcessor {
     public static final DotName BSON_ID = createSimple(BsonId.class.getName());
@@ -235,22 +234,72 @@ public abstract class BasePanacheMongoResourceProcessor {
         }
     }
 
+    /**
+     * Requests the MongoDB clients used by the Panache entities and repositories. The blocking and the reactive
+     * clients are separate driver clients, so only the one that matches the entity or repository is requested.
+     */
     @BuildStep
-    public void mongoClientNames(ApplicationArchivesBuildItem applicationArchivesBuildItem,
-            BuildProducer<MongoClientBuildItem> mongoClientName) {
-        // Unique names
-        Set<String> mongoClients = new HashSet<>();
-        IndexView indexView = applicationArchivesBuildItem.getRootArchive().getIndex();
-        Collection<AnnotationInstance> instances = indexView.getAnnotations(MONGO_ENTITY);
-        for (AnnotationInstance annotation : instances) {
-            AnnotationValue clientName = annotation.value("clientName");
-            if ((clientName != null) && !clientName.asString().isEmpty()) {
-                mongoClients.add(clientName.asString());
+    public void mongoClientRequests(
+            CombinedIndexBuildItem indexBuildItem,
+            BuildProducer<MongoClientRequestBuildItem> mongoClientRequests) {
+
+        IndexView index = indexBuildItem.getComputingIndex();
+        Set<DotName> panacheEntities = new HashSet<>();
+        collectMongoClientRequests(index, getImperativeTypeBundle(), ProgrammingParadigm.BLOCKING, panacheEntities,
+                mongoClientRequests);
+        collectMongoClientRequests(index, getReactiveTypeBundle(), ProgrammingParadigm.REACTIVE, panacheEntities,
+                mongoClientRequests);
+
+        // there is no way to know how the remaining @MongoEntity classes are used, so both clients are requested
+        for (AnnotationInstance annotation : index.getAnnotations(MONGO_ENTITY)) {
+            ClassInfo entity = annotation.target().asClass();
+            if (panacheEntities.contains(entity.name())) {
+                continue;
+            }
+            for (ProgrammingParadigm paradigm : ProgrammingParadigm.values()) {
+                mongoClientRequests.produce(new MongoClientRequestBuildItem(mongoClientName(entity), paradigm,
+                        "@MongoEntity class '" + entity.name() + "'"));
             }
         }
-        for (String name : mongoClients) {
-            mongoClientName.produce(MongoClientBuildItem.ofUnremovable(name));
+    }
+
+    private void collectMongoClientRequests(IndexView index, TypeBundle typeBundle, ProgrammingParadigm paradigm,
+            Set<DotName> panacheEntities, BuildProducer<MongoClientRequestBuildItem> mongoClientRequests) {
+        Set<ClassInfo> entities = new HashSet<>(index.getAllKnownSubclasses(typeBundle.entityBase().dotName()));
+        entities.addAll(index.getAllKnownSubclasses(typeBundle.entity().dotName()));
+        for (ClassInfo entity : entities) {
+            // operations are called on the concrete entities
+            if (entity.name().equals(typeBundle.entity().dotName()) || Modifier.isAbstract(entity.flags())) {
+                continue;
+            }
+            panacheEntities.add(entity.name());
+            mongoClientRequests.produce(new MongoClientRequestBuildItem(mongoClientName(entity), paradigm,
+                    "Panache entity '" + entity.name() + "'"));
         }
+
+        DotName repositoryBase = typeBundle.repositoryBase().dotName();
+        for (ClassInfo repository : index.getAllKnownImplementors(repositoryBase)) {
+            if (repository.isInterface() || Modifier.isAbstract(repository.flags())
+                    || !repository.typeParameters().isEmpty()) {
+                continue;
+            }
+            // the entity is the first type parameter of the repository
+            Type entityType = resolveTypeParameters(repository.name(), repositoryBase, index).get(0);
+            ClassInfo entity = index.getClassByName(entityType.name());
+            if (entity != null) {
+                panacheEntities.add(entity.name());
+            }
+            mongoClientRequests.produce(new MongoClientRequestBuildItem(
+                    entity != null ? mongoClientName(entity) : MongoConfig.DEFAULT_CLIENT_NAME, paradigm,
+                    "Panache repository '" + repository.name() + "' of entity '" + entityType.name() + "'"));
+        }
+    }
+
+    private static String mongoClientName(ClassInfo entity) {
+        AnnotationInstance mongoEntity = entity.declaredAnnotation(MONGO_ENTITY);
+        AnnotationValue clientName = mongoEntity != null ? mongoEntity.value("clientName") : null;
+        return clientName != null && !clientName.asString().isEmpty() ? clientName.asString()
+                : MongoConfig.DEFAULT_CLIENT_NAME;
     }
 
     protected void processEntities(CombinedIndexBuildItem index,
@@ -413,11 +462,6 @@ public abstract class BasePanacheMongoResourceProcessor {
         jsonbDeserializers
                 .produce(new JsonbDeserializerBuildItem(
                         io.quarkus.mongodb.panache.common.jsonb.ObjectIdDeserializer.class.getName()));
-    }
-
-    @BuildStep
-    public void unremovableClients(BuildProducer<MongoUnremovableClientsBuildItem> unremovable) {
-        unremovable.produce(new MongoUnremovableClientsBuildItem());
     }
 
     @BuildStep

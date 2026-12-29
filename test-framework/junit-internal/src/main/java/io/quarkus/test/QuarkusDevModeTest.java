@@ -272,7 +272,10 @@ public class QuarkusDevModeTest
         //we set them here and clear them in afterAll
         //so they don't interfere with other tests
         for (Map.Entry<String, String> i : tm.getConfigProperties().entrySet()) {
-            oldSystemProps.put(i.getKey(), System.getProperty(i.getKey()));
+            // beforeEach runs for every test method: only record the value seen before the first one
+            if (!oldSystemProps.containsKey(i.getKey())) {
+                oldSystemProps.put(i.getKey(), System.getProperty(i.getKey()));
+            }
             if (i.getValue() == null) {
                 System.clearProperty(i.getKey());
             } else {

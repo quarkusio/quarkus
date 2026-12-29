@@ -76,6 +76,14 @@ public class DevServicesMongoProcessor {
         }
 
         for (String connectionName : connectionNames) {
+            if (!ConfigUtils.getFirstOptionalValue(getPropertyNames(connectionName, "active"), Boolean.class).orElse(true)) {
+                log.debug(
+                        "Not starting devservices for "
+                                + (isDefaultClient(connectionName) ? "default datasource" : connectionName)
+                                + " as the client has been deactivated in the config");
+                continue;
+            }
+
             CapturedProperties captured = captureProperties(connectionName, mongoClientBuildTimeConfig);
 
             if (!captured.devServicesEnabled) {

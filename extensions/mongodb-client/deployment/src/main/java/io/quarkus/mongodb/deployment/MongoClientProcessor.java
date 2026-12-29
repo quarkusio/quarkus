@@ -7,8 +7,10 @@ import static io.quarkus.mongodb.runtime.MongoConfig.DEFAULT_CLIENT_NAME;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -24,9 +26,11 @@ import org.bson.codecs.pojo.PropertyCodecProvider;
 import org.bson.codecs.pojo.annotations.BsonDiscriminator;
 import org.bson.types.ObjectId;
 import org.jboss.jandex.AnnotationInstance;
+import org.jboss.jandex.AnnotationValue;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.IndexView;
+import org.jboss.logging.Logger;
 
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.model.changestream.ChangeStreamDocument;
@@ -66,6 +70,8 @@ import io.quarkus.deployment.builditem.nativeimage.ServiceProviderBuildItem;
 import io.quarkus.deployment.metrics.MetricsCapabilityBuildItem;
 import io.quarkus.mongodb.MongoClientName;
 import io.quarkus.mongodb.deployment.spi.MongoClientBuildItem.Type;
+import io.quarkus.mongodb.deployment.spi.MongoClientDefinedBuildItem;
+import io.quarkus.mongodb.deployment.spi.MongoClientRequestBuildItem;
 import io.quarkus.mongodb.deployment.spi.MongoClientsBuildItem;
 import io.quarkus.mongodb.metrics.MicrometerCommandListener;
 import io.quarkus.mongodb.reactive.ReactiveMongoClient;
@@ -80,10 +86,14 @@ import io.quarkus.mongodb.runtime.dns.MongoDnsClient;
 import io.quarkus.mongodb.runtime.dns.MongoDnsClientProvider;
 import io.quarkus.mongodb.tracing.MongoTracingCommandListener;
 import io.quarkus.runtime.metrics.MetricsFactory;
+import io.quarkus.runtime.util.ProgrammingParadigm;
+import io.quarkus.runtime.util.Reason;
 import io.quarkus.smallrye.health.deployment.spi.HealthBuildItem;
 import io.quarkus.vertx.deployment.VertxBuildItem;
 
 public class MongoClientProcessor {
+    private static final Logger LOG = Logger.getLogger(MongoClientProcessor.class);
+
     private static final DotName MONGO_CLIENT_ANNOTATION = DotName.createSimple(MongoClientName.class.getName());
 
     private static final DotName MONGO_CLIENT = DotName.createSimple(MongoClient.class.getName());
@@ -233,6 +243,7 @@ public class MongoClientProcessor {
     public void mongoClients(
             CombinedIndexBuildItem indexBuildItem,
             MongoClientBuildTimeConfig mongoClientBuildTimeConfig,
+            BuildProducer<MongoClientRequestBuildItem> mongoClientRequests,
             BuildProducer<io.quarkus.mongodb.deployment.spi.MongoClientBuildItem> mongoClient) {
 
         IndexView indexView = indexBuildItem.getIndex();
@@ -247,10 +258,12 @@ public class MongoClientProcessor {
         }
 
         // the injected client types are registered in generateClientBeans
+        mongoClient.produce(io.quarkus.mongodb.deployment.spi.MongoClientBuildItem.defaultClient());
         if (mongoClientBuildTimeConfig.forceDefaultClients()) {
-            mongoClient.produce(io.quarkus.mongodb.deployment.spi.MongoClientBuildItem.defaultClientUnremovable());
-        } else {
-            mongoClient.produce(io.quarkus.mongodb.deployment.spi.MongoClientBuildItem.defaultClient());
+            for (ProgrammingParadigm paradigm : ProgrammingParadigm.values()) {
+                mongoClientRequests.produce(new MongoClientRequestBuildItem(DEFAULT_CLIENT_NAME, paradigm,
+                        "Configuration 'quarkus.mongodb.force-default-clients'"));
+            }
         }
     }
 
@@ -358,56 +371,141 @@ public class MongoClientProcessor {
             MongoClientRecorder recorder,
             BeanRegistrationPhaseBuildItem registrationPhase,
             io.quarkus.mongodb.deployment.spi.MongoClientsBuildItem mongoClients,
+            List<MongoClientRequestBuildItem> mongoClientRequests,
             List<MongoUnremovableClientsBuildItem> unremovableClients,
+            BuildProducer<MongoClientDefinedBuildItem> mongoClientsDefined,
             BuildProducer<SyntheticBeanBuildItem> syntheticBeanBuildItemBuildProducer,
             VertxBuildItem vertxBuildItem) {
 
-        // The blocking and the reactive client are separate driver clients, each with its own connection pool, and
-        // the beans are created at startup, so only the client types that are injected are registered
-        Set<String> blockingClients = new HashSet<>();
-        Set<String> reactiveClients = new HashSet<>();
-        for (InjectionPointInfo injectionPoint : registrationPhase.getContext().get(INJECTION_POINTS)) {
-            String clientName = injectedClientName(injectionPoint);
-            if (clientName == null) {
-                continue;
-            }
-            DotName injectionPointType = injectionPoint.getRequiredType().name();
-            if (injectionPointType.equals(MONGO_CLIENT)) {
-                blockingClients.add(clientName);
-            } else if (injectionPointType.equals(REACTIVE_MONGO_CLIENT)) {
-                reactiveClients.add(clientName);
+        Map<String, ClientDefinition> clients = new LinkedHashMap<>();
+
+        // requested clients may be looked up programmatically, so they are registered without injection points
+        for (MongoClientRequestBuildItem request : mongoClientRequests) {
+            define(clients, request.getName(), request.getParadigm(), true, request.getReason());
+        }
+        for (io.quarkus.mongodb.deployment.spi.MongoClientBuildItem mongoClient : mongoClients.getMongoClients()) {
+            for (ProgrammingParadigm paradigm : ProgrammingParadigm.values()) {
+                if (!unremovableClients.isEmpty() || mongoClient.isUnremovable(type(paradigm))) {
+                    define(clients, mongoClient.getName(), paradigm, true,
+                            new Reason("Unremovable " + paradigm + " client requested by an extension"));
+                }
             }
         }
 
-        for (io.quarkus.mongodb.deployment.spi.MongoClientBuildItem mongoClient : mongoClients.getMongoClients()) {
-            // unremovable client types may be looked up programmatically, so they are registered without injection points
-            boolean blockingUnremovable = !unremovableClients.isEmpty() || mongoClient.isUnremovable(Type.BLOCKING);
-            boolean reactiveUnremovable = !unremovableClients.isEmpty() || mongoClient.isUnremovable(Type.REACTIVE);
-            if (blockingUnremovable || blockingClients.contains(mongoClient.getName())) {
-                syntheticBeanBuildItemBuildProducer
-                        .produce(createBlockingSyntheticBean(recorder, blockingUnremovable, mongoClient.getName()));
+        // The blocking and the reactive client are separate driver clients, each with its own connection pool, and
+        // the beans are created at startup, so only the client types that are injected are registered
+        // @Named is a generic qualifier: an application may produce its own @Named MongoClient. These injection points
+        // only count when the name is already known as a MongoDB client, from a request or a MongoDB qualifier
+        List<InjectionPointInfo> namedInjectionPoints = new ArrayList<>();
+        for (InjectionPointInfo injectionPoint : registrationPhase.getContext().get(INJECTION_POINTS)) {
+            ProgrammingParadigm paradigm = injectedParadigm(injectionPoint);
+            if (paradigm == null) {
+                continue;
             }
-            if (reactiveUnremovable || reactiveClients.contains(mongoClient.getName())) {
-                syntheticBeanBuildItemBuildProducer
-                        .produce(createReactiveSyntheticBean(recorder, reactiveUnremovable, mongoClient.getName()));
+            String clientName = injectedClientName(injectionPoint);
+            if (clientName == null) {
+                if (injectionPoint.getRequiredQualifier(DotNames.NAMED) != null) {
+                    namedInjectionPoints.add(injectionPoint);
+                }
+                continue;
             }
+            define(clients, clientName, paradigm, false, new Reason("Injection point " + injectionPoint.getTargetInfo()));
+        }
+
+        // Now that all the MongoDB client names are known, register the @Named injection points that use one of them.
+        // The others are left alone, they are for beans that the application produces itself
+        for (InjectionPointInfo injectionPoint : namedInjectionPoints) {
+            AnnotationValue name = injectionPoint.getRequiredQualifier(DotNames.NAMED).value();
+            if (name == null || !clients.containsKey(name.asString())) {
+                continue;
+            }
+            define(clients, name.asString(), injectedParadigm(injectionPoint), false,
+                    new Reason("Injection point " + injectionPoint.getTargetInfo()));
+        }
+
+        // If nothing requests or injects a client, the default client is still defined, without any client bean: it can
+        // be created programmatically through MongoClients, and it keeps its Dev Service
+        if (clients.isEmpty()) {
+            ClientDefinition defaultClient = new ClientDefinition();
+            defaultClient.reasons.add(new Reason("No other MongoDB client exists"));
+            clients.put(DEFAULT_CLIENT_NAME, defaultClient);
+        }
+
+        if (LOG.isDebugEnabled()) {
+            LOG.debugf("Defining MongoDB clients; reasons:\n%s",
+                    clients.entrySet().stream()
+                            .map(e -> e.getKey() + " " + e.getValue().paradigms + ": "
+                                    + Reason.format(e.getValue().reasons))
+                            .collect(Collectors.joining("\n")));
+        }
+
+        for (Map.Entry<String, ClientDefinition> entry : clients.entrySet()) {
+            String name = entry.getKey();
+            ClientDefinition client = entry.getValue();
+            if (client.paradigms.contains(ProgrammingParadigm.BLOCKING)) {
+                syntheticBeanBuildItemBuildProducer.produce(createBlockingSyntheticBean(recorder,
+                        client.unremovable.contains(ProgrammingParadigm.BLOCKING), name));
+            }
+            if (client.paradigms.contains(ProgrammingParadigm.REACTIVE)) {
+                syntheticBeanBuildItemBuildProducer.produce(createReactiveSyntheticBean(recorder,
+                        client.unremovable.contains(ProgrammingParadigm.REACTIVE), name));
+            }
+            mongoClientsDefined.produce(new MongoClientDefinedBuildItem(name, client.paradigms));
         }
 
         recorder.performInitialization(vertxBuildItem.getVertx());
     }
 
     /**
-     * The client an injection point asks for: the default client, or the name from {@link MongoClientName} or
-     * {@code @Named}; {@code null} for other qualifiers, such as {@code @Any}.
+     * What is known about a MongoDB client while the clients to define are collected.
+     */
+    private static final class ClientDefinition {
+        final Set<ProgrammingParadigm> paradigms = EnumSet.noneOf(ProgrammingParadigm.class);
+        // requested paradigms may be looked up programmatically, so their beans are unremovable
+        final Set<ProgrammingParadigm> unremovable = EnumSet.noneOf(ProgrammingParadigm.class);
+        final List<Reason> reasons = new ArrayList<>();
+    }
+
+    private static void define(Map<String, ClientDefinition> clients, String name, ProgrammingParadigm paradigm,
+            boolean unremovable, Reason reason) {
+        ClientDefinition client = clients.computeIfAbsent(name, k -> new ClientDefinition());
+        client.paradigms.add(paradigm);
+        if (unremovable) {
+            client.unremovable.add(paradigm);
+        }
+        client.reasons.add(reason);
+    }
+
+    private static Type type(ProgrammingParadigm paradigm) {
+        return switch (paradigm) {
+            case BLOCKING -> Type.BLOCKING;
+            case REACTIVE -> Type.REACTIVE;
+        };
+    }
+
+    /**
+     * The client type an injection point asks for; {@code null} if it is not a MongoDB client.
+     */
+    private static ProgrammingParadigm injectedParadigm(InjectionPointInfo injectionPoint) {
+        DotName injectionPointType = injectionPoint.getRequiredType().name();
+        if (injectionPointType.equals(MONGO_CLIENT)) {
+            return ProgrammingParadigm.BLOCKING;
+        }
+        if (injectionPointType.equals(REACTIVE_MONGO_CLIENT)) {
+            return ProgrammingParadigm.REACTIVE;
+        }
+        return null;
+    }
+
+    /**
+     * The client an injection point of a MongoDB client type asks for: the default client, or the name from
+     * {@link MongoClientName}; {@code null} for other qualifiers, such as {@code @Named} or {@code @Any}.
      */
     private static String injectedClientName(InjectionPointInfo injectionPoint) {
         if (injectionPoint.hasDefaultedQualifier()) {
             return DEFAULT_CLIENT_NAME;
         }
         AnnotationInstance qualifier = injectionPoint.getRequiredQualifier(MONGO_CLIENT_ANNOTATION);
-        if (qualifier == null) {
-            qualifier = injectionPoint.getRequiredQualifier(DotNames.NAMED);
-        }
         return qualifier == null || qualifier.value() == null ? null : qualifier.value().asString();
     }
 

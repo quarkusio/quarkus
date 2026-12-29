@@ -2,6 +2,7 @@ package io.quarkus.vertx.http.runtime;
 
 import static io.quarkus.vertx.http.runtime.RoutingUtils.*;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,10 +14,12 @@ import io.quarkus.runtime.RuntimeValue;
 import io.quarkus.runtime.annotations.Recorder;
 import io.vertx.core.Handler;
 import io.vertx.core.http.HttpMethod;
+import io.vertx.core.http.impl.HttpUtils;
 import io.vertx.ext.web.Route;
 import io.vertx.ext.web.RoutingContext;
 import io.vertx.ext.web.handler.FileSystemAccess;
 import io.vertx.ext.web.handler.StaticHandler;
+import io.vertx.ext.web.impl.Utils;
 
 @Recorder
 public class StaticResourcesRecorder {
@@ -65,6 +68,13 @@ public class StaticResourcesRecorder {
                             String path = getNormalizedAndDecodedPath(ctx);
                             if (path == null) {
                                 ctx.fail(HttpResponseStatus.BAD_REQUEST.code());
+                                return;
+                            }
+                            // the Vert.x StaticHandler rejects paths with an encoded or backslash path separator,
+                            // even when they don't match any static resource: only reject them when they match one,
+                            // so that other routes (e.g. REST endpoints) still handle them, like in prod mode
+                            if (Utils.hasHiddenPathSeparator(ctx.normalizedPath()) && !resourceExists(root, ctx)) {
+                                ctx.next();
                                 return;
                             }
                             compressIfNeeded(httpBuildTimeConfig, compressMediaTypes, ctx, path);
@@ -129,6 +139,18 @@ public class StaticResourcesRecorder {
                 }
             }
         };
+    }
+
+    /**
+     * Checks whether the request path matches a file or directory of the given root, resolving it the same way as the
+     * Vert.x {@link StaticHandler}.
+     */
+    private static boolean resourceExists(String root, RoutingContext ctx) {
+        String path = resolvePath(ctx);
+        if (path == null) {
+            return false;
+        }
+        return Files.exists(Path.of(root + HttpUtils.removeDots(path.replace('\\', '/'))));
     }
 
 }

@@ -92,8 +92,9 @@ public class StaticResourceEncodedSlashBypassTest {
     }
 
     @Test
-    public void testAuthenticatedAccessWithEncodedSlashPermitted() {
-        assurePath("/secret%2Fconfidential.html", 200, "user");
+    public void testAuthenticatedAccessWithEncodedSlashRejected() {
+        // Vert.x Web rejects encoded path separators in handlers mapping the request path to a resource
+        assurePath("/secret%2Fconfidential.html", 400, "user");
     }
 
     private void assurePath(String path, int expectedStatusCode, String auth) {

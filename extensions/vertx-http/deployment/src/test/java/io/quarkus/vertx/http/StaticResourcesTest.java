@@ -10,6 +10,7 @@ public class StaticResourcesTest extends AbstractStaticResourcesTest {
     @RegisterExtension
     final static QuarkusUnitTest test = new QuarkusUnitTest()
             .withApplicationRoot((jar) -> jar
+                    .addClass(EncodedSlashRoute.class)
                     .add(new StringAsset("quarkus.http.enable-compression=true\n"),
                             "application.properties")
                     .addAsResource("static-file.html", "META-INF/resources/dir/file.txt")

@@ -4,19 +4,27 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
+import org.jboss.logging.Logger;
+
+import io.quarkus.deployment.IsDevServicesSupportedByLaunchMode;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.Produce;
 import io.quarkus.deployment.builditem.CuratedApplicationContextBuildItem;
 import io.quarkus.deployment.builditem.DevServicesAdditionalConfigBuildItem;
 import io.quarkus.deployment.builditem.DevServicesLauncherConfigResultBuildItem;
+import io.quarkus.deployment.builditem.DevServicesRegistryBuildItem;
 import io.quarkus.deployment.builditem.DevServicesResultBuildItem;
 import io.quarkus.deployment.builditem.RunTimeConfigurationDefaultBuildItem;
 import io.quarkus.deployment.builditem.ServiceStartBuildItem;
 import io.smallrye.config.Config;
 
 class DevServicesConfigBuildStep {
+
+    private static final Logger log = Logger.getLogger(DevServicesConfigBuildStep.class);
 
     record PreviousDevServicesConfig(Map<String, String> config) {
     }
@@ -61,5 +69,29 @@ class DevServicesConfigBuildStep {
             runtimeConfig.produce(new RunTimeConfigurationDefaultBuildItem(entry.getKey(), entry.getValue(), false));
         }
         return new DevServicesLauncherConfigResultBuildItem(Collections.unmodifiableMap(newPropertiesWithAdditionalConfig));
+    }
+
+    /**
+     * The registry that starts the dev services is produced by quarkus-devservices-deployment. Without it, a dev service
+     * declared with {@link DevServicesResultBuildItem#owned()} is never started.
+     */
+    @BuildStep(onlyIf = IsDevServicesSupportedByLaunchMode.class)
+    @Produce(ServiceStartBuildItem.class)
+    void warnAboutDevServicesThatCannotBeStarted(List<DevServicesResultBuildItem> devServicesResultBuildItems,
+            Optional<DevServicesRegistryBuildItem> devServicesRegistry) {
+        if (devServicesRegistry.isPresent()) {
+            return;
+        }
+        String features = devServicesResultBuildItems.stream()
+                .filter(DevServicesResultBuildItem::isStartable)
+                .map(DevServicesResultBuildItem::getName)
+                .distinct()
+                .sorted()
+                .collect(Collectors.joining(", "));
+        if (!features.isEmpty()) {
+            log.warn("The dev services of the following features will not be started: " + features
+                    + ". The extensions that provide them must depend on io.quarkus:quarkus-devservices in the runtime module"
+                    + " and on io.quarkus:quarkus-devservices-deployment in the deployment module");
+        }
     }
 }

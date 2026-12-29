@@ -6,7 +6,8 @@ import com.mongodb.MongoClientSettings;
  * Interface implemented by CDI beans that want to customize the Mongo client configuration.
  * This is useful for example to configure client-side field encryption.
  * <p>
- * The implementing bean should use the {@link io.quarkus.mongodb.MongoClientName} qualifier to be used for a specific client.
+ * The implementing bean should use the {@link io.quarkus.mongodb.MongoClientName} qualifier, or the
+ * {@link io.smallrye.common.annotation.Identifier} qualifier, to be used for a specific client.
  * A bean implementing this interface without the qualifier will be used for the default client only.
  */
 public interface MongoClientCustomizer {

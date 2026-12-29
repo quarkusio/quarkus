@@ -90,11 +90,13 @@ import io.quarkus.runtime.util.ProgrammingParadigm;
 import io.quarkus.runtime.util.Reason;
 import io.quarkus.smallrye.health.deployment.spi.HealthBuildItem;
 import io.quarkus.vertx.deployment.VertxBuildItem;
+import io.smallrye.common.annotation.Identifier;
 
 public class MongoClientProcessor {
     private static final Logger LOG = Logger.getLogger(MongoClientProcessor.class);
 
     private static final DotName MONGO_CLIENT_ANNOTATION = DotName.createSimple(MongoClientName.class.getName());
+    private static final DotName IDENTIFIER = DotName.createSimple(Identifier.class);
 
     private static final DotName MONGO_CLIENT = DotName.createSimple(MongoClient.class.getName());
     private static final DotName REACTIVE_MONGO_CLIENT = DotName.createSimple(ReactiveMongoClient.class.getName());
@@ -509,13 +511,17 @@ public class MongoClientProcessor {
 
     /**
      * The client an injection point of a MongoDB client type asks for: the default client, or the name from
-     * {@link MongoClientName}; {@code null} for other qualifiers, such as {@code @Named} or {@code @Any}.
+     * {@link Identifier} or {@link MongoClientName}; {@code null} for other qualifiers, such as {@code @Named} or
+     * {@code @Any}.
      */
     private static String injectedClientName(InjectionPointInfo injectionPoint) {
         if (injectionPoint.hasDefaultedQualifier()) {
             return DEFAULT_CLIENT_NAME;
         }
-        AnnotationInstance qualifier = injectionPoint.getRequiredQualifier(MONGO_CLIENT_ANNOTATION);
+        AnnotationInstance qualifier = injectionPoint.getRequiredQualifier(IDENTIFIER);
+        if (qualifier == null) {
+            qualifier = injectionPoint.getRequiredQualifier(MONGO_CLIENT_ANNOTATION);
+        }
         return qualifier == null || qualifier.value() == null ? null : qualifier.value().asString();
     }
 
@@ -558,6 +564,7 @@ public class MongoClientProcessor {
         } else {
             configurator.addQualifier().annotation(DotNames.NAMED).addValue("value", clientName).done();
             configurator.addQualifier().annotation(MONGO_CLIENT_ANNOTATION).addValue("value", clientName).done();
+            configurator.addQualifier().annotation(IDENTIFIER).addValue("value", clientName).done();
         }
         return configurator.done();
     }
@@ -628,7 +635,7 @@ public class MongoClientProcessor {
 
         for (BeanInfo bean : beans.getBeans()) {
             if (bean.hasType(MONGO_CLIENT_CUSTOMIZER)) {
-                var name = bean.getQualifier(MONGO_CLIENT_ANNOTATION);
+                var name = bean.getQualifier(IDENTIFIER).or(() -> bean.getQualifier(MONGO_CLIENT_ANNOTATION));
                 if (name.isPresent()) {
                     String clientName = name.get().value().asString();
                     customizers.computeIfAbsent(clientName, k -> new ArrayList<>()).add(bean.getBeanClass().toString());

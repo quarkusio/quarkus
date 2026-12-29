@@ -302,6 +302,9 @@ MongoClient mongoClient1;
 ReactiveMongoClient mongoClient2;
 ----
 
+The `io.smallrye.common.annotation.Identifier` qualifier can be used in place of `@MongoClientName`, for example
+`@Identifier("users")`.
+
 === Activate or deactivate Mongo Clients
 
 When a Mongo Client is configured at build time, and its URL is set at runtime, it is active by default. Quarkus
@@ -850,7 +853,7 @@ public class MyCustomizer implements MongoClientCustomizer {
 }
 ----
 
-The bean can customize a specific client using the `@MongoClientName` qualifier to indicate the client name.
+The bean can customize a specific client using the `@MongoClientName` qualifier, or the `@Identifier` qualifier, to indicate the client name.
 When there is no qualifier, it customizes the default client.
 At most one customizer can be used per client.
 If multiple customizers targeting the same client are detected, an exception is thrown at build time.

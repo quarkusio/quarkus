@@ -72,6 +72,7 @@ import io.quarkus.mongodb.impl.ReactiveMongoClientImpl;
 import io.quarkus.mongodb.reactive.ReactiveMongoClient;
 import io.quarkus.tls.TlsConfiguration;
 import io.quarkus.tls.TlsConfigurationRegistry;
+import io.smallrye.common.annotation.Identifier;
 import io.smallrye.config.Secret;
 import io.vertx.core.Vertx;
 import io.vertx.core.impl.buffer.VertxByteBufAllocator;
@@ -428,7 +429,8 @@ public class MongoClients {
 
     private boolean doesNotHaveClientNameQualifier(Bean<?> bean) {
         for (Annotation qualifier : bean.getQualifiers()) {
-            if (qualifier.annotationType().equals(MongoClientName.class)) {
+            if (qualifier.annotationType().equals(Identifier.class)
+                    || qualifier.annotationType().equals(MongoClientName.class)) {
                 return false;
             }
         }
@@ -436,7 +438,7 @@ public class MongoClients {
     }
 
     private MongoClientSettings.Builder customize(String name, MongoClientSettings.Builder settings) {
-        // If the client name is the default one, we use a customizer that does not have the MongoClientName qualifier.
+        // If the client name is the default one, we use a customizer that does not have a client name qualifier.
         // Otherwise, we use the one that has the qualifier.
         // Note that at build time, we check that we have at most one customizer per client, including for the default one.
         if (MongoConfig.isDefaultClient(name)) {
@@ -449,7 +451,10 @@ public class MongoClients {
                 return maybe.get().get().customize(settings);
             }
         } else {
-            Instance<MongoClientCustomizer> selected = customizers.select(MongoClientName.Literal.of(name));
+            Instance<MongoClientCustomizer> selected = customizers.select(Identifier.Literal.of(name));
+            if (selected.isUnsatisfied()) {
+                selected = customizers.select(MongoClientName.Literal.of(name));
+            }
             if (selected.isResolvable()) { // We can use resolvable, as we have at most one customizer per client
                 return selected.get().customize(settings);
             }

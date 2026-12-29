@@ -355,6 +355,42 @@ class RestClientConfigTest {
     }
 
     @Test
+    void restClientSimilarConfigKeys() {
+        SmallRyeConfig config = ConfigUtils.emptyConfigBuilder()
+                .withMapping(RestClientsConfig.class)
+                .withCustomizers(new SmallRyeConfigBuilderCustomizer() {
+                    @Override
+                    public void configBuilder(final SmallRyeConfigBuilder builder) {
+                        new AbstractRestClientConfigBuilder() {
+                            @Override
+                            public List<RegisteredRestClient> getRestClients() {
+                                return List.of(
+                                        new RegisteredRestClient("org.acme.One", "One", "client"),
+                                        new RegisteredRestClient("org.acme.Two", "Two", "client-two"),
+                                        new RegisteredRestClient("org.acme.Three", "Three", "client.dotted"));
+                            }
+                        }.configBuilder(builder);
+                    }
+                })
+                .withSources(new PropertiesConfigSource(Map.of(
+                        "quarkus.rest-client.client.url", "http://localhost:8081",
+                        "quarkus.rest-client.\"client-two\".url", "http://localhost:8082",
+                        "quarkus.rest-client.\"client.dotted\".url", "http://localhost:8083",
+                        "quarkus.rest-client.client.headers.plain", "one",
+                        "quarkus.rest-client.\"client.dotted\".headers.\"X.Trace\"", "three"), "", 1000))
+                .build();
+
+        Map<String, RestClientConfig> clients = config.getConfigMapping(RestClientsConfig.class).clients();
+        assertThat(clients).containsOnlyKeys("org.acme.One", "org.acme.Two", "org.acme.Three");
+        assertThat(clients.get("org.acme.One").url()).contains("http://localhost:8081");
+        assertThat(clients.get("org.acme.Two").url()).contains("http://localhost:8082");
+        assertThat(clients.get("org.acme.Three").url()).contains("http://localhost:8083");
+        assertThat(clients.get("org.acme.One").headers()).containsOnly(Map.entry("plain", "one"));
+        assertThat(clients.get("org.acme.Two").headers()).isEmpty();
+        assertThat(clients.get("org.acme.Three").headers()).containsOnly(Map.entry("X.Trace", "three"));
+    }
+
+    @Test
     void defaultPackage() {
         RegisteredRestClient registeredRestClient = new RegisteredRestClient("FullNameRestClient", "FullNameRestClient", null);
         // application.properties in test/resources

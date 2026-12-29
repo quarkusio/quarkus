@@ -19,6 +19,7 @@ import io.smallrye.config.ConfigSourceInterceptorContext;
 import io.smallrye.config.ConfigSourceInterceptorFactory;
 import io.smallrye.config.ConfigValue;
 import io.smallrye.config.FallbackConfigSourceInterceptor;
+import io.smallrye.config.NameIterator;
 import io.smallrye.config.Priorities;
 import io.smallrye.config.RelocateConfigSourceInterceptor;
 import io.smallrye.config.SmallRyeConfigBuilder;
@@ -251,14 +252,11 @@ public abstract class AbstractRestClientConfigBuilder implements ConfigBuilder {
         public String apply(final String name) {
             int indexOfRestClient = indexOfRestClient(name);
             if (indexOfRestClient != -1) {
-                for (Map.Entry<String, String> entry : names.entrySet()) {
-                    String original = entry.getKey();
-                    String target = entry.getValue();
-                    int endOfConfigKey = indexOfRestClient + original.length();
-                    if (name.regionMatches(indexOfRestClient, original, 0, original.length())) {
-                        if (name.length() > endOfConfigKey && name.charAt(endOfConfigKey) == '.') {
-                            return REST_CLIENT_PREFIX + target + name.substring(endOfConfigKey);
-                        }
+                int endOfConfigKey = endOfClientSegment(name, indexOfRestClient);
+                if (endOfConfigKey != -1) {
+                    String target = names.get(name.substring(indexOfRestClient, endOfConfigKey));
+                    if (target != null) {
+                        return REST_CLIENT_PREFIX + target + name.substring(endOfConfigKey);
                     }
                 }
             }
@@ -313,29 +311,23 @@ public abstract class AbstractRestClientConfigBuilder implements ConfigBuilder {
                 if (disableDefaultMapper != -1) {
                     return "microprofile.rest.client.disable.default.mapper";
                 }
-                for (Map.Entry<String, String> entry : names.entrySet()) {
-                    String original = entry.getKey();
-                    String target = entry.getValue();
-                    int endOfConfigKey = indexOfRestClient + original.length();
-                    if (name.regionMatches(indexOfRestClient, original, 0, original.length())) {
-                        if (name.length() > endOfConfigKey && name.charAt(endOfConfigKey) == '.') {
-                            String property = name.substring(endOfConfigKey + 1);
-                            return target + MICROPROFILE_NAMES.getOrDefault(property, property);
-                        }
+                int endOfConfigKey = endOfClientSegment(name, indexOfRestClient);
+                if (endOfConfigKey != -1) {
+                    String target = names.get(name.substring(indexOfRestClient, endOfConfigKey));
+                    if (target != null) {
+                        String property = name.substring(endOfConfigKey + 1);
+                        return target + MICROPROFILE_NAMES.getOrDefault(property, property);
                     }
                 }
             }
             int slash = name.indexOf("/");
             if (slash != -1) {
                 if (name.regionMatches(slash + 1, "mp-rest/", 0, 8)) {
-                    for (Map.Entry<String, String> entry : names.entrySet()) {
-                        String original = entry.getKey();
-                        String target = entry.getValue();
-                        if (name.regionMatches(0, original, 0, original.length())) {
-                            String property = name.substring(slash + 9);
-                            if (MICROPROFILE_NAMES.containsKey(property)) {
-                                return target + property;
-                            }
+                    String target = names.get(name.substring(0, slash + 9));
+                    if (target != null) {
+                        String property = name.substring(slash + 9);
+                        if (MICROPROFILE_NAMES.containsKey(property)) {
+                            return target + property;
                         }
                     }
                 }
@@ -388,17 +380,15 @@ public abstract class AbstractRestClientConfigBuilder implements ConfigBuilder {
                             String name = names.next();
                             int indexOfRestClient = indexOfRestClient(name);
                             if (indexOfRestClient != -1) {
-                                for (Map.Entry<String, List<String>> entry : relocates.entrySet()) {
-                                    String original = entry.getKey();
-                                    int endOfConfigKey = indexOfRestClient + original.length();
-                                    if (name.regionMatches(indexOfRestClient, original, 0, original.length())) {
-                                        if (name.length() > endOfConfigKey && name.charAt(endOfConfigKey) == '.') {
-                                            for (String relocatedName : entry.getValue()) {
-                                                relocatedNames.add(
-                                                        REST_CLIENT_PREFIX + relocatedName + name.substring(endOfConfigKey));
-                                            }
-                                            return name;
+                                int endOfConfigKey = endOfClientSegment(name, indexOfRestClient);
+                                if (endOfConfigKey != -1) {
+                                    List<String> targets = relocates.get(name.substring(indexOfRestClient, endOfConfigKey));
+                                    if (targets != null) {
+                                        for (String relocatedName : targets) {
+                                            relocatedNames.add(
+                                                    REST_CLIENT_PREFIX + relocatedName + name.substring(endOfConfigKey));
                                         }
+                                        return name;
                                     }
                                 }
                             }
@@ -459,6 +449,16 @@ public abstract class AbstractRestClientConfigBuilder implements ConfigBuilder {
             return 20;
         }
         return -1;
+    }
+
+    /**
+     * The end of the client name that starts at {@code start}, or -1 when no property follows. The client name is always
+     * a single segment, because a <code>configKey</code> with more than one is only registered quoted.
+     */
+    private static int endOfClientSegment(final String name, final int start) {
+        NameIterator segments = new NameIterator(name, start - 1);
+        segments.next();
+        return segments.hasNext() ? segments.getPosition() : -1;
     }
 
     private static class RenameConfigFallbackInterceptor extends FallbackConfigSourceInterceptor {

@@ -4,9 +4,8 @@ import java.io.FileNotFoundException;
 import java.nio.file.Paths;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
+import com.mongodb.ConnectionString;
 import com.mongodb.client.MongoClient;
 
 import io.quarkus.arc.Arc;
@@ -32,9 +31,6 @@ import liquibase.resource.ResourceAccessor;
 
 public class LiquibaseMongodbFactory {
 
-    //connection-string format, see https://docs.mongodb.com/manual/reference/connection-string/
-    private static final Pattern HAS_DB = Pattern
-            .compile("(?<prefix>mongodb://|mongodb\\+srv://)(?<hosts>[^/]*)(?<slash>[/]?)(?<db>[^?]*)(?<options>\\??.*)");
     private final LiquibaseMongodbClientConfig liquibaseMongodbConfig;
     private final LiquibaseMongodbBuildTimeClientConfig liquibaseMongodbBuildTimeConfig;
     private final MongoClientConfig mongoClientConfig;
@@ -112,16 +108,11 @@ public class LiquibaseMongodbFactory {
         try (ResourceAccessor resourceAccessor = resolveResourceAccessor()) {
             MongoClients mongoClients = Arc.container().instance(MongoClients.class).get();
             String parsedChangeLog = parseChangeLog(liquibaseMongodbBuildTimeConfig.changeLog());
-            String connectionString = mongoClientConfig.connectionString().orElse("mongodb://localhost:27017");
-            Matcher matcher = HAS_DB.matcher(connectionString);
-            Optional<String> maybeDatabase = mongoClientConfig.database();
+            Optional<String> maybeDatabase = mongoClientConfig.database()
+                    .or(() -> mongoClientConfig.connectionString().map(cs -> new ConnectionString(cs).getDatabase()));
             if (maybeDatabase.isEmpty()) {
-                if (matcher.matches() && !StringUtil.isNullOrEmpty(matcher.group("db"))) {
-                    maybeDatabase = Optional.of(matcher.group("db"));
-                } else {
-                    throw new IllegalArgumentException("Config property 'quarkus.mongodb.database' must " +
-                            "be defined when no database exist in the connection string");
-                }
+                throw new IllegalArgumentException("Config property 'quarkus.mongodb.database' must " +
+                        "be defined when no database exist in the connection string");
             }
             Database database = createDatabase(mongoClients, clientName, maybeDatabase.get());
             if (liquibaseMongodbConfig.liquibaseCatalogName().isPresent()) {

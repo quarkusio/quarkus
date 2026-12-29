@@ -17,7 +17,6 @@ import java.lang.annotation.Annotation;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -136,18 +135,14 @@ public class MongoClients {
      */
     public MongoClient unmanagedMongoClient(String clientName) throws MongoException {
         MongoClientConfig clientConfig = mongoConfig.clients().get(clientName);
-        if (!clientConfig.active()) {
-            throw new IllegalStateException(String.format("Mongo Client '%s' is not active", clientName));
-        }
+        requireActive(clientConfig, clientName);
         MongoClientSettings mongoConfiguration = createMongoConfiguration(clientConfig, clientName, false);
         return com.mongodb.client.MongoClients.create(mongoConfiguration, DRIVER_INFORMATION);
     }
 
     MongoClient createMongoClient(String clientName) throws MongoException {
         MongoClientConfig clientConfig = mongoConfig.clients().get(clientName);
-        if (!clientConfig.active()) {
-            throw new IllegalStateException(String.format("Mongo Client '%s' is not active", clientName));
-        }
+        requireActive(clientConfig, clientName);
         return mongoClients.computeIfAbsent(clientName, new Function<String, MongoClient>() {
             @Override
             public MongoClient apply(String s) {
@@ -160,9 +155,7 @@ public class MongoClients {
     ReactiveMongoClient createReactiveMongoClient(String clientName)
             throws MongoException {
         MongoClientConfig clientConfig = mongoConfig.clients().get(clientName);
-        if (!clientConfig.active()) {
-            throw new IllegalStateException(String.format("Mongo Client '%s' is not active", clientName));
-        }
+        requireActive(clientConfig, clientName);
         return reactiveMongoClients.computeIfAbsent(clientName, new Function<String, ReactiveMongoClient>() {
             @Override
             public ReactiveMongoClient apply(String s) {
@@ -172,6 +165,18 @@ public class MongoClients {
                 return new ReactiveMongoClientImpl(client);
             }
         });
+    }
+
+    private static void requireActive(MongoClientConfig clientConfig, String clientName) {
+        if (!clientConfig.active()) {
+            throw new IllegalStateException(String.format("Mongo Client '%s' is not active", clientName));
+        }
+        if (clientConfig.hosts().isEmpty() && clientConfig.connectionString().isEmpty()) {
+            throw new IllegalStateException(String.format(
+                    "Mongo Client '%s' is not configured. Set the configuration property '%s' or '%s'.", clientName,
+                    MongoConfig.getPropertyName(clientName, "hosts"),
+                    MongoConfig.getPropertyName(clientName, "connection-string")));
+        }
     }
 
     private static class ClusterSettingBuilder implements Block<ClusterSettings.Builder> {
@@ -486,10 +491,6 @@ public class MongoClients {
     }
 
     private static List<ServerAddress> parseHosts(List<String> addresses) {
-        if (addresses.isEmpty()) {
-            return Collections.singletonList(new ServerAddress(ServerAddress.defaultHost(), ServerAddress.defaultPort()));
-        }
-
         return addresses.stream()
                 .map(String::trim)
                 .map(new addressParser()).collect(Collectors.toList());

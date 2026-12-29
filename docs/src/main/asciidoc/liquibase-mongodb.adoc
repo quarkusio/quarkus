@@ -136,7 +136,8 @@ NOTE: The property `quarkus.liquibase-mongodb.[MongoDB client name].change-log` 
 for the extension to detect a new client setup.
 
 Liquibase MongoDB is inactive for a MongoDB client that is inactive, that is, a client with
-`quarkus.mongodb[.optional name].active` set to `false`. In that case, the migration at start is skipped.
+`quarkus.mongodb[.optional name].active` set to `false`, or without `hosts` and `connection-string`.
+In that case, the migration at start is skipped.
 
 == Using the Liquibase object
 

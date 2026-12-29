@@ -94,6 +94,11 @@ public class LiquibaseMongodbRecorder {
                             "Liquibase for Mongo Client '%s' was deactivated automatically because this Mongo Client was deactivated.",
                             mongoClientName));
                 }
+                if (mongoClientConfig.hosts().isEmpty() && mongoClientConfig.connectionString().isEmpty()) {
+                    return ActiveResult.inactive(String.format(
+                            "Liquibase for Mongo Client '%s' was deactivated automatically because neither the hosts nor the connectionString of this Mongo Client is set.",
+                            mongoClientName));
+                }
                 return ActiveResult.active();
             }
         };

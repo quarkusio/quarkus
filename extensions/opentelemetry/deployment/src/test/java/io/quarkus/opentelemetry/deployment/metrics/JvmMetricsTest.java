@@ -74,7 +74,6 @@ public class JvmMetricsTest extends BaseJvmMetricsTest {
                 new MetricToAssert("jvm.class.unloaded", "Number of classes unloaded since JVM start.", "{class}", LONG_SUM));
         allMetrics.add(new MetricToAssert("jvm.cpu.count", "Number of processors available to the Java virtual machine.",
                 "{cpu}", LONG_SUM));
-        // jvm.system.cpu.utilization instead, on native
         allMetrics.add(
                 new MetricToAssert("jvm.cpu.time", "CPU time used by the process as reported by the JVM.", "s", DOUBLE_SUM));
         allMetrics.add(new MetricToAssert("jvm.cpu.recent_utilization",

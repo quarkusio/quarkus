@@ -1627,6 +1627,7 @@ If your application accepts backslashes in path parameters, for example Windows 
 
 Encoded slashes without matrix parameters and dot segments, such as `/files/a%2Fb`, are not rejected.
 Path-based security policies are then matched on both the encoded and the decoded path, so that `/secret%2Fdata` is secured by a `/secret/*` policy.
+Static resources are never served for such paths: the request is rejected with a `400 Bad Request` response.
 
 Matrix parameters are removed before the path-based security policies are matched, but the policies are matched on the request path with the matrix parameters as well.
 For example, when `/admin/health` is permitted and `/admin/*` requires authentication, a request to `/admin/health;x` requires authentication.

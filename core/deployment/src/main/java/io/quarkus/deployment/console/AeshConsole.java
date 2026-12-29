@@ -509,6 +509,15 @@ public class AeshConsole extends QuarkusConsole {
 
     }
 
+    @Override
+    public void readLineUpdated(String line) {
+        // Aesh reads key events from the native Windows console, and Windows only echoes line based reads
+        if ("windows".equals(connection.device().type())) {
+            // show the escape character the way a terminal echoes it, writing it as is would move the cursor
+            setPromptMessage(line.replace("\u001b", "^["));
+        }
+    }
+
     void rebalance() {
         synchronized (this) {
             int count = 1;

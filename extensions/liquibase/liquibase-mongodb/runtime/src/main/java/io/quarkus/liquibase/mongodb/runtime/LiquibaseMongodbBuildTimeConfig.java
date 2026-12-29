@@ -25,7 +25,7 @@ public interface LiquibaseMongodbBuildTimeConfig {
     @ConfigDocMapKey("client-name")
     @ConfigDocSection
     @WithParentName
-    @WithUnnamedKey(MongoConfig.DEFAULT_CLIENT_NAME)
+    @WithUnnamedKey(value = MongoConfig.DEFAULT_CLIENT_NAME, eager = false)
     @WithDefaults
     Map<String, LiquibaseMongodbBuildTimeClientConfig> clientConfigs();
 }

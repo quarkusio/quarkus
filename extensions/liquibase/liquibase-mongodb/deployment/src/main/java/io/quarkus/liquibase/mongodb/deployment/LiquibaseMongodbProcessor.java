@@ -321,6 +321,7 @@ class LiquibaseMongodbProcessor {
                     .scope(ApplicationScoped.class) // this is what the existing code does, but it doesn't seem reasonable
                     .setRuntimeInit()
                     .unremovable()
+                    .checkActive(recorder.checkActive(clientName))
                     .supplier(recorder.liquibaseSupplier(clientName));
 
             if (MongoConfig.isDefaultClient(clientName)) {

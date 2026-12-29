@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 import jakarta.enterprise.inject.Default;
 import jakarta.enterprise.inject.UnsatisfiedResolutionException;
 
+import io.quarkus.arc.ActiveResult;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.InjectableInstance;
 import io.quarkus.arc.InstanceHandle;
@@ -80,6 +81,24 @@ public class LiquibaseMongodbRecorder {
         };
     }
 
+    public Supplier<ActiveResult> checkActive(String clientName) {
+        return new Supplier<>() {
+            @Override
+            public ActiveResult get() {
+                // Liquibase beans are inactive when the Mongo client they use is inactive.
+                String mongoClientName = runtimeConfig.getValue().clientConfigs().get(clientName).mongoClientName()
+                        .orElse(clientName);
+                MongoClientConfig mongoClientConfig = mongodbRuntimeConfig.getValue().clients().get(mongoClientName);
+                if (!mongoClientConfig.active()) {
+                    return ActiveResult.inactive(String.format(
+                            "Liquibase for Mongo Client '%s' was deactivated automatically because this Mongo Client was deactivated.",
+                            mongoClientName));
+                }
+                return ActiveResult.active();
+            }
+        };
+    }
+
     private Annotation getLiquibaseMongodbQualifier(String clientName) {
         if (MongoConfig.isDefaultClient(clientName)) {
             return Default.Literal.INSTANCE;
@@ -101,6 +120,9 @@ public class LiquibaseMongodbRecorder {
             }
 
             for (InstanceHandle<LiquibaseMongodbFactory> liquibaseFactoryHandle : liquibaseFactoryInstance.handles()) {
+                if (!liquibaseFactoryHandle.getBean().isActive()) {
+                    continue;
+                }
                 try {
                     LiquibaseMongodbFactory liquibaseFactory = liquibaseFactoryHandle.get();
 

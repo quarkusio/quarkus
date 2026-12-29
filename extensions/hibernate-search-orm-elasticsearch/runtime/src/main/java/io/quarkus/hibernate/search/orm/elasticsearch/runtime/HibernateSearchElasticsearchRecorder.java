@@ -342,7 +342,7 @@ public class HibernateSearchElasticsearchRecorder {
                     HibernateOrmMapperSettings.INDEXING_PLAN_SYNCHRONIZATION_STRATEGY,
                     HibernateSearchBeanUtil.singleExtensionBeanReferenceFor(
                             runtimeConfig == null ? Optional.empty()
-                                    : runtimeConfig.indexing().plan().synchronization().strategy(),
+                                    : runtimeConfig.indexing().planSynchronizationStrategy(),
                             IndexingPlanSynchronizationStrategy.class, persistenceUnitName, null, null));
 
             HibernateSearchBackendElasticsearchConfigHandler.contributeBackendRuntimeProperties(

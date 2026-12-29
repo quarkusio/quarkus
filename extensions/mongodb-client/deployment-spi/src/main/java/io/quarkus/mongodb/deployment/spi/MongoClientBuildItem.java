@@ -11,7 +11,11 @@ import io.quarkus.builder.item.MultiBuildItem;
  * <p>
  * Consumers looking for retrieving the list of Mongo clients should use {@link MongoClientsBuildItem} as consumers of
  * {@link MongoClientBuildItem} may contain duplicates.
+ *
+ * @deprecated Use {@link MongoClientRequestBuildItem} to request a MongoDB client, and {@link MongoClientDefinedBuildItem}
+ *             to retrieve the MongoDB clients that exist.
  */
+@Deprecated(since = "4.1", forRemoval = true)
 public final class MongoClientBuildItem extends MultiBuildItem {
     private static final String DEFAULT_CLIENT_NAME = "<default>";
 

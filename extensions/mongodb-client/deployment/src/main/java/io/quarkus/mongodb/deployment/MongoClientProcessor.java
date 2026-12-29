@@ -242,10 +242,26 @@ public class MongoClientProcessor {
     }
 
     @BuildStep
-    public void mongoClients(
-            CombinedIndexBuildItem indexBuildItem,
+    public void forcedDefaultClients(
             MongoClientBuildTimeConfig mongoClientBuildTimeConfig,
-            BuildProducer<MongoClientRequestBuildItem> mongoClientRequests,
+            BuildProducer<MongoClientRequestBuildItem> mongoClientRequests) {
+        if (mongoClientBuildTimeConfig.forceDefaultClients()) {
+            for (ProgrammingParadigm paradigm : ProgrammingParadigm.values()) {
+                mongoClientRequests.produce(new MongoClientRequestBuildItem(DEFAULT_CLIENT_NAME, paradigm,
+                        "Configuration 'quarkus.mongodb.force-default-clients'"));
+            }
+        }
+    }
+
+    /**
+     * Lists the default client and the clients named by {@link MongoClientName} for the consumers of the deprecated
+     * {@link MongoClientsBuildItem}.
+     */
+    @BuildStep
+    @Deprecated(forRemoval = true, since = "4.1")
+    @SuppressWarnings("removal")
+    void deprecatedMongoClients(
+            CombinedIndexBuildItem indexBuildItem,
             BuildProducer<io.quarkus.mongodb.deployment.spi.MongoClientBuildItem> mongoClient) {
 
         IndexView indexView = indexBuildItem.getIndex();
@@ -261,12 +277,6 @@ public class MongoClientProcessor {
 
         // the injected client types are registered in generateClientBeans
         mongoClient.produce(io.quarkus.mongodb.deployment.spi.MongoClientBuildItem.defaultClient());
-        if (mongoClientBuildTimeConfig.forceDefaultClients()) {
-            for (ProgrammingParadigm paradigm : ProgrammingParadigm.values()) {
-                mongoClientRequests.produce(new MongoClientRequestBuildItem(DEFAULT_CLIENT_NAME, paradigm,
-                        "Configuration 'quarkus.mongodb.force-default-clients'"));
-            }
-        }
     }
 
     @BuildStep

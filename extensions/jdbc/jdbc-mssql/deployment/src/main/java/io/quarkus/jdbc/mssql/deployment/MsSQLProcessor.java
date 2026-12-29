@@ -1,5 +1,6 @@
 package io.quarkus.jdbc.mssql.deployment;
 
+import io.quarkus.agroal.spi.JdbcDevUiTablesSqlBuildItem;
 import io.quarkus.agroal.spi.JdbcDriverBuildItem;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.processor.BuiltinScope;
@@ -40,6 +41,14 @@ public class MsSQLProcessor {
             SslNativeConfigBuildItem sslNativeConfigBuildItem) {
         jdbcDriver.produce(new JdbcDriverBuildItem(DatabaseKind.MSSQL, "com.microsoft.sqlserver.jdbc.SQLServerDriver",
                 "com.microsoft.sqlserver.jdbc.SQLServerXADataSource"));
+    }
+
+    @BuildStep
+    JdbcDevUiTablesSqlBuildItem devUiTablesSql() {
+        // Tables shipped with SQL Server (sys.trace_xe_*, dbo.spt_*, dbo.MSreplication_options in master)
+        // are listed as TABLE. is_ms_shipped distinguishes them from user tables in the same schemas.
+        return new JdbcDevUiTablesSqlBuildItem(DatabaseKind.MSSQL,
+                "SELECT SCHEMA_NAME(schema_id), name FROM sys.all_objects WHERE type = 'U' AND is_ms_shipped = 0");
     }
 
     @BuildStep

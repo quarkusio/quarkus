@@ -135,6 +135,22 @@ public interface DataSourceJdbcRuntimeConfig {
     Optional<String> validationQuerySql();
 
     /**
+     * SQL query used by the Agroal Dev UI to decide which tables to include when exporting an insert script.
+     * <p>
+     * The query must return the tables the application cares about. A result row may have two columns
+     * {@code (schema_name, table_name)}, or a single column with either a table name or a
+     * {@code schema.table} identifier. When this is set, it takes precedence over any default
+     * supplied by the JDBC driver extension for the database kind.
+     * <p>
+     * When this is not set, the export uses that extension default if one is present. The SQL Server
+     * extension provides a default that omits tables shipped with the server ({@code is_ms_shipped = 1}),
+     * so a Dev Services connection to {@code master} does not export {@code sys.trace_xe_*} or
+     * {@code dbo.spt_*}. If neither this property nor a default is present, the export includes every
+     * table reported as {@code TABLE} except {@code INFORMATION_SCHEMA}.
+     */
+    Optional<String> devUiTablesSql();
+
+    /**
      * The timeout for the connection validation query
      */
     Optional<Duration> validationQueryTimeout();

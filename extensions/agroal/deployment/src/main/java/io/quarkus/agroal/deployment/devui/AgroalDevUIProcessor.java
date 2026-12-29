@@ -1,8 +1,16 @@
 package io.quarkus.agroal.deployment.devui;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import io.quarkus.agroal.runtime.DataSourcesJdbcBuildTimeConfig;
 import io.quarkus.agroal.runtime.dev.ui.DatabaseInspector;
+import io.quarkus.agroal.runtime.dev.ui.DevUiTablesSqlDefaults;
+import io.quarkus.agroal.spi.JdbcDevUiTablesSqlBuildItem;
 import io.quarkus.assistant.runtime.dev.Assistant;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
+import io.quarkus.datasource.common.runtime.DatabaseKind;
 import io.quarkus.deployment.IsLocalDevelopment;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
@@ -58,6 +66,24 @@ class AgroalDevUIProcessor {
     @BuildStep
     JsonRPCProvidersBuildItem createJsonRPCService() {
         return new JsonRPCProvidersBuildItem(DatabaseInspector.class);
+    }
+
+    @BuildStep
+    void defaultDevUiTablesSql(ServiceRegistrar serviceRegistrar,
+            List<JdbcDevUiTablesSqlBuildItem> defaults) {
+        Map<String, String> queries = new HashMap<>();
+        for (JdbcDevUiTablesSqlBuildItem item : defaults) {
+            String dbKind = DatabaseKind.normalize(item.getDbKind());
+            if (dbKind == null || item.getTablesSql() == null || item.getTablesSql().isBlank()) {
+                continue;
+            }
+            queries.put(dbKind, item.getTablesSql());
+        }
+        // The service lambda can only capture unmodifiable maps
+        Map<String, String> capturedQueries = Map.copyOf(queries);
+        serviceRegistrar
+                .forService("io.quarkus.agroal.dev-ui.default-tables-sql")
+                .onStart(ctx -> DevUiTablesSqlDefaults.set(capturedQueries));
     }
 
     private static final String ADD_DATA_MESSAGE = """

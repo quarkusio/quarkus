@@ -17,8 +17,23 @@ When running the production version of the application, the MongoDB connection n
 
 == Named clients
 
-Dev Services start one MongoDB container for each client that exists and has no `connection-string` nor `hosts`: the clients that the application injects, and the clients used by an extension, such as the clients of MongoDB with Panache entities and the clients configured for Liquibase MongoDB.
+Dev Services start one MongoDB container for each client that exists and has no `connection-string` nor `hosts`: the clients that the application injects, the clients used by an extension, such as the clients of MongoDB with Panache entities and the clients configured for Liquibase MongoDB, and the clients that have Dev Services configuration.
 A client that the application does not use, such as the default client when only named clients are injected, does not get a container.
+
+Each client has its own Dev Services configuration. `quarkus.mongodb.devservices.*` configures the default client only,
+and `quarkus.mongodb."mongo-client-name".devservices.*` configures a named client:
+
+[source,properties,subs=attributes+]
+----
+quarkus.mongodb.devservices.image-name={mongo-image} <1>
+quarkus.mongodb.inventory.devservices.port=27018 <2>
+quarkus.mongodb.orders.devservices.enabled=false <3>
+----
+<1> The image of the container of the default client.
+<2> The port of the container of the `inventory` client.
+<3> No container is started for the `orders` client.
+
+To disable Dev Services for all the clients, and for all the other extensions, use `quarkus.devservices.enabled=false`.
 
 == Shared server
 

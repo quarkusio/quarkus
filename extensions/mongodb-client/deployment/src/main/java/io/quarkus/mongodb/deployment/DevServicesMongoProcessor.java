@@ -122,7 +122,7 @@ public class DevServicesMongoProcessor {
             if (discovered != null) {
                 devServicesResult.produce(discovered);
             } else {
-                String serviceName = mongoClientBuildTimeConfig.devservices().serviceName();
+                String serviceName = captured.serviceName();
                 devServicesResult.produce(
                         DevServicesResultBuildItem.owned()
                                 .feature(Feature.MONGODB_CLIENT)
@@ -231,8 +231,7 @@ public class DevServicesMongoProcessor {
         String connectionString = ConfigUtils
                 .getFirstOptionalValue(getPropertyNames(connectionName, "connection-string"), String.class)
                 .orElse(null);
-        //TODO: update for multiple connections
-        DevServicesBuildTimeConfig devServicesConfig = mongoClientBuildTimeConfig.devservices();
+        DevServicesBuildTimeConfig devServicesConfig = mongoClientBuildTimeConfig.clients().get(connectionName).devservices();
         boolean devServicesEnabled = devServicesConfig.enabled().orElse(true);
         return new CapturedProperties(databaseName, connectionString, devServicesEnabled,
                 devServicesConfig.imageName().orElseGet(() -> ConfigureUtil.getDefaultImageNameFor("mongo")),

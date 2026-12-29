@@ -9,10 +9,12 @@ import io.quarkus.runtime.util.ProgrammingParadigm;
  * Represents a MongoDB client that has been determined to exist.
  * <p>
  * Each client appears at most once, with the set of paradigms it was defined for: a client bean is registered for
- * each of them. The set is empty for the default client when nothing requires a MongoDB client: no client bean is
- * registered, but the client can still be configured and created programmatically.
+ * each of them. The set is empty for a client that only has build time configuration, and for the default client
+ * when nothing requires a MongoDB client: no client bean is registered, but the client can still be configured and
+ * created programmatically.
  * <p>
- * Produced from {@link MongoClientRequestBuildItem} and from the injection points of the application.
+ * Produced from {@link MongoClientRequestBuildItem}, from the injection points of the application and from the build
+ * time configuration of the clients.
  */
 public final class MongoClientDefinedBuildItem extends MultiBuildItem {
     private static final String DEFAULT_CLIENT_NAME = "<default>";

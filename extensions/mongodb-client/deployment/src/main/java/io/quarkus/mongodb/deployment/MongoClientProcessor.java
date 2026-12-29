@@ -369,6 +369,7 @@ public class MongoClientProcessor {
     @BuildStep
     void generateClientBeans(
             MongoClientRecorder recorder,
+            MongoClientBuildTimeConfig buildTimeConfig,
             BeanRegistrationPhaseBuildItem registrationPhase,
             io.quarkus.mongodb.deployment.spi.MongoClientsBuildItem mongoClients,
             List<MongoClientRequestBuildItem> mongoClientRequests,
@@ -392,10 +393,19 @@ public class MongoClientProcessor {
             }
         }
 
+        // a client with build time configuration exists, but the configuration does not say which client type is
+        // needed, so it does not register any client bean by itself
+        for (String name : buildTimeConfig.clients().keySet()) {
+            clients.computeIfAbsent(name, k -> new ClientDefinition()).reasons
+                    .add(new Reason("Configuration '" + (MongoConfig.isDefaultClient(name) ? "quarkus.mongodb.devservices.*"
+                            : "quarkus.mongodb.\"" + name + "\".devservices.*") + "'"));
+        }
+
         // The blocking and the reactive client are separate driver clients, each with its own connection pool, and
         // the beans are created at startup, so only the client types that are injected are registered
         // @Named is a generic qualifier: an application may produce its own @Named MongoClient. These injection points
-        // only count when the name is already known as a MongoDB client, from a request or a MongoDB qualifier
+        // only count when the name is already known as a MongoDB client, from a request, build time configuration or
+        // a MongoDB qualifier
         List<InjectionPointInfo> namedInjectionPoints = new ArrayList<>();
         for (InjectionPointInfo injectionPoint : registrationPhase.getContext().get(INJECTION_POINTS)) {
             ProgrammingParadigm paradigm = injectedParadigm(injectionPoint);

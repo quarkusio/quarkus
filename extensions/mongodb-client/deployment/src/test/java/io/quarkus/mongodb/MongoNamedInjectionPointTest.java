@@ -21,7 +21,7 @@ import io.quarkus.test.QuarkusExtensionTest;
 
 /**
  * {@code @Named} is not specific to MongoDB clients, so a {@code @Named} injection point only registers a client
- * that is known from a request or from an injection point with a MongoDB qualifier.
+ * that is known from a request, from build time configuration or from an injection point with a MongoDB qualifier.
  */
 public class MongoNamedInjectionPointTest {
 
@@ -31,6 +31,8 @@ public class MongoNamedInjectionPointTest {
             .overrideConfigKey("quarkus.devservices.enabled", "false")
             .overrideConfigKey("quarkus.mongodb.requested.connection-string", "mongodb://localhost:9999")
             .overrideConfigKey("quarkus.mongodb.injected.connection-string", "mongodb://localhost:9999")
+            .overrideConfigKey("quarkus.mongodb.configured.connection-string", "mongodb://localhost:9999")
+            .overrideConfigKey("quarkus.mongodb.configured.devservices.enabled", "false")
             .addBuildChainCustomizer(buildCustomizer());
 
     @Inject
@@ -46,6 +48,10 @@ public class MongoNamedInjectionPointTest {
     Instance<MongoClient> injected;
 
     @Inject
+    @Named("configured")
+    Instance<MongoClient> configured;
+
+    @Inject
     @Named("unknown")
     Instance<MongoClient> unknown;
 
@@ -53,6 +59,7 @@ public class MongoNamedInjectionPointTest {
     public void namedInjectionPointsRegisterKnownClientsOnly() {
         assertThat(requested.isResolvable()).isTrue();
         assertThat(injected.isResolvable()).isTrue();
+        assertThat(configured.isResolvable()).isTrue();
         assertThat(unknown.isUnsatisfied()).isTrue();
     }
 

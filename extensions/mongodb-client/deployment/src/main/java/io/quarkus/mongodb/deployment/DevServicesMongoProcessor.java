@@ -35,8 +35,7 @@ import io.quarkus.devservices.common.ConfigureUtil;
 import io.quarkus.devservices.common.ContainerLocator;
 import io.quarkus.devservices.common.DevServicesHostUtil;
 import io.quarkus.devservices.common.Labels;
-import io.quarkus.mongodb.deployment.spi.MongoClientBuildItem;
-import io.quarkus.mongodb.deployment.spi.MongoClientsBuildItem;
+import io.quarkus.mongodb.deployment.spi.MongoClientDefinedBuildItem;
 import io.quarkus.mongodb.runtime.MongoConfig;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.configuration.ConfigUtils;
@@ -61,7 +60,7 @@ public class DevServicesMongoProcessor {
 
     @BuildStep
     public void startMongo(
-            MongoClientsBuildItem mongoClients,
+            List<MongoClientDefinedBuildItem> mongoClients,
             DockerStatusBuildItem dockerStatusBuildItem,
             DevServicesComposeProjectBuildItem composeProjectBuildItem,
             MongoClientBuildTimeConfig mongoClientBuildTimeConfig,
@@ -70,12 +69,21 @@ public class DevServicesMongoProcessor {
             DevServicesConfig devServicesConfig,
             BuildProducer<DevServicesResultBuildItem> devServicesResult) {
 
-        List<String> connectionNames = new ArrayList<>(mongoClients.getMongoClients().size());
-        for (MongoClientBuildItem mongoClient : mongoClients.getMongoClients()) {
+        // only the clients that exist need a Dev Service
+        List<String> connectionNames = new ArrayList<>(mongoClients.size());
+        for (MongoClientDefinedBuildItem mongoClient : mongoClients) {
             connectionNames.add(mongoClient.getName());
         }
 
         for (String connectionName : connectionNames) {
+            if (!ConfigUtils.getFirstOptionalValue(getPropertyNames(connectionName, "active"), Boolean.class).orElse(true)) {
+                log.debug(
+                        "Not starting devservices for "
+                                + (isDefaultClient(connectionName) ? "default datasource" : connectionName)
+                                + " as the client has been deactivated in the config");
+                continue;
+            }
+
             CapturedProperties captured = captureProperties(connectionName, mongoClientBuildTimeConfig);
 
             if (!captured.devServicesEnabled) {
@@ -114,7 +122,7 @@ public class DevServicesMongoProcessor {
             if (discovered != null) {
                 devServicesResult.produce(discovered);
             } else {
-                String serviceName = mongoClientBuildTimeConfig.devservices().serviceName();
+                String serviceName = captured.serviceName();
                 devServicesResult.produce(
                         DevServicesResultBuildItem.owned()
                                 .feature(Feature.MONGODB_CLIENT)
@@ -223,8 +231,7 @@ public class DevServicesMongoProcessor {
         String connectionString = ConfigUtils
                 .getFirstOptionalValue(getPropertyNames(connectionName, "connection-string"), String.class)
                 .orElse(null);
-        //TODO: update for multiple connections
-        DevServicesBuildTimeConfig devServicesConfig = mongoClientBuildTimeConfig.devservices();
+        DevServicesBuildTimeConfig devServicesConfig = mongoClientBuildTimeConfig.clients().get(connectionName).devservices();
         boolean devServicesEnabled = devServicesConfig.enabled().orElse(true);
         return new CapturedProperties(databaseName, connectionString, devServicesEnabled,
                 devServicesConfig.imageName().orElseGet(() -> ConfigureUtil.getDefaultImageNameFor("mongo")),

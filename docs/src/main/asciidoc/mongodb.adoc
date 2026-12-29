@@ -302,6 +302,9 @@ MongoClient mongoClient1;
 ReactiveMongoClient mongoClient2;
 ----
 
+The `io.smallrye.common.annotation.Identifier` qualifier can be used in place of `@MongoClientName`, for example
+`@Identifier("users")`.
+
 === Activate or deactivate Mongo Clients
 
 When a Mongo Client is configured at build time, and its URL is set at runtime, it is active by default. Quarkus
@@ -368,7 +371,9 @@ startup time if the Mongo Client is inactive. Alternatively, Mongo Clients may a
 ====
 
 == Running a MongoDB Database
-As by default, `MongoClient` is configured to access a local MongoDB database on port 27017 (the default MongoDB port), if you have a local running database on this port, there is nothing more to do before being able to test it!
+A `MongoClient` has no default address. In dev and test mode, xref:mongodb-dev-services.adoc[Dev Services] start a
+MongoDB database and configure the client for you. To use a local MongoDB database running on port 27017 (the default
+MongoDB port) instead, set `quarkus.mongodb.connection-string=mongodb://localhost:27017`.
 
 If you want to use Docker to run a MongoDB database, you can use the following command to launch one:
 [source,bash,subs=attributes+]
@@ -848,7 +853,7 @@ public class MyCustomizer implements MongoClientCustomizer {
 }
 ----
 
-The bean can customize a specific client using the `@MongoClientName` qualifier to indicate the client name.
+The bean can customize a specific client using the `@MongoClientName` qualifier, or the `@Identifier` qualifier, to indicate the client name.
 When there is no qualifier, it customizes the default client.
 At most one customizer can be used per client.
 If multiple customizers targeting the same client are detected, an exception is thrown at build time.

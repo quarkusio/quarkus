@@ -132,7 +132,17 @@ quarkus.liquibase-mongodb.inventory.migrate-at-start=false
 quarkus.mongodb.inventory.connection-string=mongodb://localhost:27017/inventory
 ----
 
-NOTE: The property `quarkus.liquibase-mongodb.[MongoDB client name].change-log` is the minimal configuration required for the extension to detect a new client setup.
+NOTE: The property `quarkus.liquibase-mongodb.[MongoDB client name].change-log` is the minimal configuration required
+for the extension to detect a new client setup.
+
+Configuring Liquibase MongoDB for a client, with `quarkus.liquibase-mongodb.change-log` for the default client or
+`quarkus.liquibase-mongodb.[MongoDB client name].change-log` for a named one, also tells Quarkus that the MongoDB
+client is used, so xref:mongodb-dev-services.adoc[Dev Services] start a database for it even if the application does
+not inject it.
+
+Liquibase MongoDB is inactive for a MongoDB client that is inactive, that is, a client with
+`quarkus.mongodb[.optional name].active` set to `false`, or without `hosts` and `connection-string`.
+In that case, the migration at start is skipped.
 
 == Using the Liquibase object
 

@@ -10,7 +10,10 @@ import io.quarkus.builder.item.SimpleBuildItem;
 
 /**
  * The unique list of MongoDB client names.
+ *
+ * @deprecated Use {@link MongoClientDefinedBuildItem} to retrieve the MongoDB clients that exist.
  */
+@Deprecated(since = "4.1", forRemoval = true)
 public final class MongoClientsBuildItem extends SimpleBuildItem {
     private final List<MongoClientBuildItem> mongoClients;
 

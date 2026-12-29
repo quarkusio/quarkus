@@ -20,9 +20,8 @@ import io.quarkus.test.QuarkusExtensionTest;
 public class MultipleMongoClientsTest {
     @RegisterExtension
     static QuarkusExtensionTest runner = new QuarkusExtensionTest()
-            .overrideConfigKey("quarkus.mongodb.devservices.enabled", "false")
-            .withApplicationRoot((jar) -> jar
-                    .addAsResource("named-clients.properties"));
+            .withEmptyApplication()
+            .withConfigurationResource("named-clients.properties");
 
     @Inject
     WithDefaultMongoClientEntityRepository withDefaultMongoClientEntityRepository;

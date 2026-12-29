@@ -1009,6 +1009,13 @@ public Uni<Response> addPerson(ReactiveTransactionPerson person) {
 In MongoDB, a transaction is only possible on a replicaset,
 luckily our xref:mongodb.adoc#dev-services[Dev Services for MongoDB] setups a single node replicaset so it is compatible with transactions.
 
+[NOTE]
+====
+`Panache.withTransaction()` starts the transaction on the default MongoDB client. Quarkus only creates the MongoDB
+clients used by your entities, repositories and injection points, so if all of them use named clients, set
+`quarkus.mongodb.force-default-clients=true` to also create the default client.
+====
+
 WARNING: Reactive transaction support inside MongoDB with Panache is still experimental.
 
 == Mocking

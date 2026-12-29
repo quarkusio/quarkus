@@ -58,8 +58,10 @@ import io.quarkus.liquibase.mongodb.runtime.LiquibaseMongodbClient;
 import io.quarkus.liquibase.mongodb.runtime.LiquibaseMongodbRecorder;
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.maven.dependency.Dependency;
+import io.quarkus.mongodb.deployment.spi.MongoClientRequestBuildItem;
 import io.quarkus.mongodb.runtime.MongoConfig;
 import io.quarkus.paths.PathFilter;
+import io.quarkus.runtime.util.ProgrammingParadigm;
 import liquibase.Scope;
 import liquibase.change.DatabaseChangeProperty;
 import liquibase.changelog.ChangeLogParameters;
@@ -231,7 +233,8 @@ class LiquibaseMongodbProcessor {
         LinkedHashSet<LogicalPhysicalAlias> allAliases = new LinkedHashSet<>();
         try (var classLoaderResourceAccessor = new ClassLoaderResourceAccessor(
                 Thread.currentThread().getContextClassLoader())) {
-            for (LiquibaseMongodbBuildTimeClientConfig buildConfig : liquibaseBuildConfig.clientConfigs().values()) {
+            for (String clientName : liquibaseClientNames(liquibaseBuildConfig)) {
+                LiquibaseMongodbBuildTimeClientConfig buildConfig = liquibaseBuildConfig.clientConfigs().get(clientName);
                 String changeLog = resolveChangeLog(buildConfig.changeLog(), buildConfig.searchPath());
                 if (changeLog == null) {
                     LOGGER.debugf("Liquibase changeLog '%s' not found, skipping", buildConfig.changeLog());
@@ -306,6 +309,30 @@ class LiquibaseMongodbProcessor {
     }
 
     @BuildStep
+    void collectImplicitMongoClientRequestsFromConfiguration(
+            LiquibaseMongodbBuildTimeConfig config,
+            BuildProducer<MongoClientRequestBuildItem> mongoClientRequests) {
+        // Liquibase connects with its own client, but the MongoDB client it is configured for must exist,
+        // in particular to get a Dev Service
+        for (String clientName : config.clientConfigs().keySet()) {
+            mongoClientRequests.produce(new MongoClientRequestBuildItem(clientName, ProgrammingParadigm.BLOCKING,
+                    "Configuration '" + (MongoConfig.isDefaultClient(clientName) ? "quarkus.liquibase-mongodb.*"
+                            : "quarkus.liquibase-mongodb.\"" + clientName + "\".*") + "'"));
+        }
+    }
+
+    /**
+     * The default client is always available to Liquibase, even without build time configuration, because it may be
+     * redirected at runtime to a named MongoDB client with {@code quarkus.liquibase-mongodb.mongo-client-name}.
+     */
+    private static Set<String> liquibaseClientNames(LiquibaseMongodbBuildTimeConfig config) {
+        Set<String> clientNames = new LinkedHashSet<>();
+        clientNames.add(MongoConfig.DEFAULT_CLIENT_NAME);
+        clientNames.addAll(config.clientConfigs().keySet());
+        return clientNames;
+    }
+
+    @BuildStep
     @Record(ExecutionTime.RUNTIME_INIT)
     void createBeans(LiquibaseMongodbRecorder recorder,
             LiquibaseMongodbBuildTimeConfig config,
@@ -315,12 +342,13 @@ class LiquibaseMongodbProcessor {
         additionalBeans.produce(AdditionalBeanBuildItem.builder()
                 .addBeanClass(LiquibaseMongodbClient.class).build());
 
-        for (String clientName : config.clientConfigs().keySet()) {
+        for (String clientName : liquibaseClientNames(config)) {
             SyntheticBeanBuildItem.ExtendedBeanConfigurator configurator = SyntheticBeanBuildItem
                     .configure(LiquibaseMongodbFactory.class)
                     .scope(ApplicationScoped.class) // this is what the existing code does, but it doesn't seem reasonable
                     .setRuntimeInit()
                     .unremovable()
+                    .checkActive(recorder.checkActive(clientName))
                     .supplier(recorder.liquibaseSupplier(clientName));
 
             if (MongoConfig.isDefaultClient(clientName)) {
@@ -342,7 +370,7 @@ class LiquibaseMongodbProcessor {
             LiquibaseMongodbBuildTimeConfig config,
             BuildProducer<InitTaskCompletedBuildItem> initializationCompleteBuildItem) {
         // will actually run the actions at runtime
-        for (String clientName : config.clientConfigs().keySet()) {
+        for (String clientName : liquibaseClientNames(config)) {
             recorder.doStartActions(clientName);
         }
         initializationCompleteBuildItem.produce(new InitTaskCompletedBuildItem("liquibase-mongodb"));

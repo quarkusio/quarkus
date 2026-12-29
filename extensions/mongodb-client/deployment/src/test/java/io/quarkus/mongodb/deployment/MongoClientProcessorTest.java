@@ -3,6 +3,7 @@ package io.quarkus.mongodb.deployment;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -56,8 +57,7 @@ class MongoClientProcessorTest {
                 .with(MongoClientBuildTimeConfig::metricsEnabled, metricsEnabled)
                 .with(MongoClientBuildTimeConfig::forceDefaultClients, false)
                 .with(MongoClientBuildTimeConfig::tracingEnabled, false)
-                .with(MongoClientBuildTimeConfig::devservices,
-                        ConfigInstanceBuilder.forInterface(DevServicesBuildTimeConfig.class).build())
+                .with(MongoClientBuildTimeConfig::clients, Map.<String, MongoPerClientBuildTimeConfig> of())
                 .build();
     }
 

@@ -1,11 +1,17 @@
 package io.quarkus.mongodb.deployment;
 
-import io.quarkus.runtime.annotations.ConfigDocSection;
+import java.util.Map;
+
+import io.quarkus.mongodb.runtime.MongoConfig;
+import io.quarkus.runtime.annotations.ConfigDocMapKey;
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
+import io.smallrye.config.WithDefaults;
 import io.smallrye.config.WithName;
+import io.smallrye.config.WithParentName;
+import io.smallrye.config.WithUnnamedKey;
 
 @ConfigMapping(prefix = "quarkus.mongodb")
 @ConfigRoot(phase = ConfigPhase.BUILD_TIME)
@@ -39,10 +45,13 @@ public interface MongoClientBuildTimeConfig {
     boolean tracingEnabled();
 
     /**
-     * Dev Services.
+     * The build time configuration of each client: the default client and the named clients.
      * <p>
-     * Dev Services allows Quarkus to automatically start MongoDB in dev and test mode.
+     * A client that is configured here exists, even if it is not injected anywhere.
      */
-    @ConfigDocSection(generated = true)
-    DevServicesBuildTimeConfig devservices();
+    @ConfigDocMapKey("mongo-client-name")
+    @WithParentName
+    @WithDefaults
+    @WithUnnamedKey(value = MongoConfig.DEFAULT_CLIENT_NAME, eager = false)
+    Map<String, MongoPerClientBuildTimeConfig> clients();
 }

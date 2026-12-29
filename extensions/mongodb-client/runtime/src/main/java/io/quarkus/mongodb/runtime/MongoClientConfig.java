@@ -72,7 +72,6 @@ public interface MongoClientConfig {
      * Configures the MongoDB server addresses (one if single mode).
      * The addresses are passed as {@code host:port}.
      */
-    @WithDefault("127.0.0.1:27017")
     Optional<List<String>> hosts();
 
     /**

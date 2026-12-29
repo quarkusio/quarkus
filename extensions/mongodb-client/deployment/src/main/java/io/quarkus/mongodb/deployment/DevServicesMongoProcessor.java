@@ -35,8 +35,7 @@ import io.quarkus.devservices.common.ConfigureUtil;
 import io.quarkus.devservices.common.ContainerLocator;
 import io.quarkus.devservices.common.DevServicesHostUtil;
 import io.quarkus.devservices.common.Labels;
-import io.quarkus.mongodb.deployment.spi.MongoClientBuildItem;
-import io.quarkus.mongodb.deployment.spi.MongoClientsBuildItem;
+import io.quarkus.mongodb.deployment.spi.MongoClientDefinedBuildItem;
 import io.quarkus.mongodb.runtime.MongoConfig;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.configuration.ConfigUtils;
@@ -61,7 +60,7 @@ public class DevServicesMongoProcessor {
 
     @BuildStep
     public void startMongo(
-            MongoClientsBuildItem mongoClients,
+            List<MongoClientDefinedBuildItem> mongoClients,
             DockerStatusBuildItem dockerStatusBuildItem,
             DevServicesComposeProjectBuildItem composeProjectBuildItem,
             MongoClientBuildTimeConfig mongoClientBuildTimeConfig,
@@ -70,8 +69,9 @@ public class DevServicesMongoProcessor {
             DevServicesConfig devServicesConfig,
             BuildProducer<DevServicesResultBuildItem> devServicesResult) {
 
-        List<String> connectionNames = new ArrayList<>(mongoClients.getMongoClients().size());
-        for (MongoClientBuildItem mongoClient : mongoClients.getMongoClients()) {
+        // only the clients that exist need a Dev Service
+        List<String> connectionNames = new ArrayList<>(mongoClients.size());
+        for (MongoClientDefinedBuildItem mongoClient : mongoClients) {
             connectionNames.add(mongoClient.getName());
         }
 

@@ -36,7 +36,7 @@ public class PathPartBodyHandler implements MessageBodyWriter<PathPart> {
 
     static void doWrite(InputStream inputStream, long offset, long count, OutputStream out) throws IOException {
         try (InputStream in = inputStream) {
-            in.skip(offset);
+            in.skipNBytes(offset);
             long remaining = count;
             byte[] buf = new byte[BUFFER_SIZE];
             int n;

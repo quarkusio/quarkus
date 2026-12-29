@@ -560,8 +560,10 @@ These metrics are disabled by default because starting JFR noticeably increases 
 
 When enabled, the following metrics are added:
 
-* `jvm.cpu.context_switch`, `jvm.cpu.limit`, `jvm.cpu.longlock`, `jvm.network.io` and `jvm.network.time`.
-* In native mode only, `jvm.system.cpu.utilization` and `jvm.memory.allocation`.
+* `jvm.cpu.limit`, `jvm.cpu.longlock`, `jvm.network.io` and `jvm.network.time`.
+* In JVM mode only, `jvm.cpu.context_switch`.
+A native executable does not have the JFR event that this metric needs.
+* In native mode only, `jvm.memory.allocation`.
 
 In native mode, the JFR versions of `jvm.thread.count`, `jvm.class.count`, `jvm.class.loaded` and `jvm.class.unloaded` are also used, instead of the JMX ones.
 When `quarkus.otel.instrument.jvm-jfr-metrics` is `false`, the default, these four metrics come from JMX in native mode too.
@@ -704,7 +706,7 @@ These are the metrics produced by the OpenTelemetry extension when metrics are e
 |DOUBLE_SUM
 |Hz
 |JFR
-|No, requires `quarkus.otel.instrument.jvm-jfr-metrics=true`
+|No, JVM mode only, requires `quarkus.otel.instrument.jvm-jfr-metrics=true`
 |N
 
 |jvm.network.io
@@ -721,14 +723,6 @@ These are the metrics produced by the OpenTelemetry extension when metrics are e
 |s
 |JFR
 |No, requires `quarkus.otel.instrument.jvm-jfr-metrics=true`
-|N
-
-|jvm.system.cpu.utilization
-|Recent CPU utilization for the whole system as reported by the JVM.
-|DOUBLE_GAUGE
-|1
-|JFR
-|No, native mode only, requires `quarkus.otel.instrument.jvm-jfr-metrics=true`
 |N
 
 |jvm.memory.allocation

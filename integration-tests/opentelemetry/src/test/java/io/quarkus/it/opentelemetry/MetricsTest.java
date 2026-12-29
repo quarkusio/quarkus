@@ -108,7 +108,6 @@ public class MetricsTest {
         flakyMetrics.add("jvm.memory.used_after_last_gc");
         flakyMetrics.add("jvm.cpu.limit");
         flakyMetrics.add("jvm.cpu.recent_utilization");
-        flakyMetrics.add("jvm.system.cpu.utilization");
         if (JdkUtil.isSemeru()) {
             // this one has been flaky on CI with Semeru
             flakyMetrics.add("jvm.memory.used");
@@ -154,7 +153,7 @@ public class MetricsTest {
         assertThat(value).isGreaterThanOrEqualTo(1); // at least one endpoint was called once
     }
 
-    private static Set<String> getAllMetricNames(String prefix) {
+    protected static Set<String> getAllMetricNames(String prefix) {
         List<Map<String, Object>> foundMetrics = given()
                 .when()
                 .get("/export/metrics")
@@ -190,7 +189,6 @@ public class MetricsTest {
                 new MetricToAssert("jvm.class.unloaded", "Number of classes unloaded since JVM start.", "{class}", LONG_SUM));
         jvmMetrics.add(new MetricToAssert("jvm.cpu.count", "Number of processors available to the Java virtual machine.",
                 "{cpu}", LONG_SUM));
-        // jvm.system.cpu.utilization instead, on native
         jvmMetrics.add(
                 new MetricToAssert("jvm.cpu.time", "CPU time used by the process as reported by the JVM.", "s", DOUBLE_SUM));
         jvmMetrics.add(new MetricToAssert("jvm.cpu.recent_utilization",

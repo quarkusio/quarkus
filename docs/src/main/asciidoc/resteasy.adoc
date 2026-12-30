@@ -81,6 +81,8 @@ and in particular, adds the following dependency:
 implementation("io.quarkus:quarkus-resteasy-jsonb")
 ----
 
+Both extensions also bring in RESTEasy Classic Server Common (`quarkus-resteasy-server-common`), the server-side foundation of RESTEasy Classic, so you do not need to add it yourself.
+
 == Creating the first JSON REST service
 
 In this example, we will create an application to manage a list of fruits.
@@ -307,7 +309,7 @@ public class CustomJsonbConfig {
 
 The https://www.ietf.org/archive/id/draft-kelly-json-hal-11.html[HAL] standard is a simple format to represent web links.
 
-To enable the HAL support, add the `quarkus-hal` extension to your project. Also, as HAL needs JSON support, you need to add either the `quarkus-resteasy-jsonb` or the `quarkus-resteasy-jackson` extension.
+To enable the HAL support, add the `quarkus-hal` and RESTEasy Classic Links (`quarkus-resteasy-links`) extensions to your project. Also, as HAL needs JSON support, you need to add either the `quarkus-resteasy-jsonb` or the `quarkus-resteasy-jackson` extension.
 
 .Table Context object
 |===
@@ -315,6 +317,9 @@ To enable the HAL support, add the `quarkus-hal` extension to your project. Also
 
 |`io.quarkus:quarkus-hal`
 |https://www.ietf.org/archive/id/draft-kelly-json-hal-11.html[HAL]
+
+|`io.quarkus:quarkus-resteasy-links`
+|Web links support for RESTEasy Classic, including the `@LinkResource` annotation
 
 |===
 

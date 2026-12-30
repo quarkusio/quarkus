@@ -84,6 +84,16 @@ public class BeanMethodCheckTest {
     }
 
     @Test
+    public void testSameExpressionWithParametersInAnotherOrder() {
+        assertSuccess(() -> beanWithBeanMethodChecks.firstThenSecond("geo", "other"), "firstThenSecond", USER);
+        assertFailureFor(() -> beanWithBeanMethodChecks.firstThenSecond("other", "geo"), ForbiddenException.class, USER);
+        // the check must be done on the 'first' parameter of this method, not on the one at the same position
+        // as in the other method
+        assertSuccess(() -> beanWithBeanMethodChecks.secondThenFirst("other", "geo"), "secondThenFirst", USER);
+        assertFailureFor(() -> beanWithBeanMethodChecks.secondThenFirst("geo", "other"), ForbiddenException.class, USER);
+    }
+
+    @Test
     public void testWithParamsAndConstant() {
         assertSuccess(() -> beanWithBeanMethodChecks.withParamAndConstant(new Person("geo")), "withParamAndConstant",
                 ANONYMOUS);

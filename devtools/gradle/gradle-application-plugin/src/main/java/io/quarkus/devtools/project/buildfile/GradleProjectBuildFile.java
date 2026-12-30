@@ -2,8 +2,11 @@ package io.quarkus.devtools.project.buildfile;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.Configuration;
@@ -13,7 +16,9 @@ import org.gradle.api.attributes.Category;
 import org.gradle.api.plugins.JavaPlugin;
 
 import io.quarkus.bootstrap.BootstrapConstants;
+import io.quarkus.devtools.project.BuildTool;
 import io.quarkus.maven.dependency.ArtifactCoords;
+import io.quarkus.maven.dependency.ArtifactKey;
 import io.quarkus.registry.catalog.ExtensionCatalog;
 import io.quarkus.registry.util.PlatformArtifacts;
 
@@ -53,6 +58,34 @@ public abstract class GradleProjectBuildFile extends AbstractGradleBuildFile {
                     //});
                 });
         return coords;
+    }
+
+    @Override
+    protected void addAnnotationProcessors(Collection<ArtifactCoords> processors, Collection<ArtifactCoords> platforms) {
+        Set<ArtifactKey> declared = new HashSet<>();
+        project.getConfigurations().getByName(JavaPlugin.ANNOTATION_PROCESSOR_CONFIGURATION_NAME).getAllDependencies()
+                .forEach(d -> declared.add(ArtifactKey.ga(d.getGroup(), d.getName())));
+
+        StringBuilder additions = new StringBuilder();
+        for (ArtifactCoords platform : platforms) {
+            if (declared.add(ArtifactKey.ga(platform.getGroupId(), platform.getArtifactId()))) {
+                appendAnnotationProcessor(additions, toBomImportCoords(platform));
+            }
+        }
+        for (ArtifactCoords processor : processors) {
+            if (declared.add(ArtifactKey.ga(processor.getGroupId(), processor.getArtifactId()))) {
+                appendAnnotationProcessor(additions, processor);
+            }
+        }
+        if (!additions.isEmpty()) {
+            addDependencyInModel(getModel(), additions.toString());
+        }
+    }
+
+    private void appendAnnotationProcessor(StringBuilder additions, ArtifactCoords coords) {
+        boolean kotlin = getBuildTool() == BuildTool.GRADLE_KOTLIN_DSL;
+        String dependency = createDependencyCoordinatesString(coords, false, kotlin || containsProperty(coords) ? '"' : '\'');
+        additions.append(String.format(kotlin ? "    annotationProcessor(%s)%n" : "    annotationProcessor %s%n", dependency));
     }
 
     @Override

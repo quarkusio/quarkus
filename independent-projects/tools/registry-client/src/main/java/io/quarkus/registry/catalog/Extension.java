@@ -26,6 +26,7 @@ public interface Extension {
     String MD_STATUS = "status";
     String MD_BUILT_WITH_QUARKUS_CORE = "built-with-quarkus-core";
     String MD_CLI_PLUGINS = "cli-plugins";
+    String MD_ANNOTATION_PROCESSORS = "annotation-processors";
 
     String getName();
 

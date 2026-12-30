@@ -32,6 +32,20 @@ public class AddExtensionToSingleModuleProjectTest extends QuarkusGradleDevTools
     }
 
     @Test
+    void addDataHibernateProcessor() throws Exception {
+        File projectDir = getProjectDir("add-remove-extension-single-module", "annotation-processors");
+        Path build = projectDir.toPath().resolve("build.gradle");
+
+        runGradleWrapper(projectDir, ":addExtension", "--extensions=quarkus-data-hibernate");
+        runGradleWrapper(projectDir, ":addExtension", "--extensions=quarkus-data-hibernate");
+
+        assertThat(Files.readAllLines(build)).containsOnlyOnce(
+                "    implementation 'io.quarkus:quarkus-data-hibernate'",
+                "    annotationProcessor enforcedPlatform(\"${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}\")",
+                "    annotationProcessor 'io.quarkus:quarkus-data-processor'");
+    }
+
+    @Test
     public void testAddExtensionAlreadyDeclaredForTests() throws IOException, URISyntaxException, InterruptedException {
 
         final File projectDir = getProjectDir("add-remove-extension-single-module", "test-scoped");

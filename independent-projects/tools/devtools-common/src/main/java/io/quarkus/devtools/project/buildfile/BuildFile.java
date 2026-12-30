@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -20,6 +21,7 @@ import io.quarkus.devtools.project.extensions.ExtensionScope;
 import io.quarkus.devtools.project.extensions.Extensions;
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.maven.dependency.ArtifactKey;
+import io.quarkus.platform.catalog.processor.ExtensionProcessor;
 import io.quarkus.registry.catalog.Extension;
 import io.quarkus.registry.catalog.ExtensionCatalog;
 
@@ -70,9 +72,42 @@ public abstract class BuildFile implements ExtensionManager {
                 installedIndependentExtensions.add(independentExtension);
             }
         }
+        configureAnnotationProcessors(plan, installedManagedExtensions);
         writeToDisk();
         return new InstallResult(installedPlatforms, installedManagedExtensions, installedIndependentExtensions,
                 alreadyInstalled);
+    }
+
+    private void configureAnnotationProcessors(ExtensionInstallPlan plan, List<ArtifactCoords> installed) throws IOException {
+        Set<ArtifactCoords> processors = new LinkedHashSet<>();
+        Set<ArtifactCoords> platforms = new LinkedHashSet<>();
+        for (ArtifactCoords coords : installed) {
+            if (plan.getScope(coords) == ExtensionScope.TEST) {
+                continue;
+            }
+            Extension extension = Extensions.findInList(catalog.getExtensions(), coords.getKey()).orElse(null);
+            if (extension == null) {
+                continue;
+            }
+            List<ArtifactCoords> required = ExtensionProcessor.getAnnotationProcessors(extension);
+            if (required.isEmpty()) {
+                continue;
+            }
+            for (var origin : extension.getOrigins()) {
+                if (origin.isPlatform() && (plan.getPlatforms().contains(origin.getBom())
+                        || getInstalledPlatforms().contains(origin.getBom()))) {
+                    processors.addAll(required);
+                    platforms.add(origin.getBom());
+                    break;
+                }
+            }
+        }
+        if (!processors.isEmpty()) {
+            addAnnotationProcessors(processors, platforms);
+        }
+    }
+
+    protected void addAnnotationProcessors(Collection<ArtifactCoords> processors, Collection<ArtifactCoords> platforms) {
     }
 
     @Override

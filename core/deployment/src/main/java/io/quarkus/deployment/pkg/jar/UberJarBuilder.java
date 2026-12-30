@@ -287,11 +287,16 @@ public class UberJarBuilder extends AbstractJarBuilder<JarBuildItem> {
                         return;
                     }
 
+                    // ignored entries must be excluded even if they would otherwise be merged
+                    if (ignoredEntriesPredicate.test(relativePath)) {
+                        return;
+                    }
+
                     if (UBER_JAR_CONCATENATED_ENTRIES_PREDICATE.test(relativePath)
                             || mergeResourcePaths.contains(relativePath)) {
                         concatenatedEntries.computeIfAbsent(relativePath, (u) -> new ArrayList<>())
                                 .add(Files.readAllBytes(file));
-                    } else if (!ignoredEntriesPredicate.test(relativePath)) {
+                    } else {
                         if (!UBER_JAR_IGNORED_DUPLICATE_ENTRIES_PREDICATE.test(relativePath)) {
                             duplicateCatcher.computeIfAbsent(relativePath, (a) -> new HashSet<>())
                                     .add(appDep);

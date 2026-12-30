@@ -48,7 +48,7 @@ public class ConsoleStateManager {
     private List<Runnable> restoreLogLevelsTasks;
     private volatile String oldPrompt;
 
-    private Consumer<int[]> consumer = new Consumer<int[]>() {
+    final Consumer<int[]> consumer = new Consumer<int[]>() {
 
         StringBuilder readLineBuilder;
         Consumer<String> readLineConsumer;
@@ -59,11 +59,17 @@ public class ConsoleStateManager {
                 char key = (char) i;
                 if (readLineBuilder != null) {
                     if (i == '\n' || i == '\r') {
+                        QuarkusConsole.INSTANCE.readLineUpdated("");
                         readLineConsumer.accept(readLineBuilder.toString());
                         readLineBuilder = null;
                         readLineConsumer = null;
                     } else {
-                        readLineBuilder.append(key);
+                        if (i == '\b' || i == 127) {
+                            readLineBuilder.setLength(Math.max(0, readLineBuilder.length() - 1));
+                        } else {
+                            readLineBuilder.append(key);
+                        }
+                        QuarkusConsole.INSTANCE.readLineUpdated(readLineBuilder.toString());
                     }
                 } else {
                     if (i == '\n') {

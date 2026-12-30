@@ -127,6 +127,14 @@ public abstract class QuarkusConsole {
 
     public abstract void doReadLine();
 
+    /**
+     * Called when the line being read after {@link #doReadLine()} changes, so that consoles whose terminal does not echo
+     * the input can display it.
+     */
+    public void readLineUpdated(String line) {
+
+    }
+
     public abstract StatusLine registerStatusLine(int priority);
 
     public abstract void setPromptMessage(String message);

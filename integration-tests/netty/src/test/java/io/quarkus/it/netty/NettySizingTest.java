@@ -42,6 +42,22 @@ public class NettySizingTest {
 
     @Test
     @Launch
+    public void nettyUsesTheRuntimeIpPreference(LaunchResult result) {
+        Map<String, String> values = values(result);
+        assertThat(values).containsEntry("netty.preferIPv6Addresses", values.get("runtime.preferIPv6Addresses"));
+    }
+
+    @Test
+    @Launch
+    public void lzfEncoderUsesRuntimeUnsafeAvailability(LaunchResult result) {
+        Map<String, String> values = values(result);
+        assertThat(values.get("netty.hasUnsafe")).isIn("true", "false");
+        assertThat(values).containsEntry("netty.lzf.defaultSafe",
+                String.valueOf(!Boolean.parseBoolean(values.get("netty.hasUnsafe"))));
+    }
+
+    @Test
+    @Launch
     public void zstdIsUnavailableWithoutItsOptionalDependency(LaunchResult result) {
         assertThat(values(result))
                 .containsEntry("netty.zstd.available", "false")

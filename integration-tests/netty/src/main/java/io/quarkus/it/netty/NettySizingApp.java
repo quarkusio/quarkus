@@ -9,9 +9,12 @@ import io.netty.buffer.ByteBufAllocator;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
+import io.netty.handler.codec.compression.LzfEncoder;
 import io.netty.handler.codec.compression.Zstd;
 import io.netty.handler.codec.http.HttpContentCompressor;
+import io.netty.util.NetUtil;
 import io.netty.util.NettyRuntime;
+import io.netty.util.internal.PlatformDependent;
 import io.quarkus.netty.MainEventLoopGroup;
 import io.quarkus.runtime.QuarkusApplication;
 import io.quarkus.runtime.annotations.QuarkusMain;
@@ -21,7 +24,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
  * Prints the values Netty sized itself with, next to the run-time environment they should be derived from.
  */
 @QuarkusMain
-@RegisterForReflection(classNames = NettySizingApp.ADAPTIVE_POOLING_ALLOCATOR, fields = true)
+@RegisterForReflection(classNames = NettySizingApp.ADAPTIVE_POOLING_ALLOCATOR, targets = LzfEncoder.class, fields = true)
 public class NettySizingApp implements QuarkusApplication {
 
     static final String ADAPTIVE_POOLING_ALLOCATOR = "io.netty.buffer.AdaptivePoolingAllocator";
@@ -48,6 +51,10 @@ public class NettySizingApp implements QuarkusApplication {
         print("runtime.maxMemory", Runtime.getRuntime().maxMemory());
         print("runtime.magazineBufferQueueCapacity", System.getProperty("io.netty.allocator.magazineBufferQueueCapacity"));
 
+        print("runtime.preferIPv6Addresses", System.getProperty("java.net.preferIPv6Addresses", "false"));
+        print("netty.preferIPv6Addresses", NetUtil.isIpV6AddressesPreferred());
+        print("netty.hasUnsafe", PlatformDependent.hasUnsafe());
+        print("netty.lzf.defaultSafe", staticField(LzfEncoder.class, "DEFAULT_SAFE"));
         print("netty.availableProcessors", NettyRuntime.availableProcessors());
         print("netty.allocator", ByteBufAllocator.DEFAULT.getClass().getName());
         print("netty.mainEventLoopGroup.executors", executors(mainEventLoopGroup));

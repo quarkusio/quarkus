@@ -1,9 +1,11 @@
 package io.quarkus.qute.i18n;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.ResourceBundle;
 import java.util.concurrent.CompletionStage;
 
 import jakarta.enterprise.event.Observes;
@@ -83,14 +85,15 @@ public final class MessageBundles {
             locale = provider.get().currentLocale();
         }
         if (locale != null) {
-            // First try the exact language tag match
-            InstanceHandle<T> handle = container.instance(bundleInterface, Localized.Literal.of(locale.toLanguageTag()));
-            if (!handle.isAvailable()) {
-                // Next try the language-only match
-                handle = container.instance(bundleInterface, Localized.Literal.of(locale.getLanguage()));
-            }
-            if (handle.isAvailable()) {
-                return handle.get();
+            for (Locale candidate : candidateLocales(locale)) {
+                if (Locale.ROOT.equals(candidate)) {
+                    continue;
+                }
+                InstanceHandle<T> handle = container.instance(bundleInterface,
+                        Localized.Literal.of(candidate.toLanguageTag()));
+                if (handle.isAvailable()) {
+                    return handle.get();
+                }
             }
         }
         // Fall back to the default locale
@@ -141,12 +144,20 @@ public final class MessageBundles {
                             return defaultResolver.resolve(context);
                         }
                     }
-                    // First try the exact match
-                    Resolver localeResolver = interfaces
-                            .get(locale instanceof Locale ? ((Locale) locale).toLanguageTag() : locale.toString());
-                    if (localeResolver == null && locale instanceof Locale) {
-                        // Next try the language
-                        localeResolver = interfaces.get(((Locale) locale).getLanguage());
+                    String localeStr = locale instanceof Locale l ? l.toLanguageTag() : locale.toString();
+                    Resolver localeResolver = interfaces.get(localeStr);
+                    if (localeResolver == null) {
+                        Locale parsed = locale instanceof Locale l ? l
+                                : Locale.forLanguageTag(localeStr.replace('_', '-'));
+                        for (Locale candidate : candidateLocales(parsed)) {
+                            if (Locale.ROOT.equals(candidate)) {
+                                continue;
+                            }
+                            localeResolver = interfaces.get(candidate.toLanguageTag());
+                            if (localeResolver != null) {
+                                break;
+                            }
+                        }
                     }
                     return localeResolver != null ? localeResolver.resolve(context) : defaultResolver.resolve(context);
                 }
@@ -157,6 +168,11 @@ public final class MessageBundles {
                 }
             });
         }
+    }
+
+    private static List<Locale> candidateLocales(Locale locale) {
+        return ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT)
+                .getCandidateLocales("", locale);
     }
 
     static void preloadMessageTemplates(@Observes Engine engine, Instance<BundleContext> context) {

@@ -359,7 +359,7 @@ public class VertxResteasyReactiveRequestContext extends ResteasyReactiveRequest
                 if (devModeTccl != null) {
                     Thread.currentThread().setContextClassLoader(devModeTccl);
                 }
-                callback.data(ByteBuffer.wrap(event.getBytes()));
+                callback.data(((BufferInternal) event).getByteBuf().nioBuffer());
             }
         });
         request.endHandler(new Handler<Void>() {

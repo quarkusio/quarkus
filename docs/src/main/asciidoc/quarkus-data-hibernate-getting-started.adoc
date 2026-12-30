@@ -48,15 +48,16 @@ The second, `quarkus-jdbc-postgresql`, is the JDBC driver that lets Quarkus conn
 If you use a different database, such as MySQL, MariaDB, or H2, pick the corresponding `quarkus-jdbc-*` driver instead (see xref:datasource.adoc#configure-a-jdbc-datasource[Configure a JDBC datasource]).
 Quarkus Data Hibernate cannot work without a JDBC driver <<reactive,or a reactive SQL client>>.
 
-[WARNING]
+[NOTE]
 ====
-Quarkus Data Hibernate (Panache Next) and the classic Panache (Panache 1) extensions cannot be used together.
-Adding both `quarkus-data-hibernate` and any classic Panache extension
-(such as `quarkus-hibernate-orm-panache`, `quarkus-hibernate-orm-panache-kotlin`,
-`quarkus-hibernate-reactive-panache` or `quarkus-hibernate-reactive-panache-kotlin`) to the same
-application makes the build fail with an explicit error.
-These two data access layers are mutually
-exclusive, so pick only one of them.
+You can migrate from classic Panache to Quarkus Data Hibernate one repository at a time.
+This works for both blocking and reactive repositories in Java and Kotlin.
+
+For example, suppose your `Book` entity extends `PanacheEntity`.
+Add a nested `Repo` interface that extends `ManagedRepository<Book>` to the existing entity.
+Inject `Book.Repo` into one service and call `repo.findById(id)` there while other services continue to call `Book.findById(id)`.
+Both APIs use the same entity and table mapping.
+Once you have migrated all Panache calls for `Book`, you can replace `PanacheEntity` with `ManagedEntity` to keep the generated `Long` ID.
 ====
 
 --

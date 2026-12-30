@@ -211,6 +211,7 @@
                 <module>hibernate-orm-compatibility-5.6/postgresql</module>
                 <module>hibernate-orm-panache</module>
                 <module>data-hibernate</module>
+                <module>data-hibernate-panache-compatibility</module>
                 <module>hibernate-orm-rest-data-panache</module>
                 <module>rest-data-hibernate-json-types</module>
                 <module>hibernate-orm-graphql-panache</module>

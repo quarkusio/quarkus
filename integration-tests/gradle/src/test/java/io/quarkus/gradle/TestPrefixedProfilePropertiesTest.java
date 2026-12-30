@@ -8,6 +8,8 @@ public class TestPrefixedProfilePropertiesTest extends QuarkusGradleWrapperTestB
 
     @Test
     public void test() throws Exception {
+        // Avoid growing the heap of the daemon shared with other tests
+        gradleSharedDaemon(false);
         File projectDir = getProjectDir("test-prefixed-profile-properties");
         runGradleWrapper(projectDir, "test");
     }

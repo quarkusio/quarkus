@@ -31,6 +31,7 @@ public class QuarkusGradleWrapperTestBase extends QuarkusGradleTestBase {
 
     private boolean configurationCacheEnable = true;
     private boolean noWatchFs = true;
+    private boolean useSharedDaemon = true;
 
     @Override
     protected File getProjectDir(String projectName) {
@@ -78,6 +79,15 @@ public class QuarkusGradleWrapperTestBase extends QuarkusGradleTestBase {
         this.noWatchFs = noWatchFs;
     }
 
+    /**
+     * By default, all tests share the same long-lived Gradle daemon. Over many builds its heap fills up and can end in
+     * "the JVM garbage collector is thrashing", which fails the build. Tests that run heavy builds can disable
+     * the shared daemon, so that the build runs in a single-use daemon that is discarded afterwards.
+     */
+    protected void gradleSharedDaemon(boolean useSharedDaemon) {
+        this.useSharedDaemon = useSharedDaemon;
+    }
+
     public BuildResult runGradleWrapper(File projectDir, String... args) throws IOException, InterruptedException {
         return runGradleWrapper(false, projectDir, args);
     }
@@ -115,7 +125,7 @@ public class QuarkusGradleWrapperTestBase extends QuarkusGradleTestBase {
             command.add("--no-watch-fs");
         }
         command.add("--info");
-        command.add("--daemon");
+        command.add(useSharedDaemon ? "--daemon" : "--no-daemon");
         command.addAll(Arrays.asList(args));
 
         File logOutput = new File(projectDir, "command-output.log");

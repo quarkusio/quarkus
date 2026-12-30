@@ -740,13 +740,151 @@ These are the metrics produced by the OpenTelemetry extension when metrics are e
 |N
 |===
 
-[NOTE]
-====
-Not every metric produces data in a native executable, and the result depends on the native VM implementation and version.
-For example, JMX based memory and class metrics might not produce data in native mode.
-`jvm.gc.duration` is not produced in native mode.
+[[jvm-metrics-native]]
+=== JVM metrics in native mode
+
+Not every JVM metric produces data in a native executable.
+The result depends on the native image builder and on the value of `quarkus.otel.instrument.jvm-jfr-metrics`.
+
+The table below comes from a measurement with Mandrel 25.0.5.1 and GraalVM Community Edition 25.6.5.1.
+Both are for JDK 25.0.5.1.
+The measurement was made on December 22, 2026, on Linux x86_64 with the default serial garbage collector.
+
+[cols="2,1,1,1,1"]
+|===
+|Metric Name |Mandrel, default |GraalVM, default |Mandrel, with `jvm-jfr-metrics=true` |GraalVM, with `jvm-jfr-metrics=true`
+
+|jvm.memory.committed
+|Y
+|Y
+|Y
+|Y
+
+|jvm.memory.used
+|Y
+|Y
+|Y
+|Y
+
+|jvm.memory.limit
+|Not produced
+|Not produced
+|Not produced
+|Not produced
+
+|jvm.memory.used_after_last_gc
+|Y, after the first garbage collection
+|Y, after the first garbage collection
+|Y, after the first garbage collection
+|Y, after the first garbage collection
+
+|jvm.gc.duration
+|Not produced
+|Not produced
+|Not produced
+|Not produced
+
+|jvm.class.count
+|Always 0
+|Always 0
+|Y
+|Y
+
+|jvm.class.loaded
+|Always 0
+|Always 0
+|Y
+|Y
+
+|jvm.class.unloaded
+|Always 0
+|Always 0
+|Always 0
+|Always 0
+
+|jvm.thread.count
+|Y
+|Y
+|Y
+|Y
+
+|jvm.cpu.count
+|Y
+|Y
+|Y
+|Y
+
+|jvm.cpu.time
+|Y
+|Y
+|Y
+|Y
+
+|jvm.cpu.recent_utilization
+|Y
+|Y
+|Y
+|Y
+
+|jvm.cpu.limit
+|Not produced
+|Not produced
+|Y in a container when a container build made the executable, 0 otherwise
+|Y in a container, 0 outside a container
+
+|jvm.cpu.longlock
+|Not produced
+|Not produced
+|Y
+|Y
+
+|jvm.cpu.context_switch
+|Not produced
+|Not produced
+|Always 0
+|Always 0
+
+|jvm.network.io
+|Not produced
+|Not produced
+|Y
+|Y
+
+|jvm.network.time
+|Not produced
+|Not produced
+|Y
+|Y
+
+|jvm.system.cpu.utilization
+|Not produced
+|Not produced
+|Always 0
+|Always 0
+
+|jvm.memory.allocation
+|Not produced
+|Not produced
+|Y
+|Y
+|===
+
+In native mode:
+
+* The survivor and old generation memory pools are 0 until the first garbage collection.
+The eden pool of `jvm.memory.used_after_last_gc` is always 0.
+* `jvm.memory.limit` is not produced, because the memory pools report no maximum.
+* `jvm.class.count` and `jvm.class.loaded` are 0 when they come from JMX.
+Set `quarkus.otel.instrument.jvm-jfr-metrics=true` to get their values.
+* `jvm.class.unloaded` is always 0, because a native executable does not unload classes.
+* `jvm.cpu.limit` has a value only when the native executable runs in a container.
+In a container without a CPU limit, the value is the number of CPUs of the host.
+* With Mandrel 25.0.5.1, `jvm.cpu.limit` also needs a container build, for example with `quarkus.native.container-build=true`.
+A native executable that Mandrel 25.0.5.1 builds on the host reports 0, also in a container.
+* `jvm.system.cpu.utilization` and `jvm.cpu.context_switch` are always 0, because a native executable has no `jdk.CPULoad` and no `jdk.ThreadContextSwitchRate` JFR event.
+* `jvm.network.io` and `jvm.network.time` need a native image builder for JDK 23 or later.
+
 Check the metrics you rely on with your own native build.
-====
 
 [WARNING]
 ====

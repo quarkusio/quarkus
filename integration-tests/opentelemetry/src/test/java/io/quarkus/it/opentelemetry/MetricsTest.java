@@ -190,7 +190,6 @@ public class MetricsTest {
                 new MetricToAssert("jvm.class.unloaded", "Number of classes unloaded since JVM start.", "{class}", LONG_SUM));
         jvmMetrics.add(new MetricToAssert("jvm.cpu.count", "Number of processors available to the Java virtual machine.",
                 "{cpu}", LONG_SUM));
-        // jvm.system.cpu.utilization instead, on native
         jvmMetrics.add(
                 new MetricToAssert("jvm.cpu.time", "CPU time used by the process as reported by the JVM.", "s", DOUBLE_SUM));
         jvmMetrics.add(new MetricToAssert("jvm.cpu.recent_utilization",
@@ -207,12 +206,13 @@ public class MetricsTest {
         // assumes metric is there. The test asserts that already.
         Map<String, Object> lastReading = metrics.size() > 0 ? metrics.get(metrics.size() - 1) : null;
 
-        List pointsList = (List) ((Map) (lastReading.get("data"))).get("points");
+        List<Map<String, Object>> pointsList = (List) ((Map) (lastReading.get("data"))).get("points");
 
-        // get last data point from the last reading
-        return ((Number) ((Map) pointsList
-                .get(pointsList.size() > 0 ? pointsList.size() - 1 : null))
-                .get(metricToAssert.metricType().equals(HISTOGRAM) ? "sum" : "value"))
-                .doubleValue();
+        // get the largest data point from the last reading: some points stay at 0, like the native code cache pools
+        String field = metricToAssert.metricType().equals(HISTOGRAM) ? "sum" : "value";
+        return pointsList.stream()
+                .mapToDouble(point -> ((Number) point.get(field)).doubleValue())
+                .max()
+                .orElse(0d);
     }
 }

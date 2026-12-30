@@ -10,6 +10,7 @@ include::_attributes.adoc[]
 :summary: This guide describes how to build and deploy a Quarkus application to {openshift} in a single step.
 :topics: devops,kubernetes,openshift,cloud,deployment
 :extensions: io.quarkus:quarkus-openshift
+:build-cli-deploy-command: quarkus deploy openshift --image-build
 
 As an application developer, you build and deploy your {project-name} applications to {openshift} in a single step.
 Complete one of the following commands:

@@ -1,12 +1,17 @@
 [source,bash,subs=attributes+, role="primary asciidoc-tabs-sync-cli"]
 .CLI
 ----
-ifdef::build-additional-parameters[]
+ifdef::build-cli-deploy-command[]
 quarkus build
-quarkus deploy openshift
+{build-cli-deploy-command}
+endif::[]
+ifndef::build-cli-deploy-command[]
+ifdef::build-additional-parameters[]
+quarkus build {build-additional-parameters}
 endif::[]
 ifndef::build-additional-parameters[]
 quarkus build
+endif::[]
 endif::[]
 ----
 ifndef::devtools-no-maven[]

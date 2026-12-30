@@ -177,15 +177,20 @@ public class LetsEncryptHelpers {
             File certChainPemLoc,
             File privateKeyPemLoc,
             String acmeServerUrl,
-            String acmeStagingServerUrl) {
+            String acmeStagingServerUrl,
+            CertificateKeyAlgorithm keyAlgorithm) {
         AcmeAccount acmeAccount = getAccount(letsEncryptPath, acmeServerUrl, acmeStagingServerUrl);
+        if (keyAlgorithm == null) {
+            keyAlgorithm = CertificateKeyAlgorithm.DEFAULT;
+        }
 
         AUDIT.info("Requesting certificate - domain: " + domain + ", staging: " + staging + ", server: "
-                + (acmeServerUrl != null ? acmeServerUrl : "default"));
+                + (acmeServerUrl != null ? acmeServerUrl : "default") + ", key algorithm: " + keyAlgorithm);
 
         X509CertificateChainAndSigningKey certChainAndPrivateKey;
         try {
-            certChainAndPrivateKey = acmeClient.obtainCertificateChain(acmeAccount, staging, domain);
+            certChainAndPrivateKey = acmeClient.obtainCertificateChain(acmeAccount, staging,
+                    keyAlgorithm.keyAlgorithmName(), keyAlgorithm.keySize(), domain);
             AUDIT.info("Certificate chain obtained successfully - domain: " + domain + ", chain-length: "
                     + certChainAndPrivateKey.getCertificateChain().length);
         } catch (AcmeException t) {
@@ -278,11 +283,12 @@ public class LetsEncryptHelpers {
             File certChainPemLoc,
             File privateKeyPemLoc,
             String acmeServerUrl,
-            String acmeStagingServerUrl) {
+            String acmeStagingServerUrl,
+            CertificateKeyAlgorithm keyAlgorithm) {
         LOGGER.infof("\uD83D\uDD35 Renewing %s ACME certificate chain and private key",
                 (staging ? "staging" : "production"));
         issueCertificate(acmeClient, letsEncryptPath, staging, domain, certChainPemLoc, privateKeyPemLoc,
-                acmeServerUrl, acmeStagingServerUrl);
+                acmeServerUrl, acmeStagingServerUrl, keyAlgorithm);
     }
 
     public static void deactivateAccount(AcmeClient acmeClient, File letsEncryptPath, boolean staging,

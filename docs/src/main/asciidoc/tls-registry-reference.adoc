@@ -1874,6 +1874,7 @@ Additional options are available:
   --acme-staging-server-url=<url> Custom ACME staging server URL (default: Let's Encrypt staging)
   --staging                       Use staging environment (default: false)
   --insecure                      Disable SSL certificate validation for the management endpoint (INSECURE - development/testing only)
+  --key-algorithm=<algorithm>     Algorithm of the certificate key: RSA-2048, RSA-3072, RSA-4096, EC-256 or EC-384 (default: RSA-2048)
 ----
 +
 These options allow you to:
@@ -1881,6 +1882,7 @@ These options allow you to:
 * Use alternative ACME providers such as link:https://zerossl.com/[ZeroSSL] or custom ACME servers to issue certificates from different providers.
 * Test with staging environments to avoid rate limits during development.
 * Disable SSL validation for testing with self-signed management certificates (not recommended for production).
+* Choose the algorithm of the certificate key, see <<lets-encrypt-key-algorithm>>.
 +
 NOTE: If `--staging` is set to `true`, the TLS registry CLI uses the staging server URL, which is either the default Let's Encrypt staging server or the custom staging server provided with `--acme-staging-server-url`.
 
@@ -1930,6 +1932,7 @@ Additional options are available to support alternative ACME providers:
   --acme-server-url=<url>         Custom ACME production server URL (default: Let's Encrypt production)
   --acme-staging-server-url=<url> Custom ACME staging server URL (default: Let's Encrypt staging)
   --insecure                      Disable SSL certificate validation for the management endpoint (INSECURE - development/testing only)
+  --key-algorithm=<algorithm>     Algorithm of the certificate key: RSA-2048, RSA-3072, RSA-4096, EC-256 or EC-384 (default: the key algorithm of the current certificate)
 ----
 
 For example, to renew a certificate from ZeroSSL:
@@ -1941,6 +1944,45 @@ quarkus tls lets-encrypt renew-certificate \
   --management-url=https://localhost:9000 \
   --acme-server-url=https://acme.zerossl.com/v2/DV90
 ----
+
+[[lets-encrypt-key-algorithm]]
+=== Choosing the certificate key algorithm
+
+By default, the `issue-certificate` command requests a certificate for a new 2048-bit RSA key.
+To request another key algorithm, set the `--key-algorithm` option to one of the following values:
+
+[cols="1,2",options="header"]
+|===
+|Value |Key
+|`RSA-2048` |RSA, 2048 bits (default)
+|`RSA-3072` |RSA, 3072 bits
+|`RSA-4096` |RSA, 4096 bits
+|`EC-256` |ECDSA, P-256 curve
+|`EC-384` |ECDSA, P-384 curve
+|===
+
+The value is not case-sensitive.
+
+For example, to issue a certificate for an ECDSA P-384 key:
+
+[source,shell]
+----
+quarkus tls lets-encrypt issue-certificate \
+  --domain=<domain-dns-name> \
+  --email=<your contact email> \
+  --management-url=https://localhost:9000 \
+  --key-algorithm=EC-384
+----
+
+The `renew-certificate` command keeps the key algorithm of the current certificate in the `.letsencrypt` folder, so a P-384 certificate is renewed as a P-384 certificate without setting `--key-algorithm` again.
+To change the key algorithm when you renew the certificate, set `--key-algorithm` on the `renew-certificate` command.
+If the key of the current certificate does not use one of these algorithms, `renew-certificate` uses `RSA-2048`.
+
+NOTE: link:https://letsencrypt.org/docs/integration-guide/[Let's Encrypt] accepts all of these key algorithms.
+Other ACME providers might not accept all of them.
+
+The `--key-algorithm` option configures the key of the certificate only.
+The key of the ACME account, recorded in `.letsencrypt/account.json`, is not changed.
 
 === Using alternative ACME providers
 

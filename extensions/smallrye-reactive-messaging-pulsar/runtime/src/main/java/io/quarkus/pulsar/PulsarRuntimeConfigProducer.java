@@ -1,6 +1,7 @@
 package io.quarkus.pulsar;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import jakarta.enterprise.inject.Produces;
@@ -51,7 +52,7 @@ public class PulsarRuntimeConfigProducer {
     // visible for testing
     public static Map<String, Object> getMapFromConfig(Config config, String prefix) {
         Map<String, Object> result = new HashMap<>();
-        String upperCasePrefix = prefix.toUpperCase().replaceAll("\\.", "_");
+        String upperCasePrefix = prefix.toUpperCase(Locale.ROOT).replaceAll("\\.", "_");
 
         for (String originalKey : config.getPropertyNames()) {
             if (!originalKey.startsWith(prefix) && !originalKey.startsWith(upperCasePrefix)) {
@@ -70,7 +71,7 @@ public class PulsarRuntimeConfigProducer {
     }
 
     public static boolean allCaps(String key) {
-        return key.toUpperCase().equals(key);
+        return key.toUpperCase(Locale.ROOT).equals(key);
     }
 
 }

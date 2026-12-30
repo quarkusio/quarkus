@@ -157,7 +157,7 @@ public final class Purl {
                             "Invalid PURL qualifier '" + qualifiersRaw.substring(pairStart, pairEnd)
                                     + "': empty key in " + purlString);
                 }
-                String key = qualifiersRaw.substring(pairStart, eqIdx).toLowerCase();
+                String key = qualifiersRaw.substring(pairStart, eqIdx).toLowerCase(Locale.ROOT);
                 String value = percentDecode(qualifiersRaw.substring(eqIdx + 1, pairEnd));
                 if (parsed != null) {
                     parsed.put(key, value);

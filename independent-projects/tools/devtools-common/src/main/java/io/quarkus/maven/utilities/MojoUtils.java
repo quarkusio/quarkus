@@ -13,6 +13,7 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.Scanner;
 
@@ -95,13 +96,13 @@ public class MojoUtils {
         Dependency res = new Dependency();
         String[] segments = dependency.split(":");
         if (segments.length >= 2) {
-            res.setGroupId(segments[0].toLowerCase());
-            res.setArtifactId(segments[1].toLowerCase());
+            res.setGroupId(segments[0].toLowerCase(Locale.ROOT));
+            res.setArtifactId(segments[1].toLowerCase(Locale.ROOT));
             if (segments.length >= 3 && !segments[2].isEmpty()) {
                 res.setVersion(segments[2]);
             }
             if (segments.length >= 4) {
-                res.setClassifier(segments[3].toLowerCase());
+                res.setClassifier(segments[3].toLowerCase(Locale.ROOT));
             }
             return res;
         } else {

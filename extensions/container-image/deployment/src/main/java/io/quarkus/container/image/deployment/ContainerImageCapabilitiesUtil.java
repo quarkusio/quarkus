@@ -1,6 +1,7 @@
 package io.quarkus.container.image.deployment;
 
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -74,6 +75,6 @@ public final class ContainerImageCapabilitiesUtil {
     }
 
     private static boolean isContainerImageCapability(String capability) {
-        return capability.toLowerCase().contains("container.image");
+        return capability.toLowerCase(Locale.ROOT).contains("container.image");
     }
 }

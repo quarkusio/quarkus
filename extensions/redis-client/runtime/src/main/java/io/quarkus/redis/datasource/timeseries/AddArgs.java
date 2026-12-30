@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import io.quarkus.redis.datasource.RedisCommandExtraArguments;
@@ -120,7 +121,7 @@ public class AddArgs implements RedisCommandExtraArguments {
 
         if (onDuplicate != null) {
             list.add("ON_DUPLICATE");
-            list.add(onDuplicate.name().toUpperCase());
+            list.add(onDuplicate.name().toUpperCase(Locale.ROOT));
         }
 
         if (!labels.isEmpty()) {

@@ -1,5 +1,7 @@
 package io.quarkus.deployment;
 
+import java.util.Locale;
+
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 
 /**
@@ -172,7 +174,7 @@ public enum Feature {
     WEB_DEPENDENCY_LOCATOR;
 
     public String getName() {
-        return toString().toLowerCase().replace('_', '-');
+        return toString().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 
 }

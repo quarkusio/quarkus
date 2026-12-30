@@ -12,6 +12,7 @@ import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -300,7 +301,7 @@ class Http3Processor {
         }
 
         String getOsAndArch() {
-            String o = os == OS.MAC ? "osx" : os.name().toLowerCase();
+            String o = os == OS.MAC ? "osx" : os.name().toLowerCase(Locale.ROOT);
             return o + "-" + arch;
         }
     }

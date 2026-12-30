@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 import io.quarkus.redis.datasource.RedisCommandExtraArguments;
 
@@ -253,7 +254,7 @@ public class MRangeArgs implements RedisCommandExtraArguments {
 
             if (bucketTimestamp != null) {
                 list.add("BUCKETTIMESTAMP");
-                list.add(bucketTimestamp.toString().toLowerCase());
+                list.add(bucketTimestamp.toString().toLowerCase(Locale.ROOT));
             }
 
             if (empty) {

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import io.quarkus.vertx.http.runtime.CertificateConfig;
@@ -115,7 +116,7 @@ public class TlsUtils {
     static String getTruststoreType(Path singleTrustStoreFile, Optional<String> userType) {
         String type;
         if (userType.isPresent()) {
-            type = userType.get().toLowerCase();
+            type = userType.get().toLowerCase(Locale.ROOT);
         } else {
             type = getTruststoreTypeFromFileName(singleTrustStoreFile);
         }
@@ -123,7 +124,7 @@ public class TlsUtils {
     }
 
     private static String getKeystoreTypeFromFileName(Path path) {
-        String name = path.getFileName().toString().toLowerCase();
+        String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
         if (name.endsWith(".p12") || name.endsWith(".pkcs12") || name.endsWith(".pfx")) {
             return "pkcs12";
         } else if (name.endsWith(".jks") || name.endsWith(".keystore")) {
@@ -139,7 +140,7 @@ public class TlsUtils {
     }
 
     private static String getTruststoreTypeFromFileName(Path path) {
-        String name = path.getFileName().toString().toLowerCase();
+        String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
         if (name.endsWith(".p12") || name.endsWith(".pkcs12") || name.endsWith(".pfx")) {
             return "pkcs12";
         } else if (name.endsWith(".jks") || name.endsWith(".truststore")) {
@@ -161,7 +162,7 @@ public class TlsUtils {
         return new KeyStoreOptions()
                 .setPassword(password.orElse(null))
                 .setValue(Buffer.buffer(data))
-                .setType(type.toUpperCase())
+                .setType(type.toUpperCase(Locale.ROOT))
                 .setProvider(provider.orElse(null))
                 .setAlias(alias.orElse(null))
                 .setAliasPassword(aliasPassword.orElse(null));
@@ -170,7 +171,7 @@ public class TlsUtils {
     static String getKeyStoreType(Path path, Optional<String> fileType) {
         final String type;
         if (fileType.isPresent()) {
-            type = fileType.get().toLowerCase();
+            type = fileType.get().toLowerCase(Locale.ROOT);
         } else {
             type = getKeystoreTypeFromFileName(path);
         }

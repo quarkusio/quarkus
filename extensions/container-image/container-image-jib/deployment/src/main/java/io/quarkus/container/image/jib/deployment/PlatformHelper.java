@@ -1,6 +1,7 @@
 package io.quarkus.container.image.jib.deployment;
 
 import java.util.Collection;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -28,7 +29,7 @@ final class PlatformHelper {
     }
 
     private static Optional<String> normalizeOs(String os) {
-        os = os.trim().toLowerCase();
+        os = os.trim().toLowerCase(Locale.ROOT);
         if (os.isEmpty()) {
             return Optional.empty();
         }
@@ -92,8 +93,8 @@ final class PlatformHelper {
             return Optional.empty();
         }
         Optional<String> variant = elements.length == 1 || elements[1].isEmpty() ? Optional.empty()
-                : Optional.of(elements[1].trim().toLowerCase());
-        arch = elements[0].trim().toLowerCase();
+                : Optional.of(elements[1].trim().toLowerCase(Locale.ROOT));
+        arch = elements[0].trim().toLowerCase(Locale.ROOT);
         switch (arch) {
             case "i386":
                 arch = "386";

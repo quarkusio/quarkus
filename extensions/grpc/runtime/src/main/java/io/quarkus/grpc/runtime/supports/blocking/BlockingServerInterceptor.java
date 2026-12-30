@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -111,13 +112,13 @@ public class BlockingServerInterceptor implements ServerInterceptor, Function<St
         this.devMode = devMode;
         if (blockingMethods != null) {
             for (String method : blockingMethods) {
-                this.blockingMethods.add(method.toLowerCase());
+                this.blockingMethods.add(method.toLowerCase(Locale.ROOT));
             }
         }
 
         if (virtualMethods != null) {
             for (String method : virtualMethods) {
-                this.virtualMethods.add(method.toLowerCase());
+                this.virtualMethods.add(method.toLowerCase(Locale.ROOT));
             }
         }
         this.virtualThreadExecutor = virtualThreadExecutor;
@@ -140,7 +141,7 @@ public class BlockingServerInterceptor implements ServerInterceptor, Function<St
         // - gRPC allows using method names which normally would not work in java because of reserved keywords.
         // - Underscores are removed.
 
-        String lowerBeanSpec = name.toLowerCase().replace("_", "");
+        String lowerBeanSpec = name.toLowerCase(Locale.ROOT).replace("_", "");
         return GRPC_JAVA_RESERVED_KEYWORDS.contains(lowerBeanSpec) ? lowerBeanSpec + "_" : lowerBeanSpec;
     }
 

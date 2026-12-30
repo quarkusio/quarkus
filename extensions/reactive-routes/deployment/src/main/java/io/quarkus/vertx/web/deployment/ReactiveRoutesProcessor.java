@@ -19,6 +19,7 @@ import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
@@ -371,7 +372,7 @@ class ReactiveRoutesProcessor {
                 Route.HandlerType routeHandlerType = typeValue == null ? Route.HandlerType.NORMAL
                         : Route.HandlerType.from(typeValue.asEnum());
                 String[] methods = Arrays.stream(methodsValue.asStringArray())
-                        .map(String::toUpperCase)
+                        .map(s -> s.toUpperCase(Locale.ROOT))
                         .toArray(String[]::new);
                 int order = orderValue.asInt();
 
@@ -834,12 +835,12 @@ class ReactiveRoutesProcessor {
                     // Let's check if we have a content type and use that one to decide which serialization we need to apply.
                     String contentType = descriptor.getFirstContentType();
                     if (contentType != null) {
-                        if (contentType.toLowerCase().startsWith(EVENT_STREAM)) {
+                        if (contentType.toLowerCase(Locale.ROOT).startsWith(EVENT_STREAM)) {
                             handleSSEMulti(descriptor, b0, routingContext, result);
-                        } else if (contentType.toLowerCase().startsWith(APPLICATION_JSON)) {
+                        } else if (contentType.toLowerCase(Locale.ROOT).startsWith(APPLICATION_JSON)) {
                             handleJsonArrayMulti(descriptor, b0, routingContext, result);
-                        } else if (contentType.toLowerCase().startsWith(ND_JSON)
-                                || contentType.toLowerCase().startsWith(JSON_STREAM)) {
+                        } else if (contentType.toLowerCase(Locale.ROOT).startsWith(ND_JSON)
+                                || contentType.toLowerCase(Locale.ROOT).startsWith(JSON_STREAM)) {
                             handleNdjsonMulti(descriptor, b0, routingContext, result);
                         } else {
                             handleRegularMulti(descriptor, b0, routingContext, result);

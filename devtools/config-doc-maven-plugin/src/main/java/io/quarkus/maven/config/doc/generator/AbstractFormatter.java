@@ -4,6 +4,7 @@ import java.text.Normalizer;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -221,7 +222,7 @@ abstract class AbstractFormatter implements Formatter {
         // Get rid of any - at the start and end.
         value = value.replaceAll("-+$", "").replaceAll("^-+", "");
 
-        return value.toLowerCase();
+        return value.toLowerCase(Locale.ROOT);
     }
 
     @Override

@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -221,7 +222,7 @@ public class CustomQueryMethodsAdder extends AbstractMethodsAdder {
                         AnnotationInstance modifyingAnnotation = method.annotation(DotNames.SPRING_DATA_MODIFYING);
                         handleFlushAutomatically(modifyingAnnotation, bc, entityClass);
 
-                        if (finalQueryString.toLowerCase().startsWith("delete")) {
+                        if (finalQueryString.toLowerCase(Locale.ROOT).startsWith("delete")) {
                             if (!DotNames.PRIMITIVE_LONG.equals(methodReturnTypeDotName)
                                     && !DotNames.LONG.equals(methodReturnTypeDotName)
                                     && !DotNames.VOID.equals(methodReturnTypeDotName)) {
@@ -260,7 +261,7 @@ public class CustomQueryMethodsAdder extends AbstractMethodsAdder {
                                 handleLongReturnValue(bc, deleteCount, methodReturnTypeDotName);
                             }
 
-                        } else if (finalQueryString.toLowerCase().startsWith("update")) {
+                        } else if (finalQueryString.toLowerCase(Locale.ROOT).startsWith("update")) {
                             if (!DotNames.PRIMITIVE_INTEGER.equals(methodReturnTypeDotName)
                                     && !DotNames.INTEGER.equals(methodReturnTypeDotName)
                                     && !DotNames.VOID.equals(methodReturnTypeDotName)) {
@@ -494,7 +495,7 @@ public class CustomQueryMethodsAdder extends AbstractMethodsAdder {
                         name = n.group(1);
                     }
                 }
-                fieldNames.add(name.toLowerCase());
+                fieldNames.add(name.toLowerCase(Locale.ROOT));
             }
 
             return fieldNames;
@@ -541,7 +542,7 @@ public class CustomQueryMethodsAdder extends AbstractMethodsAdder {
                     });
                 });
 
-                fields.put(propertyName.toLowerCase(), field);
+                fields.put(propertyName.toLowerCase(Locale.ROOT), field);
             }
 
             // Add static methods to convert from Object[] to this type

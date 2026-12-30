@@ -6,6 +6,7 @@ import static io.quarkus.platform.catalog.processor.CatalogProcessor.getMinimumJ
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -296,7 +297,7 @@ public class BaseCreateCommand implements Callable<Integer> {
             return "Omit build tool wrapper";
         }
 
-        key = key.substring(0, 1).toUpperCase() + key.substring(1);
+        key = key.substring(0, 1).toUpperCase(Locale.ROOT) + key.substring(1);
         StringBuilder builder = new StringBuilder(key);
         for (int i = 0; i < builder.length(); i++) {
             // Check char is underscore

@@ -25,6 +25,7 @@ import java.nio.charset.IllegalCharsetNameException;
 import java.nio.charset.UnsupportedCharsetException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -874,7 +875,7 @@ public class QuarkusMultipartResponseDecoder {
         if (encoding != null) {
             String code;
             try {
-                code = encoding.getValue().toLowerCase();
+                code = encoding.getValue().toLowerCase(Locale.ROOT);
             } catch (IOException e) {
                 throw new ErrorDataDecoderException(e);
             }

@@ -4,6 +4,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -38,7 +39,7 @@ class QueryObjectReader extends BaseObjectReader {
             if (m.getName().length() > 4) {
                 name = Character.toLowerCase(m.getName().charAt(3)) + m.getName().substring(4);
             } else {
-                name = m.getName().substring(3).toLowerCase();
+                name = m.getName().substring(3).toLowerCase(Locale.ROOT);
             }
             ValueSetter setter = new ValueSetter() {
                 @Override

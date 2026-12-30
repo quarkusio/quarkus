@@ -1,6 +1,7 @@
 package io.quarkus.oidc.deployment.devservices;
 
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -111,8 +112,8 @@ public abstract class AbstractDevUIProcessor {
                 // constant is "WEB_APP" while documented value is "web-app" and we expect users to use "web-app"
                 // if this get changed, we need to update qwc-oidc-provider.js as well
                 .map(at -> io.quarkus.oidc.runtime.OidcTenantConfig.ApplicationType.WEB_APP == at ? "web-app"
-                        : at.name().toLowerCase())
-                .orElse(OidcTenantConfig.ApplicationType.SERVICE.name().toLowerCase());
+                        : at.name().toLowerCase(Locale.ROOT))
+                .orElse(OidcTenantConfig.ApplicationType.SERVICE.name().toLowerCase(Locale.ROOT));
     }
 
     protected static void registerOidcWebAppRoutes(BuildProducer<RouteBuildItem> routeProducer,

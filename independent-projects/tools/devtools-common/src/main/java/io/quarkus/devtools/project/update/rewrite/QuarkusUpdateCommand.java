@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -345,7 +346,7 @@ public class QuarkusUpdateCommand {
     private static boolean isExecutable(Path file) {
         if (Files.isRegularFile(file)) {
             if (isWindows()) {
-                String nm = file.getFileName().toString().toLowerCase();
+                String nm = file.getFileName().toString().toLowerCase(Locale.ROOT);
                 return nm.endsWith(".exe") || nm.endsWith(".bat") || nm.endsWith(".cmd") || nm.endsWith(".ps1");
             } else {
                 return Files.isExecutable(file);

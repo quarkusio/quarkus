@@ -111,7 +111,7 @@ public class MvnpmHandler implements Handler<RoutingContext> {
     }
 
     private String getContentType(String filename) {
-        String f = filename.toLowerCase();
+        String f = filename.toLowerCase(Locale.ROOT);
         if (f.endsWith(DOT_JS) || f.endsWith(DOT_MJS)) {
             return CONTENT_TYPE_JAVASCRIPT;
         } else if (f.endsWith(DOT_JSON)) {

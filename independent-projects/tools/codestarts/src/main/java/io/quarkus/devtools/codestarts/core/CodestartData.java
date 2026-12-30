@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -25,7 +26,7 @@ public final class CodestartData {
     }
 
     public static Optional<String> getInputCodestartForType(final Map<String, Object> data, final CodestartType type) {
-        return NestedMaps.getValue(data, INPUT_BASE_CODESTART_KEY_PREFIX + type.toString().toLowerCase());
+        return NestedMaps.getValue(data, INPUT_BASE_CODESTART_KEY_PREFIX + type.toString().toLowerCase(Locale.ROOT));
     }
 
     public static Optional<String> getBuildtool(final Map<String, Object> data) {
@@ -45,8 +46,9 @@ public final class CodestartData {
     public static Map<String, Object> buildCodestartProjectData(Collection<Codestart> baseCodestarts,
             Collection<Codestart> extraCodestarts) {
         final HashMap<String, Object> data = new HashMap<>();
-        baseCodestarts.forEach((c) -> data.put(INPUT_BASE_CODESTART_KEY_PREFIX + c.getSpec().getType().toString().toLowerCase(),
-                c.getName()));
+        baseCodestarts.forEach(
+                (c) -> data.put(INPUT_BASE_CODESTART_KEY_PREFIX + c.getSpec().getType().toString().toLowerCase(Locale.ROOT),
+                        c.getName()));
         data.put(INPUT_BASE_CODESTARTS_KEY,
                 baseCodestarts.stream().map(Codestart::getName).collect(Collectors.toList()));
         data.put(INPUT_EXTRA_CODESTARTS_KEY,

@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -122,7 +123,7 @@ final class QuarkusCommandHandlers {
      */
     private static SelectionResult listExtensions(final String query, final Collection<Extension> allExtensions,
             boolean returnOnExactMatch, boolean labelLookup) {
-        String q = query.trim().toLowerCase();
+        String q = query.trim().toLowerCase(Locale.ROOT);
 
         final Map<ArtifactKey, Extension> matches = new LinkedHashMap<>();
 
@@ -147,9 +148,9 @@ final class QuarkusCommandHandlers {
 
             // Partial matches on name, artifactId and short names
             listedExtensions.stream()
-                    .filter(extension -> extension.getName().toLowerCase().contains(q)
-                            || extension.getArtifact().getArtifactId().toLowerCase().contains(q)
-                            || getShortName(extension).toLowerCase().contains(q))
+                    .filter(extension -> extension.getName().toLowerCase(Locale.ROOT).contains(q)
+                            || extension.getArtifact().getArtifactId().toLowerCase(Locale.ROOT).contains(q)
+                            || getShortName(extension).toLowerCase(Locale.ROOT).contains(q))
                     .forEach(e -> matches.putIfAbsent(e.getArtifact().getKey(), e));
             // Even if we have a single partial match, if the name, artifactId and short names are ambiguous, so not
             // consider it as a match.
@@ -170,9 +171,9 @@ final class QuarkusCommandHandlers {
         Pattern pattern = toRegex(q);
         if (pattern != null) {
             listedExtensions.stream()
-                    .filter(extension -> pattern.matcher(extension.getName().toLowerCase()).matches()
-                            || pattern.matcher(extension.getArtifact().getArtifactId().toLowerCase()).matches()
-                            || pattern.matcher(getShortName(extension).toLowerCase()).matches()
+                    .filter(extension -> pattern.matcher(extension.getName().toLowerCase(Locale.ROOT)).matches()
+                            || pattern.matcher(extension.getArtifact().getArtifactId().toLowerCase(Locale.ROOT)).matches()
+                            || pattern.matcher(getShortName(extension).toLowerCase(Locale.ROOT)).matches()
                             || matchLabels(pattern, getExtendedKeywords(extension)))
                     .forEach(e -> matches.putIfAbsent(e.getArtifact().getKey(), e));
         }
@@ -188,7 +189,7 @@ final class QuarkusCommandHandlers {
         boolean matches = false;
         // if any label match it's ok
         for (String label : labels) {
-            matches = matches || pattern.matcher(label.toLowerCase()).matches();
+            matches = matches || pattern.matcher(label.toLowerCase(Locale.ROOT)).matches();
         }
         return matches;
     }

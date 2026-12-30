@@ -10,6 +10,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -298,7 +299,7 @@ public abstract class JacksonCodeGenerator {
     }
 
     protected static String ucFirst(String name) {
-        return name.substring(0, 1).toUpperCase() + name.substring(1);
+        return name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1);
     }
 
     protected static boolean vetoedClass(ClassInfo classInfo, String className) {
@@ -509,7 +510,7 @@ public abstract class JacksonCodeGenerator {
     protected static String anyGetterBackingFieldName(MethodInfo anyGetterMethod) {
         String methodName = anyGetterMethod.name();
         if (methodName.startsWith("get") && methodName.length() > 3) {
-            return methodName.substring(3, 4).toLowerCase() + methodName.substring(4);
+            return methodName.substring(3, 4).toLowerCase(Locale.ROOT) + methodName.substring(4);
         }
         return methodName;
     }
@@ -785,10 +786,10 @@ public abstract class JacksonCodeGenerator {
                 return methodName;
             }
             if (methodName.startsWith("is")) {
-                return methodName.substring(2, 3).toLowerCase() + methodName.substring(3);
+                return methodName.substring(2, 3).toLowerCase(Locale.ROOT) + methodName.substring(3);
             }
             if (methodName.startsWith("get") || methodName.startsWith("set")) {
-                return methodName.substring(3, 4).toLowerCase() + methodName.substring(4);
+                return methodName.substring(3, 4).toLowerCase(Locale.ROOT) + methodName.substring(4);
             }
             return methodName;
         }

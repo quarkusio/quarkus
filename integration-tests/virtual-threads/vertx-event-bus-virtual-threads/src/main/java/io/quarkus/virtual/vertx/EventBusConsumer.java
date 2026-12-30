@@ -1,6 +1,7 @@
 package io.quarkus.virtual.vertx;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -25,7 +26,7 @@ public class EventBusConsumer {
     @RunOnVirtualThread
     String process(String m) {
         VirtualThreadsAssertions.assertEverything();
-        return m.toUpperCase();
+        return m.toUpperCase(Locale.ROOT);
     }
 
 }

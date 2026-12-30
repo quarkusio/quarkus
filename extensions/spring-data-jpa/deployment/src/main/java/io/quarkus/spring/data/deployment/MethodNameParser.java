@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -86,7 +87,7 @@ public class MethodNameParser {
         ClassInfo repositoryClassInfo = methodInfo.declaringClass();
         String repositoryMethodDescription = "'" + methodName + "' of repository '" + repositoryClassInfo + "'";
         QueryType queryType = getType(methodName);
-        String entityAlias = getEntityName().toLowerCase();
+        String entityAlias = getEntityName().toLowerCase(Locale.ROOT);
         // The SELECT clause is necessary after https://hibernate.atlassian.net/browse/HHH-18584
         String selectClause = queryType == QueryType.SELECT ? "SELECT " + entityAlias + " " : "";
         String fromClause = "FROM " + getEntityName() + " AS " + entityAlias;
@@ -343,7 +344,7 @@ public class MethodNameParser {
                         break;
                     case "True":
                     case "False":
-                        where.append(" = ").append(operation.toLowerCase());
+                        where.append(" = ").append(operation.toLowerCase(Locale.ROOT));
                         break;
                     case "IsIn":
                     case "In":
@@ -663,7 +664,7 @@ public class MethodNameParser {
             return input;
         }
         if (input.length() == 1) {
-            return input.toLowerCase();
+            return input.toLowerCase(Locale.ROOT);
         }
 
         return Character.toLowerCase(input.charAt(0)) + input.substring(1);

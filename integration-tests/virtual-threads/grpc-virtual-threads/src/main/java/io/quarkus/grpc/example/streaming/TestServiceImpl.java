@@ -1,5 +1,7 @@
 package io.quarkus.grpc.example.streaming;
 
+import java.util.Locale;
+
 import com.google.protobuf.ByteString;
 import com.google.protobuf.EmptyProtos;
 
@@ -28,7 +30,8 @@ public class TestServiceImpl implements TestService {
         VirtualThreadsAssertions.assertEverything();
         var value = request.getPayload().getBody().toStringUtf8();
         var resp = Messages.SimpleResponse.newBuilder()
-                .setPayload(Messages.Payload.newBuilder().setBody(ByteString.copyFromUtf8(value.toUpperCase())).build())
+                .setPayload(
+                        Messages.Payload.newBuilder().setBody(ByteString.copyFromUtf8(value.toUpperCase(Locale.ROOT))).build())
                 .build();
         return Uni.createFrom().item(resp)
                 .invoke(VirtualThreadsAssertions::assertEverything);
@@ -41,9 +44,9 @@ public class TestServiceImpl implements TestService {
         VirtualThreadsAssertions.assertEverything();
         return Multi.createFrom().<String> emitter(emitter -> {
             VirtualThreadsAssertions.assertEverything();
-            emitter.emit(value.toUpperCase());
-            emitter.emit(value.toUpperCase());
-            emitter.emit(value.toUpperCase());
+            emitter.emit(value.toUpperCase(Locale.ROOT));
+            emitter.emit(value.toUpperCase(Locale.ROOT));
+            emitter.emit(value.toUpperCase(Locale.ROOT));
             emitter.complete();
         }).map(v -> Messages.StreamingOutputCallResponse.newBuilder()
                 .setPayload(Messages.Payload.newBuilder().setBody(ByteString.copyFromUtf8(v)).build())

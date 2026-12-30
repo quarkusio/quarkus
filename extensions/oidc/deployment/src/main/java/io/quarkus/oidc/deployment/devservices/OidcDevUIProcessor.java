@@ -1,5 +1,6 @@
 package io.quarkus.oidc.deployment.devservices;
 
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
@@ -105,7 +106,7 @@ class OidcDevUIProcessor extends AbstractDevUIProcessor {
             return ENTRAID;
         }
         for (String provider : OTHER_PROVIDERS) {
-            if (authServerUrl.contains(provider.toLowerCase())) {
+            if (authServerUrl.contains(provider.toLowerCase(Locale.ROOT))) {
                 return provider;
             }
         }

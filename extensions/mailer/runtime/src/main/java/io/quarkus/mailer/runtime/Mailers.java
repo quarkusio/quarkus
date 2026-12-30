@@ -3,6 +3,7 @@ package io.quarkus.mailer.runtime;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -237,7 +238,7 @@ public class Mailers {
         cfg.setDisableEsmtp(config.disableEsmtp());
         cfg.setHostname(config.host());
         cfg.setKeepAlive(config.keepAlive());
-        cfg.setLogin(LoginOption.valueOf(config.login().toUpperCase()));
+        cfg.setLogin(LoginOption.valueOf(config.login().toUpperCase(Locale.ROOT)));
         cfg.setMaxPoolSize(config.maxPoolSize());
 
         if (config.ownHostName().isPresent()) {
@@ -266,7 +267,7 @@ public class Mailers {
             cfg.setMaxMailsPerConnection(config.maxMailsPerConnection().getAsLong());
         }
 
-        cfg.setStarttls(StartTLSOptions.valueOf(config.startTLS().toUpperCase()));
+        cfg.setStarttls(StartTLSOptions.valueOf(config.startTLS().toUpperCase(Locale.ROOT)));
         cfg.setMultiPartOnly(config.multiPartOnly());
 
         cfg.setAllowRcptErrors(config.allowRcptErrors());

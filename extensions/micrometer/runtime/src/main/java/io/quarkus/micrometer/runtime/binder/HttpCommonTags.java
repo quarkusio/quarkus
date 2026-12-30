@@ -3,6 +3,7 @@ package io.quarkus.micrometer.runtime.binder;
 import java.net.URI;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
@@ -39,7 +40,7 @@ public class HttpCommonTags {
                             MAX_HTTP_METHODS);
                     break;
                 }
-                allowedHttpMethods.add(method.toUpperCase());
+                allowedHttpMethods.add(method.toUpperCase(Locale.ROOT));
             }
         }
     }

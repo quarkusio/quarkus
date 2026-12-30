@@ -16,6 +16,7 @@
 package io.quarkus.netty.runtime.virtual;
 
 import java.net.SocketAddress;
+import java.util.Locale;
 
 import io.netty.channel.Channel;
 
@@ -53,7 +54,7 @@ public final class VirtualAddress extends SocketAddress implements Comparable<Vi
         if (id == null) {
             throw new NullPointerException("id");
         }
-        id = id.trim().toLowerCase();
+        id = id.trim().toLowerCase(Locale.ROOT);
         if (id.isEmpty()) {
             throw new IllegalArgumentException("empty id");
         }

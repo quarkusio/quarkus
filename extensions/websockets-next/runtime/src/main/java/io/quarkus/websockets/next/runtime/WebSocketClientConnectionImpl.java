@@ -3,6 +3,7 @@ package io.quarkus.websockets.next.runtime;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
@@ -83,7 +84,7 @@ class WebSocketClientConnectionImpl extends WebSocketConnectionBase implements W
             this.webSocket = webSocket;
             Map<String, List<String>> copy = new HashMap<>();
             for (Entry<String, List<String>> e : headers.entrySet()) {
-                copy.put(e.getKey().toLowerCase(), List.copyOf(e.getValue()));
+                copy.put(e.getKey().toLowerCase(Locale.ROOT), List.copyOf(e.getValue()));
             }
             this.headers = copy;
         }
@@ -96,7 +97,7 @@ class WebSocketClientConnectionImpl extends WebSocketConnectionBase implements W
 
         @Override
         public List<String> headers(String name) {
-            return headers.getOrDefault(Objects.requireNonNull(name).toLowerCase(), List.of());
+            return headers.getOrDefault(Objects.requireNonNull(name).toLowerCase(Locale.ROOT), List.of());
         }
 
         @Override

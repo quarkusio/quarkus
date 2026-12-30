@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Enumeration;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Predicate;
 import java.util.jar.Attributes;
@@ -152,7 +153,7 @@ public final class JarUnsigner {
     }
 
     private static boolean isSignatureFile(String entry) {
-        entry = entry.toUpperCase();
+        entry = entry.toUpperCase(Locale.ROOT);
         if (entry.startsWith("META-INF/") && entry.indexOf('/', "META-INF/".length()) == -1) {
             return entry.endsWith(".SF")
                     || entry.endsWith(".DSA")

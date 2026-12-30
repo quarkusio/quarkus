@@ -1,5 +1,7 @@
 package io.quarkus.smallrye.openapi.deployment.filter;
 
+import java.util.Locale;
+
 import org.eclipse.microprofile.openapi.OASFactory;
 import org.eclipse.microprofile.openapi.OASFilter;
 import org.eclipse.microprofile.openapi.models.OpenAPI;
@@ -53,7 +55,7 @@ public class AutoAddOpenApiEndpointFilter implements OASFilter {
         var pathItemPath = this.path;
         // Strip off dot
         if (!suffix.isEmpty()) {
-            pathItemPath += "." + suffix.toLowerCase();
+            pathItemPath += "." + suffix.toLowerCase(Locale.ROOT);
         }
         var pathItem = OASFactory.createPathItem()
                 .GET(

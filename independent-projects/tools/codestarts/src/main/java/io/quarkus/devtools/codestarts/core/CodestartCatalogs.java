@@ -3,6 +3,7 @@ package io.quarkus.devtools.codestarts.core;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -20,7 +21,8 @@ public final class CodestartCatalogs {
 
     public static Codestart findRequiredCodestart(Collection<Codestart> codestarts, CodestartType type) {
         return findCodestart(codestarts, type)
-                .orElseThrow(() -> new IllegalArgumentException(type.toString().toLowerCase() + " Codestart is required"));
+                .orElseThrow(() -> new IllegalArgumentException(
+                        type.toString().toLowerCase(Locale.ROOT) + " Codestart is required"));
     }
 
     public static String findLanguageName(Collection<Codestart> codestarts) {

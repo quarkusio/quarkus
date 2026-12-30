@@ -1,5 +1,6 @@
 package io.quarkus.devservices.postgresql.deployment;
 
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -36,7 +37,7 @@ class PostgresImageSelector {
         }
 
         String featureNames = requiredFeatures.stream()
-                .map(f -> f.name().toLowerCase())
+                .map(f -> f.name().toLowerCase(Locale.ROOT))
                 .collect(Collectors.joining(", "));
 
         log.warnv("No known PostgreSQL image supports the combination of features: {0}. "

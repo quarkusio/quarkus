@@ -1,6 +1,7 @@
 
 package io.quarkus.kubernetes.deployment;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -8,7 +9,7 @@ import java.util.stream.Collectors;
 public class EnvConverter {
 
     public static String convertName(String name) {
-        return name != null ? name.toUpperCase().replace('-', '_').replace('.', '_').replace('/', '_') : null;
+        return name != null ? name.toUpperCase(Locale.ROOT).replace('-', '_').replace('.', '_').replace('/', '_') : null;
     }
 
     static Optional<String> extractSecretPrefix(String secret, Map<String, EnvVarPrefixConfig> mappingWithPrefix) {

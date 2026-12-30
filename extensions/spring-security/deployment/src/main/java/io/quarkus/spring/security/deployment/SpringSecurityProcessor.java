@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -318,9 +319,9 @@ class SpringSecurityProcessor {
             String value = instance.value().asString().trim();
 
             String[] parts = { value };
-            if (value.toLowerCase().contains(" and ")) {
+            if (value.toLowerCase(Locale.ROOT).contains(" and ")) {
                 parts = value.split("(?i) and ");
-            } else if (value.toLowerCase().contains(" or ")) {
+            } else if (value.toLowerCase(Locale.ROOT).contains(" or ")) {
                 parts = value.split("(?i) or ");
             }
 
@@ -410,7 +411,7 @@ class SpringSecurityProcessor {
 
             boolean containsAnd = false;
             boolean containsOr = false;
-            String lowercaseValue = value.toLowerCase();
+            String lowercaseValue = value.toLowerCase(Locale.ROOT);
             if (lowercaseValue.contains(" or ")) {
                 containsOr = true;
             }

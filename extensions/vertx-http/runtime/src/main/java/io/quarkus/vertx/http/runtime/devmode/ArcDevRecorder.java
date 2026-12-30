@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 
@@ -75,7 +76,8 @@ public class ArcDevRecorder {
                 beans.addAll(container.getDecorators());
 
                 String kindParam = ctx.request().getParam("kind");
-                InjectableBean.Kind kind = kindParam != null ? InjectableBean.Kind.from(kindParam.toUpperCase()) : null;
+                InjectableBean.Kind kind = kindParam != null ? InjectableBean.Kind.from(kindParam.toUpperCase(Locale.ROOT))
+                        : null;
                 String scopeEndsWith = ctx.request().getParam("scope");
                 String beanClassStartsWith = ctx.request().getParam("beanClass");
 

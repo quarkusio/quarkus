@@ -2,6 +2,7 @@ package io.quarkus.oidc.runtime;
 
 import java.net.URI;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import jakarta.enterprise.event.Event;
@@ -119,7 +120,7 @@ public class ResourceMetadataHandler implements Handler<RoutingContext> {
                 protectedResourceMetadataPath += OidcCommonUtils.prependSlash(relativePath);
             }
         } else if (!OidcUtils.DEFAULT_TENANT_ID.equals(oidcConfig.tenantId().get())) {
-            protectedResourceMetadataPath += OidcCommonUtils.prependSlash(oidcConfig.tenantId().get().toLowerCase());
+            protectedResourceMetadataPath += OidcCommonUtils.prependSlash(oidcConfig.tenantId().get().toLowerCase(Locale.ROOT));
         }
 
         return protectedResourceMetadataPath;
@@ -213,7 +214,7 @@ public class ResourceMetadataHandler implements Handler<RoutingContext> {
                     configuredResource = OidcCommonUtils.prependSlash(configuredResource);
                 }
             } else if (!OidcUtils.DEFAULT_TENANT_ID.equals(oidcConfig.tenantId().get())) {
-                configuredResource += OidcCommonUtils.prependSlash(oidcConfig.tenantId().get().toLowerCase());
+                configuredResource += OidcCommonUtils.prependSlash(oidcConfig.tenantId().get().toLowerCase(Locale.ROOT));
             }
             String authority = URI.create(context.request().absoluteURI()).getAuthority();
             return buildUri(context, resolver.isEnableHttpForwardedPrefix(),

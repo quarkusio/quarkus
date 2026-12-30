@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
@@ -48,7 +49,7 @@ public class QuteDevUIProcessor {
         CardPageBuildItem pageBuildItem = new CardPageBuildItem();
 
         List<TemplatePathBuildItem> sortedTemplatePaths = effectiveTemplatePaths.getTemplatePaths().stream()
-                .sorted(Comparator.comparing(tp -> tp.getPath().toLowerCase())).collect(Collectors.toList());
+                .sorted(Comparator.comparing(tp -> tp.getPath().toLowerCase(Locale.ROOT))).collect(Collectors.toList());
         pageBuildItem.addBuildTimeData("templates",
                 createTemplatesJson(sortedTemplatePaths, checkedTemplates, templatesAnalysis, variants));
 
@@ -82,7 +83,7 @@ public class QuteDevUIProcessor {
         }
 
         List<TemplateGlobalBuildItem> sortedTemplateGlobals = templateGlobals.stream()
-                .sorted(Comparator.comparing(tg -> tg.getName().toLowerCase())).collect(Collectors.toList());
+                .sorted(Comparator.comparing(tg -> tg.getName().toLowerCase(Locale.ROOT))).collect(Collectors.toList());
         if (!sortedTemplateGlobals.isEmpty()) {
             pageBuildItem.addBuildTimeData("templateGlobals", createTemplateGlobalsJson(sortedTemplateGlobals));
         }

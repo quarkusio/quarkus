@@ -4,6 +4,7 @@ import java.io.InputStream;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -35,7 +36,7 @@ public final class CreateUtils {
     public static String getDerivedPath(String className) {
         String[] resourceClassName = StringUtils.splitByCharacterTypeCamelCase(
                 className.substring(className.lastIndexOf(".") + 1));
-        return "/" + resourceClassName[0].toLowerCase();
+        return "/" + resourceClassName[0].toLowerCase(Locale.ROOT);
     }
 
     public static Plugin resolvePluginInfo(Class<?> cls) throws MojoExecutionException {

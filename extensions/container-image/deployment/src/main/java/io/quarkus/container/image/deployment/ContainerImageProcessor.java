@@ -5,6 +5,7 @@ import static io.quarkus.container.spi.ImageReference.DEFAULT_TAG;
 import static io.quarkus.deployment.builditem.ApplicationInfoBuildItem.UNSET_VALUE;
 
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.StreamSupport;
@@ -142,7 +143,7 @@ public class ContainerImageProcessor {
                 ? Optional.empty()
                 : Optional.ofNullable(System.getProperty("user.name"))
                         .map(ContainerImageProcessor::sanitizeDerivedGroupName))
-                .map(String::toLowerCase)
+                .map(s -> s.toLowerCase(Locale.ROOT))
                 .filter(Predicate.not(StringUtil::isNullOrEmpty));
     }
 

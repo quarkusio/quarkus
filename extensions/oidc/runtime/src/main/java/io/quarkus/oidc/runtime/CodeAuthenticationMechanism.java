@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.Base64.Encoder;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -709,7 +710,7 @@ public class CodeAuthenticationMechanism extends AbstractOidcAuthenticationMecha
                         // response_mode
                         if (ResponseMode.FORM_POST == authenticationConfig.responseMode().orElse(ResponseMode.QUERY)) {
                             codeFlowParams.append(AMP).append(OidcConstants.CODE_FLOW_RESPONSE_MODE).append(EQ)
-                                    .append(authenticationConfig.responseMode().get().toString().toLowerCase());
+                                    .append(authenticationConfig.responseMode().get().toString().toLowerCase(Locale.ROOT));
                         }
 
                         boolean pushedAuthorizationRequest = OidcUtils.isParEnabled(authenticationConfig,

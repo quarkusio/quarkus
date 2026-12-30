@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -79,7 +80,7 @@ public class ListExtensionsCommandHandler implements QuarkusCommandHandler {
         }
 
         BiConsumer<MessageWriter, DisplayData> currentFormatter;
-        switch (format.toLowerCase()) {
+        switch (format.toLowerCase(Locale.ROOT)) {
             case "object":
                 currentFormatter = null;
                 break;

@@ -1,5 +1,6 @@
 package io.quarkus.vertx.http.runtime.security;
 
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -50,8 +51,8 @@ public class HttpCredentialTransport {
      */
     public HttpCredentialTransport(Type transportType, String typeTarget, String authenticationScheme) {
         this.transportType = Objects.requireNonNull(transportType);
-        this.typeTarget = Objects.requireNonNull(typeTarget).toLowerCase();
-        this.authenticationScheme = Objects.requireNonNull(authenticationScheme).toLowerCase();
+        this.typeTarget = Objects.requireNonNull(typeTarget).toLowerCase(Locale.ROOT);
+        this.authenticationScheme = Objects.requireNonNull(authenticationScheme).toLowerCase(Locale.ROOT);
     }
 
     public enum Type {

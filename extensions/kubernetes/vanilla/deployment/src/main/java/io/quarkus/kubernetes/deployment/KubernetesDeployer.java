@@ -13,6 +13,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -190,9 +191,9 @@ public class KubernetesDeployer {
             OpenShiftConfig openshiftConfig, ApplicationInfoBuildItem applicationInfo,
             List<KubernetesOptionalResourceDefinitionBuildItem> optionalResourceDefinitions) {
         String namespace = Optional.ofNullable(client.getNamespace()).orElse("default");
-        log.info("Deploying to " + deploymentTarget.getName().toLowerCase() + " server: " + client.getMasterUrl()
+        log.info("Deploying to " + deploymentTarget.getName().toLowerCase(Locale.ROOT) + " server: " + client.getMasterUrl()
                 + " in namespace: " + namespace + ".");
-        File manifest = outputDir.resolve(deploymentTarget.getName().toLowerCase() + ".yml").toFile();
+        File manifest = outputDir.resolve(deploymentTarget.getName().toLowerCase(Locale.ROOT) + ".yml").toFile();
 
         try (FileInputStream fis = new FileInputStream(manifest)) {
             KubernetesList list = Serialization.unmarshalAsList(fis);
@@ -423,11 +424,12 @@ public class KubernetesDeployer {
             } else if (version.isPresent()) {
                 throw new IllegalStateException(String.format(
                         "A Deployment with a conflicting label %s=%s was in the label selector was requested (previous had no such label). As the label selector is immutable, you need to either manually delete previous deployment, or remove the label (consider using quarkus.%s.add-version-to-label-selectors=false).",
-                        VERSION_LABEL, version.get(), deploymnetTarget.getName().toLowerCase()));
+                        VERSION_LABEL, version.get(), deploymnetTarget.getName().toLowerCase(Locale.ROOT)));
             } else if (existingVersion.isPresent()) {
                 throw new IllegalStateException(String.format(
                         "A Deployment with no label in the label selector was requested (previous includes %s=%s). As the label selector is immutable, you need to either manually delete previous deployment, or ensure the %s label is present (consider using quarkus.%s.add-version-to-label-selectors=true).",
-                        VERSION_LABEL, existingVersion.get(), VERSION_LABEL, deploymnetTarget.getName().toLowerCase()));
+                        VERSION_LABEL, existingVersion.get(), VERSION_LABEL,
+                        deploymnetTarget.getName().toLowerCase(Locale.ROOT)));
             }
         }
     }

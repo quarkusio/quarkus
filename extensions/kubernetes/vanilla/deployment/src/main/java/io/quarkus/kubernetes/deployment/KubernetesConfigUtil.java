@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -54,7 +55,7 @@ public class KubernetesConfigUtil {
         return commaSeparatedDeploymentTargets
                 .map(s -> Arrays.stream(s.split(","))
                         .map(String::trim)
-                        .map(String::toLowerCase)
+                        .map(target -> target.toLowerCase(Locale.ROOT))
                         .collect(Collectors.toList()))
                 .orElse(Collections.emptyList());
     }

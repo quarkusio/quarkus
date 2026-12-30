@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -528,7 +529,7 @@ public class DerivedMethodsAdder extends AbstractMethodsAdder {
     }
 
     private static String stripEntitySelectClause(String query, String entityName) {
-        String prefix = "SELECT " + entityName.toLowerCase() + " ";
+        String prefix = "SELECT " + entityName.toLowerCase(Locale.ROOT) + " ";
         if (query.regionMatches(true, 0, prefix, 0, prefix.length())) {
             return query.substring(prefix.length());
         }

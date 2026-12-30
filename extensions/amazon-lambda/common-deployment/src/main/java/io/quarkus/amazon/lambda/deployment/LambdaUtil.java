@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 
 import io.quarkus.deployment.pkg.builditem.OutputTargetBuildItem;
 
@@ -36,7 +37,7 @@ public class LambdaUtil {
             split = split.trim();
             if (split.isEmpty())
                 continue;
-            name = name + split.substring(0, 1).toUpperCase() + split.substring(1).toLowerCase();
+            name = name + split.substring(0, 1).toUpperCase(Locale.ROOT) + split.substring(1).toLowerCase(Locale.ROOT);
         }
         return name;
     }

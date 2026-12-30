@@ -169,7 +169,7 @@ public class DependencyListMojo extends AbstractMojo {
         final int parsedFlags = parseFlags();
         final ApplicationModel appModel = resolveApplicationModel(parsedFlags);
         final StringBuilder heading = new StringBuilder()
-                .append("Quarkus application ").append(mode.toUpperCase()).append(" mode dependencies");
+                .append("Quarkus application ").append(mode.toUpperCase(Locale.ROOT)).append(" mode dependencies");
         if (flags != null && !flags.isBlank()) {
             heading.append(" with flags ").append(flags);
         }

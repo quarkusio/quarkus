@@ -8,6 +8,7 @@ import static org.testcontainers.postgresql.PostgreSQLContainer.POSTGRESQL_PORT;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
 
@@ -238,7 +239,7 @@ public class PostgresqlDevServicesProcessor {
             String query = url.substring(qmark + 1);
             StringBuilder sb = new StringBuilder();
             for (String param : query.split("&")) {
-                if (param.toLowerCase().startsWith("loggerlevel=")) {
+                if (param.toLowerCase(Locale.ROOT).startsWith("loggerlevel=")) {
                     continue;
                 }
                 if (sb.length() > 0) {

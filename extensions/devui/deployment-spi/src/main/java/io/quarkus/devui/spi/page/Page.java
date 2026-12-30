@@ -3,6 +3,7 @@ package io.quarkus.devui.spi.page;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -85,7 +86,7 @@ public class Page {
     }
 
     public String getId() {
-        String id = this.title.toLowerCase().replaceAll(SPACE, DASH);
+        String id = this.title.toLowerCase(Locale.ROOT).replaceAll(SPACE, DASH);
         try {
             id = URLEncoder.encode(id, StandardCharsets.UTF_8.toString());
         } catch (UnsupportedEncodingException ex) {
@@ -94,7 +95,7 @@ public class Page {
 
         if (!this.isInternal() && this.namespace != null) {
             // This is extension pages in Dev UI
-            id = this.namespace.toLowerCase() + SLASH + id;
+            id = this.namespace.toLowerCase(Locale.ROOT) + SLASH + id;
         } else if (this.isInternal() && this.namespace != null) {
             // This is internal pages in Dev UI
             String d = "devui-" + id;

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
@@ -170,7 +171,7 @@ public class DependencyDataCollector {
 
         var startTime = project.getLogger().isDebugEnabled() ? System.currentTimeMillis() : -1;
         ArtifactCollection artifacts = configuration.getIncoming().getArtifacts();
-        boolean isTestConfig = configuration.getName().toLowerCase().contains("test");
+        boolean isTestConfig = configuration.getName().toLowerCase(Locale.ROOT).contains("test");
         MavenModelResolutionTaskRunner taskRunner = new MavenModelResolutionTaskRunner((task, error) -> project.getLogger()
                 .error("Error during declared dependencies collection task execution: {}", error.getMessage(), error));
         Map<ArtifactKey, DeclaredDepsResult> result = new ConcurrentHashMap<>();

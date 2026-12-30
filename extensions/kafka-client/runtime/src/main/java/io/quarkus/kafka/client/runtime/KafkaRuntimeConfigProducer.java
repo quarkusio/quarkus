@@ -1,6 +1,7 @@
 package io.quarkus.kafka.client.runtime;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import jakarta.enterprise.inject.Produces;
@@ -31,7 +32,7 @@ public class KafkaRuntimeConfigProducer {
         Map<String, Object> result = new HashMap<>();
 
         for (String propertyName : config.getPropertyNames()) {
-            String propertyNameLowerCase = propertyName.toLowerCase();
+            String propertyNameLowerCase = propertyName.toLowerCase(Locale.ROOT);
             if (propertyNameLowerCase.startsWith(UI_CONFIG_PREFIX)) {
                 config.getOptionalValue(propertyName, String.class).orElse("");
             }
@@ -43,7 +44,7 @@ public class KafkaRuntimeConfigProducer {
             }
             // Replace _ by . - This is because Kafka properties tend to use . and env variables use _ for every special
             // character. So, replace _ with .
-            String effectivePropertyName = propertyNameLowerCase.substring(CONFIG_PREFIX.length() + 1).toLowerCase()
+            String effectivePropertyName = propertyNameLowerCase.substring(CONFIG_PREFIX.length() + 1).toLowerCase(Locale.ROOT)
                     .replace("_", ".");
             String value = config.getOptionalValue(propertyName, String.class).orElse("");
             // Normalize both property names for comparison (replace hyphens with dots)

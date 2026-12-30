@@ -3,6 +3,7 @@ package io.quarkus.arc.deployment;
 import static io.quarkus.runtime.annotations.ConfigPhase.BUILD_TIME;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -250,16 +251,16 @@ public interface ArcConfig {
     }
 
     default boolean isRemoveUnusedBeansFieldValid() {
-        return ALLOWED_REMOVE_UNUSED_BEANS_VALUES.contains(removeUnusedBeans().toLowerCase());
+        return ALLOWED_REMOVE_UNUSED_BEANS_VALUES.contains(removeUnusedBeans().toLowerCase(Locale.ROOT));
     }
 
     default boolean shouldEnableBeanRemoval() {
-        final String lowerCase = removeUnusedBeans().toLowerCase();
+        final String lowerCase = removeUnusedBeans().toLowerCase(Locale.ROOT);
         return "all".equals(lowerCase) || "true".equals(lowerCase) || "fwk".equals(lowerCase) || "framework".equals(lowerCase);
     }
 
     default boolean shouldOnlyKeepAppBeans() {
-        final String lowerCase = removeUnusedBeans().toLowerCase();
+        final String lowerCase = removeUnusedBeans().toLowerCase(Locale.ROOT);
         return "fwk".equals(lowerCase) || "framework".equals(lowerCase);
     }
 

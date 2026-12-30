@@ -3,6 +3,7 @@ package io.quarkus.devtools.commands.handlers;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
@@ -38,7 +39,7 @@ public class ListCategoriesCommandHandler implements QuarkusCommandHandler {
         }
 
         BiConsumer<MessageWriter, Category> formatter;
-        switch (format.toLowerCase()) {
+        switch (format.toLowerCase(Locale.ROOT)) {
             case "object":
                 formatter = null;
                 break;

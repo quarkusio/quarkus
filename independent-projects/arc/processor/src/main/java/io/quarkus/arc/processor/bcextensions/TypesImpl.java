@@ -1,6 +1,7 @@
 package io.quarkus.arc.processor.bcextensions;
 
 import java.util.Arrays;
+import java.util.Locale;
 
 import jakarta.enterprise.inject.build.compatible.spi.Types;
 import jakarta.enterprise.lang.model.declarations.ClassInfo;
@@ -74,7 +75,8 @@ class TypesImpl implements Types {
 
     @Override
     public PrimitiveType ofPrimitive(PrimitiveType.PrimitiveKind kind) {
-        org.jboss.jandex.Type jandexType = org.jboss.jandex.Type.create(DotName.createSimple(kind.name().toLowerCase()),
+        org.jboss.jandex.Type jandexType = org.jboss.jandex.Type.create(
+                DotName.createSimple(kind.name().toLowerCase(Locale.ROOT)),
                 org.jboss.jandex.Type.Kind.PRIMITIVE);
         return new PrimitiveTypeImpl(jandexIndex, annotationOverlay, jandexType.asPrimitiveType());
     }

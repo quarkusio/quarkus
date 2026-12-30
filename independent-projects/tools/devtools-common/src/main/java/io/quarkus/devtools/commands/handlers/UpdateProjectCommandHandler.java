@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -144,7 +145,7 @@ public class UpdateProjectCommandHandler implements QuarkusCommandHandler {
                     CompletableFuture<String> userInputFuture = CompletableFuture
                             .supplyAsync(() -> askUserConfirmationForUpdate(invocation.log()));
                     try {
-                        final String userInput = userInputFuture.get(2, TimeUnit.MINUTES).toLowerCase().trim();
+                        final String userInput = userInputFuture.get(2, TimeUnit.MINUTES).toLowerCase(Locale.ROOT).trim();
                         if (userInput.equalsIgnoreCase("y")) {
                             rewrite = true;
                         } else if (userInput.equalsIgnoreCase("d")) {

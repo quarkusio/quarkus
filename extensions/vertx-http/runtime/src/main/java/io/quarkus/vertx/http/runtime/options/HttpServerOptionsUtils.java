@@ -690,6 +690,10 @@ public class HttpServerOptionsUtils {
                     }
                 } else if ("br".equalsIgnoreCase(compressor)) {
                     BrotliCompressionSupport.addBrotli(compression, compressionLevel);
+                } else if ("zstd".equalsIgnoreCase(compressor)) {
+                    if (enableCompression) {
+                        ZstdCompressionSupport.addZstd(compression, compressionLevel);
+                    }
                 } else if ("snappy".equalsIgnoreCase(compressor)) {
                     compression.addSnappy();
                 } else {
@@ -705,6 +709,11 @@ public class HttpServerOptionsUtils {
                 compression.addGzip();
                 compression.addDeflate();
             }
+        }
+
+        // Vert.x requires a compressor option to enable request decompression, even when responses are uncompressed.
+        if (!enableCompression && enableDecompression && compression.getCompressors() == null) {
+            compression.addGzip();
         }
 
         compression.setContentSizeThreshold(contentSizeThreshold);

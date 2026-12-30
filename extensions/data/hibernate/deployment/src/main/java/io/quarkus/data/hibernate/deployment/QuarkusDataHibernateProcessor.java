@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,6 +23,7 @@ import org.hibernate.Session;
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.AnnotationTransformation;
+import org.jboss.jandex.AnnotationValue;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.IndexView;
@@ -41,6 +43,7 @@ import io.quarkus.data.hibernate.managed.reactive.ReactiveManagedEntity;
 import io.quarkus.data.hibernate.record.blocking.BlockingRecordEntity;
 import io.quarkus.data.hibernate.record.reactive.ReactiveRecordEntity;
 import io.quarkus.data.hibernate.runtime.PanacheHibernateRecorder;
+import io.quarkus.deployment.ApplicationArchive;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.Feature;
@@ -49,6 +52,7 @@ import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.Consume;
 import io.quarkus.deployment.annotations.ExecutionTime;
 import io.quarkus.deployment.annotations.Record;
+import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
 import io.quarkus.deployment.builditem.BytecodeTransformerBuildItem;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
@@ -114,6 +118,14 @@ public final class QuarkusDataHibernateProcessor {
             Capability.HIBERNATE_REACTIVE_PANACHE, "quarkus-hibernate-reactive-panache",
             Capability.HIBERNATE_REACTIVE_PANACHE_KOTLIN, "quarkus-hibernate-reactive-panache-kotlin");
 
+    /**
+     * Marker resource written by {@code quarkus-data-processor} in every module it is run on. Must be kept in sync with
+     * {@code QuarkusDataHibernateExtension#PROCESSOR_MARKER}.
+     */
+    public static final String PROCESSOR_MARKER = "META-INF/quarkus-data-processor.marker";
+
+    private static final DotName DOTNAME_JAKARTA_DATA_REPOSITORY = DotName.createSimple("jakarta.data.repository.Repository");
+
     @BuildStep
     FeatureBuildItem featureBuildItem() {
         return new FeatureBuildItem(Feature.QUARKUS_DATA_HIBERNATE);
@@ -137,6 +149,81 @@ public final class QuarkusDataHibernateProcessor {
                 return;
             }
         }
+    }
+
+    /**
+     * Entities and repositories get code generated at compile time. The plain {@code hibernate-processor} generates
+     * code that is not suitable for Quarkus (for example it breaks the lifecycle of stateless sessions), so every archive
+     * that contains Quarkus Data entities or repositories must have been compiled with {@code quarkus-data-processor},
+     * which leaves a marker resource behind.
+     */
+    @BuildStep
+    void validateQuarkusDataProcessorUsed(QuarkusDataHibernateBuildTimeConfig config,
+            ApplicationArchivesBuildItem archives, CombinedIndexBuildItem combinedIndex,
+            List<QuarkusDataEntityClassBuildItem> entityClasses,
+            BuildProducer<ValidationPhaseBuildItem.ValidationErrorBuildItem> validationErrors) {
+        if (config.skipProcessorCheck()) {
+            return;
+        }
+        IndexView index = combinedIndex.getIndex();
+        // the classes that the processor generates code for, which we already know about
+        Set<ClassInfo> processed = new LinkedHashSet<>();
+        for (QuarkusDataEntityClassBuildItem entityClass : entityClasses) {
+            processed.add(entityClass.get());
+        }
+        processed.addAll(index.getAllKnownImplementations(DOTNAME_PANACHE_REPOSITORY_SWITCHER));
+        processed.addAll(index.getAllKnownSubinterfaces(DOTNAME_PANACHE_REPOSITORY_SWITCHER));
+        for (AnnotationInstance annotation : index.getAnnotations(DOTNAME_JAKARTA_DATA_REPOSITORY)) {
+            if (annotation.target() != null && annotation.target().kind() == AnnotationTarget.Kind.CLASS
+                    && !isForeignProvider(annotation)) {
+                processed.add(annotation.target().asClass());
+            }
+        }
+        // Interfaces that only have annotated methods are not repositories on their own, they only are when they are
+        // inner interfaces of an entity or extended by a repository, which is covered above. Other Jakarta Data
+        // providers (such as Eclipse JNoSQL) declare such interfaces in their libraries, and they are not ours.
+        collectEntityInnerInterfaces(index, (memberClass, implementingBean) -> processed.add(memberClass));
+        // one error per archive
+        Set<ApplicationArchive> reported = new HashSet<>();
+        for (ClassInfo classInfo : processed) {
+            // extensions (including Quarkus Data itself) are built by Quarkus with their own set up, see below
+            ApplicationArchive archive = archives.containingArchive(classInfo.name());
+            if (archive == null || !reported.add(archive)
+                    || (archive.getResolvedDependency() != null
+                            && archive.getResolvedDependency().isRuntimeExtensionArtifact())
+                    || archive.apply(tree -> tree.contains(PROCESSOR_MARKER))) {
+                continue;
+            }
+            validationErrors.produce(new ValidationPhaseBuildItem.ValidationErrorBuildItem(new ConfigurationException(
+                    "Class '" + classInfo.name() + "' found in " + describe(archive)
+                            + " needs the Quarkus Data annotation processor, but it was not compiled with it.\n"
+                            + "The code generated by the plain 'org.hibernate.orm:hibernate-processor' (or no processor at all)"
+                            + " is not compatible with Quarkus Data and can fail at run time.\n"
+                            + "Please configure 'io.quarkus:quarkus-data-processor' as the annotation processor"
+                            + " (for example in the 'annotationProcessorPaths' of the maven-compiler-plugin,"
+                            + " or in the 'annotationProcessor' configuration in Gradle) instead of 'hibernate-processor',"
+                            + " and rebuild that module, as explained in "
+                            + "https://quarkus.io/guides/quarkus-data-hibernate-getting-started.\n"
+                            + "If this check is wrong for your application, you can disable it with"
+                            + " 'quarkus.data.hibernate.skip-processor-check=true', and please report it at "
+                            + "https://github.com/quarkusio/quarkus/issues.")));
+        }
+    }
+
+    /**
+     * Whether a {@code @Repository} explicitly selects a Jakarta Data provider other than Hibernate.
+     */
+    private static boolean isForeignProvider(AnnotationInstance repositoryAnnotation) {
+        AnnotationValue provider = repositoryAnnotation.value("provider");
+        if (provider == null) {
+            return false;
+        }
+        String name = provider.asString();
+        return !name.isEmpty() && !name.equalsIgnoreCase("Hibernate");
+    }
+
+    private static String describe(ApplicationArchive archive) {
+        return archive.getKey() != null ? "'" + archive.getKey() + "'" : "the application";
     }
 
     @BuildStep

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.data.hibernate.blocking.BlockingDataQuery;
+import io.quarkus.data.hibernate.deployment.QuarkusDataHibernateProcessor;
 import io.quarkus.data.hibernate.reactive.ReactiveDataQuery;
 import io.quarkus.test.QuarkusExtensionTest;
 import io.quarkus.test.vertx.RunOnVertxContext;
@@ -33,6 +34,7 @@ public class RestrictionTest {
     @RegisterExtension
     static QuarkusExtensionTest runner = new QuarkusExtensionTest()
             .withApplicationRoot((jar) -> jar
+                    .addAsResource(QuarkusDataHibernateProcessor.PROCESSOR_MARKER)
                     .addAsResource("application-test.properties", "application.properties")
                     .addClasses(RestrictionEntity.class, RestrictionEntity_.class, _RestrictionEntity.class,
                             _RestrictionEntity._ManagedBlockingRepo.class,

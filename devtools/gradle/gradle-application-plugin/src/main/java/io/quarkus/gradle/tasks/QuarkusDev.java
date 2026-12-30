@@ -449,7 +449,9 @@ public abstract class QuarkusDev extends QuarkusTask {
                 .debugPort(System.getProperty("debugPort"))
                 .suspend(System.getProperty("suspend"));
         if (System.getProperty(IO_QUARKUS_DEVMODE_ARGS) == null) {
-            builder.jvmArgs("-Dquarkus.console.basic=true")
+            // otherwise the Quarkus CLI launches the process, from a directory that is not known here
+            builder.workingDir(getWorkingDirectory().get())
+                    .jvmArgs("-Dquarkus.console.basic=true")
                     .jvmArgs("-Dio.quarkus.force-color-support=true");
         }
         if (!getTests().get().isEmpty()) {

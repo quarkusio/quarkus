@@ -1378,7 +1378,7 @@ public class DevMojo extends AbstractMojo {
             final ProcessBuilder processBuilder = new ProcessBuilder(commandLine.getArguments())
                     .redirectErrorStream(true)
                     .inheritIO()
-                    .directory(workingDir == null ? project.getBasedir() : workingDir);
+                    .directory(getProcessWorkingDir());
             if (!environmentVariables.isEmpty()) {
                 processBuilder.environment().putAll(environmentVariables);
             }
@@ -1402,6 +1402,10 @@ public class DevMojo extends AbstractMojo {
         }
     }
 
+    private File getProcessWorkingDir() {
+        return workingDir == null ? project.getBasedir() : workingDir;
+    }
+
     private DevModeCommandLine newLauncher(String actualDebugPort, String bootstrapId, Set<Path> reloadPoms) throws Exception {
         String java = null;
         // See if a toolchain is configured
@@ -1417,6 +1421,7 @@ public class DevMojo extends AbstractMojo {
                 .forceC2(forceC2)
                 .buildDir(buildDir)
                 .outputDir(outputDirectory)
+                .workingDir(getProcessWorkingDir())
                 .suspend(suspend)
                 .debug(debug)
                 .debugHost(debugHost)

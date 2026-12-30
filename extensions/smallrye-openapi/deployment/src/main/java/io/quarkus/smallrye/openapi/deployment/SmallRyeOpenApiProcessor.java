@@ -96,6 +96,7 @@ import io.quarkus.runtime.util.ClassPathUtils;
 import io.quarkus.security.Authenticated;
 import io.quarkus.security.PermissionsAllowed;
 import io.quarkus.security.spi.SecurityTransformer;
+import io.quarkus.security.spi.SecurityTransformer.AuthorizationType;
 import io.quarkus.security.spi.SecurityTransformerBuildItem;
 import io.quarkus.smallrye.openapi.OpenApiFilter;
 import io.quarkus.smallrye.openapi.common.deployment.OpenApiDocumentConfig;
@@ -648,7 +649,7 @@ public class SmallRyeOpenApiProcessor {
 
     private List<String> getAuthorizationPolicyMethodReferences(OpenApiSecurityTransformer securityTransformer) {
         return securityTransformer
-                .getAnnotations(DotName.createSimple(AuthorizationPolicy.class))
+                .getAuthorizationPolicyAnnotations()
                 .stream()
                 .flatMap(t -> getMethods(t, securityTransformer.getIndex()))
                 .map(e -> createUniqueMethodReference(e.getKey().classInfo(), e.getKey().method()))
@@ -1396,6 +1397,16 @@ public class SmallRyeOpenApiProcessor {
             }
 
             @Override
+            public Collection<AnnotationInstance> getAuthorizationPolicyAnnotations() {
+                if (securityTransformer != null) {
+                    // the @AuthorizationPolicy annotation and its meta-annotations
+                    return securityTransformer.getSecurityAnnotationNames(AuthorizationType.AUTHORIZATION_POLICY).stream()
+                            .map(securityTransformer::getAnnotations).flatMap(Collection::stream).toList();
+                }
+                return index.getAnnotations(DotName.createSimple(AuthorizationPolicy.class));
+            }
+
+            @Override
             public IndexView getIndex() {
                 return index;
             }
@@ -1407,6 +1418,8 @@ public class SmallRyeOpenApiProcessor {
         Collection<AnnotationInstance> getAnnotations(DotName securityAnnotationName);
 
         Collection<AnnotationInstance> getAnnotationsWithRepeatable(DotName securityAnnotationName);
+
+        Collection<AnnotationInstance> getAuthorizationPolicyAnnotations();
 
         IndexView getIndex();
 

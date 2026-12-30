@@ -20,14 +20,30 @@ public final class AdditionalSecurityAnnotationBuildItem extends MultiBuildItem 
 
     private final DotName securityAnnotationName;
     private final AuthorizationType authorizationType;
+    private final boolean metaAnnotationSupported;
 
+    @Deprecated(since = "4.1", forRemoval = true)
     public AdditionalSecurityAnnotationBuildItem(DotName securityAnnotationName) {
         this(securityAnnotationName, AuthorizationType.AUTHORIZATION_POLICY);
     }
 
+    @Deprecated(since = "4.1", forRemoval = true)
     public AdditionalSecurityAnnotationBuildItem(DotName securityAnnotationName, AuthorizationType authorizationType) {
+        this(securityAnnotationName, authorizationType, false);
+    }
+
+    /**
+     * Registers additional security annotation. Currently, such a security annotation must not be repeatable.
+     *
+     * @param securityAnnotationName security annotation name
+     * @param authorizationType authorization type
+     * @param metaAnnotationSupported whether the security annotation can be used as a meta annotation;
+     */
+    public AdditionalSecurityAnnotationBuildItem(DotName securityAnnotationName, AuthorizationType authorizationType,
+            boolean metaAnnotationSupported) {
         this.securityAnnotationName = Objects.requireNonNull(securityAnnotationName);
         this.authorizationType = Objects.requireNonNull(authorizationType);
+        this.metaAnnotationSupported = metaAnnotationSupported;
     }
 
     public DotName getSecurityAnnotationName() {
@@ -36,5 +52,9 @@ public final class AdditionalSecurityAnnotationBuildItem extends MultiBuildItem 
 
     public AuthorizationType getAuthorizationType() {
         return authorizationType;
+    }
+
+    public boolean isMetaAnnotationSupported() {
+        return metaAnnotationSupported;
     }
 }

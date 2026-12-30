@@ -84,6 +84,7 @@ import io.quarkus.security.spi.ClassSecurityAnnotationBuildItem;
 import io.quarkus.security.spi.CurrentIdentityAssociationClassBuildItem;
 import io.quarkus.security.spi.RegisterClassSecurityCheckBuildItem;
 import io.quarkus.security.spi.SecurityTransformer;
+import io.quarkus.security.spi.SecurityTransformer.AuthorizationType;
 import io.quarkus.security.spi.SecurityTransformerBuildItem;
 import io.quarkus.security.spi.runtime.MethodDescription;
 import io.quarkus.tls.TlsConfigurationRegistry;
@@ -654,15 +655,23 @@ public class HttpSecurityProcessor {
         SecurityTransformer securityTransformer = SecurityTransformerBuildItem.createSecurityTransformer(
                 combinedIndex.getIndex(), securityTransformerBuildItem);
         var methodToPolicy = securityTransformer
-                // @AuthorizationPolicy(name = "policy-name")
-                .getAnnotations(AUTHORIZATION_POLICY)
+                // the @AuthorizationPolicy annotation and its meta-annotations
+                .getSecurityAnnotationNames(AuthorizationType.AUTHORIZATION_POLICY)
                 .stream()
+                .map(securityTransformer::getAnnotations)
+                .flatMap(Collection::stream)
+                // an annotation placed on another annotation is a meta-annotation declaration
+                .filter(ai -> ai.target().kind() == AnnotationTarget.Kind.METHOD
+                        || (ai.target().kind() == AnnotationTarget.Kind.CLASS && !ai.target().asClass().isAnnotation()))
                 .flatMap(ai -> {
-                    var policyName = ai.value("name").asString();
+                    // resolve @AuthorizationPolicy(name = "policy-name") for meta annotations
+                    var authorizationPolicy = securityTransformer
+                            .findFirstSecurityAnnotation(ai.target(), AuthorizationType.AUTHORIZATION_POLICY).get();
+                    var policyName = authorizationPolicy.value("name").asString();
                     if (policyName.isBlank()) {
-                        var targetName = ai.target().kind() == AnnotationTarget.Kind.CLASS
-                                ? ai.target().asClass().name().toString()
-                                : ai.target().asMethod().name();
+                        var targetName = authorizationPolicy.target().kind() == AnnotationTarget.Kind.CLASS
+                                ? authorizationPolicy.target().asClass().name().toString()
+                                : authorizationPolicy.target().asMethod().name();
                         throw new RuntimeException("""
                                 The @AuthorizationPolicy annotation placed on '%s' must not have blank policy name.
                                 """.formatted(targetName));
@@ -676,7 +685,7 @@ public class HttpSecurityProcessor {
 
     @BuildStep
     AdditionalSecurityAnnotationBuildItem registerAuthorizationPolicyAnnotation() {
-        return new AdditionalSecurityAnnotationBuildItem(AUTHORIZATION_POLICY);
+        return new AdditionalSecurityAnnotationBuildItem(AUTHORIZATION_POLICY, AuthorizationType.AUTHORIZATION_POLICY, true);
     }
 
     /**

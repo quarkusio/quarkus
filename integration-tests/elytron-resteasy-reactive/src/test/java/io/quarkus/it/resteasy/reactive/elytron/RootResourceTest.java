@@ -57,6 +57,29 @@ class RootResourceTest {
     }
 
     @Test
+    void testAuthorizationPolicyMetaAnnotation() {
+        // the endpoint is annotated with @ManagersOnly, which is annotated with @AuthorizationPolicy
+        given()
+                .auth().preemptive().basic("mary", Users.password("mary"))
+                .when()
+                .get("/managers-only")
+                .then()
+                .statusCode(200)
+                .body(is("mary"));
+        given()
+                .auth().preemptive().basic("john", Users.password("john"))
+                .when()
+                .get("/managers-only")
+                .then()
+                .statusCode(403);
+        given()
+                .when()
+                .get("/managers-only")
+                .then()
+                .statusCode(401);
+    }
+
+    @Test
     void testRolesAllowedConfigExpression() {
         given()
                 .auth().preemptive().basic("john", Users.password("john"))

@@ -972,7 +972,7 @@ public class WebSocketProcessor {
                     var beanName = endpoint.beanClassName();
                     if (storage.getSecurityCheck(beanName) instanceof SecurityCheck check) {
                         consumer.accept(Map.entry(endpoint.id, check));
-                    } else if (securityTransformer.hasSecurityAnnotation(index.getClassByName(beanName))) {
+                    } else if (securityTransformer.hasSecurityAnnotation(index.getClassByName(beanName), SECURITY_CHECK)) {
                         throw new IllegalStateException("WebSocket endpoint '%s' requires ".formatted(beanName)
                                 + "secured HTTP upgrade but Quarkus did not configure security check "
                                 + "correctly. Please open issue in Quarkus project");

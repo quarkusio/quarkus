@@ -66,6 +66,9 @@ import io.quarkus.vertx.http.runtime.security.HttpSecurityPolicy;
  * }
  * }
  * </pre>
+ *
+ * You can also place this annotation on your own annotation.
+ * Endpoint classes and methods annotated with your annotation are then secured with the same policy.
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ ElementType.TYPE, ElementType.METHOD })

@@ -913,6 +913,8 @@ quarkus.http.auth.proactive=false <1>
 
 You can bind custom named `HttpSecurityPolicy` to a WebSocket endpoint with the `@AuthorizationPolicy` security annotation.
 The `@AuthorizationPolicy` security annotation can only be used to secure the HTTP upgrade, thus placing this annotation on WebSocket endpoint methods fails the build during the validation.
+An annotation that carries the `@AuthorizationPolicy` annotation secures the HTTP upgrade in the same way.
+For an example of such an annotation, see the xref:security-authorize-web-endpoints-reference.adoc#authorization-policy-meta-annotation[example of an annotation that binds the custom named HttpSecurityPolicy].
 
 .Example WebSocket endpoint with secured HTTP upgrade
 [source, java]

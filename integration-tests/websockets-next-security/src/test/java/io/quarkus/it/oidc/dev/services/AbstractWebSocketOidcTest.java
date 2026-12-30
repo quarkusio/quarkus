@@ -2,7 +2,9 @@ package io.quarkus.it.oidc.dev.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
@@ -27,6 +29,7 @@ import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.oidc.client.OidcTestClient;
 import io.vertx.core.Vertx;
+import io.vertx.core.http.UpgradeRejectedException;
 import io.vertx.core.http.WebSocket;
 import io.vertx.core.http.WebSocketClient;
 import io.vertx.core.http.WebSocketConnectOptions;
@@ -59,6 +62,9 @@ abstract class AbstractWebSocketOidcTest {
 
     @TestHTTPResource("/change-in-updated-identity-roles")
     URI updatedIdentityRoleUri;
+
+    @TestHTTPResource("/authorization-policy-meta-annotation")
+    URI authorizationPolicyMetaAnnotationUri;
 
     @BeforeAll
     static void prepareVertx() {
@@ -327,6 +333,43 @@ abstract class AbstractWebSocketOidcTest {
         } finally {
             client.close().toCompletionStage().toCompletableFuture().get(5, TimeUnit.SECONDS);
         }
+    }
+
+    @Test
+    void testAuthorizationPolicyMetaAnnotation() throws InterruptedException, ExecutionException, TimeoutException {
+        // the endpoint is annotated with @AliceOnly, which is annotated with @AuthorizationPolicy
+        WebSocketClient client = vertx.createWebSocketClient();
+        try {
+            assertEquals(401, connectToAuthorizationPolicyMetaAnnotationEndpointRejected(client, null));
+            assertEquals(403, connectToAuthorizationPolicyMetaAnnotationEndpointRejected(client, "bob"));
+
+            List<String> messages = new CopyOnWriteArrayList<>();
+            WebSocket ws = client.connect(authorizationPolicyMetaAnnotationOptions("alice"))
+                    .toCompletionStage().toCompletableFuture().get(5, TimeUnit.SECONDS);
+            ws.textMessageHandler(messages::add);
+            ws.writeTextMessage("hello");
+            Awaitility.await().atMost(TIMEOUT).untilAsserted(() -> assertEquals(List.of("hello"), messages));
+        } finally {
+            client.close().await(5, TimeUnit.SECONDS);
+        }
+    }
+
+    private int connectToAuthorizationPolicyMetaAnnotationEndpointRejected(WebSocketClient client, String user) {
+        ExecutionException failure = assertThrows(ExecutionException.class,
+                () -> client.connect(authorizationPolicyMetaAnnotationOptions(user))
+                        .toCompletionStage().toCompletableFuture().get(5, TimeUnit.SECONDS));
+        return assertInstanceOf(UpgradeRejectedException.class, failure.getCause()).getStatus();
+    }
+
+    private WebSocketConnectOptions authorizationPolicyMetaAnnotationOptions(String user) {
+        WebSocketConnectOptions options = new WebSocketConnectOptions();
+        options.setHost(authorizationPolicyMetaAnnotationUri.getHost());
+        options.setPort(authorizationPolicyMetaAnnotationUri.getPort());
+        options.setURI(authorizationPolicyMetaAnnotationUri.getPath());
+        if (user != null) {
+            options.addHeader("Authorization", "Bearer " + oidcTestClient.getAccessToken(user, user));
+        }
+        return options;
     }
 
     private static String createRequest(String message, String accessToken) {

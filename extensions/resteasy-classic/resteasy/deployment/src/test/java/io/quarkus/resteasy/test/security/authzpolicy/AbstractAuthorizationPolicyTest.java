@@ -1,11 +1,25 @@
 package io.quarkus.resteasy.test.security.authzpolicy;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.SecurityContext;
+
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.security.test.utils.TestIdentityController;
 import io.quarkus.security.test.utils.TestIdentityProvider;
+import io.quarkus.vertx.http.security.AuthorizationPolicy;
 import io.restassured.RestAssured;
 
 public abstract class AbstractAuthorizationPolicyTest {
@@ -15,7 +29,9 @@ public abstract class AbstractAuthorizationPolicyTest {
             ForbidViewerMethodLevelPolicyResource.class, NoAuthorizationPolicyResource.class,
             PermitUserAuthorizationPolicy.class, ClassRolesAllowedMethodAuthZPolicyResource.class,
             ClassAuthZPolicyMethodRolesAllowedResource.class, ViewerAugmentingPolicy.class,
-            AuthorizationPolicyAndPathMatchingPoliciesResource.class };
+            AuthorizationPolicyAndPathMatchingPoliciesResource.class, ForbidAllButViewer.class,
+            NestedForbidAllButViewer.class, MetaAnnotationMethodLevelResource.class,
+            MetaAnnotationClassLevelResource.class, RolesAllowedClassMetaAnnotationMethodResource.class };
 
     protected static final String APPLICATION_PROPERTIES = """
             quarkus.http.auth.policy.admin-role.roles-allowed=admin
@@ -90,6 +106,64 @@ public abstract class AbstractAuthorizationPolicyTest {
     }
 
     @Test
+    public void testMethodLevelMetaAnnotation() {
+        // @ForbidAllButViewer is annotated with @AuthorizationPolicy(name = "forbid-all-but-viewer")
+        RestAssured.given().auth().preemptive().basic("admin", "admin").get("/meta-annotation-method-level-policy")
+                .then().statusCode(403);
+        RestAssured.given().auth().preemptive().basic("viewer", "viewer").get("/meta-annotation-method-level-policy")
+                .then().statusCode(200).body(Matchers.equalTo("viewer"));
+        RestAssured.given().get("/meta-annotation-method-level-policy").then().statusCode(401);
+
+        // the other endpoint inside same resource class must not be affected by the policy
+        RestAssured.given().auth().preemptive().basic("admin", "admin").get("/meta-annotation-method-level-policy/unsecured")
+                .then().statusCode(200).body(Matchers.equalTo("admin"));
+    }
+
+    @Test
+    public void testNestedMetaAnnotation() {
+        // @NestedForbidAllButViewer is annotated with @ForbidAllButViewer
+        RestAssured.given().auth().preemptive().basic("admin", "admin").get("/meta-annotation-method-level-policy/nested")
+                .then().statusCode(403);
+        RestAssured.given().auth().preemptive().basic("viewer", "viewer").get("/meta-annotation-method-level-policy/nested")
+                .then().statusCode(200).body(Matchers.equalTo("viewer"));
+    }
+
+    @Test
+    public void testClassLevelMetaAnnotation() {
+        // resource class annotated with @ForbidAllButViewer
+        RestAssured.given().auth().preemptive().basic("admin", "admin").get("/meta-annotation-class-level-policy")
+                .then().statusCode(403);
+        RestAssured.given().auth().preemptive().basic("viewer", "viewer").get("/meta-annotation-class-level-policy")
+                .then().statusCode(200).body(Matchers.equalTo("viewer"));
+
+        // method with @RolesAllowed("admin"), therefore the class-level meta-annotation is not applied
+        RestAssured.given().auth().preemptive().basic("viewer", "viewer")
+                .get("/meta-annotation-class-level-policy/roles-allowed")
+                .then().statusCode(403);
+        RestAssured.given().auth().preemptive().basic("admin", "admin")
+                .get("/meta-annotation-class-level-policy/roles-allowed")
+                .then().statusCode(200).body(Matchers.equalTo("admin"));
+    }
+
+    @Test
+    public void testMetaAnnotationOnMethodAndRolesAllowedOnClass() {
+        // class with @RolesAllowed("admin")
+        // method with @ForbidAllButViewer
+        RestAssured.given().auth().preemptive().basic("admin", "admin").get("/roles-allowed-class-meta-annotation-method")
+                .then().statusCode(403);
+        RestAssured.given().auth().preemptive().basic("viewer", "viewer").get("/roles-allowed-class-meta-annotation-method")
+                .then().statusCode(200).body(Matchers.equalTo("viewer"));
+
+        // no meta-annotation on method, therefore require admin
+        RestAssured.given().auth().preemptive().basic("viewer", "viewer")
+                .get("/roles-allowed-class-meta-annotation-method/no-authz-policy")
+                .then().statusCode(403);
+        RestAssured.given().auth().preemptive().basic("admin", "admin")
+                .get("/roles-allowed-class-meta-annotation-method/no-authz-policy")
+                .then().statusCode(200).body(Matchers.equalTo("admin"));
+    }
+
+    @Test
     public void testAuthorizationPolicyOnMethodAndRolesAllowedOnClass() {
         // class with @RolesAllowed("admin")
         // method with @AuthorizationPolicy(policy = "permit-user")
@@ -161,5 +235,80 @@ public abstract class AbstractAuthorizationPolicyTest {
         RestAssured.given().auth().preemptive().basic("user", "user")
                 .get("/authz-policy-and-path-matching-policies/roles-allowed-annotation")
                 .then().statusCode(403);
+    }
+
+    @AuthorizationPolicy(name = "forbid-all-but-viewer")
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target({ ElementType.TYPE, ElementType.METHOD })
+    public @interface ForbidAllButViewer {
+    }
+
+    @ForbidAllButViewer
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.METHOD)
+    public @interface NestedForbidAllButViewer {
+    }
+
+    @Path("meta-annotation-method-level-policy")
+    public static class MetaAnnotationMethodLevelResource {
+
+        @Inject
+        SecurityIdentity securityIdentity;
+
+        @ForbidAllButViewer
+        @GET
+        public String principal(@Context SecurityContext securityContext) {
+            return securityContext.getUserPrincipal().getName();
+        }
+
+        @NestedForbidAllButViewer
+        @Path("nested")
+        @GET
+        public String nested(@Context SecurityContext securityContext) {
+            return securityContext.getUserPrincipal().getName();
+        }
+
+        @Path("unsecured")
+        @GET
+        public String unsecured() {
+            return securityIdentity.getPrincipal().getName();
+        }
+
+    }
+
+    @ForbidAllButViewer
+    @Path("meta-annotation-class-level-policy")
+    public static class MetaAnnotationClassLevelResource {
+
+        @GET
+        public String principal(@Context SecurityContext securityContext) {
+            return securityContext.getUserPrincipal().getName();
+        }
+
+        @RolesAllowed("admin")
+        @Path("roles-allowed")
+        @GET
+        public String rolesAllowed(@Context SecurityContext securityContext) {
+            return securityContext.getUserPrincipal().getName();
+        }
+
+    }
+
+    @RolesAllowed("admin")
+    @Path("roles-allowed-class-meta-annotation-method")
+    public static class RolesAllowedClassMetaAnnotationMethodResource {
+
+        @ForbidAllButViewer
+        @GET
+        public String principal(@Context SecurityContext securityContext) {
+            return securityContext.getUserPrincipal().getName();
+        }
+
+        @Path("no-authz-policy")
+        @GET
+        public String noAuthorizationPolicy(@Context SecurityContext securityContext) {
+            return securityContext.getUserPrincipal().getName();
+        }
+
     }
 }

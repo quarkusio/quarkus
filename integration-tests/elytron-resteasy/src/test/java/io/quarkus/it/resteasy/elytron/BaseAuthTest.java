@@ -38,4 +38,27 @@ class BaseAuthTest {
                 .body(is("get success"));
     }
 
+    @Test
+    void testAuthorizationPolicyMetaAnnotation() {
+        // the endpoint is annotated with @ManagersOnly, which is annotated with @AuthorizationPolicy
+        given()
+                .auth().preemptive().basic("mary", "mary")
+                .when()
+                .get("/managers-only")
+                .then()
+                .statusCode(200)
+                .body(is("mary"));
+        given()
+                .auth().preemptive().basic("john", "john")
+                .when()
+                .get("/managers-only")
+                .then()
+                .statusCode(403);
+        given()
+                .when()
+                .get("/managers-only")
+                .then()
+                .statusCode(401);
+    }
+
 }

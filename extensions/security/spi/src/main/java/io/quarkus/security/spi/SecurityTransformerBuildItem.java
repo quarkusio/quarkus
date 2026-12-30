@@ -46,6 +46,7 @@ public final class SecurityTransformerBuildItem extends SimpleBuildItem {
 
     private final Map<AuthorizationType, Set<DotName>> authorizationTypeToSecurityAnnotations;
     private final Set<DotName> allSecurityAnnotations;
+    private final Map<DotName, AnnotationInstance> metaAnnotationToSecurityAnnotation;
     private final Map<IndexView, SecurityTransformerCache> securityTransformerCache;
     private final Predicate<ClassInfo> isInterfaceWithTransformations;
     // classes annotated with these annotations needs to included in the scanning for security annotations
@@ -55,10 +56,12 @@ public final class SecurityTransformerBuildItem extends SimpleBuildItem {
     private final boolean interfaceSecurityEnabled;
 
     public SecurityTransformerBuildItem(Map<AuthorizationType, Set<DotName>> authorizationTypeToSecurityAnnotations,
+            Map<DotName, AnnotationInstance> metaAnnotationToSecurityAnnotation,
             Predicate<ClassInfo> isInterfaceWithTransformations, Set<DotName> securedAnnotations,
             boolean interfaceSecurityEnabled, Set<DotName> securedTopLevelInterfaces) {
         this.authorizationTypeToSecurityAnnotations = Collections.unmodifiableMap(authorizationTypeToSecurityAnnotations);
         this.allSecurityAnnotations = getAllSecurityAnnotations(authorizationTypeToSecurityAnnotations);
+        this.metaAnnotationToSecurityAnnotation = Collections.unmodifiableMap(metaAnnotationToSecurityAnnotation);
         this.securityTransformerCache = new ConcurrentHashMap<>();
         this.isInterfaceWithTransformations = isInterfaceWithTransformations;
         this.securedAnnotations = Collections.unmodifiableSet(securedAnnotations);
@@ -412,7 +415,8 @@ public final class SecurityTransformerBuildItem extends SimpleBuildItem {
         public Optional<AnnotationInstance> findFirstSecurityAnnotation(Collection<AnnotationInstance> annotationInstances) {
             for (AnnotationInstance annotationInstance : annotationInstances) {
                 if (isSecurityAnnotation(annotationInstance)) {
-                    return Optional.of(annotationInstance);
+                    return Optional.of(
+                            metaAnnotationToSecurityAnnotation.getOrDefault(annotationInstance.name(), annotationInstance));
                 }
             }
             return Optional.empty();
@@ -421,7 +425,8 @@ public final class SecurityTransformerBuildItem extends SimpleBuildItem {
         @Override
         public Optional<AnnotationInstance> findFirstSecurityAnnotation(AnnotationTarget annotationTarget,
                 AuthorizationType... authorizationTypes) {
-            return findFirstSecurityAnnotation(annotationTarget.asDeclaration(), getSecurityAnnotations(authorizationTypes));
+            return findFirstSecurityAnnotation(annotationTarget.asDeclaration(), getSecurityAnnotations(authorizationTypes))
+                    .map(sa -> metaAnnotationToSecurityAnnotation.getOrDefault(sa.name(), sa));
         }
 
         @Override

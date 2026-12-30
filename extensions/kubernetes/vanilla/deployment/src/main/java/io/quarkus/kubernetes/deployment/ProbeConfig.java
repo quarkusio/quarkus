@@ -98,10 +98,9 @@ public interface ProbeConfig {
             var hostAndPort = HostAndPort.from(socket);
             b.withNewTcpSocket().withHost(hostAndPort.host).withNewPort(hostAndPort.port).endTcpSocket();
         });
+        // grpc-action-enabled is not handled here: it probes the gRPC services of the application, on its http port
         if (grpcAction().isPresent()) {
             b.withNewGrpc().withPort(Integer.parseInt(grpcAction().get())).endGrpc();
-        } else if (grpcActionEnabled()) {
-            b.withNewGrpc().withPort(ProbeConverter.getQuarkusGrpcPort()).withService(name).endGrpc();
         }
 
         b.withInitialDelaySeconds((int) initialDelay().getSeconds());

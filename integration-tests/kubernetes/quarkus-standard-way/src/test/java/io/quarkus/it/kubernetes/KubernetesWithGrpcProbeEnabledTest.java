@@ -56,7 +56,7 @@ public class KubernetesWithGrpcProbeEnabledTest {
                         assertThat(podSpec.getContainers()).singleElement()
                                 .satisfies(container -> {
                                     assertThat(container.getReadinessProbe()).isNotNull().satisfies(p -> {
-                                        assertEquals(p.getGrpc().getPort().intValue(), 9000);
+                                        assertEquals(p.getGrpc().getPort().intValue(), 8080);
                                         assertEquals(p.getGrpc().getService(), APP_NAME);
                                     });
                                 });

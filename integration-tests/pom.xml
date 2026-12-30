@@ -191,6 +191,7 @@
                 <module>kafka-sasl-elytron</module>
                 <module>kafka-oauth-keycloak</module>
                 <module>kafka-snappy</module>
+                <module>kafka-zstd</module>
                 <module>kafka-avro-apicurio2</module>
                 <module>kafka-json-schema-apicurio2</module>
                 <module>kafka-streams</module>

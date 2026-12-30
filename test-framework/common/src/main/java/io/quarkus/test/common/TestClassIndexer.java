@@ -59,12 +59,12 @@ public final class TestClassIndexer {
     }
 
     public static void writeIndex(Index index, Path testClassLocation, Class<?> testClass) {
-        // Write to a temp file in a sibling directory, then atomically rename onto the
+        // Write to a temp file next to the target, then atomically rename onto the
         // target. see https://github.com/quarkusio/quarkus/issues/54579).
         Path target = indexPath(testClassLocation);
         Path tmp = null;
         try {
-            Path tmpDir = tempDirFor(testClassLocation);
+            Path tmpDir = target.getParent();
             Files.createDirectories(tmpDir);
             tmp = Files.createTempFile(tmpDir, TEST_CLASSES_IDX + ".", ".tmp");
             try (OutputStream os = Files.newOutputStream(tmp)) {
@@ -88,17 +88,6 @@ public final class TestClassIndexer {
                 }
             }
         }
-    }
-
-    /**
-     * Place the temp file in a SIBLING directory on the same filesystem as the target.
-     * Same filesystem keeps {@link StandardCopyOption#ATOMIC_MOVE} applicable, and being
-     * outside the Quarkus classpath element means {@code PathTreeClassPathElement} walkers
-     * never observe an in-progress temp.
-     */
-    private static Path tempDirFor(Path testClassLocation) {
-        Path parent = testClassLocation.getParent();
-        return parent != null ? parent.resolve(".quarkus-test-classes-idx-tmp") : testClassLocation;
     }
 
     public static Index readIndex(Class<?> testClass) {
@@ -129,14 +118,26 @@ public final class TestClassIndexer {
     }
 
     /**
-     * Returns a test classes index file for a given test class location,
-     * which is resolved by adding {@link #TEST_CLASSES_IDX} to the test class location.
+     * Returns a test classes index file for a given test class location.
+     * <p>
+     * The file is kept in a SIBLING directory of the test class location, on the same filesystem.
+     * Same filesystem keeps {@link StandardCopyOption#ATOMIC_MOVE} applicable, and being
+     * outside the Quarkus classpath element means {@code PathTreeClassPathElement} walkers
+     * never observe the index, or an in-progress temp, appear and disappear. A walk fails when
+     * a forked test JVM removes the index while another one is listing the directory
+     * (see https://github.com/quarkusio/quarkus/issues/58555).
      *
      * @param testClassLocation test class location
      * @return test classes index file for a given test class location
      */
-    private static Path indexPath(Path testClassLocation) {
-        return testClassLocation.resolve(TEST_CLASSES_IDX);
+    static Path indexPath(Path testClassLocation) {
+        Path parent = testClassLocation.getParent();
+        if (parent == null) {
+            return testClassLocation.resolve(TEST_CLASSES_IDX);
+        }
+        // one directory per test class location, as several locations can share a parent
+        return parent.resolve(".quarkus-test-classes-idx").resolve(testClassLocation.getFileName().toString())
+                .resolve(TEST_CLASSES_IDX);
     }
 
     private static void indexTestClassesDir(Indexer indexer, final Path testClassesLocation) throws IOException {

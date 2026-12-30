@@ -5,6 +5,7 @@ import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Properties;
@@ -16,6 +17,8 @@ import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.plugins.annotations.ResolutionScope;
+import org.apache.maven.project.MavenProject;
+import org.codehaus.plexus.util.xml.Xpp3Dom;
 
 import io.quarkus.bootstrap.BootstrapConstants;
 import io.quarkus.bootstrap.app.ApplicationModelSerializer;
@@ -69,6 +72,7 @@ public class GenerateCodeMojo extends QuarkusBootstrapMojo {
     void generateCode(PathCollection sourceParents, Consumer<Path> sourceRegistrar, boolean test)
             throws MojoExecutionException {
 
+        checkDataProcessor(mavenProject(), test);
         final LaunchMode launchMode;
         if (test) {
             launchMode = LaunchMode.TEST;
@@ -141,6 +145,24 @@ public class GenerateCodeMojo extends QuarkusBootstrapMojo {
                 }
             }
         }
+    }
+
+    static void checkDataProcessor(MavenProject project, boolean test) throws MojoExecutionException {
+        var goal = test ? "testCompile" : "compile";
+        var config = project.getGoalConfiguration("org.apache.maven.plugins", "maven-compiler-plugin", "default-" + goal, goal);
+        var paths = config == null ? null : config.getChild("annotationProcessorPaths");
+        if (paths != null && project.getArtifactMap().containsKey("io.quarkus:quarkus-data-hibernate")
+                && hasProcessor(paths, "org.hibernate.orm", "hibernate-processor")
+                && !hasProcessor(paths, "io.quarkus", "quarkus-data-processor")) {
+            throw new MojoExecutionException("Quarkus Data detected. Replace org.hibernate.orm:hibernate-processor"
+                    + " with io.quarkus:quarkus-data-processor in annotationProcessorPaths (default-" + goal + ").");
+        }
+    }
+
+    private static boolean hasProcessor(Xpp3Dom paths, String groupId, String artifactId) {
+        return Arrays.stream(paths.getChildren()).anyMatch(p -> p.getChild("groupId") != null
+                && groupId.equals(p.getChild("groupId").getValue()) && p.getChild("artifactId") != null
+                && artifactId.equals(p.getChild("artifactId").getValue()));
     }
 
     protected boolean isSerializeTestModel() {

@@ -21,3 +21,6 @@
 annotationProcessor enforcedPlatform("${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
 annotationProcessor 'io.quarkus:quarkus-data-processor'
 ----
+
+IMPORTANT: Use `io.quarkus:quarkus-data-processor` for Quarkus Data.
+The plain `org.hibernate.orm:hibernate-processor` can generate incompatible repository implementations.

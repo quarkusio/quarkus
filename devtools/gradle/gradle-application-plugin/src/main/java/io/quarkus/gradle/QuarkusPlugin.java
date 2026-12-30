@@ -12,6 +12,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import javax.inject.Inject;
@@ -529,6 +530,8 @@ public class QuarkusPlugin implements Plugin<Project> {
                     // quarkusBuild is expected to run after the project has passed the tests
                     quarkusBuildCacheableAppParts.configure(task -> task.shouldRunAfter(tasks.withType(Test.class)));
 
+                    tasks.withType(JavaCompile.class)
+                            .configureEach(compile -> compile.doFirst(QuarkusPlugin::checkDataProcessor));
                     tasks.named(JavaPlugin.COMPILE_JAVA_TASK_NAME, JavaCompile.class,
                             compileJava -> {
                                 final SourceSet generatedSourceSet = sourceSets
@@ -610,6 +613,21 @@ public class QuarkusPlugin implements Plugin<Project> {
                 });
             });
         });
+    }
+
+    private static void checkDataProcessor(Task task) {
+        var compile = (JavaCompile) task;
+        var path = compile.getOptions().getAnnotationProcessorPath();
+        if (path != null && containsJar(path, "hibernate-processor") && !containsJar(path, "quarkus-data-processor")
+                && containsJar(compile.getClasspath(), "quarkus-data-hibernate")) {
+            throw new GradleException("Quarkus Data detected. Replace org.hibernate.orm:hibernate-processor"
+                    + " with io.quarkus:quarkus-data-processor on the annotation processor path of " + task.getPath() + ".");
+        }
+    }
+
+    private static boolean containsJar(FileCollection files, String artifact) {
+        var jar = Pattern.compile(artifact + "(-\\d.*)?\\.jar");
+        return files.getFiles().stream().anyMatch(file -> jar.matcher(file.getName()).matches());
     }
 
     /**

@@ -1,20 +1,17 @@
 package io.quarkus.redis.deployment.client;
 
+import static io.quarkus.redis.deployment.client.RedisClientProcessorSupport.injectedClients;
 import static io.quarkus.redis.runtime.client.config.RedisConfig.DEFAULT_CLIENT_NAME;
-import static io.quarkus.redis.runtime.client.config.RedisConfig.HOSTS;
-import static io.quarkus.redis.runtime.client.config.RedisConfig.HOSTS_PROVIDER_NAME;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -22,17 +19,14 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Default;
 import jakarta.enterprise.inject.Instance;
 
-import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.DotName;
-import org.jboss.jandex.IndexView;
+import org.jboss.logging.Logger;
 
 import io.quarkus.arc.ActiveResult;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
-import io.quarkus.arc.deployment.BeanArchiveIndexBuildItem;
 import io.quarkus.arc.deployment.BeanDiscoveryFinishedBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
-import io.quarkus.arc.processor.InjectionPointInfo;
 import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.core.Phase;
 import io.quarkus.core.deployment.service.ServiceRegistrar;
@@ -53,6 +47,8 @@ import io.quarkus.redis.client.RedisClientName;
 import io.quarkus.redis.client.RedisHostsProvider;
 import io.quarkus.redis.client.RedisOptionsCustomizer;
 import io.quarkus.redis.client.reactive.ReactiveRedisClient;
+import io.quarkus.redis.deployment.spi.RedisClientDefinedBuildItem;
+import io.quarkus.redis.deployment.spi.RedisClientRequestBuildItem;
 import io.quarkus.redis.runtime.client.ObservableRedisMetrics;
 import io.quarkus.redis.runtime.client.RedisClientConnection;
 import io.quarkus.redis.runtime.client.RedisClientRecorder;
@@ -62,11 +58,10 @@ import io.quarkus.redis.runtime.client.config.RedisClientConfig;
 import io.quarkus.redis.runtime.client.config.RedisConfig;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.configuration.ConfigurationException;
-import io.quarkus.runtime.configuration.NameIterator;
+import io.quarkus.runtime.util.Reason;
 import io.quarkus.smallrye.health.deployment.spi.HealthBuildItem;
 import io.quarkus.tls.TlsConfigurationRegistry;
-import io.smallrye.config.Config;
-import io.smallrye.config.SmallRyeConfig;
+import io.smallrye.common.annotation.Identifier;
 import io.vertx.core.Vertx;
 import io.vertx.redis.client.Command;
 import io.vertx.redis.client.Request;
@@ -75,8 +70,11 @@ import io.vertx.redis.client.impl.types.BulkType;
 public class RedisClientProcessor {
 
     static final DotName REDIS_CLIENT_ANNOTATION = DotName.createSimple(RedisClientName.class.getName());
+    static final DotName IDENTIFIER = DotName.createSimple(Identifier.class);
 
     private static final String FEATURE = "redis-client";
+
+    private static final Logger LOG = Logger.getLogger(RedisClientProcessor.class);
 
     private static final List<DotName> SUPPORTED_INJECTION_TYPE = List.of(
             // Legacy types
@@ -126,57 +124,84 @@ public class RedisClientProcessor {
         return UnremovableBeanBuildItem.beanTypes(RedisHostsProvider.class, RedisOptionsCustomizer.class);
     }
 
+    /**
+     * Decides which Redis clients exist, from the requests of other extensions, the injection points of the Redis
+     * clients and the build time configuration of the clients.
+     */
+    @BuildStep
+    @SuppressWarnings("removal")
+    void defineRedisClients(
+            List<RedisClientRequestBuildItem> requests,
+            List<RequestedRedisClientBuildItem> requestedClients,
+            RedisBuildTimeConfig buildTimeConfig,
+            BeanDiscoveryFinishedBuildItem beans,
+            BuildProducer<RedisClientDefinedBuildItem> definedClients) {
+
+        Map<String, List<Reason>> clients = new LinkedHashMap<>();
+
+        for (RedisClientRequestBuildItem request : requests) {
+            define(clients, request.getName(), request.getReason());
+        }
+        for (RequestedRedisClientBuildItem requestedClient : requestedClients) {
+            define(clients, requestedClient.name, new Reason("Redis client requested by an extension"));
+        }
+
+        // a client with build time configuration exists, even if it is not injected anywhere
+        for (String name : buildTimeConfig.clients().keySet()) {
+            define(clients, name, new Reason("Configuration '"
+                    + (RedisConfig.isDefaultClient(name) ? "quarkus.redis.*" : "quarkus.redis.\"" + name + "\".*") + "'"));
+        }
+
+        injectedClients(beans, SUPPORTED_INJECTION_TYPE, (name, reason) -> define(clients, name, reason));
+
+        // If nothing requests, injects or configures a client, the default client is defined
+        if (clients.isEmpty()) {
+            define(clients, DEFAULT_CLIENT_NAME, new Reason("No other Redis client exists"));
+        }
+
+        if (LOG.isDebugEnabled()) {
+            LOG.debugf("Defining Redis clients; reasons:\n%s",
+                    clients.entrySet().stream()
+                            .map(e -> e.getKey() + ": " + Reason.format(e.getValue()))
+                            .collect(Collectors.joining("\n")));
+        }
+
+        for (String name : clients.keySet()) {
+            definedClients.produce(new RedisClientDefinedBuildItem(name));
+        }
+    }
+
+    private static void define(Map<String, List<Reason>> clients, String name, Reason reason) {
+        clients.computeIfAbsent(name, k -> new ArrayList<>()).add(reason);
+    }
+
     @BuildStep
     @Record(ExecutionTime.RUNTIME_INIT)
     public void init(
-            List<RequestedRedisClientBuildItem> clients,
+            List<RedisClientDefinedBuildItem> clients,
             RedisClientRecorder recorder,
             ServiceRegistrar reg,
             RedisBuildTimeConfig buildTimeConfig,
-            BeanArchiveIndexBuildItem indexBuildItem,
-            BeanDiscoveryFinishedBuildItem beans,
             BuildProducer<SyntheticBeanBuildItem> syntheticBeans,
             ApplicationArchivesBuildItem applicationArchivesBuildItem, LaunchModeBuildItem launchMode,
             BuildProducer<NativeImageResourceBuildItem> nativeImageResources,
             BuildProducer<HotDeploymentWatchedFileBuildItem> hotDeploymentWatchedFiles) {
 
-        // Collect the used redis clients, the unused clients will not be instantiated.
-        Set<String> names = new HashSet<>();
-
-        // Add the names from the requested clients.
-        for (RequestedRedisClientBuildItem client : clients) {
-            names.add(client.name);
+        // The data import of the default client goes first, then the other clients by name
+        List<String> names = new ArrayList<>();
+        for (RedisClientDefinedBuildItem client : clients) {
+            names.add(client.getName());
         }
-
-        IndexView indexView = indexBuildItem.getIndex();
-        Collection<AnnotationInstance> clientAnnotations = indexView.getAnnotations(REDIS_CLIENT_ANNOTATION);
-        for (AnnotationInstance annotation : clientAnnotations) {
-            names.add(annotation.value().asString());
-        }
-
-        // Check if the application use the default Redis client.
-        beans.getInjectionPoints().stream().filter(InjectionPointInfo::hasDefaultedQualifier)
-                .filter(i -> SUPPORTED_INJECTION_TYPE.contains(i.getRequiredType().name()))
-                .findAny()
-                .ifPresent(x -> names.add(DEFAULT_CLIENT_NAME));
-
-        beans.getInjectionPoints().stream()
-                .filter(i -> SUPPORTED_INJECTION_TYPE.contains(i.getRequiredType().name()))
-                .filter(InjectionPointInfo::isProgrammaticLookup)
-                .findAny()
-                .ifPresent(x -> names.addAll(configuredClientNames(buildTimeConfig, Config.get())));
-
-        // Register services and synthetic beans for each client name
-        for (String name : names) {
-            Supplier<ActiveResult> checkActive = recorder.checkActive(name);
-
-            registerClientServices(reg, name);
-            registerClientBeans(syntheticBeans, checkActive, name);
-        }
+        names.sort(Comparator.comparing((String name) -> !DEFAULT_CLIENT_NAME.equals(name))
+                .thenComparing(Comparator.naturalOrder()));
 
         // Handle data import (chained sequentially since clients may share a server)
         String previousPreload = null;
-        for (String name : buildTimeConfig.clientsNames()) {
+        for (String name : names) {
+            // Register services and synthetic beans for each client
+            registerClientServices(reg, name);
+            registerClientBeans(syntheticBeans, recorder.checkActive(name), name);
+
             previousPreload = preloadRedisData(name, buildTimeConfig.clients().get(name), applicationArchivesBuildItem,
                     launchMode.getLaunchMode(),
                     nativeImageResources, hotDeploymentWatchedFiles, reg, previousPreload);
@@ -281,38 +306,6 @@ public class RedisClientProcessor {
         syntheticBeans.produce(configureAndCreateSyntheticBean(name, ReactiveRedisClient.class, checkActive));
     }
 
-    static Set<String> configuredClientNames(RedisBuildTimeConfig buildTimeConfig, Config config) {
-        Set<String> names = new HashSet<>();
-        // redis client names from dev services
-        for (Entry<String, RedisClientBuildTimeConfig> client : buildTimeConfig.clients().entrySet()) {
-            if (client.getValue().devservices().enabled()) {
-                names.add(client.getKey());
-            }
-        }
-
-        // TODO - We shouldn't query runtime config during deployment
-        Map<String, String> map = config.unwrap(SmallRyeConfig.class).getMapKeys("quarkus.redis");
-        for (Entry<String, String> entry : map.entrySet()) {
-            NameIterator nameIterator = new NameIterator(entry.getKey());
-
-            if (nameIterator.nextSegmentEquals(HOSTS) || nameIterator.nextSegmentEquals(HOSTS_PROVIDER_NAME)) {
-                names.add(DEFAULT_CLIENT_NAME);
-                continue;
-            }
-
-            if (nameIterator.hasNext()) {
-                String candidateName = nameIterator.getNextSegment();
-                nameIterator.next();
-                if (nameIterator.hasNext()
-                        && (nameIterator.nextSegmentEquals(HOSTS) || nameIterator.nextSegmentEquals(HOSTS_PROVIDER_NAME))) {
-                    names.add(candidateName);
-                }
-            }
-        }
-
-        return names;
-    }
-
     /**
      * Configure a synthetic bean backed by a service value.
      */
@@ -332,6 +325,7 @@ public class RedisClientProcessor {
             configurator.addQualifier(Default.class);
         } else {
             configurator.addQualifier().annotation(REDIS_CLIENT_ANNOTATION).addValue("value", name).done();
+            configurator.addQualifier().annotation(IDENTIFIER).addValue("value", name).done();
         }
 
         return configurator.done();

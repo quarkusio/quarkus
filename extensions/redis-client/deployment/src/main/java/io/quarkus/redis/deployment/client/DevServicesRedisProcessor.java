@@ -4,13 +4,13 @@ import static io.quarkus.devservices.common.ConfigureUtil.configureSharedService
 import static io.quarkus.devservices.common.ConfigureUtil.getDefaultImageNameFor;
 import static io.quarkus.devservices.common.ContainerLocator.locateContainerWithLabels;
 import static io.quarkus.redis.runtime.client.config.RedisConfig.HOSTS;
+import static io.quarkus.redis.runtime.client.config.RedisConfig.HOSTS_PROVIDER_NAME;
 import static io.quarkus.redis.runtime.client.config.RedisConfig.getPropertyName;
 
-import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
-import java.util.Set;
 
 import org.jboss.logging.Logger;
 import org.testcontainers.containers.GenericContainer;
@@ -32,6 +32,7 @@ import io.quarkus.devservices.common.ComposeLocator;
 import io.quarkus.devservices.common.ConfigureUtil;
 import io.quarkus.devservices.common.ContainerLocator;
 import io.quarkus.devservices.common.DevServicesHostUtil;
+import io.quarkus.redis.deployment.spi.RedisClientDefinedBuildItem;
 import io.quarkus.redis.runtime.client.config.RedisConfig;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.configuration.ConfigUtils;
@@ -58,11 +59,15 @@ public class DevServicesRedisProcessor {
             DevServicesComposeProjectBuildItem composeProjectBuildItem,
             List<DevServicesSharedNetworkBuildItem> devServicesSharedNetworkBuildItem,
             RedisBuildTimeConfig config,
+            List<RedisClientDefinedBuildItem> redisClients,
             BuildProducer<DevServicesResultBuildItem> devServicesResult,
             DevServicesConfig devServicesConfig) {
 
-        Set<String> names = new HashSet<>(config.clients().keySet());
-        names.add(RedisConfig.DEFAULT_CLIENT_NAME);
+        // only the clients that exist need a Dev Service
+        List<String> names = new ArrayList<>(redisClients.size());
+        for (RedisClientDefinedBuildItem redisClient : redisClients) {
+            names.add(redisClient.getName());
+        }
 
         try {
             for (String name : names) {
@@ -146,6 +151,13 @@ public class DevServicesRedisProcessor {
 
     private static boolean redisDevServicesEnabled(DockerStatusBuildItem dockerStatusBuildItem, String name,
             io.quarkus.redis.deployment.client.DevServicesConfig devServicesConfig) {
+        // TODO - We shouldn't query runtime config during deployment
+        if (!isActive(name)) {
+            log.debug("Not starting devservices for " + (RedisConfig.isDefaultClient(name) ? "default redis client" : name)
+                    + " as the client has been deactivated in the config");
+            return true;
+        }
+
         if (!devServicesConfig.enabled()) {
             // explicitly disabled
             log.debug("Not starting devservices for " + (RedisConfig.isDefaultClient(name) ? "default redis client" : name)
@@ -154,10 +166,11 @@ public class DevServicesRedisProcessor {
         }
 
         // TODO - We shouldn't query runtime config during deployment
-        boolean needToStart = !ConfigUtils.isPropertyNonEmpty(RedisConfig.getPropertyName(name, HOSTS));
+        boolean needToStart = RedisConfig.getPropertyNames(name, HOSTS).stream().noneMatch(ConfigUtils::isPropertyNonEmpty)
+                && RedisConfig.getPropertyNames(name, HOSTS_PROVIDER_NAME).stream().noneMatch(ConfigUtils::isPropertyNonEmpty);
         if (!needToStart) {
             log.debug("Not starting dev services for " + (RedisConfig.isDefaultClient(name) ? "default redis client" : name)
-                    + " as hosts have been provided");
+                    + " as hosts or a hosts provider have been provided");
             return true;
         }
 
@@ -168,6 +181,19 @@ public class DevServicesRedisProcessor {
             return true;
         }
         return false;
+    }
+
+    /**
+     * A named client may be configured with or without quotes, and the name that is not set may still give the default
+     * value, so the client is inactive when any of the names says so.
+     */
+    private static boolean isActive(String name) {
+        for (String propertyName : RedisConfig.getPropertyNames(name, "active")) {
+            if (!ConfigUtils.getFirstOptionalValue(List.of(propertyName), Boolean.class).orElse(true)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static class QuarkusPortRedisContainer extends GenericContainer<QuarkusPortRedisContainer> implements Startable {

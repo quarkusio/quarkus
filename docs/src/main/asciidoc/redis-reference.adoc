@@ -140,6 +140,9 @@ public class RedisExample {
 
 TIP: You can omit the `@Inject` annotation when using `@RedisClientName`.
 
+The `io.smallrye.common.annotation.Identifier` qualifier can be used in place of `@RedisClientName`, for example
+`@Identifier("my-redis-1")`.
+
 === Activate or deactivate Redis Clients
 
 When a Redis Clients is configured at build time, and its URL is set at runtime, it is active by default. Quarkus
@@ -201,7 +204,9 @@ Setting `quarkus.redis.two.active=true` at runtime makes only the Redis Client `
 A Redis Client (either default or named) must always be discoverable at build-time to be considered for runtime
 injection. This can be done by injecting the Redis Client name with `@RedisClientName`. If the Redis Client name may be
 active or inactive, it needs to use the wrapper `InjectableInstance<>`, or else Quarkus will throw an exception at
-startup time if the Redis Client is inactive. Alternatively, Redis Clients may also be discovered via configuration.
+startup time if the Redis Client is inactive. A Redis Client is also discovered when it has build time configuration,
+such as `quarkus.redis."redis-client-name".devservices.enabled`, or when another extension uses it, such as the Redis
+cache. Setting `quarkus.redis."redis-client-name".hosts` alone does not make a Redis Client discoverable.
 ====
 
 == Connect to the Redis server

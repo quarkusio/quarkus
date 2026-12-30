@@ -37,7 +37,7 @@ import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.deployment.types.TypeParser;
-import io.quarkus.redis.deployment.client.RequestedRedisClientBuildItem;
+import io.quarkus.redis.deployment.spi.RedisClientRequestBuildItem;
 import io.quarkus.redis.runtime.client.config.RedisConfig;
 import io.smallrye.mutiny.Uni;
 
@@ -53,8 +53,9 @@ public class RedisCacheProcessor {
     }
 
     @BuildStep
-    RequestedRedisClientBuildItem requestedRedisClientBuildItem(RedisCachesBuildTimeConfig buildConfig) {
-        return new RequestedRedisClientBuildItem(buildConfig.clientName().orElse(RedisConfig.DEFAULT_CLIENT_NAME));
+    RedisClientRequestBuildItem requestedRedisClientBuildItem(RedisCachesBuildTimeConfig buildConfig) {
+        return new RedisClientRequestBuildItem(buildConfig.clientName().orElse(RedisConfig.DEFAULT_CLIENT_NAME),
+                "Redis cache");
     }
 
     @BuildStep

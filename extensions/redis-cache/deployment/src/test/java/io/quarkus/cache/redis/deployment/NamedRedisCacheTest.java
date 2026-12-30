@@ -23,7 +23,6 @@ public class NamedRedisCacheTest {
     @RegisterExtension
     static final QuarkusExtensionTest TEST = new QuarkusExtensionTest()
             .withApplicationRoot(jar -> jar.addClasses(SimpleCachedService.class, TestUtil.class))
-            .overrideConfigKey("quarkus.redis.test.hosts", "${quarkus.redis.hosts}/1")
             .overrideConfigKey("quarkus.cache.redis.client-name", "test");
 
     @Inject

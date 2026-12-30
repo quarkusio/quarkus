@@ -21,6 +21,8 @@ import io.vertx.redis.client.RedisAPI;
 public class RedisActiveClientsMissingConfigTest {
     @RegisterExtension
     static final QuarkusExtensionTest unitTest = new QuarkusExtensionTest()
+            // an injected client without hosts gets a Dev Service
+            .overrideConfigKey("quarkus.devservices.enabled", "false")
             .assertException(e -> assertThat(e)// Can't use isInstanceOf due to weird classloading in tests
                     .satisfies(t -> assertThat(t.getClass().getName()).isEqualTo(InactiveBeanException.class.getName()))
                     .hasMessageContainingAll(

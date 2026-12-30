@@ -2,8 +2,6 @@ package io.quarkus.redis.deployment.client;
 
 import static io.quarkus.redis.runtime.client.config.RedisConfig.DEFAULT_CLIENT_NAME;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 
 import io.quarkus.runtime.annotations.ConfigDocMapKey;
@@ -62,29 +60,9 @@ public interface RedisBuildTimeConfig {
      */
     @WithParentName
     @WithDefaults
-    @WithUnnamedKey(DEFAULT_CLIENT_NAME)
+    @WithUnnamedKey(value = DEFAULT_CLIENT_NAME, eager = false)
     @ConfigDocMapKey("redis-client-name")
     Map<String, RedisClientBuildTimeConfig> clients();
-
-    /**
-     * Returns a {@code List} of Redis Client names. The first element of the list is the default Redis Client if
-     * available. The remaining order is unspecified.
-     *
-     * @return a {@code List} of Redis Client names
-     */
-    default List<String> clientsNames() {
-        List<String> names = new ArrayList<>();
-        if (clients().containsKey(DEFAULT_CLIENT_NAME)) {
-            names.add(DEFAULT_CLIENT_NAME);
-        }
-        for (String name : clients().keySet()) {
-            if (name.equals(DEFAULT_CLIENT_NAME)) {
-                continue;
-            }
-            names.add(name);
-        }
-        return names;
-    }
 
     /**
      * Whether a health check is published in case the smallrye-health extension is present.

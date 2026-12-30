@@ -16,15 +16,15 @@ import io.quarkus.oidc.redis.token.state.manager.runtime.AuthorizationCodeTokens
 import io.quarkus.oidc.redis.token.state.manager.runtime.OidcRedisTokenStateManagerCreator;
 import io.quarkus.redis.client.RedisClientName;
 import io.quarkus.redis.datasource.ReactiveRedisDataSource;
-import io.quarkus.redis.deployment.client.RequestedRedisClientBuildItem;
+import io.quarkus.redis.deployment.spi.RedisClientRequestBuildItem;
 import io.quarkus.redis.runtime.client.config.RedisConfig;
 
 @BuildSteps(onlyIf = OidcRedisTokenStateManagerProcessor.IsEnabled.class)
 public class OidcRedisTokenStateManagerProcessor {
 
     @BuildStep
-    RequestedRedisClientBuildItem requestRedisClient(OidcRedisTokenStateManagerBuildConfig buildConfig) {
-        return new RequestedRedisClientBuildItem(buildConfig.redisClientName());
+    RedisClientRequestBuildItem requestRedisClient(OidcRedisTokenStateManagerBuildConfig buildConfig) {
+        return new RedisClientRequestBuildItem(buildConfig.redisClientName(), "OIDC Redis token state manager");
     }
 
     @BuildStep

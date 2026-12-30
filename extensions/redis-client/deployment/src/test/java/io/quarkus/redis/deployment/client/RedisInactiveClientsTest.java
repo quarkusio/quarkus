@@ -22,7 +22,9 @@ import io.vertx.redis.client.RedisAPI;
 public class RedisInactiveClientsTest {
     @RegisterExtension
     static final QuarkusExtensionTest unitTest = new QuarkusExtensionTest()
-            .setArchiveProducer(() -> ShrinkWrap.create(JavaArchive.class));
+            .setArchiveProducer(() -> ShrinkWrap.create(JavaArchive.class))
+            // an injected client without hosts gets a Dev Service
+            .overrideConfigKey("quarkus.devservices.enabled", "false");
 
     @Inject
     @RedisClientName("inactive")

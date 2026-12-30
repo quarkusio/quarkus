@@ -950,7 +950,7 @@ a Schema will be generated using the Jackson `ObjectMapper`, without enforcing a
 
 If a `schema` is set by configuration, it won't be replaced by the auto-detection.
 
-In case you have any issues with serializer auto-detection, you can switch it off completely by setting `quarkus.messaging.pulsar.serializer-autodetection.enabled=false`.
+In case you have any issues with serializer auto-detection, you can switch it off completely by setting `quarkus.messaging.pulsar.schema-autodetection.enabled=false`.
 If you find you need to do this, please file a bug in the link:https://github.com/quarkusio/quarkus/issues[Quarkus issue tracker] so we can fix whatever problem you have.
 
 [[pulsar-dev-services]]

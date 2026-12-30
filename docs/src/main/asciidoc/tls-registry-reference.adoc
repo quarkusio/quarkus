@@ -271,14 +271,14 @@ When using a PEM keystore, the following formats are supported:
 * PKCS#1 RSA private key (unencrypted)
 * Encrypted PKCS#8 private key (encrypted with AES-128-CBC)
 
-For an encrypted PKCS#8 private key, set the `quarkus.tls.key-store.pem.password` or `quarkus.tls.key-store.pem.<name>.password` property to the password that decrypts the private key.
+For an encrypted PKCS#8 private key, set the `quarkus.tls.key-store.pem.<name>.password` property to the password that decrypts the private key.
 
 .An encrypted PEM keystore configuration example:
 [source,properties]
 ----
-quarkus.tls.http.key-store.pem.cert=certificate.crt
-quarkus.tls.http.key-store.pem.key=key.key
-quarkus.tls.http.key-store.pem.password=password
+quarkus.tls.http.key-store.pem.0.cert=certificate.crt
+quarkus.tls.http.key-store.pem.0.key=key.key
+quarkus.tls.http.key-store.pem.0.password=password
 ----
 include::_includes/snip-note-encrypted-pem-tech-prev.adoc[]
 

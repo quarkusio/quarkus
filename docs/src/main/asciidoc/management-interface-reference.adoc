@@ -85,9 +85,9 @@ Configure the `quarkus.management.ssl.certificate.reload-period` property to spe
 
 [source, properties]
 ----
-quarkus.http.management.certificate.files=/mount/certs/tls.crt
-quarkus.http.management.certificate.key-files=/mount/certs/tls.key
-quarkus.http.management.certificate.reload-period=1h
+quarkus.management.ssl.certificate.files=/mount/certs/tls.crt
+quarkus.management.ssl.certificate.key-files=/mount/certs/tls.key
+quarkus.management.ssl.certificate.reload-period=1h
 ----
 
 The files are reloaded from the same location as they were initially loaded from.

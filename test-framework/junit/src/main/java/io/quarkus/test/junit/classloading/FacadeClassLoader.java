@@ -306,6 +306,7 @@ public final class FacadeClassLoader extends ClassLoader implements Closeable {
                     } catch (ClassNotFoundException | NoClassDefFoundError e) {
                         return super.loadClass(name);
                     }
+                    isQuarkusTest = !isExcludedFromContinuousTestingRun(inspectionClass);
                 }
 
             } else {
@@ -440,6 +441,26 @@ public final class FacadeClassLoader extends ClassLoader implements Closeable {
                     inspectionClass.getName());
         }
         return excluded;
+    }
+
+    /**
+     * Continuous testing runs only the tests affected by a change, so most runs leave whole test classes out. No
+     * application is built for those, which matters most when they use a test profile of their own.
+     * <p>
+     * A {@code @Nested} class is loaded on its own as well and has to end up in the same classloader as its enclosing
+     * class, so the decision is taken for the class that encloses it. A static nested class is a test class of its own
+     * and decides for itself.
+     */
+    private boolean isExcludedFromContinuousTestingRun(Class<?> inspectionClass) {
+        if (postDiscoveryFilterEvaluator == null) {
+            return false;
+        }
+        Class<?> enclosingTestClass = inspectionClass;
+        while (AnnotationSupport.isAnnotated(enclosingTestClass, nestedAnnotation)
+                && enclosingTestClass.getEnclosingClass() != null) {
+            enclosingTestClass = enclosingTestClass.getEnclosingClass();
+        }
+        return isExcludedByPostDiscoveryFilters(enclosingTestClass);
     }
 
     private boolean isDisabledOnOs(Class<?> inspectionClass) {

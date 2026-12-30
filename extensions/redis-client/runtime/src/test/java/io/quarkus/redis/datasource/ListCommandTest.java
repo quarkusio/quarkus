@@ -93,15 +93,6 @@ public class ListCommandTest extends DatasourceTestBase {
     }
 
     @Test
-    void brpoplpush() {
-        lists.rpush("one", Person.person1, Person.person2);
-        lists.rpush("two", Person.person3, Person.person4);
-        assertThat(lists.brpoplpush(Duration.ofSeconds(1), "one", "two")).isEqualTo(Person.person2);
-        assertThat(lists.lrange("one", 0, -1)).isEqualTo(List.of(Person.person1));
-        assertThat(lists.lrange("two", 0, -1)).isEqualTo(List.of(Person.person2, Person.person3, Person.person4));
-    }
-
-    @Test
     void lindex() {
         assertThat(lists.lindex(key, 0)).isNull();
         lists.rpush(key, Person.person1);
@@ -271,16 +262,6 @@ public class ListCommandTest extends DatasourceTestBase {
         assertThat(lists.rpop(key, 1)).isEqualTo(List.of());
         lists.rpush(key, Person.person1, Person.person2);
         assertThat(lists.rpop(key, 3)).isEqualTo(List.of(Person.person2, Person.person1));
-    }
-
-    @Test
-    void rpoplpush() {
-        assertThat(lists.rpoplpush("one", "two")).isNull();
-        lists.rpush("one", Person.person1, Person.person2);
-        lists.rpush("two", Person.person3, Person.person4);
-        assertThat(lists.rpoplpush("one", "two")).isEqualTo(Person.person2);
-        assertThat(lists.lrange("one", 0, -1)).isEqualTo(List.of(Person.person1));
-        assertThat(lists.lrange("two", 0, -1)).isEqualTo(List.of(Person.person2, Person.person3, Person.person4));
     }
 
     @Test

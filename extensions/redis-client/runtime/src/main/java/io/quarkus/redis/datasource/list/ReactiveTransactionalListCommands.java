@@ -83,22 +83,6 @@ public interface ReactiveTransactionalListCommands<K, V> extends ReactiveTransac
     Uni<Void> brpop(Duration timeout, K... keys);
 
     /**
-     * Execute the command <a href="https://redis.io/commands/brpoplpush">BRPOPLPUSH</a>.
-     * Summary: Pop an element from a list, push it to another list and return it; or block until one is available
-     * Group: list
-     * Requires Redis 2.2.0
-     *
-     * @param timeout the timeout, in seconds
-     * @param source the source key
-     * @param destination the detination key
-     * @return A {@code Uni} emitting {@code null} when the command has been enqueued successfully in the transaction, a failure
-     *         otherwise. In the case of failure, the transaction is discarded.
-     * @deprecated See https://redis.io/commands/brpoplpush
-     */
-    @Deprecated
-    Uni<Void> brpoplpush(Duration timeout, K source, K destination);
-
-    /**
      * Execute the command <a href="https://redis.io/commands/lindex">LINDEX</a>.
      * Summary: Get an element from a list by its index
      * Group: list
@@ -379,21 +363,6 @@ public interface ReactiveTransactionalListCommands<K, V> extends ReactiveTransac
      *         otherwise. In the case of failure, the transaction is discarded.
      */
     Uni<Void> rpop(K key, int count);
-
-    /**
-     * Execute the command <a href="https://redis.io/commands/rpoplpush">RPOPLPUSH</a>.
-     * Summary: Remove the last element in a list, prepend it to another list and return it
-     * Group: list
-     * Requires Redis 1.2.0
-     *
-     * @param source the key
-     * @param destination the key
-     * @return A {@code Uni} emitting {@code null} when the command has been enqueued successfully in the transaction, a failure
-     *         otherwise. In the case of failure, the transaction is discarded.
-     * @deprecated See https://redis.io/commands/rpoplpush
-     */
-    @Deprecated
-    Uni<Void> rpoplpush(K source, K destination);
 
     /**
      * Execute the command <a href="https://redis.io/commands/rpush">RPUSH</a>.

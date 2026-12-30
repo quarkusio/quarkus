@@ -57,12 +57,6 @@ public class ReactiveListCommandsImpl<K, V> extends AbstractListCommands<K, V> i
     }
 
     @Override
-    public Uni<V> brpoplpush(Duration timeout, K source, K destination) {
-        return super._brpoplpush(timeout, source, destination)
-                .map(this::decodeV);
-    }
-
-    @Override
     public Uni<V> lindex(K key, long index) {
         return super._lindex(key, index)
                 .map(this::decodeV);
@@ -186,12 +180,6 @@ public class ReactiveListCommandsImpl<K, V> extends AbstractListCommands<K, V> i
     public Uni<List<V>> rpop(K key, int count) {
         return super._rpop(key, count)
                 .map(this::decodeListV);
-    }
-
-    @Override
-    public Uni<V> rpoplpush(K source, K destination) {
-        return super._rpoplpush(source, destination)
-                .map(this::decodeV);
     }
 
     @Override

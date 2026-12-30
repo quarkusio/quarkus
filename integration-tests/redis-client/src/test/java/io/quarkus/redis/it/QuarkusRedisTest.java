@@ -19,10 +19,9 @@ class QuarkusRedisTest {
     static final String[] BASE_URLS = { "" +
             "/quarkus-redis",
             "/quarkus-redis-with-name",
-            "/quarkus-redis-with-name-legacy",
             "/quarkus-redis-with-instance",
             "/quarkus-redis-provided-hosts",
-            "/quarkus-redis-parameter-injection-legacy"
+            "/quarkus-redis-parameter-injection"
     };
 
     String getKey(String k) {

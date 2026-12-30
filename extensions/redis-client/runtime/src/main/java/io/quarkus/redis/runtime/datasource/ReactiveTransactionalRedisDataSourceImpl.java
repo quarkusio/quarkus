@@ -21,7 +21,6 @@ import io.quarkus.redis.datasource.search.ReactiveTransactionalSearchCommands;
 import io.quarkus.redis.datasource.set.ReactiveTransactionalSetCommands;
 import io.quarkus.redis.datasource.sortedset.ReactiveTransactionalSortedSetCommands;
 import io.quarkus.redis.datasource.stream.ReactiveTransactionalStreamCommands;
-import io.quarkus.redis.datasource.string.ReactiveTransactionalStringCommands;
 import io.quarkus.redis.datasource.timeseries.ReactiveTransactionalTimeSeriesCommands;
 import io.quarkus.redis.datasource.topk.ReactiveTransactionalTopKCommands;
 import io.quarkus.redis.datasource.transactions.ReactiveTransactionalRedisDataSource;
@@ -73,12 +72,6 @@ public class ReactiveTransactionalRedisDataSourceImpl implements ReactiveTransac
 
     @Override
     public <K, V> ReactiveTransactionalValueCommands<K, V> value(Class<K> redisKeyType, Class<V> valueType) {
-        return new ReactiveTransactionalStringCommandsImpl<>(this,
-                (ReactiveStringCommandsImpl<K, V>) this.reactive.value(redisKeyType, valueType), tx);
-    }
-
-    @Override
-    public <K, V> ReactiveTransactionalStringCommands<K, V> string(Class<K> redisKeyType, Class<V> valueType) {
         return new ReactiveTransactionalStringCommandsImpl<>(this,
                 (ReactiveStringCommandsImpl<K, V>) this.reactive.value(redisKeyType, valueType), tx);
     }

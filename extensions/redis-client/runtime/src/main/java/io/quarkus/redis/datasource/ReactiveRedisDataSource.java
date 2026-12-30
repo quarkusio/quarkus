@@ -22,7 +22,6 @@ import io.quarkus.redis.datasource.search.ReactiveSearchCommands;
 import io.quarkus.redis.datasource.set.ReactiveSetCommands;
 import io.quarkus.redis.datasource.sortedset.ReactiveSortedSetCommands;
 import io.quarkus.redis.datasource.stream.ReactiveStreamCommands;
-import io.quarkus.redis.datasource.string.ReactiveStringCommands;
 import io.quarkus.redis.datasource.timeseries.ReactiveTimeSeriesCommands;
 import io.quarkus.redis.datasource.topk.ReactiveTopKCommands;
 import io.quarkus.redis.datasource.transactions.OptimisticLockingTransactionResult;
@@ -404,32 +403,6 @@ public interface ReactiveRedisDataSource {
      */
     default <V> ReactiveValueCommands<String, V> value(TypeReference<V> valueType) {
         return value(STRING_TYPE_REFERENCE, valueType);
-    }
-
-    /**
-     * Gets the object to execute commands manipulating stored strings.
-     *
-     * @param redisKeyType the type of the keys
-     * @param valueType the type of the value, often String, or the value are encoded/decoded using codecs.
-     * @param <K> the type of the key
-     * @param <V> the type of the value
-     * @return the object to manipulate stored strings.
-     * @deprecated Use {@link #value(Class, Class)} instead
-     */
-    @Deprecated
-    <K, V> ReactiveStringCommands<K, V> string(Class<K> redisKeyType, Class<V> valueType);
-
-    /**
-     * Gets the object to execute commands manipulating stored strings.
-     *
-     * @param valueType the type of the value, often String, or the value are encoded/decoded using codecs.
-     * @param <V> the type of the value
-     * @return the object to manipulate stored strings.
-     * @deprecated Use {@link #value(Class)} instead
-     */
-    @Deprecated
-    default <V> ReactiveStringCommands<String, V> string(Class<V> valueType) {
-        return string(String.class, valueType);
     }
 
     /**

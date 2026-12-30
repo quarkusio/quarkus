@@ -146,15 +146,6 @@ class AbstractListCommands<K, V> extends ReactiveSortable<K, V> {
         return execute(cmd);
     }
 
-    Uni<Response> _brpoplpush(Duration timeout, K source, K destination) {
-        validateTimeout(timeout, "timeout");
-        nonNull(source, "source");
-        nonNull(destination, "destination");
-
-        return execute(RedisCommand.of(Command.BRPOPLPUSH).put(marshaller.encode(source))
-                .put(marshaller.encode(destination)).put(durationToSeconds(timeout)));
-    }
-
     Uni<Response> _lindex(K key, long index) {
         nonNull(key, "key");
         return execute(RedisCommand.of(Command.LINDEX).put(marshaller.encode(key)).put(index));
@@ -331,13 +322,6 @@ class AbstractListCommands<K, V> extends ReactiveSortable<K, V> {
     Uni<Response> _rpop(K key, int count) {
         nonNull(key, "key");
         return execute(RedisCommand.of(Command.RPOP).put(marshaller.encode(key)).put(count));
-    }
-
-    Uni<Response> _rpoplpush(K source, K destination) {
-        nonNull(source, "source");
-        nonNull(destination, "destination");
-        return execute(RedisCommand.of(Command.RPOPLPUSH)
-                .put(marshaller.encode(source)).put(marshaller.encode(destination)));
     }
 
     Uni<Response> _rpush(K key, V... values) {

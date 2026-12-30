@@ -52,12 +52,6 @@ public class BlockingListCommandsImpl<K, V> extends AbstractRedisCommandGroup im
     }
 
     @Override
-    public V brpoplpush(Duration timeout, K source, K destination) {
-        return reactive.brpoplpush(timeout, source, destination)
-                .await().atMost(this.timeout);
-    }
-
-    @Override
     public V lindex(K key, long index) {
         return reactive.lindex(key, index)
                 .await().atMost(timeout);
@@ -192,12 +186,6 @@ public class BlockingListCommandsImpl<K, V> extends AbstractRedisCommandGroup im
     @Override
     public List<V> rpop(K key, int count) {
         return reactive.rpop(key, count)
-                .await().atMost(timeout);
-    }
-
-    @Override
-    public V rpoplpush(K source, K destination) {
-        return reactive.rpoplpush(source, destination)
                 .await().atMost(timeout);
     }
 

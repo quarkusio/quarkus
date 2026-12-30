@@ -85,11 +85,6 @@ public class ReactiveHashCommandsImpl<K, F, V> extends AbstractHashCommands<K, F
     }
 
     @Override
-    public Uni<Void> hmset(K key, Map<F, V> map) {
-        return super._hmset(key, map).replaceWithVoid();
-    }
-
-    @Override
     public Uni<F> hrandfield(K key) {
         return super._hrandfield(key)
                 .map(this::decodeF);

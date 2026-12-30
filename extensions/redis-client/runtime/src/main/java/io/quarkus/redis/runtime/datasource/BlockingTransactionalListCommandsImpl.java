@@ -44,12 +44,6 @@ public class BlockingTransactionalListCommandsImpl<K, V> extends AbstractTransac
         this.reactive.brpop(timeout, keys).await().atMost(this.timeout);
     }
 
-    @Deprecated
-    @Override
-    public void brpoplpush(Duration timeout, K source, K destination) {
-        this.reactive.brpoplpush(timeout, source, destination).await().atMost(this.timeout);
-    }
-
     @Override
     public void lindex(K key, long index) {
         this.reactive.lindex(key, index).await().atMost(this.timeout);
@@ -153,12 +147,6 @@ public class BlockingTransactionalListCommandsImpl<K, V> extends AbstractTransac
     @Override
     public void rpop(K key, int count) {
         this.reactive.rpop(key, count).await().atMost(this.timeout);
-    }
-
-    @Deprecated
-    @Override
-    public void rpoplpush(K source, K destination) {
-        this.reactive.rpoplpush(source, destination).await().atMost(this.timeout);
     }
 
     @Override

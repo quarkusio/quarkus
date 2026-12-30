@@ -72,13 +72,6 @@ public class ReactiveTransactionalHashCommandsImpl<K, F, V> extends AbstractTran
         return this.reactive._hmget(key, fields).invoke(this::queuedOrDiscard).replaceWithVoid();
     }
 
-    @Deprecated
-    @Override
-    public Uni<Void> hmset(K key, Map<F, V> map) {
-        this.tx.enqueue(resp -> null);
-        return this.reactive._hmset(key, map).invoke(this::queuedOrDiscard).replaceWithVoid();
-    }
-
     @Override
     public Uni<Void> hrandfield(K key) {
         this.tx.enqueue(resp -> this.reactive.decodeF(resp));

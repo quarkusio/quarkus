@@ -131,20 +131,6 @@ public interface ReactiveHashCommands<K, F, V> extends ReactiveRedisCommands {
     Uni<Map<F, V>> hmget(K key, F... fields);
 
     /**
-     * Execute the command <a href="https://redis.io/commands/hmset">HMSET</a>.
-     * Summary: Set multiple hash fields to multiple values
-     * Group: hash
-     * Requires Redis 2.0.0
-     *
-     * @param key the key
-     * @param map the key/value map to set
-     * @return a Uni completed with {@code null} when the operation completes
-     * @deprecated Use {@link #hset(Object, Map)} with multiple field-value pairs.
-     **/
-    @Deprecated
-    Uni<Void> hmset(K key, Map<F, V> map);
-
-    /**
      * Execute the command <a href="https://redis.io/commands/hrandfield">HRANDFIELD</a>.
      * Summary: Get one or multiple random fields from a hash
      * Group: hash

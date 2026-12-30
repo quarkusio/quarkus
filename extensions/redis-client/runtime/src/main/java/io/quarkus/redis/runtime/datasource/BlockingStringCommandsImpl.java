@@ -4,12 +4,11 @@ import java.time.Duration;
 import java.util.Map;
 
 import io.quarkus.redis.datasource.RedisDataSource;
-import io.quarkus.redis.datasource.string.StringCommands;
 import io.quarkus.redis.datasource.value.ReactiveValueCommands;
 import io.quarkus.redis.datasource.value.ValueCommands;
 
 public class BlockingStringCommandsImpl<K, V> extends AbstractRedisCommandGroup
-        implements StringCommands<K, V>, ValueCommands<K, V> {
+        implements ValueCommands<K, V> {
 
     private final ReactiveValueCommands<K, V> reactive;
 
@@ -42,12 +41,6 @@ public class BlockingStringCommandsImpl<K, V> extends AbstractRedisCommandGroup
     @Override
     public V getdel(K key) {
         return reactive.getdel(key).await().atMost(timeout);
-    }
-
-    @Override
-    public V getex(K key, io.quarkus.redis.datasource.string.GetExArgs args) {
-        return reactive.getex(key, args)
-                .await().atMost(timeout);
     }
 
     @Override
@@ -120,12 +113,6 @@ public class BlockingStringCommandsImpl<K, V> extends AbstractRedisCommandGroup
     }
 
     @Override
-    public void set(K key, V value, io.quarkus.redis.datasource.string.SetArgs setArgs) {
-        reactive.set(key, value, setArgs)
-                .await().atMost(timeout);
-    }
-
-    @Override
     public void set(K key, V value, io.quarkus.redis.datasource.value.SetArgs setArgs) {
         reactive.set(key, value, setArgs)
                 .await().atMost(timeout);
@@ -146,12 +133,6 @@ public class BlockingStringCommandsImpl<K, V> extends AbstractRedisCommandGroup
     @Override
     public V setGet(K key, V value) {
         return reactive.setGet(key, value)
-                .await().atMost(timeout);
-    }
-
-    @Override
-    public V setGet(K key, V value, io.quarkus.redis.datasource.string.SetArgs setArgs) {
-        return reactive.setGet(key, value, setArgs)
                 .await().atMost(timeout);
     }
 

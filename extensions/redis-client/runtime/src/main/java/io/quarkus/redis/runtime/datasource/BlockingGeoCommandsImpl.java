@@ -3,15 +3,12 @@ package io.quarkus.redis.runtime.datasource;
 import java.time.Duration;
 import java.util.List;
 import java.util.OptionalDouble;
-import java.util.Set;
 
 import io.quarkus.redis.datasource.RedisDataSource;
 import io.quarkus.redis.datasource.geo.GeoAddArgs;
 import io.quarkus.redis.datasource.geo.GeoCommands;
 import io.quarkus.redis.datasource.geo.GeoItem;
 import io.quarkus.redis.datasource.geo.GeoPosition;
-import io.quarkus.redis.datasource.geo.GeoRadiusArgs;
-import io.quarkus.redis.datasource.geo.GeoRadiusStoreArgs;
 import io.quarkus.redis.datasource.geo.GeoSearchArgs;
 import io.quarkus.redis.datasource.geo.GeoSearchStoreArgs;
 import io.quarkus.redis.datasource.geo.GeoUnit;
@@ -90,62 +87,6 @@ public class BlockingGeoCommandsImpl<K, V> extends AbstractRedisCommandGroup imp
     @Override
     public List<GeoPosition> geopos(K key, V... members) {
         return reactive.geopos(key, members)
-                .await().atMost(timeout);
-    }
-
-    @Override
-    public Set<V> georadius(K key, double longitude, double latitude, double radius, GeoUnit unit) {
-        return reactive.georadius(key, longitude, latitude, radius, unit)
-                .await().atMost(timeout);
-    }
-
-    @Override
-    public Set<V> georadius(K key, GeoPosition position, double radius, GeoUnit unit) {
-        return reactive.georadius(key, position, radius, unit)
-                .await().atMost(timeout);
-    }
-
-    @Override
-    public List<GeoValue<V>> georadius(K key, double longitude, double latitude, double radius, GeoUnit unit,
-            GeoRadiusArgs geoArgs) {
-        return reactive.georadius(key, longitude, latitude, radius, unit, geoArgs)
-                .await().atMost(timeout);
-    }
-
-    @Override
-    public List<GeoValue<V>> georadius(K key, GeoPosition position, double radius, GeoUnit unit, GeoRadiusArgs geoArgs) {
-        return reactive.georadius(key, position, radius, unit, geoArgs)
-                .await().atMost(timeout);
-    }
-
-    @Override
-    public long georadius(K key, double longitude, double latitude, double radius, GeoUnit unit,
-            GeoRadiusStoreArgs<K> geoArgs) {
-        return reactive.georadius(key, longitude, latitude, radius, unit, geoArgs)
-                .await().atMost(timeout);
-    }
-
-    @Override
-    public long georadius(K key, GeoPosition position, double radius, GeoUnit unit, GeoRadiusStoreArgs<K> geoArgs) {
-        return reactive.georadius(key, position, radius, unit, geoArgs)
-                .await().atMost(timeout);
-    }
-
-    @Override
-    public Set<V> georadiusbymember(K key, V member, double distance, GeoUnit unit) {
-        return reactive.georadiusbymember(key, member, distance, unit)
-                .await().atMost(timeout);
-    }
-
-    @Override
-    public List<GeoValue<V>> georadiusbymember(K key, V member, double distance, GeoUnit unit, GeoRadiusArgs geoArgs) {
-        return reactive.georadiusbymember(key, member, distance, unit, geoArgs)
-                .await().atMost(timeout);
-    }
-
-    @Override
-    public long georadiusbymember(K key, V member, double distance, GeoUnit unit, GeoRadiusStoreArgs<K> geoArgs) {
-        return reactive.georadiusbymember(key, member, distance, unit, geoArgs)
                 .await().atMost(timeout);
     }
 

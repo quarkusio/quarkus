@@ -7,11 +7,10 @@ import static io.quarkus.redis.runtime.client.config.RedisConfig.HOSTS;
 import static io.quarkus.redis.runtime.client.config.RedisConfig.HOSTS_PROVIDER_NAME;
 import static io.quarkus.redis.runtime.client.config.RedisConfig.getPropertyName;
 
-import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
-import java.util.Set;
 
 import org.jboss.logging.Logger;
 import org.testcontainers.containers.GenericContainer;
@@ -33,6 +32,7 @@ import io.quarkus.devservices.common.ComposeLocator;
 import io.quarkus.devservices.common.ConfigureUtil;
 import io.quarkus.devservices.common.ContainerLocator;
 import io.quarkus.devservices.common.DevServicesHostUtil;
+import io.quarkus.redis.deployment.spi.RedisClientDefinedBuildItem;
 import io.quarkus.redis.runtime.client.config.RedisConfig;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.configuration.ConfigUtils;
@@ -59,11 +59,15 @@ public class DevServicesRedisProcessor {
             DevServicesComposeProjectBuildItem composeProjectBuildItem,
             List<DevServicesSharedNetworkBuildItem> devServicesSharedNetworkBuildItem,
             RedisBuildTimeConfig config,
+            List<RedisClientDefinedBuildItem> redisClients,
             BuildProducer<DevServicesResultBuildItem> devServicesResult,
             DevServicesConfig devServicesConfig) {
 
-        Set<String> names = new HashSet<>(config.clients().keySet());
-        names.add(RedisConfig.DEFAULT_CLIENT_NAME);
+        // only the clients that exist need a Dev Service
+        List<String> names = new ArrayList<>(redisClients.size());
+        for (RedisClientDefinedBuildItem redisClient : redisClients) {
+            names.add(redisClient.getName());
+        }
 
         try {
             for (String name : names) {

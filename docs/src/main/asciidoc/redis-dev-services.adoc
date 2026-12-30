@@ -24,6 +24,29 @@ If your environment does not support Docker, you will need to start the server m
 
 IMPORTANT: If you want to use Redis Stack _modules_ (bloom, graph, search...), set the image-name to `redis/redis-stack:latest`
 
+== Named clients
+
+Dev Services start one Redis container for each client that exists and has no `hosts` nor `hosts-provider-name`: the
+clients that the application injects, the clients used by an extension, such as the client of the Redis cache, and the
+clients that have build time configuration, such as Dev Services configuration or a `load-script`. A client that the
+application does not use, such as the default client when only named clients are injected, does not get a container. No
+container is started for a client with `active` set to `false`.
+
+Each client has its own Dev Services configuration. `quarkus.redis.devservices.*` configures the default client only,
+and `quarkus.redis."redis-client-name".devservices.*` configures a named client:
+
+[source,properties,subs=attributes+]
+----
+quarkus.redis.devservices.image-name={redis-image} <1>
+quarkus.redis.inventory.devservices.port=6380 <2>
+quarkus.redis.orders.devservices.enabled=false <3>
+----
+<1> The image of the container of the default client.
+<2> The port of the container of the `inventory` client.
+<3> No container is started for the `orders` client.
+
+To disable Dev Services for all the clients, and for all the other extensions, use `quarkus.devservices.enabled=false`.
+
 == Shared server
 
 Most of the time you need to share the server between applications.

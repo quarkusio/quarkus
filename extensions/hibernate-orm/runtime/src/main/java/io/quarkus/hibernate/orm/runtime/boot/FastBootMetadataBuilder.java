@@ -174,13 +174,15 @@ public class FastBootMetadataBuilder {
         final MetadataSources metadataSources = new MetadataSources(ssrBuilder.getBootstrapServiceRegistry());
         // As of ORM 8.0 the container is responsible for populating annotatedClassNames/annotatedPackages
         // https://docs.hibernate.org/orm/8.0/migration-guide/#scanning
-        for (String className : persistenceUnit.getManagedClassNames()) {
+        for (String className : persistenceUnit.getAllClassNames()) {
             metadataSources.addAnnotatedClassName(className);
         }
 
-        QuarkusPersistenceUnitDescriptor quarkusPU = (QuarkusPersistenceUnitDescriptor) persistenceUnit;
-        for (String packageName : quarkusPU.getManagedPackageNames()) {
-            metadataSources.addPackage(packageName);
+        for (String packageName : persistenceUnit.getAllPackageDescriptors()) {
+            metadataSources.addPackageDescriptor(packageName);
+        }
+        for (String moduleName : persistenceUnit.getAllModuleDescriptors()) {
+            metadataSources.addModuleDescriptor(moduleName);
         }
 
         for (RecordableXmlMapping mapping : puDefinition.getXmlMappings()) {

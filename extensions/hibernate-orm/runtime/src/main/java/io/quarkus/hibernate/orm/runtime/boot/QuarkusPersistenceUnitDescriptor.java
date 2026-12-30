@@ -32,6 +32,7 @@ public final class QuarkusPersistenceUnitDescriptor implements PersistenceUnitDe
     private final SharedCacheMode sharedCacheMode;
     private final List<String> managedClassNames;
     private final List<String> managedPackageNames;
+    private final List<String> managedModuleDescriptors;
     private final Properties properties;
     private final boolean reactive;
 
@@ -41,17 +42,26 @@ public final class QuarkusPersistenceUnitDescriptor implements PersistenceUnitDe
             List<String> managedClassNames,
             List<String> managedPackageNames,
             Properties properties, boolean reactive) {
-        this.name = name;
-        this.providerHelper = providerHelper;
-        this.providerClassName = null;
-        this.useQuotedIdentifiers = false;
-        this.persistenceUnitTransactionType = persistenceUnitTransactionType;
-        this.validationMode = null;
-        this.sharedCacheMode = null;
-        this.managedClassNames = managedClassNames;
-        this.managedPackageNames = managedPackageNames;
-        this.properties = properties;
-        this.reactive = reactive;
+        this(name, providerHelper, persistenceUnitTransactionType, managedClassNames, managedPackageNames,
+                List.of(), properties, reactive);
+    }
+
+    public QuarkusPersistenceUnitDescriptor(String name, QuarkusPersistenceUnitProviderHelper providerHelper,
+            PersistenceUnitTransactionType persistenceUnitTransactionType, List<String> managedClassNames,
+            List<String> managedPackageNames, List<String> managedModuleDescriptors, Properties properties, boolean reactive) {
+        this(name, providerHelper, null, false, persistenceUnitTransactionType, null, null,
+                managedClassNames, managedPackageNames, managedModuleDescriptors, properties, reactive);
+    }
+
+    /** @deprecated Internal constructor for recorded bytecode. */
+    @Deprecated
+    public QuarkusPersistenceUnitDescriptor(String name, QuarkusPersistenceUnitProviderHelper providerHelper,
+            String providerClassName, boolean useQuotedIdentifiers,
+            PersistenceUnitTransactionType persistenceUnitTransactionType,
+            ValidationMode validationMode, SharedCacheMode sharedCacheMode, List<String> managedClassNames,
+            List<String> managedPackageNames, Properties properties, boolean reactive) {
+        this(name, providerHelper, providerClassName, useQuotedIdentifiers, persistenceUnitTransactionType, validationMode,
+                sharedCacheMode, managedClassNames, managedPackageNames, List.of(), properties, reactive);
     }
 
     /**
@@ -66,7 +76,7 @@ public final class QuarkusPersistenceUnitDescriptor implements PersistenceUnitDe
             String providerClassName, boolean useQuotedIdentifiers,
             PersistenceUnitTransactionType persistenceUnitTransactionType,
             ValidationMode validationMode, SharedCacheMode sharedCacheMode, List<String> managedClassNames,
-            List<String> managedPackageNames,
+            List<String> managedPackageNames, List<String> managedModuleDescriptors,
             Properties properties, boolean reactive) {
         this.name = name;
         this.providerHelper = providerHelper;
@@ -77,6 +87,7 @@ public final class QuarkusPersistenceUnitDescriptor implements PersistenceUnitDe
         this.sharedCacheMode = sharedCacheMode;
         this.managedClassNames = managedClassNames;
         this.managedPackageNames = managedPackageNames;
+        this.managedModuleDescriptors = managedModuleDescriptors;
         this.properties = properties;
         this.reactive = reactive;
     }
@@ -95,12 +106,17 @@ public final class QuarkusPersistenceUnitDescriptor implements PersistenceUnitDe
             return (QuarkusPersistenceUnitDescriptor) toClone;
         }
         return validateAndReadFrom(toClone,
-                toClone.getManagedClassNames(), Collections.emptyList());
+                toClone.getAllClassNames(), toClone.getAllPackageDescriptors(), toClone.getAllModuleDescriptors());
+    }
+
+    public static QuarkusPersistenceUnitDescriptor validateAndReadFrom(PersistenceUnitDescriptor toClone,
+            List<String> managedClassNames, List<String> managedPackageNames) {
+        return validateAndReadFrom(toClone, managedClassNames, managedPackageNames, toClone.getAllModuleDescriptors());
     }
 
     @SuppressWarnings("deprecated")
     public static QuarkusPersistenceUnitDescriptor validateAndReadFrom(PersistenceUnitDescriptor toClone,
-            List<String> managedClassNames, List<String> managedPackageNames) {
+            List<String> managedClassNames, List<String> managedPackageNames, List<String> managedModuleDescriptors) {
         Objects.requireNonNull(toClone);
         verifyIgnoredFields(toClone);
         return new QuarkusPersistenceUnitDescriptor(toClone.getName(),
@@ -110,6 +126,7 @@ public final class QuarkusPersistenceUnitDescriptor implements PersistenceUnitDe
                 toClone.getPersistenceUnitTransactionType(), toClone.getValidationMode(), toClone.getSharedCacheMode(),
                 Collections.unmodifiableList(managedClassNames),
                 Collections.unmodifiableList(managedPackageNames),
+                Collections.unmodifiableList(managedModuleDescriptors),
                 toClone.getProperties(), false);
     }
 
@@ -170,6 +187,16 @@ public final class QuarkusPersistenceUnitDescriptor implements PersistenceUnitDe
 
     public List<String> getManagedPackageNames() {
         return managedPackageNames;
+    }
+
+    @Override
+    public List<String> getManagedPackageDescriptors() {
+        return managedPackageNames;
+    }
+
+    @Override
+    public List<String> getManagedModuleDescriptors() {
+        return managedModuleDescriptors;
     }
 
     @Override

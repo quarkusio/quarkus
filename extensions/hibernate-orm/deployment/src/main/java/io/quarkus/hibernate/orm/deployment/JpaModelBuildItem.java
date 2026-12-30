@@ -20,6 +20,7 @@ import io.quarkus.hibernate.orm.runtime.boot.xml.RecordableXmlMapping;
  */
 public final class JpaModelBuildItem extends SimpleBuildItem {
 
+    private final Set<String> allModelModuleNames;
     private final Set<String> allModelPackageNames = new TreeSet<>();
     private final Set<String> entityClassNames = new TreeSet<>();
     private final Set<String> managedClassNames = new TreeSet<>();
@@ -29,7 +30,16 @@ public final class JpaModelBuildItem extends SimpleBuildItem {
 
     public JpaModelBuildItem(Set<String> allModelPackageNames, Set<String> entityClassNames,
             Set<String> managedClassNames, Set<DotName> potentialCdiBeanClassNames,
+            Set<String> discoverableClassNames, Map<String, List<RecordableXmlMapping>> xmlMappingsByPU) {
+        this(allModelPackageNames, Set.of(), entityClassNames, managedClassNames, potentialCdiBeanClassNames,
+                discoverableClassNames, xmlMappingsByPU);
+    }
+
+    public JpaModelBuildItem(Set<String> allModelPackageNames, Set<String> allModelModuleNames, Set<String> entityClassNames,
+            Set<String> managedClassNames, Set<DotName> potentialCdiBeanClassNames,
+            Set<String> discoverableClassNames,
             Map<String, List<RecordableXmlMapping>> xmlMappingsByPU) {
+        this.allModelModuleNames = new TreeSet<>(allModelModuleNames);
         this.allModelPackageNames.addAll(allModelPackageNames);
         this.entityClassNames.addAll(entityClassNames);
         this.managedClassNames.addAll(managedClassNames);
@@ -40,7 +50,14 @@ public final class JpaModelBuildItem extends SimpleBuildItem {
         for (DotName potentialCdiBeanClassName : potentialCdiBeanClassNames) {
             this.allModelClassNames.add(potentialCdiBeanClassName.toString());
         }
+        // Types bearing a discoverable annotation (e.g. non-entity classes declaring named queries)
+        // need to be passed to Hibernate ORM, but they don't need reflection enabled or enhancement.
+        this.allModelClassNames.addAll(discoverableClassNames);
         this.xmlMappingsByPU.putAll(xmlMappingsByPU);
+    }
+
+    public Set<String> getAllModelModuleNames() {
+        return allModelModuleNames;
     }
 
     /**
@@ -73,7 +90,8 @@ public final class JpaModelBuildItem extends SimpleBuildItem {
     }
 
     /**
-     * @return the list of all model class names: entities, mapped super classes, {@link #getPotentialCdiBeanClassNames()}...
+     * @return the list of all model class names: entities, mapped super classes, {@link #getPotentialCdiBeanClassNames()},
+     *         types bearing a discoverable annotation ({@code jakarta.persistence.spi.Discoverable})...
      */
     public Set<String> getAllModelClassNames() {
         return allModelClassNames;

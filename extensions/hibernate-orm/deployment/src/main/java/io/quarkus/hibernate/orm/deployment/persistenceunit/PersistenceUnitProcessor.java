@@ -448,8 +448,9 @@ final class PersistenceUnitProcessor {
                 persistenceUnitName,
                 new HibernateOrmPersistenceUnitProviderHelper(),
                 PersistenceUnitTransactionType.JTA,
-                new ArrayList<>(model.allModelClassNames()),
+                model.allModelClassNamesInBindingOrder(),
                 new ArrayList<>(model.modelPackageNames()),
+                new ArrayList<>(model.modelModuleNames()),
                 descriptorProperties,
                 false);
         Set<String> entityClassNames = new HashSet<>(descriptor.getManagedClassNames());

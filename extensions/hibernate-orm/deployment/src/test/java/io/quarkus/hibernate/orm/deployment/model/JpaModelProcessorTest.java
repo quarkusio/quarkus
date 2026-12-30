@@ -9,16 +9,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.jboss.jandex.CompositeIndex;
 import org.jboss.jandex.Index;
 import org.junit.jupiter.api.Test;
 
+import io.quarkus.deployment.ApplicationArchiveImpl;
 import io.quarkus.deployment.builditem.AdditionalApplicationArchiveMarkerBuildItem;
+import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.hibernate.orm.PersistenceUnit;
 import io.quarkus.hibernate.orm.deployment.ClassNames;
+import io.quarkus.hibernate.orm.deployment.JpaModelBuildItem;
 import io.quarkus.hibernate.orm.deployment.ProcessorTestStubs;
 import io.quarkus.hibernate.orm.deployment.spi.AdditionalJpaModelBuildItem;
 import io.quarkus.hibernate.orm.deployment.spi.AdditionalPersistenceUnitBuildItem;
+import io.quarkus.hibernate.orm.discoverable.DiscoverableTestUtils;
 import io.quarkus.hibernate.orm.runtime.PersistenceUnitUtil;
 import io.quarkus.hibernate.orm.singlepersistenceunit.DefaultEntity;
 import io.quarkus.hibernate.orm.xml.persistence.MyEntity;
@@ -98,7 +103,8 @@ class JpaModelProcessorTest {
                 List.of(),
                 List.of(),
                 model,
-                new CombinedIndexBuildItem(index, index));
+                new CombinedIndexBuildItem(index, index),
+                new ApplicationArchivesBuildItem(new ApplicationArchiveImpl(index, null, null), List.of()));
 
         assertThat(result.getModelPerPersistenceUnit()).containsOnlyKeys(PersistenceUnitUtil.DEFAULT_PERSISTENCE_UNIT_NAME);
 
@@ -131,7 +137,8 @@ class JpaModelProcessorTest {
                 List.of(),
                 List.of(),
                 model,
-                new CombinedIndexBuildItem(index, index));
+                new CombinedIndexBuildItem(index, index),
+                new ApplicationArchivesBuildItem(new ApplicationArchiveImpl(index, null, null), List.of()));
 
         assertThat(result.getPersistenceUnitsConfiguredThroughQuarkusConfiguration())
                 .containsExactlyInAnyOrder(PersistenceUnitUtil.DEFAULT_PERSISTENCE_UNIT_NAME, "inventory");
@@ -145,6 +152,25 @@ class JpaModelProcessorTest {
         assertThat(inventoryModel.entityClassNames()).containsExactly(MyEntity.class.getName());
         assertThat(inventoryModel.allModelClassNames()).containsExactly(MyEntity.class.getName());
         assertThat(inventoryModel.modelPackageNames()).containsExactly(MyEntity.class.getPackageName());
+    }
+
+    @Test
+    void assignsModuleMetadataOnlyToUnitsSelectingItsArchive() throws IOException {
+        var rootIndex = Index.of(DefaultEntity.class, PersistenceUnit.class, PersistenceUnit.List.class);
+        var libraryIndex = DiscoverableTestUtils.indexModule("acme.catalog", MyEntity.class);
+        var index = CompositeIndex.create(rootIndex, libraryIndex);
+        var archives = new ApplicationArchivesBuildItem(new ApplicationArchiveImpl(rootIndex, null, null),
+                List.of(new ApplicationArchiveImpl(libraryIndex, null, null)));
+        var entities = Set.of(DefaultEntity.class.getName(), MyEntity.class.getName());
+        var model = new JpaModelBuildItem(Set.of(), Set.of("acme.catalog"), entities, entities, Set.of(), Set.of(), Map.of());
+        var config = ProcessorTestStubs.hibernateORMConfig(Map.of(
+                "quarkus.hibernate-orm.packages", DefaultEntity.class.getPackageName(),
+                "quarkus.hibernate-orm.\"inventory\".packages", MyEntity.class.getPackageName()));
+
+        var units = processor.buildJpaModelPerPersistenceUnit(config, List.of(), List.of(), model,
+                new CombinedIndexBuildItem(index, index), archives).getModelPerPersistenceUnit();
+        assertThat(units.get("inventory").modelModuleNames()).containsExactly("acme.catalog");
+        assertThat(units.get(PersistenceUnitUtil.DEFAULT_PERSISTENCE_UNIT_NAME).modelModuleNames()).isEmpty();
     }
 
     @Test
@@ -163,7 +189,8 @@ class JpaModelProcessorTest {
                 List.of(assignMyEntityToInventoryPU),
                 List.of(),
                 model,
-                new CombinedIndexBuildItem(index, index));
+                new CombinedIndexBuildItem(index, index),
+                new ApplicationArchivesBuildItem(new ApplicationArchiveImpl(index, null, null), List.of()));
 
         assertThat(result.getModelPerPersistenceUnit().get("inventory").entityClassNames())
                 .containsExactly(MyEntity.class.getName());

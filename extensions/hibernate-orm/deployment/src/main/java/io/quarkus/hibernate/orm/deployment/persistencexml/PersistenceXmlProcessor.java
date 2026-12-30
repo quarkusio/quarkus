@@ -2,6 +2,9 @@ package io.quarkus.hibernate.orm.deployment.persistencexml;
 
 import static io.quarkus.hibernate.orm.deployment.util.HibernateProcessorUtil.isHibernateValidatorPresent;
 
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -25,6 +28,7 @@ import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.BuildSteps;
+import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
 import io.quarkus.deployment.builditem.HotDeploymentWatchedFileBuildItem;
 import io.quarkus.hibernate.orm.deployment.HibernateOrmConfig;
 import io.quarkus.hibernate.orm.deployment.HibernateOrmEnabled;
@@ -96,7 +100,7 @@ final class PersistenceXmlProcessor {
             List<PersistenceXmlDescriptorBuildItem> persistenceXmlDescriptors,
             List<JdbcDataSourceBuildItem> jdbcDataSources,
             List<AdditionalPersistenceUnitBuildItem> additionalPersistenceUnits,
-            JpaModelBuildItem globalJpaModel,
+            ApplicationArchivesBuildItem archives, JpaModelBuildItem globalJpaModel,
             JpaModelPerPersistenceUnitBuildItem jpaModel,
             Capabilities capabilities,
             BuildProducer<PersistenceUnitDescriptorBuildItem> persistenceUnitDescriptors,
@@ -135,21 +139,22 @@ final class PersistenceXmlProcessor {
                 model = new JpaPersistenceUnitModel();
             }
             collectDialectConfigForPersistenceXml(puName, xmlDescriptor, defaultDbVersions);
-            List<String> managedClassNames;
-            List<String> managedPackageNames;
+            Set<String> classes = new LinkedHashSet<>(xmlDescriptor.getAllClassNames());
+            Set<String> packages = new LinkedHashSet<>(xmlDescriptor.getAllPackageDescriptors());
+            Set<String> modules = new LinkedHashSet<>(xmlDescriptor.getAllModuleDescriptors());
             if (!xmlDescriptor.isExcludeUnlistedClasses()) {
-                Set<String> merged = new LinkedHashSet<>(xmlDescriptor.getManagedClassNames());
-                merged.addAll(globalJpaModel.getAllModelClassNames());
-                managedClassNames = List.copyOf(merged);
-                managedPackageNames = List.copyOf(globalJpaModel.getAllModelPackageNames());
-            } else {
-                managedClassNames = xmlDescriptor.getManagedClassNames();
-                managedPackageNames = Collections.emptyList();
+                classes.addAll(globalJpaModel.getAllModelClassNames());
+                packages.addAll(globalJpaModel.getAllModelPackageNames());
+                modules.addAll(discoveredModulesInRoot(xmlDescriptor.getPersistenceUnitRootUrl(), archives,
+                        globalJpaModel.getAllModelModuleNames()));
             }
+            // Hibernate ORM 8 binds type registrations in class order, including for XML-defined units.
+            List<String> managedClassNames = JpaPersistenceUnitModel.inBindingOrder(classes,
+                    globalJpaModel.getEntityClassNames());
             persistenceUnitDescriptors
                     .produce(new PersistenceUnitDescriptorBuildItem(
                             QuarkusPersistenceUnitDescriptor.validateAndReadFrom(xmlDescriptor,
-                                    managedClassNames, managedPackageNames),
+                                    managedClassNames, List.copyOf(packages), List.copyOf(modules)),
                             new RecordedConfig(
                                     Optional.of(DataSourceUtil.DEFAULT_DATASOURCE_NAME),
                                     jdbcDataSource.map(JdbcDataSourceBuildItem::getDbKind),
@@ -166,6 +171,27 @@ final class PersistenceXmlProcessor {
                             model.xmlMappings(),
                             true, isHibernateValidatorPresent(capabilities)));
         }
+    }
+
+    private static List<String> discoveredModulesInRoot(URL rootUrl, ApplicationArchivesBuildItem archives,
+            Set<String> discoveredModules) {
+        // A module descriptor belongs to the archive containing persistence.xml. Other indexed modular
+        // dependencies may belong to a different unit. Quarkus currently rejects explicit <jar-file> entries.
+        if (discoveredModules.isEmpty() || rootUrl == null || !"file".equals(rootUrl.getProtocol())) {
+            return List.of();
+        }
+        try {
+            Path root = Path.of(rootUrl.toURI());
+            for (var archive : archives.getAllArchives()) {
+                if (archive.getResolvedPaths().contains(root)) {
+                    return archive.getIndex().getKnownModules().stream().map(module -> module.name().toString())
+                            .filter(discoveredModules::contains).sorted().toList();
+                }
+            }
+        } catch (URISyntaxException e) {
+            throw new IllegalArgumentException("Invalid persistence unit root URL: " + rootUrl, e);
+        }
+        return List.of();
     }
 
     private static Optional<JdbcDataSourceBuildItem> findDefaultDataSource(

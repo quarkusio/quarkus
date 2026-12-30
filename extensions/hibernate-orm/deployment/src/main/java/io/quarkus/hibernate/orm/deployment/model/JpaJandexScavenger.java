@@ -26,6 +26,7 @@ import org.hibernate.boot.jaxb.mapping.spi.JaxbEntityOrMappedSuperclass;
 import org.hibernate.boot.jaxb.mapping.spi.JaxbManagedType;
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
+import org.jboss.jandex.AnnotationValue;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.Declaration;
 import org.jboss.jandex.DotName;
@@ -83,7 +84,11 @@ public final class JpaJandexScavenger {
         Collector collector = new Collector();
 
         for (DotName packageAnnotation : ClassNames.PACKAGE_ANNOTATIONS) {
-            enlistJPAModelAnnotatedPackages(collector, packageAnnotation);
+            // The discoverable-element scan also checks whether a repeatable container is empty.
+            if (!ClassNames.DISCOVERABLE_ANNOTATIONS.contains(packageAnnotation)
+                    && !ClassNames.DISCOVERABLE_ANNOTATION_CONTAINERS.contains(packageAnnotation)) {
+                enlistJPAModelAnnotatedPackages(collector, packageAnnotation);
+            }
         }
         enlistJPAModelClasses(collector, ClassNames.JPA_ENTITY);
         enlistJPAModelClasses(collector, ClassNames.EMBEDDABLE);
@@ -102,6 +107,21 @@ public final class JpaJandexScavenger {
         enlistPotentialClassReferences(collector, ClassNames.GENERIC_GENERATOR, "type", "strategy");
         enlistPotentialClassReferences(collector, ClassNames.ID_GENERATOR_TYPE, "value");
         enlistPotentialClassReferences(collector, ClassNames.VALUE_GENERATION_TYPE, "generatedBy");
+        // Classes referenced by type registrations may be instantiated reflectively
+        enlistPotentialClassReferences(collector, ClassNames.CONVERTER_REGISTRATION, ClassNames.CONVERTER_REGISTRATIONS,
+                "converter");
+        enlistPotentialClassReferences(collector, ClassNames.JAVA_TYPE_REGISTRATION, ClassNames.JAVA_TYPE_REGISTRATIONS,
+                "descriptorClass");
+        enlistPotentialClassReferences(collector, ClassNames.JDBC_TYPE_REGISTRATION, ClassNames.JDBC_TYPE_REGISTRATIONS,
+                "value");
+        enlistPotentialClassReferences(collector, ClassNames.TYPE_REGISTRATION, ClassNames.TYPE_REGISTRATIONS,
+                "userType");
+        enlistPotentialClassReferences(collector, ClassNames.COMPOSITE_TYPE_REGISTRATION,
+                ClassNames.COMPOSITE_TYPE_REGISTRATIONS, "userType");
+        enlistPotentialClassReferences(collector, ClassNames.EMBEDDABLE_INSTANTIATOR_REGISTRATION,
+                ClassNames.EMBEDDABLE_INSTANTIATOR_REGISTRATIONS, "instantiator");
+
+        enlistDiscoverableElements(collector);
 
         for (JpaModelPersistenceUnitContributionBuildItem persistenceUnitContribution : persistenceUnitContributions) {
             enlistExplicitMappings(collector, persistenceUnitContribution);
@@ -165,8 +185,8 @@ public final class JpaJandexScavenger {
         }
         reflectiveClass.produce(ReflectiveClassBuildItem.builder(forReflection).constructors().build());
 
-        return new JpaModelBuildItem(collector.packages, collector.entityTypes, managedClassNames,
-                collector.potentialCdiBeanTypes, collector.xmlMappingsByPU);
+        return new JpaModelBuildItem(collector.packages, collector.modules, collector.entityTypes, managedClassNames,
+                collector.potentialCdiBeanTypes, collector.discoverableTypes, collector.xmlMappingsByPU);
     }
 
     public JpaModelBuildItem discoverModelAndRegisterForReflection() throws BuildException {
@@ -474,6 +494,86 @@ public final class JpaJandexScavenger {
         }
     }
 
+    /**
+     * Collects types, packages and module descriptors bearing a discoverable annotation, i.e. an annotation meta-annotated with
+     * {@code jakarta.persistence.spi.Discoverable}, so that they are passed to Hibernate ORM.
+     * <p>
+     * Other methods in this class already handle some discoverable annotations more specifically
+     * (e.g. {@code @Entity}, whose hierarchy must be registered for reflection and enhanced);
+     * this method makes sure all other discoverable types are passed to Hibernate ORM as well,
+     * e.g. non-entity classes declaring named queries or type registrations,
+     * or types bearing user-defined discoverable annotations.
+     * <p>
+     * Discoverable types collected here are only passed to Hibernate ORM:
+     * they are not considered managed classes, so they are neither enhanced nor registered for reflection.
+     */
+    private void enlistDiscoverableElements(Collector collector) {
+        Set<DotName> discoverableAnnotations = new LinkedHashSet<>(ClassNames.DISCOVERABLE_ANNOTATIONS);
+        Set<DotName> containers = new LinkedHashSet<>(ClassNames.DISCOVERABLE_ANNOTATION_CONTAINERS);
+        // User-defined discoverable annotations: their definition is part of the index, so we can detect them.
+        for (AnnotationInstance discoverable : index.getAnnotations(ClassNames.DISCOVERABLE)) {
+            AnnotationTarget target = discoverable.target();
+            if (target == null || target.kind() != AnnotationTarget.Kind.CLASS || !target.asClass().isAnnotation()) {
+                continue;
+            }
+            ClassInfo annotationType = target.asClass();
+            discoverableAnnotations.add(annotationType.name());
+            // javac stores repeated annotations in their container annotation
+            AnnotationInstance repeatable = annotationType.declaredAnnotation(ClassNames.REPEATABLE);
+            if (repeatable != null) {
+                containers.add(repeatable.value().asClass().name());
+            }
+        }
+
+        // A container can itself be discoverable, even when its value is empty.
+        containers.removeAll(discoverableAnnotations);
+        discoverableAnnotations.addAll(containers);
+        for (DotName discoverableAnnotation : discoverableAnnotations) {
+            for (AnnotationInstance annotation : index.getAnnotations(discoverableAnnotation)) {
+                AnnotationTarget target = annotation.target();
+                if (target == null || target.kind() != AnnotationTarget.Kind.CLASS) {
+                    // Ignore annotations on fields, methods, etc.
+                    continue;
+                }
+                if (containers.contains(discoverableAnnotation)) {
+                    AnnotationValue value = annotation.value();
+                    if (value == null && index.getClassByName(discoverableAnnotation) != null) {
+                        value = annotation.valueWithDefault(index);
+                    }
+                    if (value == null || value.asArrayList().isEmpty()) {
+                        continue;
+                    }
+                }
+                ClassInfo classOrPackageInfo = target.asClass();
+                if (classOrPackageInfo.isModule()) {
+                    collector.modules.add(classOrPackageInfo.module().name().toString());
+                } else if (classOrPackageInfo.simpleName().equals("package-info")) {
+                    collectPackage(collector, classOrPackageInfo);
+                } else {
+                    collector.discoverableTypes.add(classOrPackageInfo.name().toString());
+                }
+            }
+        }
+    }
+
+    /**
+     * Same as {@link #enlistPotentialClassReferences(Collector, DotName, String...)},
+     * but also takes into account repeated annotations, which javac stores in a container annotation.
+     */
+    private void enlistPotentialClassReferences(Collector collector, DotName dotName, DotName containerDotName,
+            String... referenceAttributes) {
+        enlistPotentialClassReferences(collector, dotName, referenceAttributes);
+        for (AnnotationInstance container : index.getAnnotations(containerDotName)) {
+            AnnotationValue containedAnnotations = container.value();
+            if (containedAnnotations == null) {
+                continue;
+            }
+            for (AnnotationInstance annotation : containedAnnotations.asNestedArray()) {
+                enlistPotentialClassReferences(collector, annotation, referenceAttributes);
+            }
+        }
+    }
+
     private void enlistPotentialClassReferences(Collector collector, DotName dotName, String... referenceAttributes) {
         Collection<AnnotationInstance> jpaAnnotations = index.getAnnotations(dotName);
 
@@ -482,26 +582,31 @@ public final class JpaJandexScavenger {
         }
 
         for (AnnotationInstance annotation : jpaAnnotations) {
-            for (String referenceAttribute : referenceAttributes) {
-                var referenceValue = annotation.value(referenceAttribute);
-                if (referenceValue == null) {
-                    continue;
-                }
-                String reference = switch (referenceValue.kind()) {
-                    case CLASS -> referenceValue.asClass().name().toString();
-                    case STRING -> {
-                        String stringRef = referenceValue.asString();
-                        if (stringRef.isEmpty() || index.getClassByName(stringRef) == null) {
-                            // No reference, or reference to a built-in strategy name like 'sequence'
-                            // (which we can't resolve here and handle through GraalVMFeatures.registerGeneratorAndOptimizerClassesForReflections)
-                            yield null;
-                        }
-                        yield stringRef;
-                    }
-                    default -> null;
-                };
-                enlistPotentialClassReference(collector, reference);
+            enlistPotentialClassReferences(collector, annotation, referenceAttributes);
+        }
+    }
+
+    private void enlistPotentialClassReferences(Collector collector, AnnotationInstance annotation,
+            String... referenceAttributes) {
+        for (String referenceAttribute : referenceAttributes) {
+            var referenceValue = annotation.value(referenceAttribute);
+            if (referenceValue == null) {
+                continue;
             }
+            String reference = switch (referenceValue.kind()) {
+                case CLASS -> referenceValue.asClass().name().toString();
+                case STRING -> {
+                    String stringRef = referenceValue.asString();
+                    if (stringRef.isEmpty() || index.getClassByName(stringRef) == null) {
+                        // No reference, or reference to a built-in strategy name like 'sequence'
+                        // (which we can't resolve here and handle through GraalVMFeatures.registerGeneratorAndOptimizerClassesForReflections)
+                        yield null;
+                    }
+                    yield stringRef;
+                }
+                default -> null;
+            };
+            enlistPotentialClassReference(collector, reference);
         }
     }
 
@@ -640,6 +745,7 @@ public final class JpaJandexScavenger {
     }
 
     public static class Collector {
+        public final Set<String> modules = new HashSet<>();
         public final Set<String> packages = new HashSet<>();
         public final Set<String> entityTypes = new HashSet<>();
         public final Set<DotName> potentialCdiBeanTypes = new HashSet<>();
@@ -647,6 +753,7 @@ public final class JpaJandexScavenger {
         public final Set<String> enumTypes = new HashSet<>();
         public final Set<String> javaTypes = new HashSet<>();
         public final Set<String> queryResultTypes = new HashSet<>();
+        public final Set<String> discoverableTypes = new HashSet<>();
         public final Set<DotName> unindexedClasses = new HashSet<>();
         public final Map<String, List<RecordableXmlMapping>> xmlMappingsByPU = new HashMap<>();
     }

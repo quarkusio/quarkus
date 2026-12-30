@@ -908,6 +908,7 @@ The file `META-INF/orm.xml` will always be included by default, if it exists in 
 If that is not what you want, use `quarkus.hibernate-orm.mapping-files = no-file` or `<mapping-file>no-file</mapping-file>`.
 ====
 
+[[external-projects]]
 == Defining entities in external projects or jars
 
 Hibernate ORM in Quarkus relies on build-time bytecode enhancement of entity classes.
@@ -915,6 +916,9 @@ Quarkus indexes and enhances entities defined in your application project automa
 
 If you define entities in an external project or JAR, you can add an empty `META-INF/beans.xml` file to that JAR so Quarkus treats it as an application library.
 Quarkus then indexes and enhances those entities as if they were part of the application project.
+
+The same applies to any other class or package that Quarkus should <<model-discovery,discover>> and pass to Hibernate ORM,
+for example classes holding named queries, and custom discoverable annotations.
 
 [[dev-mode]]
 == Hibernate ORM in development mode
@@ -1352,6 +1356,31 @@ All configuration is optional; for more details see xref:transaction.adoc[Using 
 Connection pool::
 Quarkus includes Agroal and configures Hibernate ORM to use it for the data source.
 For connection pool settings, see xref:datasource.adoc[Configure data sources].
+
+[[model-discovery]]
+Model discovery::
+You don't need to list your model classes: Quarkus finds them at build time in the Jandex index of your application,
+then attaches them to persistence units as explained in <<multiple-persistence-units,Multiple persistence units>>.
++
+In particular, as mandated by Jakarta Persistence, any indexed class, package descriptor, or JPMS module descriptor annotated with a _discoverable_ annotation,
+i.e. an annotation that is itself annotated with `@jakarta.persistence.spi.Discoverable`, is passed to Hibernate ORM.
+This includes entities, embeddables, mapped superclasses and converters,
+but also classes that only hold, for example, named queries (`@NamedQuery`), generators (`@SequenceGenerator`)
+or type registrations (`@JavaTypeRegistration`), even if they are not entities.
+Custom discoverable annotations are supported as well, provided they are defined in an indexed class.
+Quarkus also discovers repeated annotations stored in a container.
+An empty container triggers discovery only if the container annotation itself is discoverable.
++
+Package selection includes annotated descriptors in subpackages.
+For example, setting `quarkus.hibernate-orm.packages=org.acme.model` includes named queries declared in `org/acme/model/reporting/package-info.java`.
++
+Module descriptors are passed to Hibernate ORM by their declared JPMS name.
+Hibernate ORM must be able to resolve that name in the JVM boot module layer.
+When persistence units select different packages, a module's metadata applies to the units selecting packages or model classes in its archive.
+With `persistence.xml`, Quarkus discovers the annotated module descriptor of the persistence unit root when scanning is enabled.
+Explicit `<module-descriptor>` entries also apply when `<exclude-unlisted-classes>` is true.
++
+For discovery in external JARs, include the JAR in the Jandex index as described in <<external-projects,Defining entities in external projects or jars>>.
 
 Second Level Cache::
 As explained earlier in the <<caching,Caching section>>, you do not need to pick an implementation.

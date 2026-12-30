@@ -609,8 +609,8 @@ public abstract class JacksonCodeGenerator {
         return null;
     }
 
-    protected static Set<String> getIgnoredProperties(ClassInfo classInfo) {
-        AnnotationInstance ann = classInfo.declaredAnnotation(JsonIgnoreProperties.class);
+    protected Set<String> getIgnoredProperties(ClassInfo classInfo) {
+        AnnotationInstance ann = findJsonIgnoreProperties(classInfo);
         if (ann == null || ann.value() == null) {
             return Set.of();
         }
@@ -618,9 +618,17 @@ public abstract class JacksonCodeGenerator {
         return names.length == 0 ? Set.of() : Set.of(names);
     }
 
-    protected static boolean shouldIgnoreUnknownProperties(ClassInfo classInfo) {
-        AnnotationInstance ann = classInfo.declaredAnnotation(JsonIgnoreProperties.class);
+    protected boolean shouldIgnoreUnknownProperties(ClassInfo classInfo) {
+        AnnotationInstance ann = findJsonIgnoreProperties(classInfo);
         return ann != null && ann.value("ignoreUnknown") != null && ann.value("ignoreUnknown").asBoolean();
+    }
+
+    /**
+     * Jackson applies the {@link JsonIgnoreProperties} of the most specific class of the hierarchy that declares one.
+     */
+    private AnnotationInstance findJsonIgnoreProperties(ClassInfo classInfo) {
+        AnnotationInstance ann = classInfo.declaredAnnotation(JsonIgnoreProperties.class);
+        return ann != null ? ann : onSuperClass(classInfo, this::findJsonIgnoreProperties);
     }
 
     protected FieldSpecs fieldSpecsFromField(ClassInfo classInfo, MethodInfo constructor, FieldInfo fieldInfo,

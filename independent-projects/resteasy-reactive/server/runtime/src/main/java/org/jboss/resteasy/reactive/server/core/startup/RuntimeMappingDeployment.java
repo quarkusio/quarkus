@@ -52,13 +52,22 @@ class RuntimeMappingDeployment {
             TreeMap<URITemplate, List<RequestMapper.RequestPath<RuntimeResource>>> perMethodTemplateMap) {
         currentHttpMethod = httpMethod;
 
+        List<RequestMapper.RequestPath<RuntimeResource>> overlappingLocators = null;
         if (nullMethod != null) {
             for (var nm : nullMethod.entrySet()) {
                 if (!perMethodTemplateMap.containsKey(nm.getKey())) {
-                    //resource methods take precedence
-                    //just skip sub resource locators for now
-                    //may need to be revisited if we want to pass the TCK 100%
+                    //no resource method uses this template, so the sub resource locator owns it outright
                     perMethodTemplateMap.put(nm.getKey(), nm.getValue());
+                } else {
+                    //A resource method already uses this exact template. The resource method must keep
+                    //precedence for an exact (full) path match, but the locator still has to be reachable
+                    //for longer sub-paths - e.g. a GET {id} resource method next to a {id} locator that
+                    //serves {id}/child. Keep the locator as a separate prefix entry instead of dropping it.
+                    //See https://github.com/quarkusio/quarkus/issues/59311
+                    if (overlappingLocators == null) {
+                        overlappingLocators = new ArrayList<>();
+                    }
+                    overlappingLocators.addAll(nm.getValue());
                 }
             }
         }
@@ -66,6 +75,14 @@ class RuntimeMappingDeployment {
         //now we have all our possible resources
         currentMapperPerMethodTemplates = new ArrayList<>();
         perMethodTemplateMap.forEach(this::forEachMethodTemplateMap);
+
+        //Locators whose template collides with a resource method are appended after the resource-method
+        //entries. Equal templates keep their relative order when the RequestMapper sorts them, so the
+        //exact resource method still wins a full-path match while the locator (a prefix template) handles
+        //deeper sub-paths.
+        if (overlappingLocators != null) {
+            currentMapperPerMethodTemplates.addAll(overlappingLocators);
+        }
 
         classMapper.put(httpMethod, new RequestMapper<>(currentMapperPerMethodTemplates));
     }

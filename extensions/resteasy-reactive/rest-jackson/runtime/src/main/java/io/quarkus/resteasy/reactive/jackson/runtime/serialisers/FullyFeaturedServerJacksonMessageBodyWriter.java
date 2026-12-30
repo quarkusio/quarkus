@@ -24,6 +24,8 @@ import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.ext.ContextResolver;
 import jakarta.ws.rs.ext.Providers;
 
+import org.jboss.resteasy.reactive.server.core.CurrentRequestManager;
+import org.jboss.resteasy.reactive.server.core.ResteasyReactiveRequestContext;
 import org.jboss.resteasy.reactive.server.spi.ResteasyReactiveResourceInfo;
 import org.jboss.resteasy.reactive.server.spi.ServerMessageBodyWriter;
 import org.jboss.resteasy.reactive.server.spi.ServerRequestContext;
@@ -75,41 +77,51 @@ public class FullyFeaturedServerJacksonMessageBodyWriter extends ServerMessageBo
         if (o instanceof String) { // YUK: done in order to avoid adding extra quotes...
             stream.write(((String) o).getBytes(StandardCharsets.UTF_8));
         } else {
-            ObjectMapper effectiveMapper = getEffectiveMapper(o, context);
-            ObjectWriter effectiveWriter = getEffectiveWriter(effectiveMapper);
-            ResteasyReactiveResourceInfo resourceInfo = context.getResteasyReactiveResourceInfo();
-            if (resourceInfo != null) {
-                ObjectWriter writerFromAnnotation = getObjectWriterFromAnnotations(resourceInfo, genericType, effectiveMapper);
-                if (writerFromAnnotation != null) {
-                    effectiveWriter = writerFromAnnotation;
-                }
-
-                Class<?> jsonViewValue = ResteasyReactiveServerJacksonRecorder.jsonViewForMethod(resourceInfo.getMethodId());
-                if (jsonViewValue != null) {
-                    effectiveWriter = effectiveWriter.withView(jsonViewValue);
-                } else {
-                    jsonViewValue = ResteasyReactiveServerJacksonRecorder
-                            .jsonViewForClass(resourceInfo.getResourceClass());
-                    if (jsonViewValue != null) {
-                        effectiveWriter = effectiveWriter.withView(jsonViewValue);
-                    }
-
-                }
-            }
-            // make sure we properly handle polymorphism in generic collections
-            if (genericType != null && o != null) {
-                JavaType rootType = JacksonMapperUtil.getGenericRootType(genericType, effectiveWriter);
-                // Check that the determined root type is really assignable from the given entity.
-                // A mismatch can happen, if a ServerResponseFilter replaces the response entity with another object
-                // that does not match the original signature of the method (see HalServerResponseFilter for an example)
-                if (rootType != null && rootType.isTypeOrSuperTypeOf(o.getClass())) {
-                    effectiveWriter = effectiveWriter.forType(rootType);
-                }
-            }
+            ObjectWriter effectiveWriter = getEffectiveWriter(o, genericType, context);
             effectiveWriter.writeValue(stream, o);
         }
         // we don't use try-with-resources because that results in writing to the http output without the exception mapping coming into play
         stream.close();
+    }
+
+    /**
+     * Determines the {@link ObjectWriter} to use for the response of the current resource method,
+     * taking into account the {@code ContextResolver}, {@code @CustomSerialization} (which {@code @SecureField} relies on)
+     * and {@code @JsonView}.
+     */
+    private ObjectWriter getEffectiveWriter(Object o, Type genericType, ServerRequestContext context) {
+        ObjectMapper effectiveMapper = getEffectiveMapper(o, context);
+        ObjectWriter effectiveWriter = getEffectiveWriter(effectiveMapper);
+        ResteasyReactiveResourceInfo resourceInfo = context.getResteasyReactiveResourceInfo();
+        if (resourceInfo != null) {
+            ObjectWriter writerFromAnnotation = getObjectWriterFromAnnotations(resourceInfo, genericType, effectiveMapper);
+            if (writerFromAnnotation != null) {
+                effectiveWriter = writerFromAnnotation;
+            }
+
+            Class<?> jsonViewValue = ResteasyReactiveServerJacksonRecorder.jsonViewForMethod(resourceInfo.getMethodId());
+            if (jsonViewValue != null) {
+                effectiveWriter = effectiveWriter.withView(jsonViewValue);
+            } else {
+                jsonViewValue = ResteasyReactiveServerJacksonRecorder
+                        .jsonViewForClass(resourceInfo.getResourceClass());
+                if (jsonViewValue != null) {
+                    effectiveWriter = effectiveWriter.withView(jsonViewValue);
+                }
+
+            }
+        }
+        // make sure we properly handle polymorphism in generic collections
+        if (genericType != null && o != null) {
+            JavaType rootType = JacksonMapperUtil.getGenericRootType(genericType, effectiveWriter);
+            // Check that the determined root type is really assignable from the given entity.
+            // A mismatch can happen, if a ServerResponseFilter replaces the response entity with another object
+            // that does not match the original signature of the method (see HalServerResponseFilter for an example)
+            if (rootType != null && rootType.isTypeOrSuperTypeOf(o.getClass())) {
+                effectiveWriter = effectiveWriter.forType(rootType);
+            }
+        }
+        return effectiveWriter;
     }
 
     private ObjectWriter getObjectWriterFromAnnotations(ResteasyReactiveResourceInfo resourceInfo, Type type,
@@ -193,7 +205,12 @@ public class FullyFeaturedServerJacksonMessageBodyWriter extends ServerMessageBo
     @Override
     public void writeTo(Object o, Class<?> type, Type genericType, Annotation[] annotations, MediaType mediaType,
             MultivaluedMap<String, Object> httpHeaders, OutputStream entityStream) throws IOException, WebApplicationException {
-        doLegacyWrite(o, annotations, httpHeaders, entityStream, defaultWriter.get());
+        // this method is used instead of writeResponse when a WriterInterceptor applies: the serialization must not
+        // differ, or @SecureField, @CustomSerialization and @JsonView would be ignored
+        ResteasyReactiveRequestContext context = CurrentRequestManager.get();
+        ObjectWriter effectiveWriter = (context == null || o == null || o instanceof String) ? defaultWriter.get()
+                : getEffectiveWriter(o, genericType, context);
+        doLegacyWrite(o, annotations, httpHeaders, entityStream, effectiveWriter);
     }
 
     private static class MethodObjectWriterFunction implements Function<String, ObjectWriter> {

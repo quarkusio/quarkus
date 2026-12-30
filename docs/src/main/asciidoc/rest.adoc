@@ -1633,9 +1633,8 @@ public class PersonResource {
     }
 }
 ----
-<1> The `@SecureField` annotation is only effective when Quarkus recognizes that produced content type is the 'application/json' type.
-
-WARNING: Currently you cannot use the `@SecureField` annotation to secure your data returned from resource methods returning the `io.smallrye.mutiny.Multi` reactive type.
+<1> The `@SecureField` annotation is only effective when Quarkus recognizes that the produced content type is a JSON type: `application/json`, `application/x-ndjson` or `application/stream+json`.
+For streamed responses such as server-sent events, the type of the elements, set with `@RestStreamElementType`, is taken into account.
 
 [IMPORTANT]
 ====

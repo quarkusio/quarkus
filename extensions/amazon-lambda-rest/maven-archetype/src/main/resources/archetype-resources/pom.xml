@@ -7,8 +7,7 @@
     <artifactId>\${artifactId}</artifactId>
     <version>\${version}</version>
     <properties>
-        <assembly-plugin.version>3.1.0</assembly-plugin.version>
-        <compiler-plugin.version>3.15.0</compiler-plugin.version>
+        <compiler-plugin.version>${version.compiler.plugin}</compiler-plugin.version>
         <maven.compiler.parameters>true</maven.compiler.parameters>
         <maven.compiler.target>21</maven.compiler.target>
         <maven.compiler.source>21</maven.compiler.source>
@@ -18,7 +17,7 @@
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
         <quarkus.platform.group-id>io.quarkus</quarkus.platform.group-id>
         <quarkus.platform.version>999-SNAPSHOT</quarkus.platform.version>
-        <surefire-plugin.version>3.5.4</surefire-plugin.version>
+        <surefire-plugin.version>${version.surefire.plugin}</surefire-plugin.version>
     </properties>
     <dependencyManagement>
         <dependencies>

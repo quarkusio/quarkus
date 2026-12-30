@@ -82,6 +82,28 @@ public class CORSFilterTest {
     }
 
     @Test
+    public void sameOriginWithRequestUriWhichCannotBeParsedTest() {
+        HttpServerRequest request = Mockito.mock(HttpServerRequest.class);
+        Mockito.when(request.scheme()).thenReturn("http");
+        // a character which is not allowed in a URI, in the request target
+        Mockito.when(request.authority()).thenReturn(HostAndPort.create("localhost", 8080));
+        Mockito.when(request.absoluteURI()).thenReturn("http://localhost:8080/a{b}");
+        assertThat(isSameOrigin(request, "http://other")).isFalse();
+        // a Host header which is not a host name
+        Mockito.when(request.authority()).thenReturn(HostAndPort.create("local_host", 8080));
+        Mockito.when(request.absoluteURI()).thenReturn("http://local_host:8080/");
+        assertThat(isSameOrigin(request, "http://other")).isFalse();
+        // no Host header
+        Mockito.when(request.authority()).thenReturn(null);
+        Mockito.when(request.absoluteURI()).thenReturn(null);
+        assertThat(isSameOrigin(request, "http://other")).isFalse();
+        // an origin without authority
+        Mockito.when(request.authority()).thenReturn(HostAndPort.create("localhost", 8080));
+        Mockito.when(request.absoluteURI()).thenReturn("http://localhost:8080/");
+        assertThat(isSameOrigin(request, "http:other")).isFalse();
+    }
+
+    @Test
     public void sameOriginPublicWebAddressTest() {
         var request = Mockito.mock(HttpServerRequest.class);
         Mockito.when(request.scheme()).thenReturn("https");

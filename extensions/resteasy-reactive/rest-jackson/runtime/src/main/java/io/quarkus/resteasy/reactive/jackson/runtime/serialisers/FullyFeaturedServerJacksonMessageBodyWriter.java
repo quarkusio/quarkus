@@ -3,6 +3,7 @@ package io.quarkus.resteasy.reactive.jackson.runtime.serialisers;
 import static org.jboss.resteasy.reactive.server.jackson.JacksonMessageBodyWriterUtil.createDefaultWriter;
 import static org.jboss.resteasy.reactive.server.jackson.JacksonMessageBodyWriterUtil.doLegacyWrite;
 import static org.jboss.resteasy.reactive.server.jackson.JacksonMessageBodyWriterUtil.setNecessaryWriteConfig;
+import static org.jboss.resteasy.reactive.server.jackson.JacksonMessageBodyWriterUtil.writeValue;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -106,7 +107,7 @@ public class FullyFeaturedServerJacksonMessageBodyWriter extends ServerMessageBo
                     effectiveWriter = effectiveWriter.forType(rootType);
                 }
             }
-            effectiveWriter.writeValue(stream, o);
+            writeValue(effectiveWriter, stream, o);
         }
         // we don't use try-with-resources because that results in writing to the http output without the exception mapping coming into play
         stream.close();

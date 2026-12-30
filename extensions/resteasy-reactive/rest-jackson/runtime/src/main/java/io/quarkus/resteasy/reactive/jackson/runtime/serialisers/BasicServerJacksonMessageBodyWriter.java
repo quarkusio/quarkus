@@ -2,6 +2,7 @@ package io.quarkus.resteasy.reactive.jackson.runtime.serialisers;
 
 import static org.jboss.resteasy.reactive.server.jackson.JacksonMessageBodyWriterUtil.createDefaultWriter;
 import static org.jboss.resteasy.reactive.server.jackson.JacksonMessageBodyWriterUtil.doLegacyWrite;
+import static org.jboss.resteasy.reactive.server.jackson.JacksonMessageBodyWriterUtil.writeValue;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -81,7 +82,7 @@ public class BasicServerJacksonMessageBodyWriter extends ServerMessageBodyWriter
         if (o instanceof String) { // YUK: done in order to avoid adding extra quotes...
             stream.write(((String) o).getBytes(StandardCharsets.UTF_8));
         } else {
-            getWriter(genericType, o).writeValue(stream, o);
+            writeValue(getWriter(genericType, o), stream, o);
         }
         // we don't use try-with-resources because that results in writing to the http output without the exception mapping coming into play
         stream.close();

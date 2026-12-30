@@ -2,6 +2,7 @@ package io.quarkus.resteasy.reactive.server.test.resource.basic;
 
 import static org.hamcrest.Matchers.equalTo;
 
+import java.util.TreeMap;
 import java.util.function.Supplier;
 
 import jakarta.enterprise.context.RequestScoped;
@@ -9,6 +10,7 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.container.ResourceContext;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.UriInfo;
 
 import org.jboss.resteasy.reactive.RestPath;
@@ -31,6 +33,8 @@ public class SubResourceUriInfoTest {
                     war.addClasses(UserResource.class);
                     war.addClasses(ContactResource.class);
                     war.addClasses(ResponseHolder.class);
+                    war.addClasses(ProjectsResource.class);
+                    war.addClasses(TaskResource.class);
                     return war;
                 }
             });
@@ -42,6 +46,16 @@ public class SubResourceUriInfoTest {
                 .then()
                 .statusCode(200)
                 .body(equalTo("{id=[userId]}{id=[contactId, userId]}{id=[contactId, userId]}"));
+    }
+
+    @Test
+    public void pathParametersKeepTheMatchedResource() {
+        RestAssured.given()
+                .get("/projects/projectId/tasks/taskId")
+                .then()
+                .statusCode(200)
+                .body(equalTo("{project=[projectId], task=[taskId]} /projects/{project}/tasks/{task}"
+                        + " [projects/projectId/tasks/taskId, projects/projectId, projects] [TaskResource, ProjectsResource]"));
     }
 
     @RequestScoped
@@ -108,6 +122,27 @@ public class SubResourceUriInfoTest {
 
         public void setResponse(String response) {
             this.response = response;
+        }
+    }
+
+    @Path("projects")
+    public static class ProjectsResource {
+
+        @Path("{project}")
+        public TaskResource tasks() {
+            return new TaskResource();
+        }
+    }
+
+    public static class TaskResource {
+
+        @GET
+        @Path("tasks/{task}")
+        public String get(@Context UriInfo uriInfo) {
+            // Reading the path parameters must not change the resource that the request matched
+            String pathParameters = new TreeMap<>(uriInfo.getPathParameters()).toString();
+            return pathParameters + " " + uriInfo.getMatchedResourceTemplate() + " " + uriInfo.getMatchedURIs() + " "
+                    + uriInfo.getMatchedResources().stream().map(r -> r.getClass().getSimpleName()).toList();
         }
     }
 }

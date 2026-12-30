@@ -222,6 +222,37 @@ quarkus.oidc-client.credentials.jwt.assertion=true
 
 Authenticating the client with a <<oidc-client-jwt-bearer,JWT bearer client assertion>> is currently not supported in this case, because the `quarkus.oidc-client.credentials.jwt` properties configure the JWT bearer grant assertion.
 
+[[oidc-client-token-exchange-subject-token]]
+==== Token exchange grant with a workload identity token
+
+Providers which support the link:https://www.rfc-editor.org/rfc/rfc8693[Token Exchange] grant can also expect a workload to exchange a token which identifies it, such as a Kubernetes service account token or a SPIFFE JWT-SVID token, for an access token.
+With this grant, the token is sent as a `subject_token` grant parameter.
+
+`OidcClient` can load such a token and use it as the subject token, while authenticating the client with its own credentials.
+For example, if the token is available in the file system:
+
+[source,properties]
+----
+quarkus.oidc-client.auth-server-url=${auth-server-url}
+quarkus.oidc-client.client-id=quarkus-app
+quarkus.oidc-client.credentials.secret=secret <1>
+quarkus.oidc-client.grant.type=exchange <2>
+quarkus.oidc-client.grant-options.exchange.subject-token-path=/var/run/secrets/tokens <3>
+----
+<1> Client secret used to authenticate the client, if the provider requires the client to authenticate.
+<2> Use the token exchange grant.
+<3> Path to the token. Quarkus loads the token from the file system, reloads it when it expires, and sends it as the `subject_token` grant parameter.
+
+Authenticating the client with a <<oidc-client-jwt-bearer,JWT bearer client assertion>> is currently not supported in this case.
+
+Set `quarkus.oidc-client.grant-options.exchange.subject-token-source` to `spiffe-jwt` to use a <<oidc-client-spiffe-jwt-svid,SPIFFE JWT-SVID>> token.
+If the xref:security-spiffe-client.adoc[SPIFFE Client] extension is present and no `subject-token-path` is set, Quarkus fetches the JWT-SVID from the SPIFFE Workload API, with the audiences configured with the `quarkus.spiffe-client.audiences` property, or with the `quarkus.oidc-client.auth-server-url` value if no SPIFFE client audiences are configured.
+
+The `subject-token-path` and `subject-token-source` reserved options configure how `OidcClient` loads the subject token and are not sent as grant parameters.
+Quarkus sets the `subject_token_type` grant parameter to `urn:ietf:params:oauth:token-type:jwt` when the subject token is loaded this way, unless `quarkus.oidc-client.grant-options.exchange.subject_token_type` is set.
+
+If you prefer to provide the subject token yourself, pass it as an additional grant parameter, for example, `oidcClient.getTokens(Map.of("subject_token", "ey..."))`. This token takes precedence over the one loaded by Quarkus.
+
 ==== Grant scopes
 
 You might need to request that a specific set of scopes be associated with an issued access token.

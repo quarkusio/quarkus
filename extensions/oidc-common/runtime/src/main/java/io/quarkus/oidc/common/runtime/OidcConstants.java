@@ -13,6 +13,7 @@ public final class OidcConstants {
     public static final String EXCHANGE_GRANT_SUBJECT_TOKEN = "subject_token";
     public static final String EXCHANGE_GRANT_SUBJECT_TOKEN_TYPE = "subject_token_type";
     public static final String EXCHANGE_GRANT_SUBJECT_ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token";
+    public static final String EXCHANGE_GRANT_SUBJECT_JWT_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:jwt";
 
     public static final String CLIENT_CREDENTIALS_GRANT = "client_credentials";
     public static final String PASSWORD_GRANT = "password";

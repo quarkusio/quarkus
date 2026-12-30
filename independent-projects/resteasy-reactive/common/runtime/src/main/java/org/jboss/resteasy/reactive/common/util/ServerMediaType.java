@@ -159,9 +159,9 @@ public class ServerMediaType {
                                     if (desired.isCompatible(MediaType.APPLICATION_OCTET_STREAM_TYPE))
                                         selectedDesired = MediaType.APPLICATION_OCTET_STREAM_TYPE;
                                     else
-                                        selectedDesired = desired; // keep the subwildcard
+                                        selectedDesired = withoutParameters(desired); // keep the subwildcard
                                 } else {
-                                    selectedDesired = desired;
+                                    selectedDesired = withoutParameters(desired);
                                 }
                                 selectedProvided = provide;
                                 currentServerIndex = j;
@@ -189,4 +189,14 @@ public class ServerMediaType {
         return sortedOriginalMediaTypes;
     }
 
+    /**
+     * The parameters of a media type the client accepts (charset, q...) are not the ones of the response:
+     * the response is not written with the charset the client asked for, and they must not end up in its content type.
+     */
+    private static MediaType withoutParameters(MediaType mediaType) {
+        if (mediaType.getParameters().isEmpty()) {
+            return mediaType;
+        }
+        return new MediaType(mediaType.getType(), mediaType.getSubtype());
+    }
 }

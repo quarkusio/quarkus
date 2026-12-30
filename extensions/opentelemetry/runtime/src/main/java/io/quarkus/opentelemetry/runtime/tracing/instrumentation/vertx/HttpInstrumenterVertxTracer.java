@@ -46,6 +46,7 @@ import io.vertx.core.http.HttpVersion;
 import io.vertx.core.http.impl.HttpRequestHead;
 import io.vertx.core.http.impl.headers.HeadersAdaptor;
 import io.vertx.core.http.impl.headers.Http1xHeaders;
+import io.vertx.core.http.impl.headers.HttpResponseHeaders;
 import io.vertx.core.net.SocketAddress;
 import io.vertx.core.spi.observability.HttpRequest;
 import io.vertx.core.spi.observability.HttpResponse;
@@ -146,6 +147,28 @@ public class HttpInstrumenterVertxTracer implements InstrumenterVertxTracer<Http
         }
 
         return spanOperation;
+    }
+
+    @Override
+    public <R> void receiveResponse(Context context, R response,
+            OpenTelemetryVertxTracer.SpanOperation spanOperation, Throwable failure, TagExtractor<R> tagExtractor) {
+        if (response instanceof HttpResponseHeaders responseHeaders) {
+            // HTTP/2 passes response headers directly, including after an h2c upgrade.
+            HttpResponse httpResponse = new HttpResponse() {
+                @Override
+                public int statusCode() {
+                    return responseHeaders.status();
+                }
+
+                @Override
+                public MultiMap headers() {
+                    return responseHeaders;
+                }
+            };
+            InstrumenterVertxTracer.super.receiveResponse(context, httpResponse, spanOperation, failure, TagExtractor.empty());
+        } else {
+            InstrumenterVertxTracer.super.receiveResponse(context, response, spanOperation, failure, tagExtractor);
+        }
     }
 
     @Override

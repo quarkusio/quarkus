@@ -3,17 +3,26 @@ package io.quarkus.grpc.runtime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.time.Duration;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.jctools.queues.atomic.unpadded.SpscChunkedAtomicUnpaddedArrayQueue;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -31,6 +40,7 @@ import io.quarkus.grpc.stubs.ClientCalls;
 import io.quarkus.grpc.stubs.ServerCalls;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.operators.multi.processors.UnicastProcessor;
 
 public class ClientAndServerCallsTest {
 
@@ -183,6 +193,38 @@ public class ClientAndServerCallsTest {
         client2.fakeServerCallStreamObserver.setReady(true);
         assertEquals(385, received.get());
         assertEquals(3, client2.service.requests.size());
+    }
+
+    @Test
+    void drainsItemsWhenUpstreamCompletesAfterAnEmptyPoll() {
+        UnicastProcessor<String> items = UnicastProcessor.create();
+        ServerCallStreamObserver<String> response = mock();
+        when(response.isReady()).thenReturn(true);
+        var pending = new ArrayDeque<String>();
+        var firstPoll = new AtomicBoolean(true);
+
+        try (var ignored = mockConstruction(SpscChunkedAtomicUnpaddedArrayQueue.class, (queue, context) -> {
+            @SuppressWarnings("unchecked")
+            Queue<String> streamQueue = queue;
+            when(streamQueue.offer(anyString())).thenAnswer(invocation -> pending.offer(invocation.getArgument(0)));
+            when(streamQueue.poll()).thenAnswer(invocation -> {
+                String item = pending.poll();
+                if (firstPoll.getAndSet(false)) {
+                    // Upstream emits and completes after the drainer observes an empty queue.
+                    items.onNext("first");
+                    items.onNext("second");
+                    items.onComplete();
+                }
+                return item;
+            });
+        })) {
+            ServerCalls.handleSubscription(items, response);
+        }
+
+        var ordered = inOrder(response);
+        ordered.verify(response).onNext("first");
+        ordered.verify(response).onNext("second");
+        ordered.verify(response).onCompleted();
     }
 
     @Test

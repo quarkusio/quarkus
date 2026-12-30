@@ -15,6 +15,8 @@ import org.jboss.logging.Logger;
 import org.testcontainers.DockerClientFactory;
 
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.Feature;
@@ -35,6 +37,8 @@ import io.quarkus.deployment.dev.devservices.RunningContainer;
 import io.quarkus.deployment.metrics.MetricsCapabilityBuildItem;
 import io.quarkus.devservices.common.ComposeLocator;
 import io.quarkus.devservices.common.ContainerLocator;
+import io.quarkus.devservices.crossclassloader.runtime.DevServiceOwner;
+import io.quarkus.devservices.crossclassloader.runtime.RunningDevServicesRegistry;
 import io.quarkus.observability.common.config.ContainerConfig;
 import io.quarkus.observability.common.config.ContainerConfigUtil;
 import io.quarkus.observability.common.config.ModulesConfiguration;
@@ -42,9 +46,13 @@ import io.quarkus.observability.devresource.Container;
 import io.quarkus.observability.devresource.DevResourceLifecycleManager;
 import io.quarkus.observability.devresource.DevResources;
 import io.quarkus.observability.devresource.ExtensionsCatalog;
+import io.quarkus.observability.runtime.MetricsEndpointResolver;
 import io.quarkus.observability.runtime.config.ObservabilityConfiguration;
+import io.quarkus.runtime.Address;
+import io.quarkus.runtime.AddressResolver;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.metrics.MetricsFactory;
+import io.smallrye.config.Config;
 
 @BuildSteps(onlyIf = { IsDevServicesSupportedByLaunchMode.class, DevServicesConfig.Enabled.class,
         ObservabilityDevServiceProcessor.IsEnabled.class })
@@ -52,6 +60,10 @@ class ObservabilityDevServiceProcessor {
     private static final Logger log = Logger.getLogger(ObservabilityDevServiceProcessor.class);
 
     private static final DotName OTLP_REGISTRY = DotName.createSimple("io.micrometer.registry.otlp.OtlpMeterRegistry");
+
+    private static final String METRICS_ENDPOINT = "metrics-endpoint";
+    private static final int DEFAULT_TEST_PORT = 8081;
+    private static final String DEFAULT_METRICS_PATH = "/q/metrics";
 
     public static class IsEnabled implements BooleanSupplier {
         ObservabilityConfiguration config;
@@ -114,6 +126,10 @@ class ObservabilityDevServiceProcessor {
                         capabilities.isPresent(Capability.OPENTELEMETRY_LOGS),
                 hasMicrometerOtlp(metricsConfiguration));
 
+        // A @QuarkusIntegrationTest runs the application in another process, which cannot publish its metrics endpoint.
+        // Its port is runtime configuration, which is not available here, so only the default one is scraped
+        String testMetricsEndpoint = "http://localhost:" + DEFAULT_TEST_PORT + metricsPath(metricsConfiguration);
+
         for (DevResourceLifecycleManager<ContainerConfig> dev : resources) {
             String devId = devId(dev);
 
@@ -152,10 +168,59 @@ class ObservabilityDevServiceProcessor {
                                 .postStartHook(s -> {
                                     log.infof("Dev Service %s started, config: %s", devId, s.getDevServiceConfig());
                                     dev.logInfo();
+                                    if (launchMode.isTest()) {
+                                        dev.metricsEndpointAvailable(testMetricsEndpoint);
+                                    }
                                 })
+                                // the application publishes its metrics endpoint on every start, once it is bound
+                                .onApplicationValue(METRICS_ENDPOINT,
+                                        (s, endpoint) -> s.dev.metricsEndpointAvailable(endpoint))
                                 .build());
             }
         }
+    }
+
+    /**
+     * Publishes the metrics endpoint to the dev resources on every application start, since its port is only known once
+     * the application is bound to it.
+     * <p>
+     * A separate build step from {@link #startContainers}, which produces build items that the steps binding the
+     * addresses depend on, and would order these services before them.
+     */
+    @BuildStep
+    void publishMetricsEndpoint(
+            List<DevResourceEnabledBuildItem> enabledResources,
+            Optional<MetricsCapabilityBuildItem> metricsConfiguration,
+            LaunchModeBuildItem launchMode,
+            ServiceRegistrar serviceRegistrar) {
+        String metricsUrl = metricsUrl(metricsConfiguration);
+        String feature = Feature.OBSERVABILITY.getName();
+        String launchModeName = launchMode.getLaunchMode().name();
+        for (DevResourceEnabledBuildItem enabledResource : enabledResources) {
+            String devId = enabledResource.getDevId();
+            serviceRegistrar
+                    .forService("io.quarkus.observability.metrics-endpoint." + devId)
+                    .atPhase(Phase.BINDING)
+                    .require(RunningDevServicesRegistry.class)
+                    .consumeAll(Address.class)
+                    .onStart((ctx, registry, addresses) -> registry.publish(new DevServiceOwner(feature, launchModeName, devId),
+                            METRICS_ENDPOINT, MetricsEndpointResolver.resolve(addresses, metricsUrl)));
+        }
+    }
+
+    /**
+     * The reference to the metrics endpoint, which {@link MetricsEndpointResolver} resolves at runtime.
+     */
+    static String metricsUrl(Optional<MetricsCapabilityBuildItem> metricsConfiguration) {
+        // read by name, because this extension does not depend on vertx-http
+        boolean management = Config.get().getOptionalValue("quarkus.management.enabled", Boolean.class).orElse(false);
+        return AddressResolver.SCHEME + "://" + (management ? "vertx-management" : "vertx-http")
+                + metricsPath(metricsConfiguration);
+    }
+
+    private static String metricsPath(Optional<MetricsCapabilityBuildItem> metricsConfiguration) {
+        // null if the metrics extension has no endpoint, but scraping can still be forced
+        return metricsConfiguration.map(MetricsCapabilityBuildItem::metricsEndpoint).orElse(DEFAULT_METRICS_PATH);
     }
 
     private DevServicesResultBuildItem discoverRunningService(

@@ -217,7 +217,7 @@ public final class LambdaTransliterator {
         for (int i = 0; i < capturedArgCount; i++) {
             Object captured = sl.getCapturedArg(i);
             if (captured == null) {
-                capturedEmitters[i] = CodeBuilder::aconst_null;
+                capturedEmitters[i] = (code, helpers) -> code.aconst_null();
                 continue;
             }
             try {
@@ -345,6 +345,14 @@ public final class LambdaTransliterator {
 
             ClassDesc serviceNodeDesc = ConstantUtils.classDesc(ServiceNode.class);
 
+            int[] helperCounter = { 0 };
+            CaptureEmitter.HelperMethods helpers = (code, type, body) -> {
+                String name = "capture$" + helperCounter[0]++;
+                cb.withMethodBody(name, type, ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC,
+                        body);
+                code.invokestatic(generatedClassDesc, name, type);
+            };
+
             for (int i = 0; i < actions.size(); i++) {
                 TransliteratedAction action = actions.get(i);
                 String deployMethodName = "deploy$" + i;
@@ -360,7 +368,7 @@ public final class LambdaTransliterator {
                             MethodTypeDesc.of(ConstantDescs.CD_void, serviceNodeDesc),
                             ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC,
                             code -> generateActionDeployBody(
-                                    code, as, generatedClassDesc, deployMethodName, actions,
+                                    code, as, helpers, generatedClassDesc, deployMethodName, actions,
                                     classRemapTable, classInternalName, anonCounter,
                                     innerPrefix, pendingMethods));
 
@@ -393,7 +401,7 @@ public final class LambdaTransliterator {
                                 innerMtd,
                                 ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC,
                                 code -> copyMethodBody(innerCode, code,
-                                        0, new int[0], new CaptureEmitter[0],
+                                        0, new int[0], new CaptureEmitter[0], helpers,
                                         as.enclosingClassInternal(), generatedClassDesc,
                                         pendingMethods, remapper,
                                         classRemapTable, classInternalName, anonCounter,
@@ -464,6 +472,7 @@ public final class LambdaTransliterator {
      *
      * @param code the code builder to emit instructions into
      * @param action the action service data
+     * @param helpers the helper methods of the generated class, for the captured values
      * @param generatedClassDesc the generated class descriptor
      * @param deployMethodName the deploy method name (for inner lambda enclosing method references)
      * @param allActions all actions in the consolidated class (for consumeAll resolution)
@@ -476,6 +485,7 @@ public final class LambdaTransliterator {
     private static void generateActionDeployBody(
             CodeBuilder code,
             TransliteratedAction.ActionService action,
+            CaptureEmitter.HelperMethods helpers,
             ClassDesc generatedClassDesc,
             String deployMethodName,
             List<TransliteratedAction> allActions,
@@ -602,7 +612,7 @@ public final class LambdaTransliterator {
 
         copyMethodBody(action.originalCode(), code,
                 action.captureSlotCount(), action.slotToCaptureIndex(),
-                action.capturedEmitters(), action.enclosingClassInternal(),
+                action.capturedEmitters(), helpers, action.enclosingClassInternal(),
                 generatedClassDesc, pendingInnerMethods, remapper,
                 classRemapTable, consolidatedClassInternalName, anonCounter,
                 deployMethodName, deployMtd,
@@ -943,6 +953,7 @@ public final class LambdaTransliterator {
      * @param captureSlotCount the number of leading slots that are captures (0 for inner methods)
      * @param slotToCaptureIndex mapping from slot index to capture argument index ({@code -1} for non-start slots)
      * @param capturedEmitters the emitters for captured arguments
+     * @param helpers the helper methods of the generated class, for the captured values
      * @param enclosingClassInternal the internal name of the original enclosing class
      * @param generatedClassDesc the class descriptor of the generated class
      * @param pendingInnerMethods set to which newly-discovered inner lambda methods are added
@@ -964,6 +975,7 @@ public final class LambdaTransliterator {
             int captureSlotCount,
             int[] slotToCaptureIndex,
             CaptureEmitter[] capturedEmitters,
+            CaptureEmitter.HelperMethods helpers,
             String enclosingClassInternal,
             ClassDesc generatedClassDesc,
             Set<InnerMethod> pendingInnerMethods,
@@ -1003,7 +1015,7 @@ public final class LambdaTransliterator {
                         throw new TransliterationException(
                                 "Load instruction references middle of a wide capture slot " + slot);
                     }
-                    capturedEmitters[idx].emit(code);
+                    capturedEmitters[idx].emit(code, helpers);
                 } else {
                     code.loadLocal(li.typeKind(), slot - captureSlotCount);
                 }

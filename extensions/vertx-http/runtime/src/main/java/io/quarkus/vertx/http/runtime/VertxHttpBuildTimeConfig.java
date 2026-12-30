@@ -104,8 +104,8 @@ public interface VertxHttpBuildTimeConfig {
      * listed without it. Brotli uses a JNI library, which adds about 1 MB to native executables whenever the dependency
      * is present.
      * <p>
-     * {@code zstd} requires the {@code com.github.luben:zstd-jni} dependency and is supported in JVM mode only.
-     * The build fails if {@code zstd} is listed without the dependency or when building a native executable.
+     * Zstandard compression ({@code zstd}) requires the {@code com.github.luben:zstd-jni} dependency and is
+     * supported in JVM mode only. When response compression is disabled, Quarkus ignores {@code zstd} in this list.
      * <p>
      * This list does not restrict request decompression ({@code quarkus.http.enable-decompression}). {@code gzip},
      * {@code deflate} and {@code snappy} are always accepted. {@code br} is accepted whenever the Brotli4j dependency

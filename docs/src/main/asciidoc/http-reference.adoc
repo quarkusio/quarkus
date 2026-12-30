@@ -229,7 +229,8 @@ quarkus.http.enable-compression=true
 quarkus.http.compressors=zstd,gzip
 ----
 
-The build fails if `zstd` is configured without the dependency or when building a native executable.
+With response compression enabled and `zstd` in the list, the build fails if `zstd-jni` is missing or if you build a native executable.
+If you disable response compression with `quarkus.http.enable-compression=false`, you can leave `zstd` in the list even for native builds.
 
 ==== Per-endpoint control
 

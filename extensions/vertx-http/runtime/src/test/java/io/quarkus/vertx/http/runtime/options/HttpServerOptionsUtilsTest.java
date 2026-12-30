@@ -101,6 +101,32 @@ class HttpServerOptionsUtilsTest {
     }
 
     @Test
+    void skipsZstdWhenCompressionIsDisabled() {
+        HttpServerConfig config = new HttpServerConfig();
+        VertxHttpBuildTimeConfig buildTimeConfig = buildTimeConfig(false, Optional.of(List.of("zstd", "gzip")),
+                OptionalInt.empty());
+
+        applyCommonOptions(config, buildTimeConfig, minimalHttpConfig(), Collections.emptyList(), "localhost", true);
+
+        assertThat(config.getCompressionConfig().isCompressionEnabled()).isFalse();
+        assertThat(config.getCompressionConfig().getCompressors()).doesNotHaveAnyElementsOfTypes(ZstdOptions.class);
+    }
+
+    @Test
+    void keepsRequestDecompressionEnabledWhenOnlyZstdIsListed() {
+        HttpServerConfig config = new HttpServerConfig();
+        VertxHttpBuildTimeConfig buildTimeConfig = buildTimeConfig(false, Optional.of(List.of("zstd")), OptionalInt.empty());
+        when(buildTimeConfig.enableDecompression()).thenReturn(true);
+
+        applyCommonOptions(config, buildTimeConfig, minimalHttpConfig(), Collections.emptyList(), "localhost", true);
+
+        assertThat(config.getCompressionConfig().isCompressionEnabled()).isFalse();
+        assertThat(config.getCompressionConfig().isDecompressionEnabled()).isTrue();
+        assertThat(config.getCompressionConfig().getCompressors()).isNotEmpty()
+                .doesNotHaveAnyElementsOfTypes(ZstdOptions.class);
+    }
+
+    @Test
     void applyCommonOptionsWithAbsentCompressors() {
         HttpServerConfig config = new HttpServerConfig();
         VertxHttpBuildTimeConfig buildTimeConfig = buildTimeConfig(true, Optional.empty(), OptionalInt.empty());

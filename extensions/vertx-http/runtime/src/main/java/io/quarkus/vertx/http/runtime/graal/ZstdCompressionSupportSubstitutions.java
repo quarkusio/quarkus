@@ -13,7 +13,7 @@ public class ZstdCompressionSupportSubstitutions {
 @TargetClass(className = "io.quarkus.vertx.http.runtime.options.ZstdCompressionSupport")
 final class Target_io_quarkus_vertx_http_runtime_options_ZstdCompressionSupport {
 
-    // Native builds reject the zstd configuration during augmentation. Cut the links to the JVM-only compression calls.
+    // Native builds reject Zstandard response compression during augmentation. Cut the links to the JVM-only compression calls.
     @Substitute
     static void addZstd(CompressionConfig compression, OptionalInt compressionLevel) {
         throw new IllegalStateException("Zstandard compression is not supported in native mode");

@@ -14,7 +14,7 @@ class ZstdProcessor {
     @BuildStep
     @Produce(ServiceStartBuildItem.class)
     void validateZstd(VertxHttpBuildTimeConfig httpBuildTimeConfig, NativeConfig nativeConfig) {
-        if (httpBuildTimeConfig.compressors().isEmpty()
+        if (!httpBuildTimeConfig.enableCompression() || httpBuildTimeConfig.compressors().isEmpty()
                 || httpBuildTimeConfig.compressors().get().stream().noneMatch("zstd"::equalsIgnoreCase)) {
             return;
         }

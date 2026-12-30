@@ -10,11 +10,13 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Scanner;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -34,6 +36,7 @@ import io.quarkus.devtools.project.JavaVersion;
 import io.quarkus.devtools.project.QuarkusProject;
 import io.quarkus.devtools.project.QuarkusProjectHelper;
 import io.quarkus.devtools.project.state.ProjectState;
+import io.quarkus.devtools.project.state.TopExtensionDependency;
 import io.quarkus.devtools.project.update.ExtensionUpdateInfo;
 import io.quarkus.devtools.project.update.PlatformInfo;
 import io.quarkus.devtools.project.update.ProjectExtensionsUpdateInfo;
@@ -43,6 +46,7 @@ import io.quarkus.devtools.project.update.rewrite.QuarkusUpdateCommand;
 import io.quarkus.devtools.project.update.rewrite.QuarkusUpdates;
 import io.quarkus.devtools.project.update.rewrite.QuarkusUpdatesRepository;
 import io.quarkus.devtools.project.update.rewrite.QuarkusUpdatesRepository.FetchResult;
+import io.quarkus.devtools.project.update.rewrite.QuarkusUpdatesRepository.Migration;
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.platform.tools.ToolsConstants;
 import io.quarkus.registry.catalog.ExtensionCatalog;
@@ -53,6 +57,11 @@ public class UpdateProjectCommandHandler implements QuarkusCommandHandler {
 
     @Override
     public QuarkusCommandOutcome execute(QuarkusCommandInvocation invocation) throws QuarkusCommandException {
+        final List<String> migrations = invocation.getValue(UpdateProject.MIGRATIONS, List.of());
+        final boolean listMigrations = invocation.getValue(UpdateProject.LIST_MIGRATIONS, false);
+        if (listMigrations || !migrations.isEmpty()) {
+            return executeMigrations(invocation, migrations, listMigrations);
+        }
         final JavaVersion projectJavaVersion = invocation.getQuarkusProject().getJavaVersion();
         if (projectJavaVersion.isEmpty()) {
             String instruction = invocation.getQuarkusProject().getBuildTool().isAnyGradle() ? "java>targetCompatibility"
@@ -130,66 +139,8 @@ public class UpdateProjectCommandHandler implements QuarkusCommandHandler {
                 final FetchResult fetchResult = QuarkusUpdates.createRecipe(invocation.log(), recipe,
                         QuarkusProjectHelper.artifactResolver(), buildTool, quarkusUpdateRecipes,
                         additionalUpdateRecipes, request);
-                quarkusProject.log().info("");
-                quarkusProject.log()
-                        .info("We have generated a recipe file to update your project (version updates + specific recipes):");
-                quarkusProject.log().info(MessageFormatter.underline(projectDir.relativize(recipe).toString()));
-                quarkusProject.log().info("");
-
-                if (rewriteDryRun) {
-                    rewrite = true;
-                }
-
-                if (rewrite == null) {
-                    CompletableFuture<String> userInputFuture = CompletableFuture
-                            .supplyAsync(() -> askUserConfirmationForUpdate(invocation.log()));
-                    try {
-                        final String userInput = userInputFuture.get(2, TimeUnit.MINUTES).toLowerCase().trim();
-                        if (userInput.equalsIgnoreCase("y")) {
-                            rewrite = true;
-                        } else if (userInput.equalsIgnoreCase("d")) {
-                            rewriteDryRun = true;
-                            rewrite = true;
-                        } else {
-                            quarkusProject.log().info("");
-                            quarkusProject.log().info("Project update has been skipped.");
-                            rewrite = false;
-                        }
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        throw new RuntimeException(e);
-                    } catch (ExecutionException | TimeoutException e) {
-                        quarkusProject.log().info("");
-                        quarkusProject.log().info("Project update has been skipped after timeout.");
-                        rewrite = false;
-                    }
-                }
-
-                if (rewrite) {
-                    String rewritePluginVersion = invocation.getValue(UpdateProject.REWRITE_PLUGIN_VERSION,
-                            fetchResult.getRewritePluginVersion());
-                    quarkusProject.log().info("");
-                    Path logFile = recipe.getParent().resolve("rewrite.log");
-
-                    QuarkusUpdateCommand.handle(
-                            invocation.log(),
-                            buildTool,
-                            quarkusProject.getProjectDirPath(),
-                            rewritePluginVersion,
-                            fetchResult.getRecipesGAV(),
-                            recipe,
-                            logFile,
-                            rewriteDryRun);
-                    final Path patchFile = rewriteDir.resolve("rewrite.patch");
-                    if (rewriteDryRun && Files.isRegularFile(patchFile)) {
-                        quarkusProject.log().info("Patch file available:");
-                        quarkusProject.log().info(MessageFormatter.underline(projectDir.relativize(patchFile).toString()));
-                        quarkusProject.log().info("");
-                    }
-
-                } else {
-                    printSeparator(quarkusProject.log());
-                }
+                applyRecipe(invocation, recipe, fetchResult, rewrite, rewriteDryRun,
+                        "We have generated a recipe file to update your project (version updates + specific recipes):");
 
             } catch (IOException e) {
                 throw new QuarkusCommandException("Error while generating the project update script", e);
@@ -197,6 +148,142 @@ public class UpdateProjectCommandHandler implements QuarkusCommandHandler {
         }
 
         return QuarkusCommandOutcome.success();
+    }
+
+    private static QuarkusCommandOutcome<Void> executeMigrations(QuarkusCommandInvocation invocation,
+            List<String> migrationIds, boolean listMigrations) throws QuarkusCommandException {
+        final QuarkusProject quarkusProject = invocation.getQuarkusProject();
+        final MessageWriter log = invocation.log();
+        final ApplicationModel appModel = invocation.getValue(UpdateProject.APP_MODEL);
+        final ProjectState currentState = resolveProjectState(appModel, quarkusProject.getExtensionsCatalog());
+        final Set<String> projectDependencies = new LinkedHashSet<>();
+        for (TopExtensionDependency extension : currentState.getExtensions()) {
+            projectDependencies.add(extension.getArtifact().getGroupId() + ":" + extension.getArtifact().getArtifactId());
+        }
+        final String quarkusUpdateRecipes = invocation.getValue(UpdateProject.REWRITE_QUARKUS_UPDATE_RECIPES,
+                QuarkusUpdatesRepository.DEFAULT_UPDATE_RECIPES_VERSION);
+        final String additionalUpdateRecipes = invocation.getValue(UpdateProject.REWRITE_ADDITIONAL_UPDATE_RECIPES, null);
+
+        if (listMigrations) {
+            printSeparator(log);
+            final List<Migration> migrations = QuarkusUpdatesRepository.listMigrations(
+                    QuarkusProjectHelper.artifactResolver(), quarkusUpdateRecipes, additionalUpdateRecipes,
+                    projectDependencies);
+            if (migrations.isEmpty()) {
+                log.info("No migration is available for this project.");
+            } else {
+                log.info("Migrations available for this project, to apply with the migration option:");
+                log.info("");
+                for (Migration migration : migrations) {
+                    log.info(" %s%s", MessageFormatter.bold(migration.id()),
+                            migration.displayName() == null ? "" : " - " + migration.displayName());
+                    if (migration.description() != null) {
+                        migration.description().lines().forEach(line -> log.info("     %s", line));
+                    }
+                }
+            }
+            printSeparator(log);
+            return QuarkusCommandOutcome.success();
+        }
+
+        final BuildTool buildTool = quarkusProject.getExtensionManager().getBuildTool();
+        Boolean rewrite = invocation.getValue(UpdateProject.REWRITE, null);
+        boolean rewriteDryRun = invocation.getValue(UpdateProject.REWRITE_DRY_RUN, false);
+        try {
+            final Path recipe = quarkusProject.getProjectDirPath().resolve(buildTool.getBuildDirectory())
+                    .resolve("rewrite").resolve("rewrite.yaml");
+            Files.deleteIfExists(recipe);
+            Files.createDirectories(recipe.getParent());
+            printSeparator(log);
+            log.info("Applying the migrations: %s", String.join(", ", migrationIds));
+            final FetchResult fetchResult;
+            try {
+                fetchResult = QuarkusUpdates.createMigrationRecipe(log, recipe, QuarkusProjectHelper.artifactResolver(),
+                        buildTool, quarkusUpdateRecipes, additionalUpdateRecipes, projectDependencies, migrationIds);
+            } catch (IllegalArgumentException e) {
+                log.error(e.getMessage());
+                return QuarkusCommandOutcome.failure(e.getMessage());
+            }
+            applyRecipe(invocation, recipe, fetchResult, rewrite, rewriteDryRun,
+                    "We have generated a recipe file to migrate your project:");
+        } catch (IOException e) {
+            throw new QuarkusCommandException("Error while generating the project migration script", e);
+        }
+        return QuarkusCommandOutcome.success();
+    }
+
+    /**
+     * Asks for confirmation if needed, then applies the recipe with OpenRewrite.
+     *
+     * @param rewrite whether to apply the recipe, or {@code null} to ask the user
+     */
+    private static void applyRecipe(QuarkusCommandInvocation invocation, Path recipe, FetchResult fetchResult,
+            Boolean rewrite, boolean rewriteDryRun, String generatedRecipeMessage) {
+        final QuarkusProject quarkusProject = invocation.getQuarkusProject();
+        final BuildTool buildTool = quarkusProject.getExtensionManager().getBuildTool();
+        final Path projectDir = quarkusProject.getProjectDirPath();
+        final Path rewriteDir = recipe.getParent();
+
+        quarkusProject.log().info("");
+        quarkusProject.log()
+                .info(generatedRecipeMessage);
+        quarkusProject.log().info(MessageFormatter.underline(projectDir.relativize(recipe).toString()));
+        quarkusProject.log().info("");
+
+        if (rewriteDryRun) {
+            rewrite = true;
+        }
+
+        if (rewrite == null) {
+            CompletableFuture<String> userInputFuture = CompletableFuture
+                    .supplyAsync(() -> askUserConfirmationForUpdate(invocation.log()));
+            try {
+                final String userInput = userInputFuture.get(2, TimeUnit.MINUTES).toLowerCase().trim();
+                if (userInput.equalsIgnoreCase("y")) {
+                    rewrite = true;
+                } else if (userInput.equalsIgnoreCase("d")) {
+                    rewriteDryRun = true;
+                    rewrite = true;
+                } else {
+                    quarkusProject.log().info("");
+                    quarkusProject.log().info("Project update has been skipped.");
+                    rewrite = false;
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RuntimeException(e);
+            } catch (ExecutionException | TimeoutException e) {
+                quarkusProject.log().info("");
+                quarkusProject.log().info("Project update has been skipped after timeout.");
+                rewrite = false;
+            }
+        }
+
+        if (rewrite) {
+            String rewritePluginVersion = invocation.getValue(UpdateProject.REWRITE_PLUGIN_VERSION,
+                    fetchResult.getRewritePluginVersion());
+            quarkusProject.log().info("");
+            Path logFile = recipe.getParent().resolve("rewrite.log");
+
+            QuarkusUpdateCommand.handle(
+                    invocation.log(),
+                    buildTool,
+                    quarkusProject.getProjectDirPath(),
+                    rewritePluginVersion,
+                    fetchResult.getRecipesGAV(),
+                    recipe,
+                    logFile,
+                    rewriteDryRun);
+            final Path patchFile = rewriteDir.resolve("rewrite.patch");
+            if (rewriteDryRun && Files.isRegularFile(patchFile)) {
+                quarkusProject.log().info("Patch file available:");
+                quarkusProject.log().info(MessageFormatter.underline(projectDir.relativize(patchFile).toString()));
+                quarkusProject.log().info("");
+            }
+
+        } else {
+            printSeparator(quarkusProject.log());
+        }
     }
 
     private static String askUserConfirmationForUpdate(MessageWriter log) {

@@ -2,6 +2,7 @@ package io.quarkus.devtools.project.update.rewrite;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,6 +45,29 @@ public final class QuarkusUpdates {
             recipe.addRecipes(QuarkusUpdateRecipeIO.readRecipesYaml(s));
         }
 
+        QuarkusUpdateRecipeIO.write(log, target, recipe);
+        return result;
+    }
+
+    /**
+     * Creates a recipe applying only the requested migrations, without updating any version of the project.
+     */
+    public static FetchResult createMigrationRecipe(MessageWriter log, Path target, MavenArtifactResolver artifactResolver,
+            BuildTool buildTool, String quarkusUpdateRecipes, String additionalUpdateRecipes,
+            Collection<String> projectDependencies, List<String> migrationIds)
+            throws IOException {
+        final FetchResult result = QuarkusUpdatesRepository.fetchMigrations(
+                log,
+                artifactResolver,
+                buildTool,
+                quarkusUpdateRecipes,
+                additionalUpdateRecipes,
+                projectDependencies,
+                migrationIds);
+        QuarkusUpdateRecipe recipe = new QuarkusUpdateRecipe().buildTool(buildTool);
+        for (String s : result.getRecipes()) {
+            recipe.addMigrationRecipes(QuarkusUpdateRecipeIO.readRecipesYaml(s));
+        }
         QuarkusUpdateRecipeIO.write(log, target, recipe);
         return result;
     }

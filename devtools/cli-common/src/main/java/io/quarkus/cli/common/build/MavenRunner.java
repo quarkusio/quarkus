@@ -176,6 +176,12 @@ public class MavenRunner implements BuildSystemRunner {
         if (rewrite.additionalUpdateRecipes != null) {
             args.add("-DadditionalUpdateRecipes=" + rewrite.additionalUpdateRecipes);
         }
+        if (rewrite.migrations != null) {
+            args.add("-Dmigration=" + String.join(",", rewrite.migrations));
+        }
+        if (rewrite.listMigrations) {
+            args.add("-DlistMigrations");
+        }
         if (rewrite.run != null) {
             if (rewrite.run.yes) {
                 args.add("-Drewrite");

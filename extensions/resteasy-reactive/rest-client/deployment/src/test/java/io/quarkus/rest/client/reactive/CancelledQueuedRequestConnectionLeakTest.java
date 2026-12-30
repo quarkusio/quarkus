@@ -1,5 +1,6 @@
 package io.quarkus.rest.client.reactive;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import java.net.URI;
@@ -25,7 +26,10 @@ public class CancelledQueuedRequestConnectionLeakTest {
 
     @RegisterExtension
     static final QuarkusExtensionTest config = new QuarkusExtensionTest()
-            .withApplicationRoot((jar) -> jar.addClasses(Client.class, Resource.class));
+            .withApplicationRoot((jar) -> jar.addClasses(Client.class, Resource.class))
+            // the cancelled request is reset before it was sent, which must not be logged as an error
+            .setLogRecordPredicate(record -> record.getLoggerName().equals("io.vertx.core.http.impl.HttpClientRequestImpl"))
+            .assertLogRecords(records -> assertThat(records).isEmpty());
 
     @TestHTTPResource
     URI uri;

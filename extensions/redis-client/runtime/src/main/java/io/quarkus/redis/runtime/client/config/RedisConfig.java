@@ -1,5 +1,6 @@
 package io.quarkus.redis.runtime.client.config;
 
+import java.util.List;
 import java.util.Map;
 
 import io.quarkus.runtime.annotations.ConfigDocMapKey;
@@ -73,5 +74,18 @@ public interface RedisConfig {
                 ? "quarkus.redis."
                 : "quarkus.redis." + (name.contains(".") ? "\"" + name + "\"" : name) + ".";
         return prefix + attribute;
+    }
+
+    /**
+     * The names a property of a client may be set with: a named client may be configured with or without quotes.
+     */
+    static List<String> getPropertyNames(final String name, final String attribute) {
+        if (DEFAULT_CLIENT_NAME.equals(name)) {
+            return List.of("quarkus.redis." + attribute);
+        }
+        if (name.contains(".")) {
+            return List.of("quarkus.redis.\"" + name + "\"." + attribute);
+        }
+        return List.of("quarkus.redis.\"" + name + "\"." + attribute, "quarkus.redis." + name + "." + attribute);
     }
 }

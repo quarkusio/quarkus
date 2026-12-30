@@ -35,6 +35,12 @@ public class SseParserTest {
         // split data line with empty data in the middle
         testParser("data:foo\ndata\ndata:bar\n\n", "foo\n\nbar", null, null, null, SseEvent.RECONNECT_NOT_SET);
         testParser("data:foo\ndata:\ndata:bar\n\n", "foo\n\nbar", null, null, null, SseEvent.RECONNECT_NOT_SET);
+        // empty data lines at the start and at the end
+        testParser("data:\ndata:foo\n\n", "\nfoo", null, null, null, SseEvent.RECONNECT_NOT_SET);
+        testParser("data\ndata:foo\n\n", "\nfoo", null, null, null, SseEvent.RECONNECT_NOT_SET);
+        testParser("data:\ndata:\ndata:foo\n\n", "\n\nfoo", null, null, null, SseEvent.RECONNECT_NOT_SET);
+        testParser("data:\ndata:\n\n", "\n", null, null, null, SseEvent.RECONNECT_NOT_SET);
+        testParser("data:foo\ndata:\n\n", "foo\n", null, null, null, SseEvent.RECONNECT_NOT_SET);
 
         // no data: no event
         testParser("\n", "", null, null, null, SseEvent.RECONNECT_NOT_SET);
@@ -118,6 +124,9 @@ public class SseParserTest {
                 Collections.singletonList(new InboundSseEventImpl(null, null)
                         .setData("foo")));
         // chunk at the worst possible place, make sure we don't drop events
+        testParser(Arrays.asList("data:\n", "data:foo\n\n"),
+                Collections.singletonList(new InboundSseEventImpl(null, null)
+                        .setData("\nfoo")));
         testParser(Arrays.asList("data:foo\n", "\n"),
                 Collections.singletonList(new InboundSseEventImpl(null, null)
                         .setData("foo")));

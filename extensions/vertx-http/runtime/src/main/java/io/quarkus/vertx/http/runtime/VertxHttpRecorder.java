@@ -846,6 +846,15 @@ public class VertxHttpRecorder {
         }
     }
 
+    private static void customizeManagementServer(HttpServerConfig config) {
+        ArcContainer container = Arc.container();
+        if (container != null) {
+            for (InstanceHandle<HttpServerConfigCustomizer> instance : container.listAll(HttpServerConfigCustomizer.class)) {
+                instance.get().customizeManagementServer(config);
+            }
+        }
+    }
+
     private static CompletableFuture<HttpServer> initializeManagementInterfaceWithDomainSocket(Vertx vertx,
             ManagementInterfaceBuildTimeConfig managementBuildTimeConfig, Handler<HttpServerRequest> managementRouter,
             ManagementConfig managementConfig,
@@ -860,6 +869,7 @@ public class VertxHttpRecorder {
                 .createDomainSocketConfigForManagementInterface(
                         managementBuildTimeConfig, managementConfig, websocketSubProtocols);
         if (domainSocketConfigForManagement != null) {
+            customizeManagementServer(domainSocketConfigForManagement);
             File file = new File(managementConfig.domainSocket());
             if (!file.getParentFile().canWrite()) {
                 LOGGER.warnf(
@@ -944,6 +954,7 @@ public class VertxHttpRecorder {
                 startedListeners);
 
         if (httpManagementServerConfig != null) {
+            customizeManagementServer(httpManagementServerConfig);
             // In Vert.x 5.1, if the configured port is 0, we need to switch to a socket address.
             SocketAddress address;
             if (httpManagementServerConfig.getTcpPort() <= 0) {

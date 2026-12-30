@@ -49,6 +49,11 @@ public class OpenTelemetrySuppressNonAppUriManagementInterfaceTest {
                 .get("http://localhost:9001/q/health/")
                 .then()
                 .statusCode(200);
+        // Served by a route that is not displayed in the not found page
+        RestAssured.given()
+                .get("http://localhost:9001/q/health-ui/healthui.js")
+                .then()
+                .statusCode(200);
         RestAssured.given()
                 .get("/q/dev-ui/")
                 .then()

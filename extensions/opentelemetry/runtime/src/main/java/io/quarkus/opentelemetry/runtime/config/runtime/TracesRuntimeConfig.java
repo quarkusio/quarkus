@@ -13,6 +13,7 @@ public interface TracesRuntimeConfig {
     /**
      * Suppress non-application uris from trace collection.
      * This will suppress tracing of `/q` endpoints.
+     * If the management interface is enabled, none of its requests are traced.
      * <p>
      * Providing a custom {@code io.opentelemetry.sdk.trace.samplers.Sampler} CDI Bean
      * will ignore this setting.

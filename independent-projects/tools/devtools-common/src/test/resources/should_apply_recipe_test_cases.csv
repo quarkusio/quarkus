@@ -15,3 +15,5 @@ recipeFileName,currentVersion,targetVersion,expectedResult
 2.0.yaml,1.0,1.5,false
 0.5.yaml,1.0,0.8,false
 1.0.yaml,1.0,1.2,false
+1.0.0.SP1-redhat-00001.yaml,1.0.0.Final-redhat-00001,1.0.0.SP1-redhat-00001,true
+1.0.0.SP1-redhat-00001.yaml,0.9,1.0.0.Final-redhat-00001,false

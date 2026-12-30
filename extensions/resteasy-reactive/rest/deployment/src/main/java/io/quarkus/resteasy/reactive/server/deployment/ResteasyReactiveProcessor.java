@@ -1917,12 +1917,16 @@ public class ResteasyReactiveProcessor {
 
     private void addResourceMethodByPath(Map<String, List<EndpointConfig>> allMethods, String path, ClassInfo info,
             ResourceMethod rm) {
-        allMethods.computeIfAbsent(getEndpointClassifier(rm, path), key -> new ArrayList<>())
-                .addAll(getEndpointConfigs(path, info, rm));
+        String fullPath = getFullPath(rm, path);
+        allMethods.computeIfAbsent(getEndpointClassifier(rm, fullPath), key -> new ArrayList<>())
+                .addAll(getEndpointConfigs(fullPath.isEmpty() ? "/" : fullPath, info, rm));
     }
 
-    private String getEndpointClassifier(ResourceMethod resourceMethod, String path) {
-        String fullPath = (path.equals("/") ? "" : path) + resourceMethod.getPath();
+    private String getFullPath(ResourceMethod resourceMethod, String classPath) {
+        return (classPath.equals("/") ? "" : classPath) + resourceMethod.getPath();
+    }
+
+    private String getEndpointClassifier(ResourceMethod resourceMethod, String fullPath) {
         return resourceMethod.getHttpMethod() + " " + normalizePathParamNames(fullPath);
     }
 
@@ -1983,11 +1987,12 @@ public class ResteasyReactiveProcessor {
             if (duplicates.getValue().size() < 2) {
                 continue;
             }
-            message.append(endpoints.get(0).getExposedEndpoint())
-                    .append(" is declared by :")
+            message.append(duplicates.getValue().get(0).getExposedEndpoint())
+                    .append(" is declared by more than one resource method:")
                     .append(System.lineSeparator());
             for (EndpointConfig config : duplicates.getValue()) {
-                message.append(config.toCompleteString())
+                message.append("    - ")
+                        .append(config.toCompleteString())
                         .append(System.lineSeparator());
             }
         }

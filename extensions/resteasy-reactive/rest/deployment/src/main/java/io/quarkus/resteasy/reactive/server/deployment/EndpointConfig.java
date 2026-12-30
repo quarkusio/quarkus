@@ -24,7 +24,7 @@ public class EndpointConfig {
     }
 
     public String toCompleteString() {
-        return String.format("%s consumes %s, produces %s", exposingMethod, consumes, produces);
+        return String.format("%s (consumes %s, produces %s)", exposingMethod, consumes, produces);
     }
 
     @Override

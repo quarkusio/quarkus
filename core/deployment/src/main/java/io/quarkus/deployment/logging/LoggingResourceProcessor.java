@@ -60,6 +60,7 @@ import io.quarkus.core.Phase;
 import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.ApplicationArchive;
 import io.quarkus.deployment.GeneratedClassGizmo2Adaptor;
+import io.quarkus.deployment.IsLocalDevelopment;
 import io.quarkus.deployment.IsProduction;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
@@ -847,9 +848,9 @@ public final class LoggingResourceProcessor {
         });
     }
 
-    @BuildStep
+    @BuildStep(onlyIf = IsLocalDevelopment.class)
     ConsoleCommandBuildItem logConsoleCommand() {
-        return new ConsoleCommandBuildItem(new LogCommand());
+        return LogCommand.create();
     }
 
     private Path getSourceRoot(ApplicationModel applicationModel, Path target) {
@@ -872,6 +873,10 @@ public final class LoggingResourceProcessor {
 
     @CommandDefinition(name = "log", description = "Logging Commands", groupCommands = { SetLogLevelCommand.class })
     public static class LogCommand implements Command {
+
+        static ConsoleCommandBuildItem create() {
+            return new ConsoleCommandBuildItem(new LogCommand());
+        }
 
         @Option(shortName = 'h', hasValue = false, overrideRequired = true)
         public boolean help;

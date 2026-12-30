@@ -10,6 +10,7 @@ import org.aesh.command.GroupCommand;
 import org.aesh.command.invocation.CommandInvocation;
 import org.aesh.command.option.Option;
 
+import io.quarkus.deployment.builditem.ConsoleCommandBuildItem;
 import io.quarkus.deployment.builditem.DevServicesLauncherConfigResultBuildItem;
 
 @CommandDefinition(name = "postgres", description = "Postgresql Commands")
@@ -19,6 +20,10 @@ public class PostgresCommand implements GroupCommand {
 
     @Option(shortName = 'h', hasValue = false, overrideRequired = true)
     public boolean help;
+
+    static ConsoleCommandBuildItem createBuildItem(DevServicesLauncherConfigResultBuildItem devServices) {
+        return new ConsoleCommandBuildItem(new PostgresCommand(devServices));
+    }
 
     public PostgresCommand(DevServicesLauncherConfigResultBuildItem devServicesLauncherConfigResultBuildItem) {
         this.devServicesLauncherConfigResultBuildItem = devServicesLauncherConfigResultBuildItem;

@@ -245,8 +245,7 @@ public class DevServicesProcessor {
             return serviceDescriptions;
         }
 
-        commandBuildItemBuildProducer.produce(
-                new ConsoleCommandBuildItem(new DevServicesCommand(serviceDescriptions)));
+        commandBuildItemBuildProducer.produce(DevServicesCommand.createBuildItem(serviceDescriptions));
 
         // Dev UI Log stream
         for (DevServiceDescriptionBuildItem service : serviceDescriptions) {

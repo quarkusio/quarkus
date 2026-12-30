@@ -20,6 +20,7 @@ import org.testcontainers.utility.DockerImageName;
 import io.quarkus.datasource.common.runtime.DataSourceUtil;
 import io.quarkus.datasource.common.runtime.DatabaseKind;
 import io.quarkus.deployment.Feature;
+import io.quarkus.deployment.IsLocalDevelopment;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.ConsoleCommandBuildItem;
 import io.quarkus.deployment.builditem.DevServicesComposeProjectBuildItem;
@@ -52,9 +53,9 @@ public class PostgresqlDevServicesProcessor {
     private static final ContainerLocator postgresqlContainerLocator = ContainerLocator
             .locateContainerWithLabels(POSTGRESQL_PORT, true, DEV_SERVICE_LABEL);
 
-    @BuildStep
+    @BuildStep(onlyIf = IsLocalDevelopment.class)
     ConsoleCommandBuildItem psqlCommand(DevServicesLauncherConfigResultBuildItem devServices) {
-        return new ConsoleCommandBuildItem(new PostgresCommand(devServices));
+        return PostgresCommand.createBuildItem(devServices);
     }
 
     @BuildStep

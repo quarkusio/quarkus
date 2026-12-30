@@ -21,10 +21,12 @@
         <dependency>
             <groupId>org.aesh</groupId>
             <artifactId>readline</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>org.aesh</groupId>
             <artifactId>aesh</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
@@ -85,6 +87,7 @@
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-class-change-agent</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>io.smallrye.classfile</groupId>
@@ -160,6 +163,7 @@
                 At that time - please considering removing from the BOM as well -->
             <groupId>net.bytebuddy</groupId>
             <artifactId>byte-buddy-agent</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
@@ -177,10 +181,12 @@
         <dependency>
             <groupId>org.junit.platform</groupId>
             <artifactId>junit-platform-launcher</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>

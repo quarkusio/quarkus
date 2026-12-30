@@ -42,6 +42,11 @@
             <groupId>io.mvnpm</groupId>
             <artifactId>importmap</artifactId>
         </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-core-dev-deployment</artifactId>
+            <scope>provided</scope>
+        </dependency>
         <!-- Used for the dev ui. Note that there is no corresponding runtime dependency -->
         <dependency>
             <groupId>io.quarkus.qute</groupId>

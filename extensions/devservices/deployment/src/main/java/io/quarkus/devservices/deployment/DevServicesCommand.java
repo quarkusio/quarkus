@@ -11,12 +11,17 @@ import org.aesh.command.CommandResult;
 import org.aesh.command.GroupCommand;
 import org.aesh.command.invocation.CommandInvocation;
 
+import io.quarkus.deployment.builditem.ConsoleCommandBuildItem;
 import io.quarkus.deployment.console.SetCompleter;
 import io.quarkus.deployment.dev.devservices.DevServiceDescriptionBuildItem;
 
 @CommandDefinition(name = "devservices", description = "Dev Service Commands")
 public class DevServicesCommand implements GroupCommand {
     static List<DevServiceDescriptionBuildItem> serviceDescriptions;
+
+    static ConsoleCommandBuildItem createBuildItem(List<DevServiceDescriptionBuildItem> serviceDescriptions) {
+        return new ConsoleCommandBuildItem(new DevServicesCommand(serviceDescriptions));
+    }
 
     public DevServicesCommand(List<DevServiceDescriptionBuildItem> serviceDescriptions) {
         DevServicesCommand.serviceDescriptions = serviceDescriptions;

@@ -21,9 +21,10 @@ import org.aesh.command.option.Option;
 import org.aesh.command.validator.CommandValidator;
 import org.aesh.command.validator.CommandValidatorException;
 
-import io.quarkus.deployment.IsDevelopment;
+import io.quarkus.deployment.IsLocalDevelopment;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
+import io.quarkus.deployment.annotations.BuildSteps;
 import io.quarkus.deployment.annotations.Produce;
 import io.quarkus.deployment.builditem.ConfigDescriptionBuildItem;
 import io.quarkus.deployment.builditem.ConsoleCommandBuildItem;
@@ -40,6 +41,7 @@ import io.quarkus.vertx.http.runtime.devmode.ConfigDescription;
 import io.quarkus.vertx.http.runtime.devmode.ConfigDescriptionsManager;
 import io.smallrye.config.Config;
 
+@BuildSteps(onlyIf = IsLocalDevelopment.class)
 public class ConsoleProcessor {
 
     static volatile ConsoleStateManager.ConsoleContext context;
@@ -72,7 +74,7 @@ public class ConsoleProcessor {
                         () -> IdeHelper.openBrowser(rp, np, protocol, "/q/dev-ui", host, port)));
     }
 
-    @BuildStep(onlyIf = IsDevelopment.class)
+    @BuildStep
     public void config(List<ConfigDescriptionBuildItem> configDescriptionBuildItems,
             BuildProducer<ConsoleCommandBuildItem> consoleCommandBuildItemBuildProducer,
             Optional<DevServicesLauncherConfigResultBuildItem> devServicesLauncherConfig) {

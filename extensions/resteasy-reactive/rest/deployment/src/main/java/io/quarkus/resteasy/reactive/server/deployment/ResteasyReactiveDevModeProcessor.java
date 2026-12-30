@@ -15,8 +15,9 @@ import org.jboss.resteasy.reactive.common.model.ResourceClass;
 import org.jboss.resteasy.reactive.common.model.ResourceMethod;
 import org.jboss.resteasy.reactive.server.mapping.URITemplate;
 
-import io.quarkus.deployment.IsDevelopment;
+import io.quarkus.deployment.IsLocalDevelopment;
 import io.quarkus.deployment.annotations.BuildStep;
+import io.quarkus.deployment.annotations.BuildSteps;
 import io.quarkus.deployment.builditem.ConsoleCommandBuildItem;
 import io.quarkus.deployment.console.QuarkusCommand;
 import io.quarkus.vertx.http.deployment.HttpRootPathBuildItem;
@@ -24,11 +25,12 @@ import io.quarkus.vertx.http.deployment.NonApplicationRootPathBuildItem;
 import io.quarkus.vertx.http.deployment.devmode.IdeHelper;
 import io.smallrye.config.Config;
 
+@BuildSteps(onlyIf = IsLocalDevelopment.class)
 public class ResteasyReactiveDevModeProcessor {
 
     private static final Set<String> knownPaths = Collections.synchronizedSet(new HashSet<>());
 
-    @BuildStep(onlyIf = IsDevelopment.class)
+    @BuildStep
     ConsoleCommandBuildItem openCommand(HttpRootPathBuildItem rp, NonApplicationRootPathBuildItem np,
             SetupEndpointsResultBuildItem setupEndpointsResultBuildItem) {
         knownPaths.clear();

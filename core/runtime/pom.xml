@@ -237,6 +237,13 @@
                                 <mode>run</mode>
                             </launchModes>
                         </conditionalDependency>
+                        <conditionalDependency>
+                            <artifact>${project.groupId}:quarkus-core-dev:${project.version}</artifact>
+                            <launchModes>
+                                <mode>dev</mode>
+                                <mode>test</mode>
+                            </launchModes>
+                        </conditionalDependency>
                     </launchModeConditionalDependencies>
                     <runnerParentFirstArtifacts>
                         <runnerParentFirstArtifact>org.graalvm.sdk:nativeimage</runnerParentFirstArtifact>

@@ -19,13 +19,12 @@ import org.aesh.command.option.Option;
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
-import org.junit.jupiter.api.Tag;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
-import io.quarkus.deployment.IsDevelopment;
+import io.quarkus.deployment.IsLocalDevelopment;
 import io.quarkus.deployment.IsProduction;
 import io.quarkus.deployment.IsTest;
 import io.quarkus.deployment.annotations.BuildProducer;
@@ -67,7 +66,7 @@ public class TestTracingProcessor {
         return new TestListenerBuildItem(new ContinuousTestingSharedStateListener());
     }
 
-    @BuildStep(onlyIf = IsDevelopment.class)
+    @BuildStep(onlyIf = IsLocalDevelopment.class)
     @Produce(LogHandlerBuildItem.class)
     @Produce(TestSetupBuildItem.class)
     @Produce(ServiceStartBuildItem.class)
@@ -152,7 +151,7 @@ public class TestTracingProcessor {
 
         Set<String> ret = new HashSet<>();
         for (AnnotationInstance clazz : combinedIndexBuildItem.getIndex()
-                .getAnnotations(DotName.createSimple(Tag.class.getName()))) {
+                .getAnnotations(DotName.createSimple("org.junit.jupiter.api.Tag"))) {
             ret.add(clazz.value().asString());
         }
         KnownTags.setKnownTags(ret);
@@ -191,14 +190,18 @@ public class TestTracingProcessor {
         }
     }
 
-    @BuildStep
+    @BuildStep(onlyIf = IsLocalDevelopment.class)
     ConsoleCommandBuildItem testConsoleCommand(CombinedIndexBuildItem indexBuildItem) {
-        return new ConsoleCommandBuildItem(new TestCommand());
+        return TestCommand.create();
     }
 
     @CommandDefinition(name = "test", description = "Test Commands", groupCommands = { TagsCommand.class,
             PatternCommand.class }, generateHelp = true)
     public static class TestCommand implements Command {
+
+        static ConsoleCommandBuildItem create() {
+            return new ConsoleCommandBuildItem(new TestCommand());
+        }
 
         @Override
         public CommandResult execute(CommandInvocation commandInvocation) throws CommandException, InterruptedException {

@@ -63,13 +63,13 @@ import org.jboss.logging.Logger;
 import io.quarkus.bootstrap.app.ClassTransformer;
 import io.quarkus.bootstrap.runner.DevModeMediator;
 import io.quarkus.bootstrap.runner.Timing;
-import io.quarkus.changeagent.ClassChangeAgent;
 import io.quarkus.deployment.dev.DevModeContext.ModuleInfo;
 import io.quarkus.deployment.dev.filesystem.watch.FileChangeCallback;
 import io.quarkus.deployment.dev.filesystem.watch.FileChangeEvent;
 import io.quarkus.deployment.dev.filesystem.watch.WatchServiceFileSystemWatcher;
 import io.quarkus.deployment.dev.testing.TestListener;
 import io.quarkus.deployment.dev.testing.TestSupport;
+import io.quarkus.deployment.util.ClassChangeAgentUtil;
 import io.quarkus.deployment.util.FileUtil;
 import io.quarkus.dev.console.QuarkusConsole;
 import io.quarkus.dev.console.StatusLine;
@@ -552,7 +552,7 @@ public class RuntimeUpdatesProcessor implements HotReplacementContext, Closeable
             changedFilesForRestart.addAll(changedClassResults.getAddedClasses());
             changedFilesForRestart.addAll(changedClassResults.getDeletedClasses());
 
-            if (ClassChangeAgent.getInstrumentation() != null && lastStartIndex != null && !fileRestartNeeded
+            if (ClassChangeAgentUtil.getInstrumentation() != null && lastStartIndex != null && !fileRestartNeeded
                     && devModeType != DevModeType.REMOTE_LOCAL_SIDE && instrumentationEnabled()) {
                 //attempt to do an instrumentation based reload
                 //if only code has changed and not the class structure, then we can do a reload
@@ -587,7 +587,7 @@ public class RuntimeUpdatesProcessor implements HotReplacementContext, Closeable
 
                         if (ok) {
                             log.info("Application restart not required, replacing classes via instrumentation");
-                            ClassChangeAgent.getInstrumentation().redefineClasses(defs);
+                            ClassChangeAgentUtil.getInstrumentation().redefineClasses(defs);
                             instrumentationChange = true;
                         }
                     } catch (Exception e) {

@@ -2312,9 +2312,12 @@ public interface MyRepository extends CrudRepository<MyEntity, Integer> {
 
 [WARNING]
 ====
-The class-level annotation secures only the methods that `MyRepository` declares.
+The class-level annotation secures only the methods that `MyRepository` declares, including its default methods.
 It does not secure methods inherited from `CrudRepository`, such as `insert`.
 ====
+
+When a repository overrides a method that one of its parent interfaces secures, and declares another security annotation on it,
+the security annotation of the repository applies.
 
 [IMPORTANT]
 ====

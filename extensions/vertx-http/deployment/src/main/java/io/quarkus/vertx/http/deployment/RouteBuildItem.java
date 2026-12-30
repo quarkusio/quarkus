@@ -120,7 +120,15 @@ public final class RouteBuildItem extends MultiBuildItem {
         protected boolean displayOnNotFoundPage;
         protected String notFoundPageTitle;
         protected String notFoundPagePath;
+        /**
+         * @deprecated Only used by {@link #getRouteConfigInfo()}.
+         */
+        @Deprecated(since = "4.1", forRemoval = true)
         protected String routePath;
+        /**
+         * @deprecated The configuration key is not used by Quarkus. There is no replacement.
+         */
+        @Deprecated(since = "4.1", forRemoval = true)
         protected String routeConfigKey;
         protected String absolutePath;
 
@@ -230,6 +238,10 @@ public final class RouteBuildItem extends MultiBuildItem {
             return this;
         }
 
+        /**
+         * @deprecated The configuration key is not used by Quarkus. There is no replacement.
+         */
+        @Deprecated(since = "4.1", forRemoval = true)
         public Builder routeConfigKey(String attributeName) {
             this.routeConfigKey = attributeName;
             return this;

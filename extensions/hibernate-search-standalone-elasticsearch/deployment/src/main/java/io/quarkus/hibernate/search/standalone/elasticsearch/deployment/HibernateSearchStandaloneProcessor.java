@@ -310,7 +310,6 @@ class HibernateSearchStandaloneProcessor {
 
         routes.produce(RouteBuildItem.newManagementRoute(
                 managementRootPath + (managementRootPath.endsWith("/") ? "" : "/") + "reindex")
-                .withRoutePathConfigKey("quarkus.hibernate-search-standalone.management.root-path")
                 .withRequestHandler(recorder.managementHandler())
                 .displayOnNotFoundPage()
                 .build());

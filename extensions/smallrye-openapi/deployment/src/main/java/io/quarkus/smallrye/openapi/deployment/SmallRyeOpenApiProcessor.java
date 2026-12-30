@@ -309,9 +309,6 @@ public class SmallRyeOpenApiProcessor {
                     : "OpenAPI Schema document: " + documentName;
 
             routes.produce(RouteBuildItem.newManagementRoute(documentConfig.path(), managementEnabledKey)
-                    .withRoutePathConfigKey(
-                            isDefaultDocument ? "quarkus.smallrye-openapi.path"
-                                    : "quarkus.smallrye-openapi.%s.path".formatted(documentName))
                     .withRouteCustomizer(corsFilter)
                     .withRequestHandler(handler)
                     .displayOnNotFoundPage(displayName)

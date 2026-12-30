@@ -87,7 +87,6 @@ public class CycloneDxEndpointProcessor {
                 ? RouteBuildItem.newManagementRoute(path)
                 : RouteBuildItem.newAbsoluteRoute(path);
         return builder
-                .withRoutePathConfigKey("quarkus.cyclonedx.endpoint.path")
                 .withRequestHandler(recorder.handler(resourceName, contentType, compressionMode(metadata)))
                 .displayOnNotFoundPage("CycloneDX SBOM")
                 .build();

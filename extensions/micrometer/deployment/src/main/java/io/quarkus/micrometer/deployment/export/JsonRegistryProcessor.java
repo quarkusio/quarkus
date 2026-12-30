@@ -53,7 +53,6 @@ public class JsonRegistryProcessor {
         routes.produce(nonApplicationRootPathBuildItem.routeBuilder()
                 .management()
                 .routeFunction(config.export().json().path(), recorder.route(order))
-                .routeConfigKey("quarkus.micrometer.export.json.path")
                 .handler(recorder.getHandler())
                 .blockingRoute()
                 .build());

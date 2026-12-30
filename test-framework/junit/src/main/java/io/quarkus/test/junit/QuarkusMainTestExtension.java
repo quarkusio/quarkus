@@ -33,7 +33,6 @@ import org.junit.jupiter.api.extension.ParameterContext;
 import org.junit.jupiter.api.extension.ParameterResolutionException;
 import org.junit.jupiter.api.extension.ParameterResolver;
 import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
-import org.junit.platform.commons.support.AnnotationSupport;
 
 import io.quarkus.bootstrap.app.CuratedApplication;
 import io.quarkus.bootstrap.app.StartupAction;
@@ -398,8 +397,7 @@ public class QuarkusMainTestExtension extends AbstractJvmQuarkusTestExtension
     }
 
     private boolean isIntegrationTest(ExtensionContext context) {
-        return AnnotationSupport.findAnnotation(context.getRequiredTestClass(), QuarkusMainIntegrationTest.class,
-                context.getEnclosingTestClasses()).isPresent();
+        return isTestClassAnnotated(context, QuarkusMainIntegrationTest.class);
     }
 
     @Override

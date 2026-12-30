@@ -47,7 +47,6 @@ import org.junit.jupiter.api.extension.ParameterResolutionException;
 import org.junit.jupiter.api.extension.ParameterResolver;
 
 import io.quarkus.bootstrap.app.CuratedApplication;
-import io.quarkus.bootstrap.logging.InitialConfigurator;
 import io.quarkus.deployment.dev.testing.TestConfig;
 import io.quarkus.deployment.dev.testing.TestConfigCustomizer;
 import io.quarkus.runtime.LaunchMode;
@@ -126,7 +125,7 @@ public class QuarkusIntegrationTestExtension extends AbstractQuarkusTestWithCont
         if (bootFailure.isFailed()) {
             throw bootFailure.exception();
         }
-        ensureStarted(context);
+        QuarkusTestExtensionState state = ensureStarted(context);
         if (!isBeforeEachCallbacksEmpty()) {
             invokeBeforeEachCallbacks(createQuarkusTestMethodContext(context));
         }
@@ -134,12 +133,12 @@ public class QuarkusIntegrationTestExtension extends AbstractQuarkusTestWithCont
         ValueRegistry valueRegistry = ValueRegistryInjector.get(context);
         Optional<ListeningResult> registeredListeningServer = valueRegistry.get(SERVER_LISTENING_RESULT);
         registeredListeningServer.ifPresent(server -> RestAssuredStateManager.setTestUri(valueRegistry,
-                QuarkusTestExtension.getEndpointPath(context, testHttpEndpointProviders)));
+                getEndpointPath(context, testHttpEndpointProviders)));
 
         Config config = ConfigInjector.get(context);
         ThreadLocalConfigSourceProvider.set(config);
         injectTestInstance(context.getRequiredTestInstance(), valueRegistry, config, testHttpEndpointProviders,
-                getState(context).getTestResourceManager());
+                state.getTestResourceManager());
 
         TestScopeManager.setup(true);
     }
@@ -173,10 +172,10 @@ public class QuarkusIntegrationTestExtension extends AbstractQuarkusTestWithCont
         Class<? extends QuarkusTestProfile> selectedProfile = findProfile(testClass);
         boolean wrongProfile = !Objects.equals(selectedProfile, quarkusTestProfile);
         // we reset the failed state if we changed test class
-        boolean isNewTestClass = !Objects.equals(extensionContext.getRequiredTestClass(), currentJUnitTestClass);
+        boolean isNewTestClass = !Objects.equals(testClass, currentJUnitTestClass);
         if (isNewTestClass) {
-            clearBootFailure();
-            currentJUnitTestClass = extensionContext.getRequiredTestClass();
+            bootFailure.clear();
+            currentJUnitTestClass = testClass;
             if (state != null) {
                 state.setTestFailed(null);
             }
@@ -184,7 +183,7 @@ public class QuarkusIntegrationTestExtension extends AbstractQuarkusTestWithCont
         // we reload the test resources if we changed test class and if we had or will have per-test test resources
         boolean reloadTestResources = false;
         if ((state == null && !bootFailure.isFailed()) || wrongProfile || (reloadTestResources = isNewTestClass
-                && TestResourceUtil.testResourcesRequireReload(state, extensionContext.getRequiredTestClass(),
+                && TestResourceUtil.testResourcesRequireReload(state, testClass,
                         Optional.ofNullable(selectedProfile)))) {
             if (wrongProfile || reloadTestResources) {
                 if (state != null) {
@@ -222,7 +221,7 @@ public class QuarkusIntegrationTestExtension extends AbstractQuarkusTestWithCont
                 }
 
                 bootFailure.record(e);
-                getStoreFromContext(extensionContext).put(FailedCleanup.class.getName(), new FailedCleanup());
+                registerFailedCleanup(extensionContext, bootFailure::clear);
             }
         }
         return state;
@@ -266,7 +265,6 @@ public class QuarkusIntegrationTestExtension extends AbstractQuarkusTestWithCont
                 || (isJar(artifactType) && "test-with-native-agent".equals(testConfig.integrationTestProfile()));
 
         quarkusTestProfile = profile;
-        currentJUnitTestClass = context.getRequiredTestClass();
         TestResourceManager testResourceManager = null;
         try {
             Class<?> requiredTestClass = context.getRequiredTestClass();
@@ -388,18 +386,7 @@ public class QuarkusIntegrationTestExtension extends AbstractQuarkusTestWithCont
                     new IntegrationTestExtensionStateResource(launcher, devServicesLaunchResult.getCuratedApplication()),
                     AbstractTestWithCallbacksExtension::clearCallbacks);
         } catch (Throwable e) {
-            if (!InitialConfigurator.DELAYED_HANDLER.isActivated()) {
-                activateLogging();
-            }
-
-            try {
-                if (testResourceManager != null) {
-                    testResourceManager.close();
-                }
-            } catch (Exception ex) {
-                e.addSuppressed(ex);
-            }
-            throw e;
+            throw startFailed(e, testResourceManager);
         }
     }
 
@@ -416,22 +403,6 @@ public class QuarkusIntegrationTestExtension extends AbstractQuarkusTestWithCont
             return resolveInjectedParameter(parameterContext, extensionContext);
         }
         return null;
-    }
-
-    static void clearBootFailure() {
-        bootFailure.clear();
-    }
-
-    // visible for testing
-    static BootFailure bootFailure() {
-        return bootFailure;
-    }
-
-    static final class FailedCleanup implements AutoCloseable {
-        @Override
-        public void close() {
-            clearBootFailure();
-        }
     }
 
     private QuarkusTestMethodContext createQuarkusTestMethodContext(ExtensionContext context) {

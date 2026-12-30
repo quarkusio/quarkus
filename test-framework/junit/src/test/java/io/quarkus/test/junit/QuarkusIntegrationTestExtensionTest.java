@@ -7,8 +7,6 @@ import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
-import io.quarkus.test.junit.AbstractQuarkusTestWithContextExtension.BootFailure;
-
 public class QuarkusIntegrationTestExtensionTest {
 
     @Test
@@ -39,16 +37,5 @@ public class QuarkusIntegrationTestExtensionTest {
     @Test
     public void tailReturnsEmptyForEmptyLog() {
         assertThat(QuarkusIntegrationTestExtension.applicationLogTail(List.of(), 50, "quarkus.log")).isEmpty();
-    }
-
-    @Test
-    public void clearBootFailureClearsStaticBootFailureState() {
-        BootFailure bootFailure = QuarkusIntegrationTestExtension.bootFailure();
-        bootFailure.record(new RuntimeException("boom"));
-
-        QuarkusIntegrationTestExtension.clearBootFailure();
-
-        assertThat(bootFailure.isFailed()).isFalse();
-        assertThat(bootFailure.firstException()).isNull();
     }
 }

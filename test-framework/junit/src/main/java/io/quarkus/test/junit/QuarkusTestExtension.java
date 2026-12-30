@@ -2,7 +2,6 @@ package io.quarkus.test.junit;
 
 import static io.quarkus.runtime.LaunchMode.NORMAL;
 import static io.quarkus.test.common.PathTestHelper.getTestClassesLocation;
-import static io.quarkus.test.junit.IntegrationTestUtil.activateLogging;
 import static io.quarkus.test.junit.TestResourceUtil.TestResourceManagerReflections.copyEntriesFromProfile;
 
 import java.io.Closeable;
@@ -55,12 +54,10 @@ import org.junit.jupiter.api.extension.ParameterResolutionException;
 import org.junit.jupiter.api.extension.ParameterResolver;
 import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
 import org.junit.jupiter.api.extension.TestInstantiationException;
-import org.junit.platform.commons.support.AnnotationSupport;
 
 import io.quarkus.bootstrap.app.CuratedApplication;
 import io.quarkus.bootstrap.app.StartupAction;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
-import io.quarkus.bootstrap.logging.InitialConfigurator;
 import io.quarkus.dev.testing.ExceptionReporting;
 import io.quarkus.dev.testing.TracingHandler;
 import io.quarkus.runtime.ApplicationLifecycleManager;
@@ -71,7 +68,6 @@ import io.quarkus.test.common.RestAssuredStateManager;
 import io.quarkus.test.common.TestClassIndexer;
 import io.quarkus.test.common.TestResourceManager;
 import io.quarkus.test.common.TestScopeManager;
-import io.quarkus.test.common.http.TestHTTPEndpoint;
 import io.quarkus.test.config.ConfigInjector;
 import io.quarkus.test.config.ValueRegistryInjector;
 import io.quarkus.test.junit.callback.QuarkusTestContext;
@@ -160,7 +156,8 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         }
     }
 
-    private ExtensionState doJavaStart(ExtensionContext context) throws Throwable {
+    private ExtensionState doJavaStart(Class<? extends QuarkusTestProfile> profile, ExtensionContext context)
+            throws Throwable {
         // TODO we should do much less of this, because it's being done upfront by the interceptor
         TracingHandler.quarkusStarting();
         hangDetectionExecutor = Executors.newSingleThreadScheduledExecutor(new ThreadFactory() {
@@ -180,8 +177,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         hangTimeout = new DurationConverter().convert(time);
         hangTaskKey = hangDetectionExecutor.schedule(hangDetectionTask, hangTimeout.toMillis(), TimeUnit.MILLISECONDS);
 
-        Class<? extends QuarkusTestProfile> profileClass = getQuarkusTestProfile(context).orElse(null);
-        quarkusTestProfile = profileClass;
+        quarkusTestProfile = profile;
         Class<?> requiredTestClass = context.getRequiredTestClass();
         Closeable testResourceManager = null;
         try {
@@ -196,7 +192,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
             startupAction.applyModuleConfigurationToClassloader(curatedApplication.getBaseRuntimeClassLoader());
 
             Path testClassLocation = getTestClassesLocation(requiredTestClass, curatedApplication);
-            TestProfileAndProperties testProfileAndProperties = TestProfileAndProperties.ofNullable(profileClass, NORMAL);
+            TestProfileAndProperties testProfileAndProperties = TestProfileAndProperties.ofNullable(profile, NORMAL);
             Optional<QuarkusTestProfile> profileInstance = testProfileAndProperties.testProfile();
 
             // Do we need the augmentation classloader as the TCCL?
@@ -204,13 +200,13 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
             Class<?> testResourceManagerClass = startupAction.getClassLoader().loadClass(TestResourceManager.class.getName());
             testResourceManager = TestResourceUtil.TestResourceManagerReflections.createReflectively(testResourceManagerClass,
                     requiredTestClass,
-                    profileClass,
+                    profile,
                     copyEntriesFromProfile(profileInstance, startupAction.getClassLoader()),
                     testProfileAndProperties.isDisabledGlobalTestResources(),
                     startupAction.getOrInitialiseDevServicesProperties(),
                     Optional.ofNullable(startupAction.getOrInitialiseDevServicesNetworkId()),
                     testClassLocation);
-            TestResourceUtil.TestResourceManagerReflections.initReflectively(testResourceManager, profileClass);
+            TestResourceUtil.TestResourceManagerReflections.initReflectively(testResourceManager, profile);
             Map<String, String> properties = TestResourceUtil.TestResourceManagerReflections
                     .startReflectively(testResourceManager);
             startupAction.overrideConfig(properties);
@@ -284,21 +280,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
 
             return new ExtensionState(testResourceManager, shutdownTask, AbstractTestWithCallbacksExtension::clearCallbacks);
         } catch (Throwable e) {
-            if (!InitialConfigurator.DELAYED_HANDLER.isActivated()) {
-                activateLogging();
-            }
-
-            Throwable effectiveException = determineEffectiveException(e);
-
-            try {
-                if (testResourceManager != null) {
-                    testResourceManager.close();
-                }
-            } catch (Exception ex) {
-                effectiveException.addSuppressed(determineEffectiveException(ex));
-            }
-
-            throw effectiveException;
+            throw startFailed(e, testResourceManager);
         }
 
     }
@@ -334,7 +316,8 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         }
     }
 
-    private Throwable determineEffectiveException(Throwable e) {
+    @Override
+    protected Throwable determineEffectiveException(Throwable e) {
         Throwable effectiveException = e;
         if ((e instanceof InvocationTargetException) && (e.getCause() != null)) { // QuarkusTestResourceLifecycleManager.start is called reflectively
             effectiveException = e.getCause();
@@ -372,7 +355,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
 
     @Override
     public void beforeTestExecution(ExtensionContext context) throws Exception {
-        if (isNativeOrIntegrationTest(context)) {
+        if (isIntegrationTest(context)) {
             return;
         }
         if (bootFailure.isFailed()) {
@@ -386,7 +369,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
 
     @Override
     public void beforeEach(ExtensionContext context) throws Exception {
-        if (isNativeOrIntegrationTest(context)) {
+        if (isIntegrationTest(context)) {
             return;
         }
         resetHangTimeout();
@@ -402,105 +385,9 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         TestScopeManager.setup(false);
     }
 
-    public static String getEndpointPath(ExtensionContext context, List<Function<Class<?>, String>> testHttpEndpointProviders) {
-        String endpointPath = null;
-
-        TestHTTPEndpoint testHTTPEndpoint = context.getRequiredTestMethod().getAnnotation(TestHTTPEndpoint.class);
-
-        // TODO we can use JUnit's AnnotationSupport to simplify searching the hierarchy
-        //TODO we should also be able to bypass all the reflection here
-        if (testHTTPEndpoint == null) {
-            Class<?> clazz = context.getRequiredTestClass();
-            while (true) {
-                // go up the hierarchy because most Native tests extend from a regular Quarkus test
-                testHTTPEndpoint = clazz.getAnnotation(TestHTTPEndpoint.class);
-                if (testHTTPEndpoint != null) {
-                    break;
-                }
-                clazz = clazz.getSuperclass();
-                if (clazz == Object.class) {
-                    break;
-                }
-            }
-        }
-        if (testHTTPEndpoint == null) {
-            Class<?> enclosing = context.getRequiredTestClass().getEnclosingClass();
-            while (enclosing != null) {
-                testHTTPEndpoint = enclosing.getAnnotation(TestHTTPEndpoint.class);
-                if (testHTTPEndpoint != null) {
-                    break;
-                }
-                enclosing = enclosing.getEnclosingClass();
-            }
-        }
-        if (testHTTPEndpoint != null) {
-            Object value = "[no value]";
-            for (Function<Class<?>, String> i : testHttpEndpointProviders) {
-
-                // TODO #store
-                try {
-                    Method m = TestHTTPEndpoint.class.getMethod("value");
-
-                    value = m.invoke(testHTTPEndpoint);
-
-                    endpointPath = i.apply((Class<?>) value);
-                    if (endpointPath != null) {
-                        break;
-                    }
-
-                } catch (NoSuchMethodException e) {
-                    throw new RuntimeException(e);
-                } catch (InvocationTargetException e) {
-                    throw new RuntimeException(e);
-                } catch (IllegalAccessException e) {
-                    throw new RuntimeException(e);
-                }
-            }
-            if (endpointPath == null) {
-                throw new RuntimeException("Cannot determine HTTP path for endpoint " + value
-                        + " for test method " + context.getRequiredTestMethod());
-            }
-
-        }
-        if (endpointPath != null) {
-            if (endpointPath.indexOf(':') != -1) {
-                return sanitizeEndpointPath(endpointPath);
-            }
-        }
-
-        return endpointPath;
-    }
-
-    /**
-     * Remove any sort of regex restrictions from "variables in the path"
-     */
-    private static String sanitizeEndpointPath(String path) {
-        int openBrackets = 0;
-        boolean inRegex = false;
-        StringBuilder replaced = new StringBuilder(path.length() - 1);
-        for (int i = 0; i < path.length(); i++) {
-            char c = path.charAt(i);
-            if (c == '{') {
-                openBrackets++;
-            } else if (c == '}') {
-                openBrackets--;
-                if (openBrackets == 0) {
-                    inRegex = false;
-                }
-            } else if ((c == ':') && (openBrackets > 0)) {
-                inRegex = true;
-            }
-            if (!inRegex) {
-                replaced.append(c);
-            }
-
-        }
-        return replaced.toString();
-    }
-
     @Override
     public void afterTestExecution(ExtensionContext context) throws Exception {
-        if (isNativeOrIntegrationTest(context)) {
+        if (isIntegrationTest(context)) {
             return;
         }
         if (bootFailure.isFailed() || isAfterTestCallbacksEmpty()) {
@@ -512,7 +399,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
 
     @Override
     public void afterEach(ExtensionContext context) throws Exception {
-        if (isNativeOrIntegrationTest(context)) {
+        if (isIntegrationTest(context)) {
             return;
         }
         resetHangTimeout();
@@ -522,10 +409,8 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         popMockContext();
         Map.Entry<Class<?>, ?> tuple = createQuarkusTestMethodContextTuple(context);
         invokeAfterEachCallbacks(tuple.getKey(), tuple.getValue());
-        runningQuarkusApplication.getClassLoader().loadClass(RestAssuredStateManager.class.getName())
-                .getDeclaredMethod("clearState").invoke(null);
-        runningQuarkusApplication.getClassLoader().loadClass(TestScopeManager.class.getName())
-                .getDeclaredMethod("tearDown", boolean.class).invoke(null, false);
+        RestAssuredStateManager.clearState();
+        TestScopeManager.tearDown(false);
     }
 
     // We need the usual ClassLoader hacks in order to present the callbacks with the proper test object and context
@@ -570,29 +455,31 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
                         state.getTestErrorCause()));
     }
 
-    private boolean isNativeOrIntegrationTest(ExtensionContext context) {
-        return AnnotationSupport.findAnnotation(context.getRequiredTestClass(), QuarkusIntegrationTest.class,
-                context.getEnclosingTestClasses()).isPresent();
+    private boolean isIntegrationTest(ExtensionContext context) {
+        return isTestClassAnnotated(context, QuarkusIntegrationTest.class);
     }
 
     private QuarkusTestExtensionState ensureStarted(ExtensionContext extensionContext) {
+        Class<?> testClass = extensionContext.getRequiredTestClass();
         QuarkusTestExtensionState state = getState(extensionContext);
 
-        boolean isNested = isNested(currentJUnitTestClass, extensionContext.getRequiredTestClass());
-        if (isWrongProfile(extensionContext) && isNested) {
+        Class<? extends QuarkusTestProfile> selectedProfile = getQuarkusTestProfile(extensionContext).orElse(null);
+        boolean wrongProfile = !Objects.equals(selectedProfile, quarkusTestProfile);
+        boolean isNested = isNested(currentJUnitTestClass, testClass);
+        if (wrongProfile && isNested) {
             throw new TestInstantiationException("@Nested tests may not contain @TestProfile annotations.");
         }
 
         // we reset the failed state if we changed test class and the new test class is not a nested class
-        boolean isNewTestClass = !Objects.equals(extensionContext.getRequiredTestClass(), currentJUnitTestClass)
+        boolean isNewTestClass = !Objects.equals(testClass, currentJUnitTestClass)
                 && !isNested;
         if (isNewTestClass && state != null) {
             state.setTestFailed(null);
-            currentJUnitTestClass = extensionContext.getRequiredTestClass();
+            currentJUnitTestClass = testClass;
         }
-        boolean isNewApplication = isNewApplication(state, extensionContext.getRequiredTestClass());
+        boolean isNewApplication = isNewApplication(state, testClass);
 
-        QuarkusClassLoader incomingClassLoader = getClassLoaderFromTestClass(extensionContext.getRequiredTestClass());
+        QuarkusClassLoader incomingClassLoader = getClassLoaderFromTestClass(testClass);
 
         CuratedApplication previousCuratedApplication = runningQuarkusApplication != null
                 ? ((QuarkusClassLoader) runningQuarkusApplication.getClassLoader())
@@ -629,13 +516,16 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
                 }
             }
             try {
-                state = doJavaStart(extensionContext);
+                state = doJavaStart(selectedProfile, extensionContext);
                 setState(extensionContext, state);
 
             } catch (Throwable e) {
                 bootFailure.record(e);
-                markTestAsFailed(extensionContext, e);
-                getStoreFromContext(extensionContext).put(FailedCleanup.class.getName(), new FailedCleanup());
+                registerFailedCleanup(extensionContext, () -> {
+                    shutdownHangDetection();
+                    bootFailure.clear();
+                    ConfigProviderResolver.setInstance(null);
+                });
             }
         }
         return state;
@@ -655,7 +545,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         // Be aware that this is *not* the first thing that happens in the lifecycle.
         // The ExecutionListener runs first, and sets and unsets the TCCL.
         Class<?> testClass = context.getRequiredTestClass();
-        if (isNativeOrIntegrationTest(context)) {
+        if (isIntegrationTest(context)) {
             return;
         }
 
@@ -695,7 +585,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public void interceptBeforeAllMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> invocationContext,
             ExtensionContext extensionContext) throws Throwable {
-        if (isNativeOrIntegrationTest(extensionContext)) {
+        if (isIntegrationTest(extensionContext)) {
             invocation.proceed();
             return;
         }
@@ -725,7 +615,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
             ReflectiveInvocationContext<Constructor<T>> invocationContext, ExtensionContext extensionContext) throws Throwable {
         // the class being instantiated, which may differ from the test class of the context if it is an outer class
         Class<?> testClass = invocationContext.getExecutable().getDeclaringClass();
-        if (isNativeOrIntegrationTest(extensionContext)) {
+        if (isIntegrationTest(extensionContext)) {
             return invocation.proceed();
         }
 
@@ -798,7 +688,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public void interceptBeforeEachMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> invocationContext,
             ExtensionContext extensionContext) throws Throwable {
-        if (isNativeOrIntegrationTest(extensionContext)) {
+        if (isIntegrationTest(extensionContext)) {
             invocation.proceed();
             return;
         }
@@ -809,7 +699,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public void interceptTestMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> invocationContext,
             ExtensionContext extensionContext) throws Throwable {
-        if (isNativeOrIntegrationTest(extensionContext)) {
+        if (isIntegrationTest(extensionContext)) {
             invocation.proceed();
             return;
         }
@@ -859,7 +749,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public void interceptTestTemplateMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> invocationContext,
             ExtensionContext extensionContext) throws Throwable {
-        if (isNativeOrIntegrationTest(extensionContext)) {
+        if (isIntegrationTest(extensionContext)) {
             invocation.proceed();
             return;
         }
@@ -871,7 +761,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public <T> T interceptTestFactoryMethod(Invocation<T> invocation,
             ReflectiveInvocationContext<Method> invocationContext, ExtensionContext extensionContext) throws Throwable {
-        if (isNativeOrIntegrationTest(extensionContext)) {
+        if (isIntegrationTest(extensionContext)) {
             return invocation.proceed();
         }
         T result = (T) runExtensionMethod(invocationContext, extensionContext);
@@ -883,7 +773,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public void interceptAfterEachMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> invocationContext,
             ExtensionContext extensionContext) throws Throwable {
-        if (isNativeOrIntegrationTest(extensionContext)) {
+        if (isIntegrationTest(extensionContext)) {
             invocation.proceed();
             return;
         }
@@ -894,7 +784,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public void interceptAfterAllMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> invocationContext,
             ExtensionContext extensionContext) throws Throwable {
-        if (runningQuarkusApplication == null || isNativeOrIntegrationTest(extensionContext)) {
+        if (runningQuarkusApplication == null || isIntegrationTest(extensionContext)) {
             invocation.proceed();
             return;
         }
@@ -1036,7 +926,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
         resetHangTimeout();
         runAfterAllCallbacks(context);
         try {
-            if (!isNativeOrIntegrationTest(context) && (runningQuarkusApplication != null)) {
+            if (!isIntegrationTest(context) && (runningQuarkusApplication != null)) {
                 popMockContext();
             }
 
@@ -1049,10 +939,10 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     }
 
     private void runAfterAllCallbacks(ExtensionContext context) throws Exception {
-        if (isNativeOrIntegrationTest(context) || bootFailure.isFailed()) {
+        if (isIntegrationTest(context)) {
             return;
         }
-        if (isAfterAllCallbacksEmpty()) {
+        if (bootFailure.isFailed() || isAfterAllCallbacksEmpty()) {
             return;
         }
 
@@ -1068,7 +958,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public boolean supportsParameter(ParameterContext parameterContext, ExtensionContext extensionContext)
             throws ParameterResolutionException {
-        if (!isNativeOrIntegrationTest(extensionContext) && supportsInjectedParameter(parameterContext, extensionContext)) {
+        if (!isIntegrationTest(extensionContext) && supportsInjectedParameter(parameterContext, extensionContext)) {
             return true;
         }
 
@@ -1101,7 +991,7 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
     @Override
     public Object resolveParameter(ParameterContext parameterContext, ExtensionContext extensionContext)
             throws ParameterResolutionException {
-        if (!isNativeOrIntegrationTest(extensionContext) && supportsInjectedParameter(parameterContext, extensionContext)) {
+        if (!isIntegrationTest(extensionContext) && supportsInjectedParameter(parameterContext, extensionContext)) {
             return resolveInjectedParameter(parameterContext, extensionContext);
         }
 
@@ -1172,15 +1062,6 @@ public class QuarkusTestExtension extends AbstractJvmQuarkusTestExtension
                 runningQuarkusApplication = null;
                 Thread.currentThread().setContextClassLoader(old);
             }
-        }
-    }
-
-    class FailedCleanup implements AutoCloseable {
-        @Override
-        public void close() {
-            shutdownHangDetection();
-            bootFailure.clear();
-            ConfigProviderResolver.setInstance(null);
         }
     }
 

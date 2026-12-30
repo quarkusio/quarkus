@@ -61,6 +61,7 @@ import io.quarkus.runtime.configuration.ConfigurationException;
 import io.quarkus.runtime.util.Reason;
 import io.quarkus.smallrye.health.deployment.spi.HealthBuildItem;
 import io.quarkus.tls.TlsConfigurationRegistry;
+import io.smallrye.common.annotation.Identifier;
 import io.vertx.core.Vertx;
 import io.vertx.redis.client.Command;
 import io.vertx.redis.client.Request;
@@ -69,6 +70,7 @@ import io.vertx.redis.client.impl.types.BulkType;
 public class RedisClientProcessor {
 
     static final DotName REDIS_CLIENT_ANNOTATION = DotName.createSimple(RedisClientName.class.getName());
+    static final DotName IDENTIFIER = DotName.createSimple(Identifier.class);
 
     private static final String FEATURE = "redis-client";
 
@@ -323,6 +325,7 @@ public class RedisClientProcessor {
             configurator.addQualifier(Default.class);
         } else {
             configurator.addQualifier().annotation(REDIS_CLIENT_ANNOTATION).addValue("value", name).done();
+            configurator.addQualifier().annotation(IDENTIFIER).addValue("value", name).done();
         }
 
         return configurator.done();

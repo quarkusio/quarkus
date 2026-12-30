@@ -140,6 +140,9 @@ public class RedisExample {
 
 TIP: You can omit the `@Inject` annotation when using `@RedisClientName`.
 
+The `io.smallrye.common.annotation.Identifier` qualifier can be used in place of `@RedisClientName`, for example
+`@Identifier("my-redis-1")`.
+
 === Activate or deactivate Redis Clients
 
 When a Redis Clients is configured at build time, and its URL is set at runtime, it is active by default. Quarkus

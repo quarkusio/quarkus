@@ -12,6 +12,7 @@ import io.quarkus.arc.deployment.BeanDiscoveryFinishedBuildItem;
 import io.quarkus.arc.processor.InjectionPointInfo;
 import io.quarkus.redis.client.RedisClientName;
 import io.quarkus.runtime.util.Reason;
+import io.smallrye.common.annotation.Identifier;
 
 /**
  * Shared logic for the Redis client and the Redis data source deployment processors.
@@ -41,13 +42,16 @@ final class RedisClientProcessorSupport {
 
     /**
      * The client an injection point of a Redis type asks for: the default client, or the name from
-     * {@link RedisClientName}; {@code null} for other qualifiers, such as {@code @Any}.
+     * {@link Identifier} or {@link RedisClientName}; {@code null} for other qualifiers, such as {@code @Any}.
      */
     private static String injectedClientName(InjectionPointInfo injectionPoint) {
         if (injectionPoint.hasDefaultedQualifier()) {
             return DEFAULT_CLIENT_NAME;
         }
-        AnnotationInstance qualifier = injectionPoint.getRequiredQualifier(RedisClientProcessor.REDIS_CLIENT_ANNOTATION);
+        AnnotationInstance qualifier = injectionPoint.getRequiredQualifier(RedisClientProcessor.IDENTIFIER);
+        if (qualifier == null) {
+            qualifier = injectionPoint.getRequiredQualifier(RedisClientProcessor.REDIS_CLIENT_ANNOTATION);
+        }
         return qualifier == null || qualifier.value() == null ? null : qualifier.value().asString();
     }
 }

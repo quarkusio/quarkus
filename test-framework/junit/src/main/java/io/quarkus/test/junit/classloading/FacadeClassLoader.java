@@ -78,6 +78,9 @@ public final class FacadeClassLoader extends ClassLoader implements Closeable {
 
     // JUnit discovery is single threaded, so no need for concurrency on this map
     private final Map<String, QuarkusClassLoader> runtimeClassLoaders = new HashMap<>();
+
+    // The discovery may run more than once, and loading a test class again could build its application again
+    private final Map<String, Class<?>> testClasses = new HashMap<>();
     private static final String NO_PROFILE = "no-profile";
 
     /*
@@ -276,6 +279,10 @@ public final class FacadeClassLoader extends ClassLoader implements Closeable {
         if (peekingClassLoader == null) {
             throw new RuntimeException("Attempted to load classes with a closed classloader: " + this);
         }
+        Class<?> testClass = testClasses.get(name);
+        if (testClass != null) {
+            return testClass;
+        }
         boolean isQuarkusTest = false;
         boolean isIntegrationTest = false;
         Class<?> inspectionClass = null;
@@ -370,12 +377,16 @@ public final class FacadeClassLoader extends ClassLoader implements Closeable {
 
             if (isQuarkusTest && !isIntegrationTest) {
                 QuarkusClassLoader runtimeClassLoader = getQuarkusClassLoader(inspectionClass, profile);
-                return runtimeClassLoader.loadClass(name);
+                testClass = runtimeClassLoader.loadClass(name);
+                testClasses.put(name, testClass);
+                return testClass;
             } else {
                 for (FacadeClassLoaderProvider p : facadeClassLoaderProviders) {
                     ClassLoader cl = p.getClassLoader(name, getParent());
                     if (cl != null) {
-                        return cl.loadClass(name);
+                        testClass = cl.loadClass(name);
+                        testClasses.put(name, testClass);
+                        return testClass;
                     }
                 }
 
@@ -625,6 +636,18 @@ public final class FacadeClassLoader extends ClassLoader implements Closeable {
         return runtimeClassLoaders != null && runtimeClassLoaders.size() > 1;
     }
 
+    /**
+     * Drops the references to the test classes, and to the class loaders of the applications which have been stopped. All the
+     * test classes have been loaded during discovery, so they will not be needed again.
+     */
+    public synchronized void releaseClosedClassLoaders() {
+        testClasses.clear();
+        runtimeClassLoaders.values().removeIf(QuarkusClassLoader::isClosed);
+        if (keyMakerClassLoader != null && keyMakerClassLoader.isClosed()) {
+            keyMakerClassLoader = null;
+        }
+    }
+
     @Override
     public String getName() {
         return NAME;
@@ -641,6 +664,7 @@ public final class FacadeClassLoader extends ClassLoader implements Closeable {
         // Null out the keymaker classloader and runtime classloaders, but don't close them, since we assume they will be closed by the test framework closing the owning application
         keyMakerClassLoader = null;
         runtimeClassLoaders.clear();
+        testClasses.clear();
 
     }
 }

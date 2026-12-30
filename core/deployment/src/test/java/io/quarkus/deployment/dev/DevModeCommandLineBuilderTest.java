@@ -228,6 +228,22 @@ public class DevModeCommandLineBuilderTest {
         assertThat(args).contains("-XX:TieredStopAtLevel=1");
     }
 
+    @Test
+    public void devJarPathWithPathSeparator() throws Exception {
+        // the JVM splits the -jar value on the path separator
+        final File projectDir = new File(outputDir, "a" + File.pathSeparator + "b");
+        final File buildDir = new File(projectDir, "target");
+
+        var args = getCliBuilder().outputDir(buildDir).buildDir(buildDir).workingDir(projectDir).build().getArguments();
+        assertThat(args).containsSequence("-jar", "target" + File.separator + "test-dev.jar");
+    }
+
+    @Test
+    public void devJarPathWithoutPathSeparator() throws Exception {
+        var args = getCliBuilder().workingDir(outputDir).build().getArguments();
+        assertThat(args).containsSequence("-jar", new File(outputDir, "test-dev.jar").getAbsolutePath());
+    }
+
     private List<String> getCliArguments(ExtensionDevModeConfig... extensionDevModeConfigs) throws Exception {
         return getCliBuilder(extensionDevModeConfigs).build().getArguments();
     }

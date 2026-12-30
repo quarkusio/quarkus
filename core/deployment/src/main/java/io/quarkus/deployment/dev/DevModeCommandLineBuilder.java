@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.jar.Attributes;
@@ -105,6 +106,7 @@ public class DevModeCommandLineBuilder {
     private File projectDir;
     private File buildDir;
     private File outputDir;
+    private File workingDir;
     private Map<String, String> buildSystemProperties = new HashMap<>(0);
     private String applicationName;
     private String applicationVersion;
@@ -173,6 +175,17 @@ public class DevModeCommandLineBuilder {
 
     public DevModeCommandLineBuilder outputDir(File outputDir) {
         this.outputDir = outputDir;
+        return this;
+    }
+
+    /**
+     * Sets the directory the dev mode process will be started in.
+     *
+     * @param workingDir working directory of the dev mode process
+     * @return this builder
+     */
+    public DevModeCommandLineBuilder workingDir(File workingDir) {
+        this.workingDir = workingDir;
         return this;
     }
 
@@ -410,12 +423,27 @@ public class DevModeCommandLineBuilder {
         outputDir.mkdirs();
 
         args.add("-jar");
-        args.add(createDevJar(devModeContext).getAbsolutePath());
+        args.add(getDevJarArgument(createDevJar(devModeContext)));
         if (applicationArgs != null) {
             args.addAll(Arrays.asList(CommandLineUtil.translateCommandline(applicationArgs)));
         }
 
         return new DevModeCommandLine(args, actualDebugPort, buildFiles);
+    }
+
+    /**
+     * The JVM uses the {@code -jar} value as its class path and splits it on the path separator, which is a legal
+     * character in directory names. In that case, the path is made relative to the working directory of the process.
+     */
+    private String getDevJarArgument(File devJar) {
+        final String absolutePath = devJar.getAbsolutePath();
+        if (workingDir == null || !absolutePath.contains(File.pathSeparator)) {
+            return absolutePath;
+        }
+        final Path from = workingDir.toPath().toAbsolutePath().normalize();
+        final Path to = devJar.toPath().toAbsolutePath().normalize();
+        // there is no relative path between two Windows drives
+        return Objects.equals(from.getRoot(), to.getRoot()) ? from.relativize(to).toString() : absolutePath;
     }
 
     private File createDevJar(DevModeContext devModeContext) throws IOException {

@@ -1537,9 +1537,17 @@ public class VertxHttpRecorder {
                                     //TODO: solution for HTTP/1.0, but really there is not much we can do
                                     req.response().setStatusCode(HttpResponseStatus.NOT_FOUND.code()).end();
                                 } else {
-                                    int includedPort = host.indexOf(":");
-                                    if (includedPort != -1) {
-                                        host = host.substring(0, includedPort);
+                                    if (host.startsWith("[")) {
+                                        // IPv6 literal: the port, if any, comes after the closing bracket
+                                        int closingBracket = host.indexOf(']');
+                                        if (closingBracket != -1) {
+                                            host = host.substring(0, closingBracket + 1);
+                                        }
+                                    } else {
+                                        int includedPort = host.indexOf(":");
+                                        if (includedPort != -1) {
+                                            host = host.substring(0, includedPort);
+                                        }
                                     }
                                     req.response()
                                             .setStatusCode(301)

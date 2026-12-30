@@ -1,9 +1,14 @@
 package io.quarkus.it.resteasy.reactive.elytron;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 import jakarta.annotation.security.RolesAllowed;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -17,6 +22,10 @@ import jakarta.ws.rs.core.SecurityContext;
 import io.quarkus.security.Authenticated;
 import io.quarkus.security.PermissionsAllowed;
 import io.quarkus.security.identity.SecurityIdentity;
+import io.quarkus.vertx.http.runtime.security.HttpSecurityPolicy;
+import io.quarkus.vertx.http.security.AuthorizationPolicy;
+import io.smallrye.mutiny.Uni;
+import io.vertx.ext.web.RoutingContext;
 
 @Path("/")
 public class RootResource {
@@ -73,6 +82,13 @@ public class RootResource {
     }
 
     @GET
+    @Path("/managers-only")
+    @ManagersOnly
+    public String managersOnly(@Context SecurityContext sec) {
+        return sec.getUserPrincipal().getName();
+    }
+
+    @GET
     @Path("/attributes")
     @Authenticated
     public String getAttributes() {
@@ -84,5 +100,26 @@ public class RootResource {
         return attributes.entrySet().stream()
                 .map(e -> e.getKey() + "=" + e.getValue())
                 .collect(Collectors.joining(","));
+    }
+
+    @AuthorizationPolicy(name = "managers-only")
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target({ ElementType.TYPE, ElementType.METHOD })
+    public @interface ManagersOnly {
+    }
+
+    @ApplicationScoped
+    public static class ManagersOnlyPolicy implements HttpSecurityPolicy {
+
+        @Override
+        public Uni<CheckResult> checkPermission(RoutingContext request, Uni<SecurityIdentity> identity,
+                AuthorizationRequestContext requestContext) {
+            return identity.map(i -> i.hasRole("managers") ? CheckResult.PERMIT : CheckResult.DENY);
+        }
+
+        @Override
+        public String name() {
+            return "managers-only";
+        }
     }
 }

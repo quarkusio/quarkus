@@ -12,6 +12,14 @@ import static org.hamcrest.Matchers.iterableWithSize;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+
 import org.hamcrest.Matcher;
 import org.hamcrest.Matchers;
 import org.jboss.shrinkwrap.api.asset.StringAsset;
@@ -19,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.test.QuarkusExtensionTest;
+import io.quarkus.vertx.http.security.AuthorizationPolicy;
 import io.restassured.RestAssured;
 
 class AutoSecurityRolesAllowedTestCase {
@@ -29,7 +38,9 @@ class AutoSecurityRolesAllowedTestCase {
                     .addClasses(ResourceBean.class, OpenApiResourceSecuredAtClassLevel.class,
                             OpenApiResourceSecuredAtClassLevel2.class, OpenApiResourceSecuredAtMethodLevel.class,
                             OpenApiResourceSecuredAtMethodLevel2.class, OpenApiResourceSecuredAtClassLevel4.class,
-                            OpenApiResourceSecuredAtMethodLevel4.class, CustomAuthorizationPolicy.class)
+                            OpenApiResourceSecuredAtMethodLevel4.class, CustomAuthorizationPolicy.class,
+                            SecuredWithCustomPolicy.class, MetaAnnotationMethodLevelResource.class,
+                            MetaAnnotationClassLevelResource.class)
                     .addAsResource(
                             new StringAsset("quarkus.smallrye-openapi.security-scheme=jwt\n"
                                     + "quarkus.smallrye-openapi.security-scheme-name=JWTCompanyAuthentication\n"
@@ -94,7 +105,14 @@ class AutoSecurityRolesAllowedTestCase {
                 .body("paths.'/resource4/test-security/annotated'.get.security", schemeArray("AtClassLevel"))
                 .and()
                 // OpenApiResourceSecuredAtClassLevel4
-                .body("paths.'/resource4/test-security/class-level/1'.get.security", defaultSecurity);
+                .body("paths.'/resource4/test-security/class-level/1'.get.security", defaultSecurity)
+                .and()
+                // MetaAnnotationMethodLevelResource
+                .body("paths.'/resource5/test-security/method-level/1'.get.security", defaultSecurity)
+                .body("paths.'/resource5/test-security/method-level/public'.get.security", nullValue())
+                .and()
+                // MetaAnnotationClassLevelResource
+                .body("paths.'/resource5/test-security/class-level/1'.get.security", defaultSecurity);
     }
 
     @Test
@@ -207,5 +225,41 @@ class AutoSecurityRolesAllowedTestCase {
                 hasItem(allOf(
                         aMapWithSize(1),
                         hasEntry(equalTo("JWTCompanyAuthentication"), containsInAnyOrder(roles)))));
+    }
+
+    @AuthorizationPolicy(name = "custom")
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target({ ElementType.TYPE, ElementType.METHOD })
+    public @interface SecuredWithCustomPolicy {
+    }
+
+    @Path("/resource5")
+    public static class MetaAnnotationMethodLevelResource {
+
+        @GET
+        @Path("/test-security/method-level/1")
+        @SecuredWithCustomPolicy
+        public String secureEndpoint1() {
+            return "secret";
+        }
+
+        @GET
+        @Path("/test-security/method-level/public")
+        public String publicEndpoint() {
+            return "boo";
+        }
+
+    }
+
+    @Path("/resource5")
+    @SecuredWithCustomPolicy
+    public static class MetaAnnotationClassLevelResource {
+
+        @GET
+        @Path("/test-security/class-level/1")
+        public String secureEndpoint1() {
+            return "secret";
+        }
+
     }
 }

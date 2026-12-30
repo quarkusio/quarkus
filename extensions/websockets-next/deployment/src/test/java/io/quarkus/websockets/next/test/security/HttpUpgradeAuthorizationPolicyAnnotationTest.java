@@ -6,6 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Collection;
@@ -24,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.runtime.util.ExceptionUtil;
+import io.quarkus.security.Authenticated;
 import io.quarkus.security.PermissionChecker;
 import io.quarkus.security.PermissionsAllowed;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -56,7 +61,8 @@ class HttpUpgradeAuthorizationPolicyAnnotationTest {
     static final QuarkusExtensionTest config = new QuarkusExtensionTest().withApplicationRoot(root -> root.addClasses(
             TrustMeEndpoint.class, TestIdentityProvider.class, TestIdentityController.class, WSClient.class,
             HeaderHttpSecurityPolicy.class, PolicyProducer.class, BlockMeEndpoint.class, AugmentMeEndpoint.class,
-            PublicEndpoint.class, TwiceSecuredEndpoint.class));
+            PublicEndpoint.class, TwiceSecuredEndpoint.class, TrustMe.class, NestedTrustMe.class,
+            MetaAnnotationEndpoint.class, NestedMetaAnnotationEndpoint.class, AuthenticatedEndpoint.class));
 
     @Inject
     Vertx vertx;
@@ -76,6 +82,15 @@ class HttpUpgradeAuthorizationPolicyAnnotationTest {
     @TestHTTPResource("twice-secured-endpoint")
     URI twiceSecuredUri;
 
+    @TestHTTPResource("meta-annotation-endpoint")
+    URI metaAnnotationUri;
+
+    @TestHTTPResource("nested-meta-annotation-endpoint")
+    URI nestedMetaAnnotationUri;
+
+    @TestHTTPResource("authenticated-endpoint")
+    URI authenticatedUri;
+
     @Inject
     PolicyProducer policyProducer;
 
@@ -92,6 +107,34 @@ class HttpUpgradeAuthorizationPolicyAnnotationTest {
     @Test
     void testBlockingAuthorizationPolicy() {
         testEchoEndpoint(blockMeUri, "BlockMe");
+    }
+
+    @Test
+    void testMetaAnnotation() {
+        testEchoEndpoint(metaAnnotationUri, "TrustMe");
+    }
+
+    @Test
+    void testNestedMetaAnnotation() {
+        testEchoEndpoint(nestedMetaAnnotationUri, "TrustMe");
+    }
+
+    @Test
+    void testSecurityCheckAppliedNextToAuthorizationPolicies() {
+        // the endpoint secured with a security check is in the same application as the endpoints secured with policies
+        try (WSClient client = new WSClient(vertx)) {
+            CompletionException ce = assertThrows(CompletionException.class, () -> client.connect(authenticatedUri));
+            Throwable root = ExceptionUtil.getRootCause(ce);
+            assertInstanceOf(UpgradeRejectedException.class, root);
+            assertTrue(root.getMessage().contains("401"),
+                    () -> "Expected message to contain response status 401, but got: " + root.getMessage());
+        }
+        try (WSClient client = new WSClient(vertx)) {
+            client.connect(basicAuth(), authenticatedUri);
+            client.sendAndAwait("hello");
+            client.waitForMessages(1);
+            assertEquals("hello", client.getMessages().get(0).toString());
+        }
     }
 
     @Test
@@ -201,6 +244,51 @@ class HttpUpgradeAuthorizationPolicyAnnotationTest {
     @AuthorizationPolicy(name = "TrustMe")
     @WebSocket(path = "/trust-me-endpoint")
     static class TrustMeEndpoint {
+
+        @OnTextMessage
+        String echo(String message) {
+            return message;
+        }
+
+    }
+
+    @AuthorizationPolicy(name = "TrustMe")
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.TYPE)
+    @interface TrustMe {
+    }
+
+    @TrustMe
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.TYPE)
+    @interface NestedTrustMe {
+    }
+
+    @TrustMe
+    @WebSocket(path = "/meta-annotation-endpoint")
+    static class MetaAnnotationEndpoint {
+
+        @OnTextMessage
+        String echo(String message) {
+            return message;
+        }
+
+    }
+
+    @NestedTrustMe
+    @WebSocket(path = "/nested-meta-annotation-endpoint")
+    static class NestedMetaAnnotationEndpoint {
+
+        @OnTextMessage
+        String echo(String message) {
+            return message;
+        }
+
+    }
+
+    @Authenticated
+    @WebSocket(path = "/authenticated-endpoint")
+    static class AuthenticatedEndpoint {
 
         @OnTextMessage
         String echo(String message) {

@@ -24,4 +24,11 @@ public class BasicAuthenticationResource {
         return securityContext.getUserPrincipal().getName();
     }
 
+    @Path("meta-annotation")
+    @AbstractAuthorizationPolicyTest.ForbidAllButViewer
+    @GET
+    public String metaAnnotation(@Context SecurityContext securityContext) {
+        return securityContext.getUserPrincipal().getName();
+    }
+
 }

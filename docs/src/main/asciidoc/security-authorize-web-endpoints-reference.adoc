@@ -288,6 +288,33 @@ As usual, the method-level annotation has priority over class-level annotation.
 The `@AuthorizationPolicy` annotation binds only policies that are CDI beans, such as `CustomNamedHttpSecPolicy`.
 It cannot bind a role-based policy that you define with `quarkus.http.auth.policy.` properties.
 
+To reuse one named policy on many endpoints, put the `@AuthorizationPolicy` annotation on your own annotation.
+Any Jakarta REST resource class or endpoint method that carries your annotation is then secured with that policy.
+
+[[authorization-policy-meta-annotation]]
+.Example of an annotation that binds the custom named HttpSecurityPolicy
+[source,java]
+----
+package org.acme.http.security;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+import io.quarkus.vertx.http.security.AuthorizationPolicy;
+
+@Retention(RetentionPolicy.RUNTIME)
+@Target({ ElementType.METHOD, ElementType.TYPE })
+@AuthorizationPolicy(name = "custom") <1>
+public @interface CustomPolicy {
+
+}
+----
+<1> Any Jakarta REST resource class or endpoint method annotated with the `@CustomPolicy` annotation is secured with the `custom` policy.
+
+Declare your annotation in the application or in an xref:cdi-reference.adoc#bean_discovery[indexed] dependency.
+
 To create a global `HttpSecurityPolicy`, do not implement the `io.quarkus.vertx.http.runtime.security.HttpSecurityPolicy.name` method and leave the policy nameless.
 When {project-name} authorizes a request to the main HTTP server, it runs every global policy in addition to the permission sets that match the request.
 The management interface authorizes its requests with the named policies of its own `quarkus.management.auth.permission` properties, as described in xref:management-interface-reference.adoc#use-http-security-policy-to-enable-path-based-authentication[Use HTTP Security Policy to enable path-based authentication].

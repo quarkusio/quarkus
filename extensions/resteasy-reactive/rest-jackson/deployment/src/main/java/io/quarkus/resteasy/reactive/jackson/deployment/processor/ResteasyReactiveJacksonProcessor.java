@@ -5,6 +5,7 @@ import static io.quarkus.security.spi.RolesAllowedConfigExpResolverBuildItem.isS
 import static org.jboss.resteasy.reactive.common.util.RestMediaType.APPLICATION_NDJSON;
 import static org.jboss.resteasy.reactive.common.util.RestMediaType.APPLICATION_STREAM_JSON;
 
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -263,29 +264,46 @@ public class ResteasyReactiveJacksonProcessor {
         Map<String, String> customSerializations = new HashMap<>();
         Map<String, String> customDeserializations = new HashMap<>();
         for (ClassInfo resourceClass : allResourceClasses) {
-            if (resourceClass.annotationsMap().containsKey(JSON_VIEW)) {
-                jacksonFeatures.add(JacksonFeatureBuildItem.Feature.JSON_VIEW);
-                for (AnnotationInstance instance : resourceClass.annotationsMap().get(JSON_VIEW)) {
-                    AnnotationValue annotationValue = instance.value();
-                    if (annotationValue == null) {
-                        continue;
+            // the annotations of the resource class, then the ones of the methods it inherits from its superclasses:
+            // at runtime, the method is looked up with the name of the resource class
+            ClassInfo annotatedClass = resourceClass;
+            while (annotatedClass != null) {
+                boolean inherited = annotatedClass != resourceClass;
+                if (annotatedClass.annotationsMap().containsKey(JSON_VIEW)) {
+                    if (!inherited) {
+                        jacksonFeatures.add(JacksonFeatureBuildItem.Feature.JSON_VIEW);
                     }
-                    Type[] jsonViewTypes = annotationValue.asClassArray();
-                    if ((jsonViewTypes == null) || (jsonViewTypes.length == 0)) {
-                        continue;
+                    for (AnnotationInstance instance : annotatedClass.annotationsMap().get(JSON_VIEW)) {
+                        AnnotationValue annotationValue = instance.value();
+                        if (annotationValue == null) {
+                            continue;
+                        }
+                        Type[] jsonViewTypes = annotationValue.asClassArray();
+                        if ((jsonViewTypes == null) || (jsonViewTypes.length == 0)) {
+                            continue;
+                        }
+                        String targetId = getTargetId(instance, resourceClass, inherited, index.getIndex());
+                        if (targetId != null && (!inherited || !jsonViews.containsKey(targetId))) {
+                            jacksonFeatures.add(JacksonFeatureBuildItem.Feature.JSON_VIEW);
+                            jsonViews.put(targetId, jsonViewTypes[0].name().toString());
+                        }
                     }
-                    jsonViews.put(getTargetId(instance), jsonViewTypes[0].name().toString());
                 }
-            }
-            if (resourceClass.annotationsMap().containsKey(CUSTOM_SERIALIZATION)) {
-                jacksonFeatures.add(JacksonFeatureBuildItem.Feature.CUSTOM_SERIALIZATION);
-                collectCustomSerializationTargets(resourceClass, CUSTOM_SERIALIZATION, index, reflectiveClassProducer,
-                        customSerializations);
-            }
-            if (resourceClass.annotationsMap().containsKey(CUSTOM_DESERIALIZATION)) {
-                jacksonFeatures.add(JacksonFeatureBuildItem.Feature.CUSTOM_DESERIALIZATION);
-                collectCustomSerializationTargets(resourceClass, CUSTOM_DESERIALIZATION, index, reflectiveClassProducer,
-                        customDeserializations);
+                if (annotatedClass.annotationsMap().containsKey(CUSTOM_SERIALIZATION)) {
+                    if (collectCustomSerializationTargets(annotatedClass, resourceClass, inherited, CUSTOM_SERIALIZATION,
+                            index, reflectiveClassProducer, customSerializations) || !inherited) {
+                        jacksonFeatures.add(JacksonFeatureBuildItem.Feature.CUSTOM_SERIALIZATION);
+                    }
+                }
+                if (annotatedClass.annotationsMap().containsKey(CUSTOM_DESERIALIZATION)) {
+                    if (collectCustomSerializationTargets(annotatedClass, resourceClass, inherited, CUSTOM_DESERIALIZATION,
+                            index, reflectiveClassProducer, customDeserializations) || !inherited) {
+                        jacksonFeatures.add(JacksonFeatureBuildItem.Feature.CUSTOM_DESERIALIZATION);
+                    }
+                }
+                DotName superName = annotatedClass.superName();
+                annotatedClass = superName == null || DotName.OBJECT_NAME.equals(superName) ? null
+                        : index.getIndex().getClassByName(superName);
             }
         }
 
@@ -316,10 +334,11 @@ public class ResteasyReactiveJacksonProcessor {
         }
     }
 
-    private void collectCustomSerializationTargets(ClassInfo resourceClass, DotName annotationName,
-            CombinedIndexBuildItem index,
+    private boolean collectCustomSerializationTargets(ClassInfo annotatedClass, ClassInfo resourceClass, boolean inherited,
+            DotName annotationName, CombinedIndexBuildItem index,
             BuildProducer<ReflectiveClassBuildItem> reflectiveClassProducer, Map<String, String> targetIdToClassName) {
-        for (AnnotationInstance instance : resourceClass.annotationsMap().get(annotationName)) {
+        boolean collected = false;
+        for (AnnotationInstance instance : annotatedClass.annotationsMap().get(annotationName)) {
             AnnotationValue annotationValue = instance.value();
             if (annotationValue == null) {
                 continue;
@@ -337,12 +356,18 @@ public class ResteasyReactiveJacksonProcessor {
                             "Class '" + biFunctionClassInfo.name() + "' must contain a no-args constructor");
                 }
             }
+            String targetId = getTargetId(instance, resourceClass, inherited, index.getIndex());
+            if (targetId == null || (inherited && targetIdToClassName.containsKey(targetId))) {
+                continue;
+            }
             reflectiveClassProducer.produce(
                     ReflectiveClassBuildItem.builder(biFunctionType.name().toString())
                             .reason(getClass().getName())
                             .build());
-            targetIdToClassName.put(getTargetId(instance), biFunctionType.name().toString());
+            targetIdToClassName.put(targetId, biFunctionType.name().toString());
+            collected = true;
         }
+        return collected;
     }
 
     @BuildStep
@@ -701,26 +726,54 @@ public class ResteasyReactiveJacksonProcessor {
         return false;
     }
 
-    private String getTargetId(AnnotationInstance instance) {
+    /**
+     * @return the id of the target of the annotation for the given resource class, or {@code null} if the annotation is
+     *         declared by a superclass of the resource class and does not apply to a method that the resource class
+     *         inherits
+     */
+    private String getTargetId(AnnotationInstance instance, ClassInfo resourceClass, boolean inherited, IndexView index) {
         AnnotationTarget target = instance.target();
+        if (inherited && target.kind() != AnnotationTarget.Kind.METHOD
+                && target.kind() != AnnotationTarget.Kind.METHOD_PARAMETER) {
+            // an annotation of a superclass only applies to the resource class through an inherited method
+            return null;
+        }
         if (target.kind() == AnnotationTarget.Kind.CLASS) {
             return getClassId(target.asClass());
         } else if (target.kind() == AnnotationTarget.Kind.METHOD) {
-            return getMethodId(target.asMethod());
+            MethodInfo method = target.asMethod();
+            return inherited && !isInheritedMethod(method, resourceClass, index) ? null : getMethodId(method, resourceClass);
         } else if (target.kind() == AnnotationTarget.Kind.METHOD_PARAMETER) {
-            return "request-body;" + getMethodId(target.asMethodParameter().method());
+            MethodInfo method = target.asMethodParameter().method();
+            return inherited && !isInheritedMethod(method, resourceClass, index) ? null
+                    : "request-body;" + getMethodId(method, resourceClass);
         }
 
         throw new UnsupportedOperationException(String.format("The `%s` annotation can only "
                 + "be used in methods or classes.", instance.name()));
     }
 
-    private String getClassId(ClassInfo classInfo) {
-        return classInfo.name().toString();
+    /**
+     * Whether the resource class inherits the method as it is: it is neither static nor private, and no class between
+     * its declaring class and the resource class declares it again.
+     */
+    private static boolean isInheritedMethod(MethodInfo method, ClassInfo resourceClass, IndexView index) {
+        if (Modifier.isStatic(method.flags()) || Modifier.isPrivate(method.flags())) {
+            return false;
+        }
+        ClassInfo current = resourceClass;
+        while (current != null && !current.name().equals(method.declaringClass().name())) {
+            if (current.method(method.name(), method.parameterTypes()) != null) {
+                return false;
+            }
+            DotName superName = current.superName();
+            current = superName == null ? null : index.getClassByName(superName);
+        }
+        return current != null;
     }
 
-    private String getMethodId(MethodInfo methodInfo) {
-        return getMethodId(methodInfo, methodInfo.declaringClass());
+    private String getClassId(ClassInfo classInfo) {
+        return classInfo.name().toString();
     }
 
     private String getMethodId(MethodInfo methodInfo, ClassInfo declaringClassInfo) {

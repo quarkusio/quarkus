@@ -94,7 +94,6 @@ import io.quarkus.kubernetes.spi.KubernetesServiceAccountBuildItem;
 import io.quarkus.kubernetes.spi.RoleRef;
 import io.quarkus.kubernetes.spi.Subject;
 import io.quarkus.kubernetes.spi.Targetable;
-import io.smallrye.config.Config;
 
 @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
 public abstract class BaseKubeProcessor<P, C extends PlatformConfiguration> {
@@ -298,6 +297,7 @@ public abstract class BaseKubeProcessor<P, C extends PlatformConfiguration> {
             Optional<ContainerImageInfoBuildItem> image,
             Optional<KubernetesCommandBuildItem> command,
             Optional<Port> port,
+            List<KubernetesPortBuildItem> ports,
             Optional<KubernetesHealthLivenessPathBuildItem> livenessProbePath,
             Optional<KubernetesHealthReadinessPathBuildItem> readinessProbePath,
             Optional<KubernetesHealthStartupPathBuildItem> startupPath,
@@ -307,7 +307,7 @@ public abstract class BaseKubeProcessor<P, C extends PlatformConfiguration> {
             List<KubernetesRoleBindingBuildItem> roleBindings,
             List<KubernetesClusterRoleBindingBuildItem> clusterRoleBindings) {
         createLabelDecorators(context, config, labels);
-        createAnnotationDecorators(context, project, config, metricsConfiguration, annotations, port);
+        createAnnotationDecorators(context, project, config, metricsConfiguration, annotations, port, ports);
         createContainerDecorators(context, namespace, config);
         createCommandDecorator(context, config, command);
         createArgsDecorator(context, config, command);
@@ -639,7 +639,8 @@ public abstract class BaseKubeProcessor<P, C extends PlatformConfiguration> {
             C config,
             Optional<MetricsCapabilityBuildItem> metricsConfiguration,
             List<KubernetesAnnotationBuildItem> annotations,
-            Optional<Port> port) {
+            Optional<Port> port,
+            List<KubernetesPortBuildItem> ports) {
         final var name = context.name();
         annotations
                 .forEach(a -> context.addToTarget(new AddAnnotationDecorator(name, a.getKey(), a.getValue()), a.getTarget()));
@@ -682,12 +683,11 @@ public abstract class BaseKubeProcessor<P, C extends PlatformConfiguration> {
             if (port.isPresent() && path != null) {
                 // Determine the effective Prometheus port: management port if enabled, otherwise use container port
                 final int containerPort = port.get().getContainerPort();
-                final int managementPort = Config.get()
-                        .getOptionalValue("quarkus.management.port", Integer.class)
-                        .orElse(9000);
-                final int prometheusPort = KubernetesConfigUtil.managementPortIsEnabled()
-                        ? managementPort
-                        : containerPort;
+                final int prometheusPort = ports.stream()
+                        .filter(p -> KubernetesConfigUtil.MANAGEMENT_PORT_NAME.equals(p.getName()) && p.isEnabled())
+                        .map(KubernetesPortBuildItem::getPort)
+                        .findFirst()
+                        .orElse(containerPort);
 
                 if (config.prometheus().generateServiceMonitor()) {
                     context.add(new AddServiceMonitorResourceDecorator(
@@ -819,7 +819,7 @@ public abstract class BaseKubeProcessor<P, C extends PlatformConfiguration> {
         createDecorators(context, project, namespace, config,
                 metricsConfiguration, kubernetesClientConfiguration,
                 annotations, labels, image, command,
-                port, livenessPath, readinessPath, startupPath, roles, clusterRoles, serviceAccounts, roleBindings,
+                port, ports, livenessPath, readinessPath, startupPath, roles, clusterRoles, serviceAccounts, roleBindings,
                 clusterRoleBindings);
 
         context.add(new ApplyImagePullPolicyDecorator(name, pullPolicy()));

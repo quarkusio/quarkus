@@ -268,6 +268,78 @@ quarkus.rest-csrf.create-token-path=/service/user
 quarkus.rest-csrf.require-form-url-encoded=false
 ----
 
+[[csrf-exempt]]
+== Exempt endpoints from CSRF token verification
+
+Some endpoints accept `application/x-www-form-urlencoded` payloads from clients that are not browsers and never load an HTML form, for example, an OAuth2 token endpoint or a webhook.
+These clients can not provide a CSRF token.
+Annotate the resource method, or the resource class, with `@CsrfExempt` to accept their requests:
+
+[source,java]
+----
+package io.quarkus.it.csrf;
+
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.FormParam;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+
+import io.quarkus.csrf.reactive.CsrfExempt;
+
+@Path("/oauth")
+public class OAuthResource {
+
+    @POST
+    @Path("/token")
+    @CsrfExempt <1>
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    @Produces(MediaType.APPLICATION_JSON)
+    public TokenResponse token(@FormParam("code") String code, @FormParam("code_verifier") String codeVerifier) {
+        return exchange(code, codeVerifier); <2>
+    }
+}
+----
+<1> The CSRF token is not required if the request has no cookies.
+<2> The request is authenticated by the authorization code and the PKCE code verifier, and not by credentials that a browser adds automatically.
+
+The exemption is conditional:
+
+* If the request has any cookie, then the CSRF token is verified as usual.
+* If the request has no cookies but its `Sec-Fetch-Site` header is `cross-site`, or its `Origin` header does not match the request's origin, then it is rejected with HTTP status `400`. Clients that are not browsers do not usually send these headers.
+
+An annotation on a resource method takes precedence over an annotation on the resource class.
+Sub-resources are not exempted by an annotation on their locator or on the class that declares it, annotate the sub-resource class or its methods instead.
+
+[WARNING]
+====
+You should only exempt endpoints that do not rely on credentials which a browser sends automatically.
+https://owasp.org/www-community/attacks/csrf[CSRF attacks] work because the browser adds these credentials to requests created by other websites:
+
+* Cookies, TLS client certificates and https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Authentication#security_of_basic_authentication[cached HTTP Basic authentication credentials]. OAuth2 clients can still use HTTP Basic authentication, but do not return an HTTP Basic authentication challenge to browsers from the same origin, because it makes them cache the user's credentials.
+* The network location of the caller. A website can make a browser inside an internal network send a request to an endpoint which is only reachable from this network, and this request comes from a trusted IP address.
+====
+
+If browser applications from other origins must be able to call an exempt endpoint, disable the origin check for this endpoint only:
+
+[source,java]
+----
+@POST
+@Path("/token")
+@CsrfExempt(verifyOrigin = false)
+----
+
+Requests with cookies still require a CSRF token, and the origin is still verified for requests with HTTP Basic authentication credentials.
+
+Any website can then submit a form to this endpoint, because browsers send form submissions https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS#simple_requests[without a CORS preflight request].
+Enable the xref:security-cors.adoc#cors-filter[CORS filter] to reject the origins that you do not trust with HTTP status `403`.
+The CORS filter does not make it safe to rely on the credentials which a browser sends automatically.
+
+NOTE: If Quarkus runs behind a reverse proxy which terminates TLS or changes the host, configure Quarkus to xref:http-reference.adoc#reverse-proxy[use the forwarded headers], otherwise same-origin browser requests are rejected.
+
+If your endpoint only accepts payloads such as JSON, you may not need `@CsrfExempt`: setting `quarkus.rest-csrf.require-form-url-encoded=false` already skips the token verification for all the requests that are not form submissions.
+
 == Verify CSRF token in the application code
 
 If you prefer to compare the CSRF form field and cookie values in the application code then you can do it as follows:

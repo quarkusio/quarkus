@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 
+import org.hamcrest.Matchers;
 import org.htmlunit.FailingHttpStatusCodeException;
 import org.htmlunit.SilentCssErrorHandler;
 import org.htmlunit.TextPage;
@@ -409,6 +410,16 @@ public class CsrfReactiveTest {
 
             webClient.getCookieManager().clearCookies();
         }
+    }
+
+    @Test
+    public void testCsrfExemptEndpoint() {
+        RestAssured.given().formParam("name", "alice").post("/service/csrfExempt")
+                .then().statusCode(200).body(Matchers.equalTo("alice:false"));
+        RestAssured.given().formParam("name", "alice").cookie("session", "123").post("/service/csrfExempt")
+                .then().statusCode(400);
+        RestAssured.given().formParam("name", "alice").header("Origin", "https://attacker.example").post("/service/csrfExempt")
+                .then().statusCode(400);
     }
 
     private WebClient createWebClient() {

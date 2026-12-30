@@ -656,7 +656,7 @@ This extension reuses the _main_ HTTP server.
 
 Thus, the configuration of the WebSocket server is done in the `quarkus.http.` configuration section.
 
-WebSocket paths configured within the application are concatenated with the root path defined by `quarkus.http.root` (which defaults to `/`).
+WebSocket paths configured within the application are concatenated with the root path defined by `quarkus.http.root-path` (which defaults to `/`).
 This concatenation ensures that WebSocket endpoints are appropriately positioned within the application's URL structure.
 
 Refer to the xref:http-reference.adoc[HTTP guide] for more details.

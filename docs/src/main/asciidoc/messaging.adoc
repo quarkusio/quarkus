@@ -835,8 +835,8 @@ To configure the TLS on a channel, you need to provide the named TLS configurati
 
 [source, properties]
 ----
-quarkus.tls.my-tls-config.trust-store=truststore.jks
-quarkus.tls.my-tls-config.trust-store-password=secret
+quarkus.tls.my-tls-config.trust-store.jks.path=truststore.jks
+quarkus.tls.my-tls-config.trust-store.jks.password=secret
 mp.messaging.incoming.my-channel.tls-configuration-name=my-tls-config
 ----
 

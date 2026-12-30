@@ -149,9 +149,9 @@ The trade-offs compared to the fast JAR are:
 
 You can configure the uber-JAR output with the following properties:
 
-* `quarkus.package.jar.runner-suffix`: changes the file name suffix (default: `-runner`).
+* `quarkus.package.runner-suffix`: changes the file name suffix (default: `-runner`).
 * `quarkus.package.jar.add-runner-suffix`: set to `false` to omit the suffix entirely.
-* `quarkus.package.ignored-entries`: a comma-separated list of entries to exclude from the JAR.
+* `quarkus.package.jar.user-configured-ignored-entries`: a comma-separated list of entries to exclude from the JAR.
 
 Signature files from dependencies are excluded by default.
 

@@ -154,7 +154,7 @@ You can now configure your `application.properties`:
 ----
 quarkus.oidc.provider=discord
 quarkus.oidc.client-id=<Client ID>
-quarkus.oidc.credentials.client-secret=<Client Secret>
+quarkus.oidc.credentials.secret=<Client Secret>
 ----
 
 [[facebook]]
@@ -324,7 +324,7 @@ You can now configure your `application.properties`:
 ----
 quarkus.oidc.provider=linkedin
 quarkus.oidc.client-id=<Client ID>
-quarkus.oidc.credentials.client-secret=<Client Secret>
+quarkus.oidc.credentials.client-secret.value=<Client Secret>
 ----
 
 [[mastodon]]
@@ -494,7 +494,7 @@ You can now configure your `application.properties`:
 ----
 quarkus.oidc.provider=strava
 quarkus.oidc.client-id=<Client ID>
-quarkus.oidc.credentials.client-secret=<Client Secret>
+quarkus.oidc.credentials.client-secret.value=<Client Secret>
 # default value is '/strava'
 quarkus.oidc.authentication.redirect-path=/fitness/welcome <1>
 ----
@@ -764,7 +764,7 @@ If necessary, you can configure Quarkus to restore the original request URI afte
 ----
 quarkus.oidc.provider=strava <1>
 quarkus.oidc.client-id=<Client ID>
-quarkus.oidc.credentials.secret=<Secret>
+quarkus.oidc.credentials.client-secret.value=<Secret>
 quarkus.oidc.authentication.restore-path-after-redirect=true <2>
 ----
 <1> `strava` provider configuration is the only supported configuration which enforces the `quarkus.oidc.authentication.redirect-path` property with the `/strava` path which you can override with another path such as `/fitness`.

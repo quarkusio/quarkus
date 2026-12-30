@@ -167,17 +167,17 @@ quarkus.datasource.inventory.jdbc.url=jdbc:h2:tcp://localhost/mem:inventory
 quarkus.datasource.inventory.jdbc.max-size=12
 
 # Liquibase configuration for the default datasource
-quarkus.liquibase.schemas=DEFAULT_TEST_SCHEMA
+quarkus.liquibase.default-schema-name=DEFAULT_TEST_SCHEMA
 quarkus.liquibase.change-log=db/changeLog.xml
 quarkus.liquibase.migrate-at-start=true
 
 # Liquibase configuration for the "users" datasource
-quarkus.liquibase.users.schemas=USERS_TEST_SCHEMA
+quarkus.liquibase.users.default-schema-name=USERS_TEST_SCHEMA
 quarkus.liquibase.users.change-log=db/users.xml
 quarkus.liquibase.users.migrate-at-start=true
 
 # Liquibase configuration for the "inventory" datasource
-quarkus.liquibase.inventory.schemas=INVENTORY_TEST_SCHEMA
+quarkus.liquibase.inventory.default-schema-name=INVENTORY_TEST_SCHEMA
 quarkus.liquibase.inventory.change-log=db/inventory.xml
 quarkus.liquibase.inventory.migrate-at-start=true
 ----

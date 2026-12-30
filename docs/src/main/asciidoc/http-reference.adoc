@@ -1157,7 +1157,7 @@ The following configuration properties are available when using the Undertow ser
 |===
 |Configuration property |Type |Default |Description
 
-|`quarkus.undertow.disallowed-methods`
+|`quarkus.servlet.disallowed-methods`
 |list of string
 |`<empty>`
 |A list of HTTP methods that should be rejected with `405 Method Not Allowed`.
@@ -1165,16 +1165,16 @@ Useful for disabling insecure methods such as `TRACE` or `TRACK`.
 
 Example:
 ----
-quarkus.undertow.disallowed-methods=TRACE,TRACK
+quarkus.servlet.disallowed-methods=TRACE,TRACK
 ----
 
-|`quarkus.undertow.record-request-start-time`
+|`quarkus.servlet.record-request-start-time`
 |boolean
 |false
 |If enabled, Undertow records the request start timestamp.
 Useful for timing, logging and request tracing.
 
-|`quarkus.undertow.max-parameters`
+|`quarkus.servlet.max-parameters`
 |int
 |1000
 |Maximum number of allowed HTTP parameters.

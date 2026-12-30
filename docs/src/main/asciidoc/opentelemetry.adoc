@@ -484,7 +484,7 @@ For more details please take a look at the https://github.com/quarkusio/quarkus/
 
 === The OpenTelemetry OTLP exporter
 
-This is currently not supported in Quarkus. Configuration example for traces: `quarkus.otel.tracing.exporter=otlp`.
+This is currently not supported in Quarkus. Configuration example for traces: `quarkus.otel.traces.exporter=otlp`.
 
 However, it's also not needed because Quarkus own default exporters will send data using the OTLP protocol.
 

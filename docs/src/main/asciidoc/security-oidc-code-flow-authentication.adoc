@@ -1881,9 +1881,9 @@ However, the user experience may not be ideal in such cases if the user, after a
 Instead, you can request that the user be redirected to a public, application-specific session-expired page first.
 This page informs the user that the session has now expired and advises re-authenticating by following a link to a secured application welcome page.
 
-The user clicks the link, and Quarkus OIDC redirects to the OIDC provider for re-authentication. Use `quarkus.oidc.authentication.session-expired-page` relative path property, if you would like to do it.
+The user clicks the link, and Quarkus OIDC redirects to the OIDC provider for re-authentication. Use `quarkus.oidc.authentication.session-expired-path` relative path property, if you would like to do it.
 
-For example, setting `quarkus.oidc.authentication.session-expired-page=/session-expired-page` will ensure that the user whose session has expired is redirected to  `http://localhost:8080/session-expired-page`, assuming the application is available at `http://localhost:8080`.
+For example, setting `quarkus.oidc.authentication.session-expired-path=/session-expired-page` will ensure that the user whose session has expired is redirected to  `http://localhost:8080/session-expired-page`, assuming the application is available at `http://localhost:8080`.
 
 See also the <<oidc-redirect-filters>> section explaining how a custom `OidcRedirectFilter` can be used to customize OIDC redirects, including those to the session expired pages.
 ====

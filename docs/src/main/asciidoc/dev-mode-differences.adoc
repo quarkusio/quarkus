@@ -79,7 +79,7 @@ The `quarkus-mailer` extension will enable an in-memory mock mail server when Qu
 
 === gRPC
 
-* The gRPC Reflection Service is enabled in dev mode by default. That lets you use tools such as `grpcurl`. In production mode, the reflection service is disabled. You can enable it explicitly using `quarkus.grpc-server.enable-reflection-service=true`.
+* The gRPC Reflection Service is enabled in dev mode by default. That lets you use tools such as `grpcurl`. In production mode, the reflection service is disabled. You can enable it explicitly using `quarkus.grpc.server.enable-reflection-service=true`.
 
 * In dev mode, `quarkus.grpc.server.instances` has no effect.
 

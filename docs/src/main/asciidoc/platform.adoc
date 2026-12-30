@@ -63,17 +63,17 @@ The classifier matching the version of the platform may look confusing at first.
 
 The platform descriptor will normally be generated using a Maven plugin, e.g.
 
-[source,xml]
+[source,xml,subs=attributes+]
 ----
 <plugin>
   <groupId>io.quarkus</groupId>
-  <artifactId>quarkus-platform-descriptor-json-plugin</artifactId>
-  <version>${quarkus.version}</version> <1>
+  <artifactId>quarkus-platform-bom-maven-plugin</artifactId>
+  <version>{quarkus-platform-bom-plugin-version}</version> <1>
   <executions>
     <execution>
       <phase>process-resources</phase>
       <goals>
-        <goal>generate-extensions-json</goal> <2>
+        <goal>generate-platform-descriptor</goal> <2>
       </goals>
     </execution>
   </executions>
@@ -86,8 +86,8 @@ The platform descriptor will normally be generated using a Maven plugin, e.g.
   </configuration>
 </plugin>
 ----
-<1> the version of the `quarkus-platform-descriptor-json-plugin`
-<2> `generate-extensions-json` is the goal generating the platform descriptor
+<1> the version of the `quarkus-platform-bom-maven-plugin`, which is released independently of Quarkus
+<2> `generate-platform-descriptor` generates the platform descriptor
 <3> the `groupId` of the platform BOM
 <4> the `artifactId` of the platform BOM
 <5> the `version` of the platform BOM
@@ -158,12 +158,12 @@ and for UBI 10 https://quay.io/repository/quarkus/ubi10-quarkus-mandrel-builder-
 
 There is also a Maven plugin goal that validates the platform properties content and its artifact coordinates and also checks whether the platform properties artifact is present in the platform's BOM. Here is a sample plugin configuration:
 
-[source,xml]
+[source,xml,subs=attributes+]
 ----
 <plugin>
   <groupId>io.quarkus</groupId>
-  <artifactId>quarkus-platform-descriptor-json-plugin</artifactId>
-  <version>${quarkus.version}</version>
+  <artifactId>quarkus-platform-bom-maven-plugin</artifactId>
+  <version>{quarkus-platform-bom-plugin-version}</version>
   <executions>
     <execution>
       <phase>process-resources</phase>

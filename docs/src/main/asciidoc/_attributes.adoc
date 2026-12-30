@@ -3,6 +3,7 @@
 :project-name: Quarkus
 :quarkus-version: ${project.version}
 :quarkus-platform-groupid: io.quarkus.platform
+:quarkus-platform-bom-plugin-version: ${quarkus-platform-bom-plugin.version}
 // .
 ifeval::["{quarkus-version}" == "999-SNAPSHOT"]
 :quarkus-branch: main

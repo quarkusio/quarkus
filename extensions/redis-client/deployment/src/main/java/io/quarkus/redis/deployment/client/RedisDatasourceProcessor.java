@@ -45,9 +45,8 @@ public class RedisDatasourceProcessor {
     @BuildStep
     public void detectUsage(
             BuildProducer<RedisClientRequestBuildItem> request,
-            RedisBuildTimeConfig buildTimeConfig,
             BeanDiscoveryFinishedBuildItem beans) {
-        injectedClients(beans, SUPPORTED_INJECTION_TYPE, buildTimeConfig,
+        injectedClients(beans, SUPPORTED_INJECTION_TYPE,
                 (name, reason) -> request.produce(new RedisClientRequestBuildItem(name, reason)));
     }
 

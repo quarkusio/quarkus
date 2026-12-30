@@ -2,21 +2,16 @@ package io.quarkus.redis.deployment.client;
 
 import static io.quarkus.redis.deployment.client.RedisClientProcessorSupport.injectedClients;
 import static io.quarkus.redis.runtime.client.config.RedisConfig.DEFAULT_CLIENT_NAME;
-import static io.quarkus.redis.runtime.client.config.RedisConfig.HOSTS;
-import static io.quarkus.redis.runtime.client.config.RedisConfig.HOSTS_PROVIDER_NAME;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -63,12 +58,9 @@ import io.quarkus.redis.runtime.client.config.RedisClientConfig;
 import io.quarkus.redis.runtime.client.config.RedisConfig;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.configuration.ConfigurationException;
-import io.quarkus.runtime.configuration.NameIterator;
 import io.quarkus.runtime.util.Reason;
 import io.quarkus.smallrye.health.deployment.spi.HealthBuildItem;
 import io.quarkus.tls.TlsConfigurationRegistry;
-import io.smallrye.config.Config;
-import io.smallrye.config.SmallRyeConfig;
 import io.vertx.core.Vertx;
 import io.vertx.redis.client.Command;
 import io.vertx.redis.client.Request;
@@ -158,8 +150,7 @@ public class RedisClientProcessor {
                     + (RedisConfig.isDefaultClient(name) ? "quarkus.redis.*" : "quarkus.redis.\"" + name + "\".*") + "'"));
         }
 
-        injectedClients(beans, SUPPORTED_INJECTION_TYPE, buildTimeConfig,
-                (name, reason) -> define(clients, name, reason));
+        injectedClients(beans, SUPPORTED_INJECTION_TYPE, (name, reason) -> define(clients, name, reason));
 
         // If nothing requests, injects or configures a client, the default client is defined
         if (clients.isEmpty()) {
@@ -311,38 +302,6 @@ public class RedisClientProcessor {
         // Legacy types
         syntheticBeans.produce(configureAndCreateSyntheticBean(name, RedisClient.class, checkActive));
         syntheticBeans.produce(configureAndCreateSyntheticBean(name, ReactiveRedisClient.class, checkActive));
-    }
-
-    static Set<String> configuredClientNames(RedisBuildTimeConfig buildTimeConfig, Config config) {
-        Set<String> names = new HashSet<>();
-        // redis client names from dev services
-        for (Entry<String, RedisClientBuildTimeConfig> client : buildTimeConfig.clients().entrySet()) {
-            if (client.getValue().devservices().enabled()) {
-                names.add(client.getKey());
-            }
-        }
-
-        // TODO - We shouldn't query runtime config during deployment
-        Map<String, String> map = config.unwrap(SmallRyeConfig.class).getMapKeys("quarkus.redis");
-        for (Entry<String, String> entry : map.entrySet()) {
-            NameIterator nameIterator = new NameIterator(entry.getKey());
-
-            if (nameIterator.nextSegmentEquals(HOSTS) || nameIterator.nextSegmentEquals(HOSTS_PROVIDER_NAME)) {
-                names.add(DEFAULT_CLIENT_NAME);
-                continue;
-            }
-
-            if (nameIterator.hasNext()) {
-                String candidateName = nameIterator.getNextSegment();
-                nameIterator.next();
-                if (nameIterator.hasNext()
-                        && (nameIterator.nextSegmentEquals(HOSTS) || nameIterator.nextSegmentEquals(HOSTS_PROVIDER_NAME))) {
-                    names.add(candidateName);
-                }
-            }
-        }
-
-        return names;
     }
 
     /**

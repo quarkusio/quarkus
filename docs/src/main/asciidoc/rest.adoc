@@ -1859,6 +1859,11 @@ When the built-in exception mapper is disabled, the application is responsible f
 if no `ExceptionMapper` applies to it, invalid JSON in the request body results in an HTTP 500 status code.
 ====
 
+When the request body is valid JSON but does not match the type of the endpoint parameter (for example a JSON object
+is sent where a JSON array is expected), the response is an HTTP 400 status code by default.
+The underlying `JsonbException` is used for exception mapper resolution, so a user-provided `ExceptionMapper` for
+`JsonbException` (or one of its superclasses) can customize the response.
+
 === XML serialisation
 
 [[xml]]

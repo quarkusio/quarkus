@@ -31,6 +31,15 @@ public record ComparableDevServicesConfig(UUID applicationInstanceId,
                 && Objects.equals(applicationInstanceId, that.applicationInstanceId);
     }
 
+    @Override
+    public int hashCode() {
+        // Only the fields compared with value equality (and whose hash codes are stable across
+        // classloaders) can take part in the hash code. The config objects are compared with
+        // reflectiveEquals() precisely because their own equals()/hashCode() are not usable across
+        // classloaders, so including them here would break the equals/hashCode contract.
+        return Objects.hash(applicationInstanceId, owner);
+    }
+
     private static boolean reflectiveEquals(Object config, Object otherConfig) {
 
         // This could be expensive, so we might wish to shove everything into a map, reflectively, and just compare that

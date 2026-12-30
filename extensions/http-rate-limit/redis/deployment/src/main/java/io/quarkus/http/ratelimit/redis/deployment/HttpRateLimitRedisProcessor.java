@@ -14,7 +14,7 @@ import io.quarkus.http.ratelimit.runtime.internal.config.HttpRateLimitBuildTimeC
 import io.quarkus.http.ratelimit.runtime.internal.config.HttpRateLimitRuntimeConfig;
 import io.quarkus.http.ratelimit.runtime.internal.config.RateLimitRuleConfig;
 import io.quarkus.redis.datasource.ReactiveRedisDataSource;
-import io.quarkus.redis.deployment.client.RequestedRedisClientBuildItem;
+import io.quarkus.redis.deployment.spi.RedisClientRequestBuildItem;
 import io.quarkus.redis.runtime.client.config.RedisConfig;
 import io.smallrye.common.annotation.Identifier;
 
@@ -26,7 +26,7 @@ public class HttpRateLimitRedisProcessor {
      * Registers the built-in {@code redis} store, only when a rule uses it, as a synthetic
      * {@code @Identifier("redis")} bean backed by a service. The service builds the store from the
      * {@link ReactiveRedisDataSource} service of the client named by {@code quarkus.http.rate-limit.redis.client-name},
-     * or of the default client, and {@link RequestedRedisClientBuildItem} makes the Redis client extension create that
+     * or of the default client, and {@link RedisClientRequestBuildItem} makes the Redis client extension create that
      * client, and no other.
      * <p>
      * The store does not inject the data source: an {@code Instance<ReactiveRedisDataSource>} lookup would make the Redis
@@ -34,13 +34,13 @@ public class HttpRateLimitRedisProcessor {
      */
     @BuildStep
     void redisStore(HttpRateLimitRedisBuildTimeConfig config, HttpRateLimitBuildTimeConfig buildConfig,
-            ServiceRegistrar serviceRegistrar, BuildProducer<RequestedRedisClientBuildItem> requestedClients,
+            ServiceRegistrar serviceRegistrar, BuildProducer<RedisClientRequestBuildItem> requestedClients,
             BuildProducer<SyntheticBeanBuildItem> syntheticBeans) {
         if (!usesRedis(buildConfig)) {
             return;
         }
         String client = config.redisClientName().orElse(RedisConfig.DEFAULT_CLIENT_NAME);
-        requestedClients.produce(new RequestedRedisClientBuildItem(client));
+        requestedClients.produce(new RedisClientRequestBuildItem(client, "HTTP rate limit 'redis' store"));
 
         // the data source service is optional: it is absent when the client is not active
         serviceRegistrar.forService(RedisRateLimitStore.class)

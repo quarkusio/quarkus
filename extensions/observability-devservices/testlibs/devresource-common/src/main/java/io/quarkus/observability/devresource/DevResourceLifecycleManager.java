@@ -94,6 +94,16 @@ public interface DevResourceLifecycleManager<T extends ContainerConfig> extends 
     }
 
     /**
+     * Called on every start of the application this dev resource was started for, once the application is bound to its
+     * ports. A dev resource used as a test resource can get the endpoint with {@link #inject(TestInjector)} instead.
+     *
+     * @param endpoint the URL of the metrics endpoint of the application as seen from the host, or an empty string if
+     *        the application is not listening on any port
+     */
+    default void metricsEndpointAvailable(String endpoint) {
+    }
+
+    /**
      * Called even before {@link #start()} so that the implementation can prepare itself
      * to be used as dev resource (as opposed to test resource which uses a different
      * init() method).

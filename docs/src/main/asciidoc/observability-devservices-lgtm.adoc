@@ -66,6 +66,22 @@ This is the most common way to output metrics from Micrometer and the default wa
 implementation("io.quarkus:quarkus-micrometer-registry-prometheus")
 ----
 
+The application tells the Dev Service where its metrics endpoint is every time it starts, so scraping also works with a
+random HTTP port, with the xref:management-interface-reference.adoc[management interface], and with a custom metrics
+path. Metrics on the main HTTP server are only scraped over plain HTTP, so not with
+`quarkus.http.insecure-requests=disabled`.
+
+In a `@QuarkusIntegrationTest`, the application runs in its own process, and the test tells the scraper where the
+application listens.
+
+[NOTE]
+====
+The scraper runs in a container, and reaches the application through the Docker host. On Linux, this requires the
+application to listen on more than `localhost`, which is the default in dev and test mode. Set
+`quarkus.http.host=0.0.0.0`, or `quarkus.management.host=0.0.0.0` if the management interface is enabled. Note that
+this makes the application accessible from your network.
+====
+
 ==== Using the Micrometer OTLP registry
 
 The https://docs.quarkiverse.io/quarkus-micrometer-registry/dev/micrometer-registry-otlp.html[Quarkiverse Micrometer OTLP registry] will output data using the OpenTelemetry OTLP protocol to the Grafana LGTM Dev Service. This will *push* data out of the service:

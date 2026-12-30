@@ -1,7 +1,11 @@
 package io.quarkus.observability.devresource.lgtm;
 
+import static io.quarkus.test.common.ListeningAddress.LOCAL_BASE_URI;
+import static io.quarkus.test.common.ListeningAddress.LOCAL_MANAGEMENT_BASE_URI;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -22,6 +26,7 @@ import io.quarkus.observability.devresource.DevResourceLifecycleManager;
 import io.quarkus.observability.devresource.ExtensionsCatalog;
 import io.quarkus.observability.devresource.testcontainers.ContainerResource;
 import io.quarkus.observability.testcontainers.LgtmContainer;
+import io.quarkus.value.registry.ValueRegistry;
 import io.smallrye.config.Config;
 
 public class LgtmResource extends ContainerResource<LgtmContainer, LgtmConfig> {
@@ -80,6 +85,39 @@ public class LgtmResource extends ContainerResource<LgtmContainer, LgtmConfig> {
             log.infof("Not starting LGTM Dev Services: '%s' is explicitly configured.", explicitEndpoint);
         }
         return false;
+    }
+
+    @Override
+    public void metricsEndpointAvailable(String endpoint) {
+        if (container != null) {
+            container.scrapeMetrics(endpoint);
+        }
+    }
+
+    /**
+     * As a test resource, it starts before the application, which is running by the time of the injection.
+     */
+    @Override
+    public void inject(TestInjector testInjector) {
+        Config cfg = Config.get();
+        ValueRegistry valueRegistry = testInjector.valueRegistry();
+        URI root = valueRegistry.getOrDefault(LOCAL_MANAGEMENT_BASE_URI, null);
+        if (root == null) {
+            URI baseUri = valueRegistry.getOrDefault(LOCAL_BASE_URI, null);
+            if (baseUri == null) {
+                return;
+            }
+            root = resolve(baseUri,
+                    cfg.getOptionalValue("quarkus.http.non-application-root-path", String.class).orElse("q"));
+        }
+        metricsEndpointAvailable(resolve(root,
+                cfg.getOptionalValue("quarkus.micrometer.export.prometheus.path", String.class).orElse("metrics"))
+                .toString());
+    }
+
+    private static URI resolve(URI root, String path) {
+        // relative paths are only resolved under the whole root if it ends with a slash
+        return URI.create(root + "/").normalize().resolve(path);
     }
 
     private String findExplicitlyConfiguredOtlpEndpoint() {

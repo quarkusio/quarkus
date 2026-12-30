@@ -50,6 +50,7 @@ import io.quarkus.bootstrap.app.CuratedApplication;
 import io.quarkus.bootstrap.logging.InitialConfigurator;
 import io.quarkus.deployment.dev.testing.TestConfig;
 import io.quarkus.deployment.dev.testing.TestConfigCustomizer;
+import io.quarkus.devservices.crossclassloader.runtime.RunningDevServicesRegistry;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.ValueRegistryConfigSource;
 import io.quarkus.runtime.ValueRegistryImpl;
@@ -57,6 +58,7 @@ import io.quarkus.runtime.configuration.ConfigUtils;
 import io.quarkus.runtime.logging.LogRuntimeConfig;
 import io.quarkus.runtime.test.TestHttpEndpointProvider;
 import io.quarkus.test.common.ArtifactLauncher;
+import io.quarkus.test.common.ListeningAddress;
 import io.quarkus.test.common.ListeningResult;
 import io.quarkus.test.common.ListeningResults;
 import io.quarkus.test.common.RestAssuredStateManager;
@@ -89,6 +91,15 @@ public class QuarkusIntegrationTestExtension extends AbstractQuarkusTestWithCont
     private static Class<? extends QuarkusTestProfile> quarkusTestProfile;
 
     private static Class<?> currentJUnitTestClass;
+
+    private static void publishAddress(String key, Optional<ListeningResult> listeningResult) {
+        if (listeningResult.isPresent()) {
+            ListeningAddress address = listeningResult.get().address();
+            // the Dev Services of an integration test are started in test mode
+            RunningDevServicesRegistry.INSTANCE.publish(LaunchMode.TEST.name(), key,
+                    address.protocol() + "://localhost:" + address.port());
+        }
+    }
 
     @Override
     public void afterTestExecution(ExtensionContext context) throws Exception {
@@ -380,6 +391,10 @@ public class QuarkusIntegrationTestExtension extends AbstractQuarkusTestWithCont
             } else {
                 valueRegistry.register(MANAGEMENT_LISTENING_RESULT, Optional.empty());
             }
+
+            // The application runs in another process and cannot publish its addresses to the Dev Services
+            publishAddress(RunningDevServicesRegistry.HTTP_ADDRESS, listeningServer);
+            publishAddress(RunningDevServicesRegistry.MANAGEMENT_ADDRESS, listeningManagement);
 
             testHttpEndpointProviders = TestHttpEndpointProvider.load();
 

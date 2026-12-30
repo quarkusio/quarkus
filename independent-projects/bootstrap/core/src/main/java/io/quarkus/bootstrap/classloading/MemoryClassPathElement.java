@@ -126,9 +126,13 @@ public class MemoryClassPathElement extends AbstractClassPathElement {
         return NULL_PROTECTION_DOMAIN;
     }
 
+    /**
+     * Releases the resources. Unlike a jar, they cannot be read again once the element is closed: a closed class loader can
+     * stay reachable for a long time, for instance through the test classes JUnit keeps until the end of the run.
+     */
     @Override
     public void close() throws IOException {
-
+        resources = Map.of();
     }
 
     private static class MemoryUrlStreamHandler extends URLStreamHandler {

@@ -153,6 +153,7 @@ import io.vertx.core.internal.VertxInternal;
 import io.vertx.core.net.SSLEngineOptions;
 import io.vertx.core.net.ServerSSLOptions;
 import io.vertx.core.net.SocketAddress;
+import io.vertx.core.net.impl.ConnectionBase;
 import io.vertx.core.net.impl.VertxHandler;
 import io.vertx.ext.web.Route;
 import io.vertx.ext.web.Router;
@@ -1427,13 +1428,23 @@ public class VertxHttpRecorder {
                         return;
                     }
                 } while (!currentConnectionCount.compareAndSet(current, current + 1));
-                event.closeHandler(new Handler<Void>() {
-                    @Override
-                    public void handle(Void event) {
+                if (event instanceof ConnectionBase connectionBase) {
+                    // Track the underlying Netty channel close instead of HttpConnection.closeHandler(),
+                    // which is orphaned when a WebSocket upgrade replaces VertxHandler in the pipeline
+                    // and can also be overwritten by application code.
+                    connectionBase.channel().closeFuture().addListener(future -> {
                         LOGGER.debug("Connection closed");
                         currentConnectionCount.decrementAndGet();
-                    }
-                });
+                    });
+                } else {
+                    event.closeHandler(new Handler<Void>() {
+                        @Override
+                        public void handle(Void event) {
+                            LOGGER.debug("Connection closed");
+                            currentConnectionCount.decrementAndGet();
+                        }
+                    });
+                }
             }
         });
     }

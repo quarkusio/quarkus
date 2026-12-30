@@ -66,6 +66,7 @@ import io.vertx.core.http.HttpClientOptions;
 import io.vertx.core.http.HttpClientRequest;
 import io.vertx.core.net.KeyCertOptions;
 import io.vertx.core.net.ProxyType;
+import io.vertx.core.net.SSLEngineOptions;
 import io.vertx.core.net.SSLOptions;
 import io.vertx.core.net.TrustOptions;
 
@@ -160,6 +161,11 @@ public class RestClientBuilderImpl implements RestClientBuilder, VertxRequestCus
             @Override
             public SSLOptions getSSLOptions() {
                 return tlsConfiguration.getClientSSLOptions();
+            }
+
+            @Override
+            public Optional<SSLEngineOptions> getSslEngineOptions() {
+                return tlsConfiguration.getSslEngineOptions();
             }
 
             @Override

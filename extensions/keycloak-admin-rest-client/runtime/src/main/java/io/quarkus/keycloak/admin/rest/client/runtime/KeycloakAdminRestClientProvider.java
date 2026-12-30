@@ -24,6 +24,7 @@ import io.quarkus.arc.InstanceHandle;
 import io.quarkus.rest.client.reactive.jackson.runtime.serialisers.ClientJacksonMessageBodyWriter;
 import io.quarkus.tls.TlsConfiguration;
 import io.vertx.core.net.KeyCertOptions;
+import io.vertx.core.net.SSLEngineOptions;
 import io.vertx.core.net.SSLOptions;
 import io.vertx.core.net.TrustOptions;
 import tools.jackson.databind.json.JsonMapper;
@@ -114,6 +115,11 @@ public class KeycloakAdminRestClientProvider implements ResteasyClientProvider {
             @Override
             public SSLOptions getSSLOptions() {
                 return tlsConfiguration.getClientSSLOptions();
+            }
+
+            @Override
+            public Optional<SSLEngineOptions> getSslEngineOptions() {
+                return tlsConfiguration.getSslEngineOptions();
             }
 
             @Override

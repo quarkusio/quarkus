@@ -50,6 +50,7 @@ import io.vertx.core.http.HttpVersion;
 import io.vertx.core.net.JksOptions;
 import io.vertx.core.net.ProxyOptions;
 import io.vertx.core.net.ProxyType;
+import io.vertx.core.net.SSLEngineOptions;
 import io.vertx.core.net.SSLOptions;
 
 public class ClientBuilderImpl extends ClientBuilder {
@@ -426,6 +427,11 @@ public class ClientBuilderImpl extends ClientBuilder {
                 options.getSslOptions().setKeyExchangeGroups(sslOptions.getKeyExchangeGroups());
             }
             options.getSslOptions().setPqcEnforcementPolicy(sslOptions.getPqcEnforcementPolicy());
+        }
+
+        Optional<SSLEngineOptions> sslEngineOptions = tlsConfig.getSslEngineOptions();
+        if (sslEngineOptions.isPresent()) {
+            options.setSslEngineOptions(sslEngineOptions.get());
         }
     }
 

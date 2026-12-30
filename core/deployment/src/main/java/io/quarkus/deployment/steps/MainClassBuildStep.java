@@ -187,6 +187,8 @@ public class MainClassBuildStep {
     public static final MethodDesc MD_ExecutionModeManager_unset = MethodDesc.of(ExecutionModeManager.class, "unset",
             void.class);
     public static final MethodDesc MD_StepTiming_configureStart = MethodDesc.of(StepTiming.class, "configureStart", void.class);
+    private static final MethodDesc MD_StepTiming_printStepTime = MethodDesc.of(StepTiming.class, "printStepTime", void.class,
+            StartupContext.class);
 
     private static final MethodDesc MD_DisabledInitialContextManager_register = MethodDesc
             .of(DisabledInitialContextManager.class, "register", void.class);
@@ -1250,6 +1252,7 @@ public class MainClassBuildStep {
                     b0.invokeInterface(
                             MethodDesc.of(StartupTask.class, "deploy", void.class, StartupContext.class),
                             task, startupContext);
+                    b0.invokeStatic(MD_StepTiming_printStepTime, startupContext);
                 }
 
                 b0.invokeVirtual(MD_ServiceNode_startComplete, node);

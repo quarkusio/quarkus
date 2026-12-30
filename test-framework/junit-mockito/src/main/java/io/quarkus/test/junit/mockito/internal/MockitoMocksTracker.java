@@ -39,7 +39,18 @@ final class MockitoMocksTracker {
         }
     }
 
-    static void clear(Object testInstance) {
+    /**
+     * Clears the mocks of all the instances of the test class, as JUnit creates an instance per test method by default.
+     */
+    static void clearAll(Class<?> testClass) {
+        for (Object testInstance : TEST_TO_USED_MOCKS.keySet()) {
+            if (testInstance.getClass() == testClass) {
+                clear(testInstance);
+            }
+        }
+    }
+
+    private static void clear(Object testInstance) {
         for (Mocked m : getMocks(testInstance)) {
             Mockito.framework().clearInlineMock(m.mock);
         }

@@ -8,13 +8,13 @@ public class ResetMockitoMocksAfterAllCallback implements QuarkusTestAfterAllCal
     @Override
     public void afterAll(QuarkusTestContext context) {
         if (context.getTestInstance() != null) {
-            MockitoMocksTracker.clear(context.getTestInstance());
+            MockitoMocksTracker.clearAll(context.getTestInstance().getClass());
         }
 
         if (context.getOuterInstances() != null) {
             for (Object outerInstance : context.getOuterInstances()) {
                 MockitoMocksTracker.reset(outerInstance);
-                MockitoMocksTracker.clear(outerInstance);
+                MockitoMocksTracker.clearAll(outerInstance.getClass());
             }
         }
 

@@ -336,6 +336,7 @@ public abstract class BaseKubeProcessor<P, C extends PlatformConfiguration> {
         if (port.isPresent()) {
             createProbeDecorators(context, config.livenessProbe(), config.readinessProbe(), config.startupProbe(),
                     livenessProbePath, readinessProbePath, startupPath);
+            createGrpcProbePortDecorators(context, config, ports);
         }
 
         // Handle RBAC
@@ -1073,6 +1074,29 @@ public abstract class BaseKubeProcessor<P, C extends PlatformConfiguration> {
 
         // Applying to all deployments to mimic the same logic as the rest of probes in the method createProbeDecorators.
         context.add(new ApplyHttpGetActionPortDecorator(ANY, context.name, httpPortName, port, probeKind, scheme));
+    }
+
+    /**
+     * Sets the port of the gRPC probes enabled with {@code grpc-action-enabled}. The gRPC services are served by the
+     * HTTP server, so this is the {@code http} port.
+     */
+    private void createGrpcProbePortDecorators(
+            DecoratorsContext context, C config, List<KubernetesPortBuildItem> ports) {
+        PortConfig portFromConfig = config.ports().get(HTTP_PORT);
+        int port = portFromConfig != null && portFromConfig.containerPort().isPresent()
+                ? portFromConfig.containerPort().getAsInt()
+                : ports.stream().filter(p -> HTTP_PORT.equals(p.getName()))
+                        .map(KubernetesPortBuildItem::getPort).findFirst().orElse(DEFAULT_HTTP_PORT);
+        addProbeGrpcPortDecorator(context, LIVENESS_PROBE, config.livenessProbe(), port);
+        addProbeGrpcPortDecorator(context, READINESS_PROBE, config.readinessProbe(), port);
+        addProbeGrpcPortDecorator(context, STARTUP_PROBE, config.startupProbe(), port);
+    }
+
+    private static void addProbeGrpcPortDecorator(
+            DecoratorsContext context, String probeKind, ProbeConfig probeConfig, int port) {
+        if (probeConfig.grpcAction().isEmpty() && probeConfig.grpcActionEnabled()) {
+            context.add(new ApplyGrpcActionPortDecorator(context.name, port, probeKind));
+        }
     }
 
     private static final String SCHEME_HTTP = "HTTP";

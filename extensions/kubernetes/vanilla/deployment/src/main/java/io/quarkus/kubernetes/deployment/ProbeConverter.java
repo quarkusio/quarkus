@@ -3,7 +3,6 @@ package io.quarkus.kubernetes.deployment;
 
 import io.dekorate.kubernetes.config.Probe;
 import io.dekorate.kubernetes.config.ProbeBuilder;
-import io.smallrye.config.Config;
 
 public class ProbeConverter {
 
@@ -19,7 +18,8 @@ public class ProbeConverter {
         if (probe.grpcAction().isPresent()) {
             b.withGrpcAction(probe.grpcAction().get());
         } else if (probe.grpcActionEnabled()) {
-            b.withGrpcAction(getQuarkusGrpcPort() + ":" + name);
+            // The gRPC services are served by the HTTP server. The port is set by ApplyGrpcActionPortDecorator
+            b.withGrpcAction(Constants.DEFAULT_HTTP_PORT + ":" + name);
         }
 
         b.withInitialDelaySeconds((int) probe.initialDelay().getSeconds());
@@ -28,11 +28,5 @@ public class ProbeConverter {
         b.withSuccessThreshold(probe.successThreshold());
         b.withFailureThreshold(probe.failureThreshold());
         return b;
-    }
-
-    static int getQuarkusGrpcPort() {
-        // TODO - Querying a runtime configuration during deployment
-        return Config.get().getOptionalValue("quarkus.grpc.server.port", Integer.class)
-                .orElse(9000);
     }
 }

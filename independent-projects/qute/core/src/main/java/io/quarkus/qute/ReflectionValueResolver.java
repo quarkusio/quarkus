@@ -45,6 +45,11 @@ public class ReflectionValueResolver implements ValueResolver {
     }
 
     @Override
+    public boolean appliesToBaseClass(Class<?> baseClass) {
+        return baseClass != null;
+    }
+
+    @Override
     public CompletionStage<Object> resolve(EvalContext context) {
         Object base = context.getBase();
         // At this point the candidate for the given key should be already computed

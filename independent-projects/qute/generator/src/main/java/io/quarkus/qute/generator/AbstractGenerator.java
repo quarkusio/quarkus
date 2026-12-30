@@ -1,5 +1,6 @@
 package io.quarkus.qute.generator;
 
+import java.lang.constant.ClassDesc;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -10,9 +11,11 @@ import org.jboss.jandex.PrimitiveType.Primitive;
 import org.jboss.jandex.Type;
 
 import io.quarkus.gizmo2.ClassOutput;
+import io.quarkus.gizmo2.Const;
 import io.quarkus.gizmo2.Expr;
 import io.quarkus.gizmo2.Gizmo;
 import io.quarkus.gizmo2.LocalVar;
+import io.quarkus.gizmo2.ParamVar;
 import io.quarkus.gizmo2.creator.BlockCreator;
 import io.quarkus.gizmo2.creator.ClassCreator;
 
@@ -119,6 +122,17 @@ public abstract class AbstractGenerator {
             default:
                 return false;
         }
+    }
+
+    protected void implementAppliesToBaseClass(ClassCreator valueResolver, ClassDesc testClass) {
+        valueResolver.method("appliesToBaseClass", mc -> {
+            mc.returning(boolean.class);
+            ParamVar baseClass = mc.parameter("baseClass", Class.class);
+            mc.body(bc -> {
+                bc.ifNull(baseClass, isNull -> isNull.returnFalse());
+                bc.return_(bc.invokeVirtual(Descriptors.IS_ASSIGNABLE_FROM, Const.of(testClass), baseClass));
+            });
+        });
     }
 
 }

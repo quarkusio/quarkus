@@ -72,6 +72,11 @@ public final class NamedArgument {
         }
 
         @Override
+        public boolean appliesToBaseClass(Class<?> baseClass) {
+            return baseClass != null && NamedArgument.class.isAssignableFrom(baseClass);
+        }
+
+        @Override
         public CompletionStage<Object> resolve(EvalContext context) {
             NamedArgument argument = (NamedArgument) context.getBase();
             return context.evaluate(context.getParams().get(0)).thenApply(v -> argument.setValue(v));

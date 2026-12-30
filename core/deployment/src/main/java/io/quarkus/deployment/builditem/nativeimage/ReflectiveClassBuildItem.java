@@ -57,16 +57,6 @@ public final class ReflectiveClassBuildItem extends MultiBuildItem {
         return ReflectiveClassBuildItem.builder(classNames).constructors().methods().fields().weak().build();
     }
 
-    /**
-     * @deprecated Use {@link ReflectiveClassBuildItem#builder(Class...)} or {@link ReflectiveClassBuildItem#builder(String...)}
-     *             instead.
-     */
-    public static ReflectiveClassBuildItem weakClass(boolean constructors, boolean methods, boolean fields,
-            String... classNames) {
-        return ReflectiveClassBuildItem.builder(classNames).constructors(constructors).methods(methods).fields(fields).weak()
-                .build();
-    }
-
     public static ReflectiveClassBuildItem serializationClass(String... classNames) {
         return ReflectiveClassBuildItem.builder(classNames).serialization().build();
     }

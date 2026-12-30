@@ -303,7 +303,7 @@ class MailTest {
            .body(is("OK"));
 
         // verify that it was sent
-        List<Mail> sent = mailbox.getMessagesSentTo(TO);
+        List<Mail> sent = mailbox.getMailsSentTo(TO);
         assertThat(sent).hasSize(1);
         Mail actual = sent.get(0);
         assertThat(actual.getText()).contains("Wake up!");

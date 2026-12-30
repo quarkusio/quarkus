@@ -43,7 +43,7 @@ class MockMailerImplTest {
         String content = UUID.randomUUID().toString();
         mailer.send(Mail.withText(TO, "Test", content)).await().indefinitely();
 
-        List<Mail> sent = mockMailbox.getMessagesSentTo(TO);
+        List<Mail> sent = mockMailbox.getMailsSentTo(TO);
         assertThat(sent).hasSize(1);
         Mail actual = sent.get(0);
         assertThat(actual.getText()).contains(content);

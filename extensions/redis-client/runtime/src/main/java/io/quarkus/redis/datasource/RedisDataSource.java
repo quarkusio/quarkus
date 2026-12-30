@@ -871,24 +871,10 @@ public interface RedisDataSource {
      * Gets the object to emit commands from the {@code search} group.
      * This group requires the <a href="https://redis.io/docs/stack/search/">RedisSearch module</a>.
      *
-     * @param <K> the type of keys
-     * @return the object to search documents
-     * @deprecated Use the variant without parameter, as the index name must be a string
-     */
-    @Experimental("The Redis search support is experimental")
-    @Deprecated
-    <K> SearchCommands<K> search(Class<K> redisKeyType);
-
-    /**
-     * Gets the object to emit commands from the {@code search} group.
-     * This group requires the <a href="https://redis.io/docs/stack/search/">RedisSearch module</a>.
-     *
      * @return the object to search documents
      */
     @Experimental("The Redis Search support is experimental")
-    default SearchCommands<String> search() {
-        return search(String.class);
-    }
+    SearchCommands<String> search();
 
     /**
      * Gets the object to emit commands from the {@code auto-suggest} group.

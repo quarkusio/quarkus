@@ -3,14 +3,11 @@ package io.quarkus.arc.test.buildextension.beans;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Map;
-
-import jakarta.enterprise.context.spi.CreationalContext;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.arc.BeanCreator;
+import io.quarkus.arc.SyntheticCreationalContext;
 import io.quarkus.arc.processor.BeanRegistrar;
 import io.quarkus.arc.test.ArcTestContainer;
 
@@ -45,8 +42,8 @@ public class SyntheticBeanCollisionTest {
     public static class StringCreator implements BeanCreator<String> {
 
         @Override
-        public String create(CreationalContext<String> creationalContext, Map<String, Object> params) {
-            return "Hello " + params.get("name") + "!";
+        public String create(SyntheticCreationalContext<String> context) {
+            return "Hello " + context.getParams().get("name") + "!";
         }
 
     }

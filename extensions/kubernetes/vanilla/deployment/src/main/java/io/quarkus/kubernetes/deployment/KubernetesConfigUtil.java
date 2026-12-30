@@ -35,14 +35,6 @@ public class KubernetesConfigUtil {
     }
 
     /**
-     * @deprecated Use {@link #getExplicitlyConfiguredDeploymentTargets()} instead
-     */
-    @Deprecated(forRemoval = true)
-    public static List<String> getExplictilyDeploymentTargets() {
-        return getExplicitlyConfiguredDeploymentTargets();
-    }
-
-    /**
      * The explicitly configured deployment target list.
      * The configured deployment targets are determined using: {@code quarkus.kubernetes.deployment-target=<deployment-target>}
      */
@@ -69,14 +61,6 @@ public class KubernetesConfigUtil {
      */
     public static Optional<String> getConfiguredDeploymentTarget() {
         return getExplicitlyConfiguredDeploymentTarget().or(DeploymentUtil::getEnabledDeployer);
-    }
-
-    /**
-     * @deprecated Use {@link #getConfiguredDeploymentTargets()} instead
-     */
-    @Deprecated(forRemoval = true)
-    public static List<String> getConfiguratedDeploymentTargets() {
-        return getConfiguredDeploymentTargets();
     }
 
     /**

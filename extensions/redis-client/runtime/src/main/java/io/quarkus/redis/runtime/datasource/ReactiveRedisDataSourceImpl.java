@@ -444,8 +444,8 @@ public class ReactiveRedisDataSourceImpl implements ReactiveRedisDataSource, Red
     }
 
     @Override
-    public <K> ReactiveSearchCommands<K> search(Class<K> redisKeyType) {
-        return new ReactiveSearchCommandsImpl<>(this, redisKeyType);
+    public ReactiveSearchCommands<String> search() {
+        return new ReactiveSearchCommandsImpl<>(this, String.class);
     }
 
     @Override

@@ -19,6 +19,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.BeanCreator;
 import io.quarkus.arc.BeanDestroyer;
+import io.quarkus.arc.SyntheticCreationalContext;
 import io.quarkus.arc.impl.InstanceImpl;
 import io.quarkus.arc.processor.BeanRegistrar;
 import io.quarkus.arc.test.ArcTestContainer;
@@ -115,7 +116,7 @@ public class DependentCreationalContextTest {
     public static class SyntheticOne implements BeanCreator<SyntheticOne> {
 
         @Override
-        public SyntheticOne create(CreationalContext<SyntheticOne> creationalContext, Map<String, Object> params) {
+        public SyntheticOne create(SyntheticCreationalContext<SyntheticOne> context) {
             return new SyntheticOne();
         }
 
@@ -124,7 +125,7 @@ public class DependentCreationalContextTest {
     public static class SyntheticTwo implements BeanCreator<SyntheticTwo>, BeanDestroyer<SyntheticTwo> {
 
         @Override
-        public SyntheticTwo create(CreationalContext<SyntheticTwo> creationalContext, Map<String, Object> params) {
+        public SyntheticTwo create(SyntheticCreationalContext<SyntheticTwo> context) {
             return new SyntheticTwo();
         }
 

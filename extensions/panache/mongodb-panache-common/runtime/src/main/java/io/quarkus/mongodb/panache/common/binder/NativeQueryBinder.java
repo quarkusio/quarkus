@@ -1,5 +1,7 @@
 package io.quarkus.mongodb.panache.common.binder;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,13 +16,31 @@ public class NativeQueryBinder {
 
     public static Bson bindQuery(String query, Object[] params) {
         Map<String, Object> placeholderValues = new HashMap<>();
-        String boundQuery = query;
         for (int i = 1; i <= params.length; i++) {
-            String bindParamsKey = "?" + i;
-            String placeholder = toPlaceholder(bindParamsKey);
-            placeholderValues.put(placeholder, CommonQueryBinder.paramValue(params[i - 1]));
-            boundQuery = boundQuery.replace(bindParamsKey, "'" + placeholder + "'");
+            placeholderValues.put(toPlaceholder("?" + i), CommonQueryBinder.paramValue(params[i - 1]));
         }
+        // The query is read once and the whole number after a question mark is the index of the parameter:
+        // replacing ?1, then ?2 and so on in the text would also replace ?1 inside ?10.
+        StringBuilder bound = new StringBuilder(query.length() + 16 * params.length);
+        int pos = 0;
+        while (pos < query.length()) {
+            char c = query.charAt(pos);
+            if (c == '?') {
+                int end = pos + 1;
+                while (end < query.length() && query.charAt(end) >= '0' && query.charAt(end) <= '9') {
+                    end++;
+                }
+                String placeholder = toPlaceholder(query.substring(pos, end));
+                if (end > pos + 1 && placeholderValues.containsKey(placeholder)) {
+                    bound.append('\'').append(placeholder).append('\'');
+                    pos = end;
+                    continue;
+                }
+            }
+            bound.append(c);
+            pos++;
+        }
+        String boundQuery = bound.toString();
 
         Document document = Document.parse(boundQuery);
         replacePlaceholders(document, placeholderValues);
@@ -29,13 +49,41 @@ public class NativeQueryBinder {
 
     public static Bson bindQuery(String query, Map<String, Object> params) {
         Map<String, Object> placeholderValues = new HashMap<>();
-        String boundQuery = query;
-        for (Map.Entry<String, Object> entry : params.entrySet()) {
-            String bindParamsKey = ":" + entry.getKey();
-            String placeholder = toPlaceholder(bindParamsKey);
-            placeholderValues.put(placeholder, CommonQueryBinder.paramValue(entry.getValue()));
-            boundQuery = boundQuery.replace(bindParamsKey, "'" + placeholder + "'");
+        // the longest names first: at a colon, :idList must be tried before :id
+        List<String> names = new ArrayList<>(params.keySet());
+        names.sort(new Comparator<String>() {
+            @Override
+            public int compare(String name1, String name2) {
+                return Integer.compare(name2.length(), name1.length());
+            }
+        });
+        for (String name : names) {
+            placeholderValues.put(toPlaceholder(":" + name), CommonQueryBinder.paramValue(params.get(name)));
         }
+        // The query is read once: replacing each name in the text, one after the other, would also replace
+        // a name inside a longer name and inside the placeholders already written.
+        StringBuilder bound = new StringBuilder(query.length() + 16 * names.size());
+        int pos = 0;
+        while (pos < query.length()) {
+            char c = query.charAt(pos);
+            if (c == ':') {
+                String matched = null;
+                for (String name : names) {
+                    if (!name.isEmpty() && query.startsWith(name, pos + 1)) {
+                        matched = name;
+                        break;
+                    }
+                }
+                if (matched != null) {
+                    bound.append('\'').append(toPlaceholder(":" + matched)).append('\'');
+                    pos += 1 + matched.length();
+                    continue;
+                }
+            }
+            bound.append(c);
+            pos++;
+        }
+        String boundQuery = bound.toString();
 
         Document document = Document.parse(boundQuery);
         replacePlaceholders(document, placeholderValues);

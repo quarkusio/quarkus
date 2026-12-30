@@ -1898,7 +1898,9 @@ public class ResteasyReactiveProcessor {
             Optional<ObservabilityIntegrationBuildItem> observabilityIntegrationBuildItem) {
         // replace default auth failure handler added by vertx-http so that our exception mappers can customize response
         return new FilterBuildItem(
-                recorder.defaultAuthFailureHandler(deployment.getDeployment(), observabilityIntegrationBuildItem.isPresent()),
+                recorder.defaultAuthFailureHandler(deployment.getDeployment(),
+                        observabilityIntegrationBuildItem.map(ObservabilityIntegrationBuildItem::getTemplatePathMatcher)
+                                .orElse(null)),
                 SecurityHandlerPriorities.AUTHENTICATION - 1);
     }
 

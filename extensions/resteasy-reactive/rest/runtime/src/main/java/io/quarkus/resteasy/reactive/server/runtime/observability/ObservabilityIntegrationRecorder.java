@@ -21,15 +21,24 @@ public class ObservabilityIntegrationRecorder {
     private static final Logger log = Logger.getLogger(ObservabilityIntegrationRecorder.class);
 
     /**
+     * Returns the matcher that finds the URI Template path of a request. It is built once, as building it walks all the
+     * resource classes and the deployment does not change after start.
+     */
+    public RuntimeValue<RuntimeResourceMatcher> resourceMatcher(RuntimeValue<Deployment> deploymentRV) {
+        return new RuntimeValue<>(new RuntimeResourceMatcher(deploymentRV.getValue()));
+    }
+
+    /**
      * Returns a handler that sets the special property URI Template path needed by various observability integrations
      */
-    public Handler<RoutingContext> preAuthFailureHandler(RuntimeValue<Deployment> deploymentRV) {
+    public Handler<RoutingContext> preAuthFailureHandler(RuntimeValue<Deployment> deploymentRV,
+            RuntimeValue<RuntimeResourceMatcher> matcherRV) {
         return new Handler<RoutingContext>() {
             @Override
             public void handle(RoutingContext event) {
                 if (shouldHandle(event)) {
                     try {
-                        setTemplatePath(event, deploymentRV.getValue());
+                        setTemplatePath(event, deploymentRV.getValue(), matcherRV.getValue());
                     } catch (Exception e) {
                         log.debug("Unable to set template path for observability", e);
                     }
@@ -48,9 +57,9 @@ public class ObservabilityIntegrationRecorder {
         };
     }
 
-    public static void setTemplatePath(RoutingContext rc, Deployment deployment) {
-        RuntimeResourceMatcher.Match match = new RuntimeResourceMatcher(deployment)
-                .match(getPathWithoutPrefix(rc, deployment), rc.request().method().name());
+    public static void setTemplatePath(RoutingContext rc, Deployment deployment, RuntimeResourceMatcher matcher) {
+        RuntimeResourceMatcher.Match match = matcher.match(getPathWithoutPrefix(rc, deployment),
+                rc.request().method().name());
         if (match != null) {
             setUrlPathTemplate(rc, match.template());
         }

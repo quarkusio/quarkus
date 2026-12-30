@@ -10,6 +10,8 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.ext.ContextResolver;
 import jakarta.ws.rs.ext.Providers;
 
+import org.jboss.resteasy.reactive.client.impl.ClientRequestContextImpl;
+import org.jboss.resteasy.reactive.client.impl.ProvidersImpl;
 import org.jboss.resteasy.reactive.client.impl.RestClientRequestContext;
 
 import com.fasterxml.jackson.annotation.JsonView;
@@ -51,11 +53,19 @@ final class JacksonUtil {
     }
 
     private static Providers getProviders(RestClientRequestContext context) {
-        if (context != null && context.getClientRequestContext() != null) {
-            return context.getClientRequestContext().getProviders();
+        if (context == null) {
+            return null;
         }
 
-        return null;
+        // the client request context is cleared when the request context is closed, which can happen on the event loop
+        // while the entity is still being read on another thread (e.g. Response#readEntity), so only read it once
+        ClientRequestContextImpl clientRequestContext = context.getClientRequestContext();
+        if (clientRequestContext != null) {
+            return clientRequestContext.getProviders();
+        }
+
+        // same lookup as the providers of the cleared client request context, so a registered ContextResolver is still used
+        return new ProvidersImpl(context);
     }
 
     static Optional<Class<?>> matchingView(Annotation[] annotations) {

@@ -6,7 +6,6 @@ import static io.quarkus.qute.ValueResolvers.OR;
 import static io.quarkus.qute.runtime.EngineProducer.CDI_NAMESPACE;
 import static io.quarkus.qute.runtime.EngineProducer.INJECT_NAMESPACE;
 import static java.util.function.Predicate.not;
-import static java.util.stream.Collectors.toMap;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -1153,7 +1152,9 @@ public class QuteProcessor {
             }
         };
         Map<String, BeanInfo> namedBeans = synthesisFinished.beanStream().withName()
-                .collect(toMap(BeanInfo::getName, Function.identity()));
+                .collect(Collectors.groupingBy(BeanInfo::getName,
+                        Collectors.collectingAndThen(Collectors.toSet(),
+                                synthesisFinished.getBeanResolver()::resolveAmbiguity)));
         // Map implicit class -> set of used members
         Map<DotName, Set<String>> implicitClassToMembersUsed = new HashMap<>();
 

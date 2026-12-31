@@ -46,6 +46,27 @@ To use Compose Dev Services, you need:
 Compose Dev Services is only compatible with Compose V2.
 ====
 
+== Enabling Compose Dev Services
+
+Compose Dev Services is part of the Dev Services support, which is added to your application by extensions providing dev services, such as `quarkus-jdbc-postgresql`.
+If your application does not use any of these extensions, Compose files are ignored.
+In this case, add the `quarkus-devservices` extension to your project:
+
+[source,xml,role="primary asciidoc-tabs-target-sync-cli asciidoc-tabs-target-sync-maven"]
+.pom.xml
+----
+<dependency>
+    <groupId>io.quarkus</groupId>
+    <artifactId>quarkus-devservices</artifactId>
+</dependency>
+----
+
+[source,gradle,role="secondary asciidoc-tabs-target-sync-gradle"]
+.build.gradle
+----
+implementation("io.quarkus:quarkus-devservices")
+----
+
 == Using Compose Dev Services
 
 Let's see how to use Compose Dev Services with examples ranging from simple to more complex scenarios.

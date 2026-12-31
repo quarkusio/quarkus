@@ -15,7 +15,6 @@ import static org.twdata.maven.mojoexecutor.MojoExecutor.plugin;
 import static org.twdata.maven.mojoexecutor.MojoExecutor.version;
 
 import java.io.File;
-import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -33,7 +32,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
-import java.util.Scanner;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -537,20 +535,7 @@ public class DevMojo extends AbstractMojo {
 
         saveTerminalState();
 
-        analyticsProvider.buildAnalyticsUserInput((String prompt) -> {
-            System.out.print(prompt);
-            try (Scanner scanner = new Scanner(new FilterInputStream(System.in) {
-                @Override
-                public void close() throws IOException {
-                    //don't close System.in!
-                }
-            })) {
-                return scanner.nextLine();
-            } catch (Exception e) {
-                getLog().debug("Failed to collect user input for analytics", e);
-                return "";
-            }
-        });
+        analyticsProvider.buildAnalyticsUserInput(System.in, System.out);
 
         copySurefireVariables();
 

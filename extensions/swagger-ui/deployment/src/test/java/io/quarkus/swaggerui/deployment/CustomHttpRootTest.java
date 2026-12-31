@@ -27,7 +27,15 @@ public class CustomHttpRootTest {
     public void shouldUseCustomConfig() {
         String indexHtml = RestAssured.when().get("/q/swagger-ui/index.html").then().statusCode(200).extract().asString();
         assertResolvedPath(indexHtml, URL_PATTERN, "http://h/prefix/foo/q/swagger-ui/", "/prefix/foo/q/openapi");
-        assertResolvedPath(indexHtml, SERVER_BASE_PATTERN, "http://h/prefix/foo/q/swagger-ui/", "/prefix/foo/");
+        Matcher serverBase = SERVER_BASE_PATTERN.matcher(indexHtml);
+        assertTrue(serverBase.find());
+        String relativeServer = serverBase.group(1);
+        assertEquals("/foo/bar/hello", operationPath("http://h/foo/q/swagger-ui/", relativeServer));
+        assertEquals("/prefix/foo/bar/hello", operationPath("http://h/prefix/foo/q/swagger-ui/", relativeServer));
+    }
+
+    private static String operationPath(String pageUrl, String relativeServer) {
+        return URI.create(pageUrl).resolve(relativeServer).resolve("foo/bar/hello").getPath();
     }
 
     private static void assertResolvedPath(String indexHtml, Pattern pattern, String pageUrl, String expectedPath) {

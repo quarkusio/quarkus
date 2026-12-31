@@ -59,18 +59,9 @@ For Maven, merge the configuration into the existing `maven-compiler-plugin` ent
 
 include::{includes}/quarkus-data-processor-config.adoc[]
 
-Now run xref:continuous-testing.adoc[Quarkus continuous testing] from the project directory in a separate tab of your terminal:
+In a separate terminal, start xref:continuous-testing.adoc[continuous testing] from the project directory:
 
-[source,bash]
-----
-quarkus test
-----
-
-If you are not using the Quarkus CLI, run `./mvnw quarkus:test` with Maven or `./gradlew quarkusTest` with Gradle.
-
-You don't need to restart Quarkus testing, it will re-run tests continuously after every change.
-
-TIP: A _datasource_ provides connections to your database. In dev and test modes, if you don't configure a database connection, Quarkus can automatically start a PostgreSQL container for you via xref:dev-services.adoc[Dev Services]. See the xref:datasource.adoc[Datasource guide] for more details.
+include::{includes}/hibernate-orm-continuous-testing.adoc[]
 
 == Database initialization
 

@@ -21,6 +21,7 @@ import io.quarkus.devtools.messagewriter.MessageIcons;
 import io.quarkus.devtools.messagewriter.MessageWriter;
 import io.quarkus.maven.utilities.MojoUtils;
 import io.quarkus.maven.utilities.PomTransformer;
+import io.quarkus.registry.catalog.ExtensionCatalog;
 
 /**
  * Instances of this class are thread-safe. They create a new project extracting all the necessary properties from an instance
@@ -35,6 +36,7 @@ public class CreateExtensionCommandHandler {
     final Path extensionsParentDir;
     final Path itTestParentDir;
     final Path bomDir;
+    final ExtensionCatalog extensionCatalog;
 
     public CreateExtensionCommandHandler(String groupId,
             String artifactId,
@@ -50,6 +52,21 @@ public class CreateExtensionCommandHandler {
             Path extensionsParentDir,
             Path itTestParentDir,
             Path bomDir) {
+        this(groupId, artifactId, input, newExtensionDir, extensionsParentDir, itTestParentDir, bomDir, null);
+    }
+
+    /**
+     * @param extensionCatalog the catalog of the target platform, used to resolve the extension codestarts matching
+     *        the target Quarkus version; if null, the extension codestarts bundled with these tools are used
+     */
+    public CreateExtensionCommandHandler(String groupId,
+            String artifactId,
+            QuarkusExtensionCodestartProjectInput input,
+            Path newExtensionDir,
+            Path extensionsParentDir,
+            Path itTestParentDir,
+            Path bomDir,
+            ExtensionCatalog extensionCatalog) {
         this.groupId = groupId;
         this.artifactId = artifactId;
         this.input = input;
@@ -57,13 +74,15 @@ public class CreateExtensionCommandHandler {
         this.extensionsParentDir = extensionsParentDir;
         this.itTestParentDir = itTestParentDir;
         this.bomDir = bomDir;
+        this.extensionCatalog = extensionCatalog;
     }
 
     public QuarkusCommandOutcome execute(MessageWriter log)
             throws QuarkusCommandException {
         try {
-            final QuarkusExtensionCodestartCatalog catalog = QuarkusExtensionCodestartCatalog
-                    .fromBaseCodestartsResources(log);
+            final QuarkusExtensionCodestartCatalog catalog = extensionCatalog == null
+                    ? QuarkusExtensionCodestartCatalog.fromBaseCodestartsResources(log)
+                    : QuarkusExtensionCodestartCatalog.fromExtensionsCatalog(extensionCatalog, log);
             catalog.createProject(input).generate(newExtensionDir);
 
             final String extensionDirName = newExtensionDir.getFileName().toString();

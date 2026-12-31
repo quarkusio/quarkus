@@ -89,6 +89,9 @@ class NettyProcessor {
 
     private static final int DEFAULT_NETTY_ALLOCATOR_MAX_ORDER = 3;
 
+    private static final String EVENT_LOOP_IO_RATIO = "io.netty.eventLoop.ioRatio";
+    private static final String DEFAULT_EVENT_LOOP_IO_RATIO = "50";
+
     static {
         InternalLoggerFactory.setDefaultFactory(new JBossNettyLoggerFactory());
     }
@@ -156,6 +159,14 @@ class NettyProcessor {
         // expensive but deterministic.
         // See https://github.com/quarkusio/quarkus/issues/54011
         return new SystemPropertyBuildItem("io.netty.ignoreExpensiveClean", "true");
+    }
+
+    @BuildStep
+    public SystemPropertyBuildItem limitEventLoopTaskTime() {
+        // Netty 4.2 event loops run all queued tasks before returning to I/O (ioRatio 100), while Netty 4.1 and
+        // Vert.x 4 used 50. Responses of blocking and virtual thread endpoints are event loop tasks.
+        // See https://github.com/quarkusio/quarkus/issues/58611
+        return new SystemPropertyBuildItem(EVENT_LOOP_IO_RATIO, DEFAULT_EVENT_LOOP_IO_RATIO);
     }
 
     @BuildStep
@@ -243,6 +254,7 @@ class NettyProcessor {
         NativeImageConfigBuildItem.Builder builder = NativeImageConfigBuildItem.builder()
                 // Set maxOrder for PooledByteBufAllocator (not used by the default AdaptiveByteBufAllocator)
                 .addNativeImageSystemProperty("io.netty.allocator.maxOrder", maxOrder)
+                .addNativeImageSystemProperty(EVENT_LOOP_IO_RATIO, DEFAULT_EVENT_LOOP_IO_RATIO)
                 // Spotted with Netty 4.1.135.Final
                 .addRuntimeInitializedClass("io.netty.internal.tcnative.SSL")
                 // Runtime initialize to respect io.netty.handler.ssl.conscrypt.useBufferAllocator

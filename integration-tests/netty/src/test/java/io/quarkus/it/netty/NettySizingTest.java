@@ -30,6 +30,9 @@ public class NettySizingTest {
         expected.put("netty.availableProcessors", String.valueOf(availableProcessors));
         expected.put("netty.mainEventLoopGroup.executors", String.valueOf(availableProcessors * 2));
         expected.put("netty.defaultSizedEventLoopGroup.executors", String.valueOf(availableProcessors * 2));
+        // Quarkus sets io.netty.eventLoop.ioRatio, Netty defaults to 100
+        expected.put("netty.mainEventLoopGroup.ioRatio", "50");
+        expected.put("netty.defaultSizedEventLoopGroup.ioRatio", "50");
         expected.put("netty.allocator", "io.netty.buffer.AdaptiveByteBufAllocator");
         expected.put("netty.adaptive.lowMemory", String.valueOf(maxMemory <= LOW_MEMORY_THRESHOLD));
         expected.put("netty.adaptive.chunkReuseQueueCapacity", String.valueOf(Math.max(2, availableProcessors * 2)));

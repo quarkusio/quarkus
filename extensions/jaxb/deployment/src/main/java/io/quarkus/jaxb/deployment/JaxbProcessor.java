@@ -446,10 +446,11 @@ public class JaxbProcessor {
             archive.accept(tree -> {
                 var arch = tree.getPath(path);
                 if (arch != null && Files.isDirectory(arch)) {
-                    JaxbProcessor.safeWalk(arch)
-                            .filter(Files::isRegularFile)
-                            .filter(p -> p.getFileName().toString().equals("jaxb.index"))
-                            .forEach(p1 -> handleJaxbFile(p1, resource, reflectiveClass, classesToBeBound));
+                    try (Stream<Path> files = JaxbProcessor.safeWalk(arch)) {
+                        files.filter(Files::isRegularFile)
+                                .filter(p -> p.getFileName().toString().equals("jaxb.index"))
+                                .forEach(p1 -> handleJaxbFile(p1, resource, reflectiveClass, classesToBeBound));
+                    }
                 }
             });
         }

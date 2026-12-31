@@ -6,17 +6,27 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import io.opentelemetry.sdk.metrics.data.MetricData;
+import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
-import io.restassured.common.mapper.TypeRef;
+import io.quarkus.test.opentelemetry.MetricExporterClient;
 
 @QuarkusTest
 public class ObservationEndpointTest {
+
+    @TestHTTPResource
+    URI applicationUri;
+
+    MetricExporterClient metricExporter() {
+        return MetricExporterClient.at(applicationUri);
+    }
 
     @BeforeEach
     void reset() {
@@ -87,11 +97,8 @@ public class ObservationEndpointTest {
         getSpans(1);
 
         // Verify no observation metrics are exported via OTel (metrics exporter is disabled)
-        List<Map<String, Object>> metrics = getMetrics("manual.operation");
-        assertThat(metrics).isEmpty();
-
-        metrics = getMetrics("service.work");
-        assertThat(metrics).isEmpty();
+        assertThat(metricExporter().fetch()).extracting(MetricData::getName)
+                .doesNotContain("manual.operation", "service.work");
     }
 
     @SuppressWarnings("unchecked")
@@ -101,14 +108,6 @@ public class ObservationEndpointTest {
             assertThat(result).hasSizeGreaterThanOrEqualTo(minCount);
         });
         return get("/export").as(List.class);
-    }
-
-    private List<Map<String, Object>> getMetrics(String metricName) {
-        return given()
-                .queryParam("name", metricName)
-                .get("/export/metrics")
-                .body().as(new TypeRef<>() {
-                });
     }
 
     @SuppressWarnings("unchecked")

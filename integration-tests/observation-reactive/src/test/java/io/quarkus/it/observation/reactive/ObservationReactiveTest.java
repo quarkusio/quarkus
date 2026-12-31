@@ -10,6 +10,7 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
@@ -19,13 +20,24 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.sdk.metrics.data.HistogramPointData;
+import io.opentelemetry.sdk.metrics.data.MetricData;
+import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.opentelemetry.MetricExporterClient;
 import io.restassured.common.mapper.TypeRef;
 
 @QuarkusTest
 public class ObservationReactiveTest {
 
     private static final Logger logger = Logger.getLogger(ObservationReactiveTest.class);
+
+    @TestHTTPResource
+    URI applicationUri;
+
+    MetricExporterClient metricExporter() {
+        return MetricExporterClient.at(applicationUri);
+    }
 
     @BeforeEach
     @AfterEach
@@ -430,36 +442,21 @@ public class ObservationReactiveTest {
         });
     }
 
-    private List<Map<String, Object>> getMetrics(String metricName) {
-        return given()
-                .queryParam("name", metricName)
-                .get("/export/metrics")
-                .body().as(new TypeRef<>() {
-                });
-    }
-
     /**
      * Returns the total recording count of an observation timer metric. A single metric can be
      * partitioned into several data points (one per attribute set, e.g. {@code name=Naruto} and
-     * {@code name=Goku}) and the exporter may hold several cumulative snapshots. This sums the
-     * counts of all points within a snapshot and returns the maximum across snapshots, which under
-     * cumulative temporality is the total number of recordings. Assertions use {@code >=} the number
+     * {@code name=Goku}). This sums the counts of all points, which under cumulative temporality
+     * is the total number of recordings. Assertions use {@code >=} the number
      * of requests the test issued, since the timer is cumulative for the JVM lifetime.
      */
-    @SuppressWarnings("unchecked")
     private long getTimerCount(String metricName) {
-        List<Map<String, Object>> metrics = getMetrics(metricName);
+        List<MetricData> metrics = metricExporter().fetch().stream()
+                .filter(metric -> metric.getName().equals(metricName)).toList();
         assertThat(metrics).isNotEmpty();
-        long max = 0;
-        for (Map<String, Object> metric : metrics) {
-            Map<String, Object> data = (Map<String, Object>) metric.get("data");
-            List<Map<String, Object>> points = (List<Map<String, Object>>) data.get("points");
-            long snapshotCount = points.stream()
-                    .mapToLong(point -> ((Number) point.get("count")).longValue())
-                    .sum();
-            max = Math.max(max, snapshotCount);
-        }
-        return max;
+        return metrics.stream()
+                .flatMap(metric -> metric.getHistogramData().getPoints().stream())
+                .mapToLong(HistogramPointData::getCount)
+                .sum();
     }
 
     private Map<String, Object> getSpanByKindAndParentId(List<Map<String, Object>> spans,

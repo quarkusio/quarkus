@@ -30,8 +30,10 @@ public interface PropertiesRealmConfig {
     boolean enabled();
 
     /**
-     * If the properties are stored in plain text. If this is false (the default) then it is expected
-     * that the passwords are of the form HEX( MD5( username ":" realm ":" password ) )
+     * If the passwords are stored in the users properties file as plain text.
+     * If this is false (the default) then it is expected that each password is the hexadecimal MD5 digest of
+     * {@code username ":" realm ":" password}, where {@code realm} is the value of {@code realm-name}.
+     * This realm supports no other digest algorithm.
      */
     @WithDefault("false")
     boolean plainText();

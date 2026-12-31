@@ -13,6 +13,7 @@ import io.micrometer.core.instrument.Metrics;
 import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.Tags;
 import io.quarkus.micrometer.runtime.binder.HttpBinderConfiguration;
+import io.quarkus.micrometer.runtime.config.runtime.VertxEventBusConfig;
 import io.quarkus.micrometer.runtime.export.exemplars.OpenTelemetryContextUnwrapper;
 import io.quarkus.micrometer.runtime.meters.Gauges;
 import io.quarkus.vertx.http.runtime.ExtendedQuarkusVertxHttpMetrics;
@@ -34,6 +35,8 @@ public class VertxMeterBinderAdapter extends MetricsOptions
 
     private final Gauges<LongAdder> longAdderGauges = Gauges.longAdder();
     private final Gauges<AtomicReference<Double>> doubleGauges = Gauges.of(() -> new AtomicReference<>(0.0));
+    // One for all event buses, so the limit on address tag values is shared
+    private final EventBusAddressNormalizer eventBusAddresses = new EventBusAddressNormalizer();
 
     private HttpBinderConfiguration httpBinderConfiguration;
     private OpenTelemetryContextUnwrapper openTelemetryContextUnwrapper;
@@ -45,6 +48,10 @@ public class VertxMeterBinderAdapter extends MetricsOptions
             OpenTelemetryContextUnwrapper openTelemetryContextUnwrapper) {
         this.openTelemetryContextUnwrapper = openTelemetryContextUnwrapper;
         this.httpBinderConfiguration = httpBinderConfiguration;
+    }
+
+    void configureEventBusAddresses(VertxEventBusConfig config) {
+        eventBusAddresses.configure(config);
     }
 
     @Override
@@ -177,7 +184,7 @@ public class VertxMeterBinderAdapter extends MetricsOptions
 
     @Override
     public EventBusMetrics<?> createEventBusMetrics() {
-        return new VertxEventBusMetrics(Metrics.globalRegistry, Tags.empty(), longAdderGauges);
+        return new VertxEventBusMetrics(Metrics.globalRegistry, Tags.empty(), longAdderGauges, eventBusAddresses);
     }
 
     /**

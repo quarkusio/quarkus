@@ -1074,6 +1074,11 @@ This cache is enabled by default with the `quarkus.oidc.default-token-cache-enab
 
 `quarkus.oidc.token-cache.max-size`, `quarkus.oidc.token-cache.time-to-live` and `quarkus.oidc.token-cache.clean-up-timer-interval` are properties for managing the default token introspection and `UserInfo` cache.
 
+When the default token cache is enabled and active (`quarkus.oidc.default-token-cache-enabled=true` and `quarkus.oidc.token-cache.max-size` is greater than `0`), an OIDC service tenant ID cannot contain `|`.
+Quarkus rejects this configuration at startup because the separator is also used in the cache key and can make distinct tenant and token pairs share an entry.
+This restriction applies even when a tenant has not enabled storing introspection results, because it can still read an entry stored by another tenant.
+Use a tenant ID without `|`, or disable the default token cache.
+
 See also the <<custom-token-introspection-cache>> and <<custom-user-info-cache>> sections for details about customizing both the token introspection and `UserInfo` result caches.
 
 `quarkus.oidc.cache-user-info-in-idtoken` is a possible cache optimization option when you work with OAuth2 providers, when an internal ID token is generated and encrypted in the session cookie. In this case, the UserInfo JSON can be saved directly in the generated ID token, before it is encrypted, avoiding the need for keeping the server-side `UserInfo` cache.

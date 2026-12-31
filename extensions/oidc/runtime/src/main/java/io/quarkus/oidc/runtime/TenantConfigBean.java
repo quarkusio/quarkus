@@ -25,10 +25,14 @@ public final class TenantConfigBean {
     private final Map<String, TenantConfigContext> dynamicTenantsConfig;
     private final TenantConfigContext defaultTenant;
     private final TenantContextFactory tenantContextFactory;
+    private final boolean defaultTokenCacheActive;
 
     TenantConfigBean(Vertx vertx, TlsConfigurationRegistry tlsConfigurationRegistry, OidcImpl oidc,
             boolean securityEventsEnabled, ProxyConfigurationRegistry proxyConfigurationRegistry,
-            Set<OidcRoute> allowedRoutes, boolean userInfoInjectionPointDetected) {
+            Set<OidcRoute> allowedRoutes, boolean userInfoInjectionPointDetected, boolean defaultTokenCacheActive) {
+        this.defaultTokenCacheActive = defaultTokenCacheActive;
+        verifyDefaultCacheTenantId(oidc.getDefaultTenantConfig());
+        oidc.getStaticTenantConfigs().values().forEach(this::verifyDefaultCacheTenantId);
         this.tenantContextFactory = new TenantContextFactory(vertx, tlsConfigurationRegistry, securityEventsEnabled,
                 proxyConfigurationRegistry, allowedRoutes, userInfoInjectionPointDetected);
         this.dynamicTenantsConfig = new ConcurrentHashMap<>();
@@ -46,8 +50,17 @@ public final class TenantConfigBean {
         }
     }
 
+    private void verifyDefaultCacheTenantId(OidcTenantConfig oidcConfig) {
+        if (defaultTokenCacheActive && oidcConfig.tenantEnabled() && OidcUtils.isServiceApp(oidcConfig)
+                && oidcConfig.tenantId().orElseThrow().indexOf('|') >= 0) {
+            throw new ConfigurationException("OIDC service tenant id '" + oidcConfig.tenantId().get()
+                    + "' cannot contain '|' while the default token cache is active");
+        }
+    }
+
     Uni<TenantConfigContext> createDynamicTenantContext(OidcTenantConfig oidcConfig) {
         var tenantId = oidcConfig.tenantId().orElseThrow();
+        verifyDefaultCacheTenantId(oidcConfig);
 
         var tenant = dynamicTenantsConfig.get(tenantId);
         if (tenant != null) {
@@ -82,6 +95,7 @@ public final class TenantConfigBean {
 
     Uni<TenantConfigContext> updateDynamicTenantContext(OidcTenantConfig oidcConfig) {
         var tenantId = oidcConfig.tenantId().orElseThrow();
+        verifyDefaultCacheTenantId(oidcConfig);
         var tenant = dynamicTenantsConfig.get(tenantId);
         if (tenant != null) {
             LOG.debugf("Updating the resolved tenant %s configuration with a new configuration", tenantId);
@@ -100,6 +114,7 @@ public final class TenantConfigBean {
 
     Uni<TenantConfigContext> replaceDynamicTenantContext(OidcTenantConfig oidcConfig, Vertx vertx) {
         var tenantId = oidcConfig.tenantId().orElseThrow();
+        verifyDefaultCacheTenantId(oidcConfig);
         LOG.debugf("Replacing the resolved tenant %s configuration with a new configuration", tenantId);
         var previousContext = dynamicTenantsConfig.remove(tenantId);
         if (previousContext != null && previousContext.provider() != null) {

@@ -192,7 +192,7 @@ public class VertxRedisClientFactory {
         }
     }
 
-    private static NetClientOptions toNetClientOptions(RedisClientConfig config, ProxyConfigurationRegistry proxyRegistry) {
+    static NetClientOptions toNetClientOptions(RedisClientConfig config, ProxyConfigurationRegistry proxyRegistry) {
         NetConfig tcp = config.tcp();
         NetClientOptions net = new NetClientOptions();
 
@@ -206,7 +206,10 @@ public class VertxRedisClientFactory {
         net.setReconnectInterval(config.reconnectInterval().toMillis());
 
         tcp.localAddress().ifPresent(net::setLocalAddress);
-        Optional<ProxyConfiguration> proxyConfig = proxyRegistry.get(tcp.proxyConfigurationName());
+        Optional<String> proxyName = tcp.proxyConfigurationName();
+        Optional<ProxyConfiguration> proxyConfig = proxyName.filter(ProxyConfigurationRegistry.NONE::equals).isPresent()
+                ? Optional.empty()
+                : proxyRegistry.get(proxyName);
         proxyConfig.ifPresent(proxy -> {
             ProxyOptions po = new ProxyOptions();
             po.setHost(proxy.host());

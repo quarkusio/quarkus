@@ -52,7 +52,9 @@ public interface GraphQLClientConfig {
      * The name of the proxy configuration to use.
      *
      * If not set and the default proxy configuration is configured ({@code quarkus.proxy.*}) then that will be used.
-     * If the proxy configuration name is set, the configuration from {@code quarkus.proxy.<name>.*} will be used.
+     * If the proxy configuration name is set to {@code none}, no proxy configuration is used.
+     * If the proxy configuration name is set to another value, the configuration from {@code quarkus.proxy.<name>.*} will be
+     * used.
      * If the proxy configuration name is set, but no proxy configuration is found with that name, then an error will be thrown
      * at runtime.
      */

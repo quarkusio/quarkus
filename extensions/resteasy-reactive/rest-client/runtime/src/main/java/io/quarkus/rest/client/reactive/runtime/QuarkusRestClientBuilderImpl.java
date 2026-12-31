@@ -194,7 +194,7 @@ public class QuarkusRestClientBuilderImpl implements QuarkusRestClientBuilder {
     @Override
     public QuarkusRestClientBuilder register(Class<?> componentClass, Class<?>... contracts) {
         delegate.register(componentClass, contracts);
-        return null;
+        return this;
     }
 
     @Override

@@ -222,6 +222,7 @@ public class SmallRyeGraphQLClientRecorder {
                 .ifPresent(transformed::setExecuteSingleOperationsOverWebsocket);
         quarkusConfig.websocketInitializationTimeout().ifPresent(transformed::setWebsocketInitializationTimeout);
         quarkusConfig.allowUnexpectedResponseFields().ifPresent(transformed::setAllowUnexpectedResponseFields);
+        quarkusConfig.ignoreUnknownSubtypes().ifPresent(transformed::setIgnoreUnknownSubtypes);
         transformed.setDynamicHeaders(new HashMap<>());
         return transformed;
     }

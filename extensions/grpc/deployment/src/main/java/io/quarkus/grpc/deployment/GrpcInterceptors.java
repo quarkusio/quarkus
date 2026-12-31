@@ -50,6 +50,20 @@ final class GrpcInterceptors {
         return new GrpcInterceptors(globalInterceptors, nonGlobalInterceptors);
     }
 
+    /**
+     * Loads an interceptor class with the context class loader, so that a service can capture it.
+     *
+     * @param className the name of the interceptor class
+     * @return the interceptor class
+     */
+    static Class<?> loadInterceptorClass(String className) {
+        try {
+            return Thread.currentThread().getContextClassLoader().loadClass(className);
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("Unable to load the gRPC interceptor class " + className, e);
+        }
+    }
+
     private static Set<DotName> allGlobalInterceptors(IndexView index, DotName interceptorInterface) {
         Set<DotName> result = new HashSet<>();
         for (AnnotationInstance instance : index.getAnnotations(GLOBAL_INTERCEPTOR)) {

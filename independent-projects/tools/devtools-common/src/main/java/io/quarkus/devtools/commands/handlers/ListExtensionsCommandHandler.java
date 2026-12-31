@@ -109,8 +109,9 @@ public class ListExtensionsCommandHandler implements QuarkusCommandHandler {
 
         Map<ArtifactKey, ArtifactCoords> installedByKey;
         try {
+            // The same extension can be declared more than once (e.g. in different Gradle scopes); keep the first one
             installedByKey = extensionManager.getInstalled().stream()
-                    .collect(toMap(ArtifactCoords::getKey, Function.identity()));
+                    .collect(toMap(ArtifactCoords::getKey, Function.identity(), (first, duplicate) -> first));
         } catch (IOException e) {
             throw new QuarkusCommandException("Failed to determine the list of installed extensions", e);
         }

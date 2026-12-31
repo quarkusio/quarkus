@@ -195,6 +195,8 @@ To trigger a container image build:
 
 The build that is performed is an S2I binary build.
 The input of the build is the JAR file that has been built locally and the build output is an `ImageStream` that is configured to automatically trigger a deployment.
+For an OpenShift 4 `Deployment` that references the generated image by its local name, Quarkus adds an `image.openshift.io/triggers` annotation so OpenShift can update the container from the build output's `ImageStreamTag`.
+If you supply your own trigger annotation, Quarkus leaves that value in place.
 The base or builder image is specified by using `base-jvm-image` and `base-native-image` for JVM and native mode respectively.
 An `ImageStream` for the image is automatically generated, unless these properties are used to reference an existing `ImageStreamTag` in the internal openshift registry.
 For example:

@@ -52,6 +52,7 @@ public class OpenshiftWithLocalDockerAndDeploymentResourceTest {
         assertThat(kubernetesList.get(0)).isInstanceOfSatisfying(Deployment.class, d -> {
             assertThat(d.getMetadata()).satisfies(m -> {
                 assertThat(m.getName()).isEqualTo("openshift-with-local-docker-and-deployment-resource");
+                assertThat(m.getAnnotations()).doesNotContainKey("image.openshift.io/triggers");
             });
 
             assertThat(kubernetesList).filteredOn(h -> "BuildConfig".equals(h.getKind())).hasSize(0);

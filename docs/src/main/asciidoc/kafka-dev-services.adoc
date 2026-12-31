@@ -87,7 +87,7 @@ For Strimzi, you can select any image with a Kafka version which has Kraft suppo
 
 [source, properties]
 ----
-quarkus.kafka.devservices.image-name=quay.io/strimzi-test-container/test-container:0.115.0-kafka-4.2.0
+quarkus.kafka.devservices.image-name=quay.io/strimzi-test-container/test-container:0.117.0-kafka-4.2.1
 ----
 
 == Configuring Kafka topics
@@ -140,7 +140,7 @@ It relies on a `compose-devservices.yml`, such as:
 name: <application name>
 services:
   kafka:
-    image: apache/kafka-native:4.2.0
+    image: apache/kafka-native:4.2.2
     restart: "no"
     ports:
       - '9092'

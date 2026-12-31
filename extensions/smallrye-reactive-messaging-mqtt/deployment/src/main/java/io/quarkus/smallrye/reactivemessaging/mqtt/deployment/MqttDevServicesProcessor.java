@@ -1,5 +1,6 @@
 package io.quarkus.smallrye.reactivemessaging.mqtt.deployment;
 
+import static io.quarkus.devservices.common.ConfigureUtil.getDefaultImageNameFor;
 import static io.quarkus.devservices.common.ContainerLocator.locateContainerWithLabels;
 import static io.quarkus.devservices.common.Labels.QUARKUS_DEV_SERVICE;
 
@@ -80,7 +81,7 @@ public class MqttDevServicesProcessor {
                                 "mp.messaging.connector.smallrye-mqtt.port", String.valueOf(containerAddress.getPort())))
                         .build())
                 .or(() -> ComposeLocator.locateContainer(compose,
-                        List.of(config.imageName(), "hivemq", "eclipse-mosquitto"),
+                        List.of(config.imageName().orElse(getDefaultImageNameFor("mqtt")), "hivemq", "eclipse-mosquitto"),
                         launchMode.getLaunchMode()).stream()
                         .filter(r -> Arrays.stream(r.containerInfo().exposedPorts())
                                 .anyMatch(c -> c.privatePort() == MQTT_PORT || c.privatePort() == MQTT_TLS_PORT))
@@ -102,7 +103,8 @@ public class MqttDevServicesProcessor {
                         .feature(Feature.MESSAGING_MQTT)
                         .serviceConfig(config)
                         .startable(() -> new ConfiguredMqttContainer(
-                                DockerImageName.parse(config.imageName()).asCompatibleSubstituteFor("mqtt"),
+                                DockerImageName.parse(config.imageName().orElse(getDefaultImageNameFor("mqtt")))
+                                        .asCompatibleSubstituteFor("mqtt"),
                                 config.port().orElse(0),
                                 launchMode.getLaunchMode() == LaunchMode.DEVELOPMENT ? config.serviceName() : null,
                                 compose.getDefaultNetworkId(),

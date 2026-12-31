@@ -81,7 +81,7 @@ import io.quarkus.vertx.http.deployment.spi.HttpServerStartedBuildItem;
 import io.quarkus.vertx.http.deployment.spi.UseManagementInterfaceBuildItem;
 import io.quarkus.vertx.http.runtime.CurrentRequestProducer;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
-import io.quarkus.vertx.http.runtime.HostValidationRecorder;
+import io.quarkus.vertx.http.runtime.HostValidationFilter;
 import io.quarkus.vertx.http.runtime.HttpCertificateUpdateEventListener;
 import io.quarkus.vertx.http.runtime.HttpStaticDirConfig;
 import io.quarkus.vertx.http.runtime.RouteHandler;
@@ -109,6 +109,8 @@ class VertxHttpProcessor {
     private static final String META_INF_SERVICES_EXCHANGE_ATTRIBUTE_BUILDER = "META-INF/services/io.quarkus.vertx.http.runtime.attribute.ExchangeAttributeBuilder";
     private static final Logger logger = Logger.getLogger(VertxHttpProcessor.class);
     private static final String CORS_FILTER = "io.quarkus.vertx.http.cors-filter";
+    private static final String HOST_VALIDATION_FILTER = "io.quarkus.vertx.http.host-validation-filter";
+    private static final String BODY_HANDLER = "io.quarkus.vertx.http.body-handler";
 
     // For enabling HTTPS port in Kubernetes
     private static final String HTTP_SSL_PREFIX = "quarkus.http.ssl.certificate.";
@@ -208,10 +210,15 @@ class VertxHttpProcessor {
     }
 
     @BuildStep
-    @Record(ExecutionTime.RUNTIME_INIT)
-    FilterBuildItem hostValidation(HostValidationRecorder recorder) {
+    FilterBuildItem hostValidation(ServiceRegistrar serviceRegistrar) {
+        serviceRegistrar.forService(RouteHandler.class, HOST_VALIDATION_FILTER)
+                .require(VertxHttpConfig.class)
+                .optional()
+                .onStart((ctx, httpConfig) -> Optional.ofNullable(
+                        HostValidationFilter.create(httpConfig.hostValidation(), httpConfig.host(), false)));
         // If the handler is null, it will be automatically filtered out by finalizeRouter.
-        return new FilterBuildItem(recorder.hostValidationHandler(), SecurityHandlerPriorities.HOST_VALIDATION);
+        return new FilterBuildItem(serviceRegistrar.getRecorderProxy(RouteHandler.class, HOST_VALIDATION_FILTER),
+                SecurityHandlerPriorities.HOST_VALIDATION);
     }
 
     @BuildStep
@@ -391,8 +398,7 @@ class VertxHttpProcessor {
             List<RouteBuildItem> routes,
             VertxHttpBuildTimeConfig httpBuildTimeConfig,
             ManagementInterfaceBuildTimeConfig managementBuildTimeConfig,
-            NonApplicationRootPathBuildItem nonApplicationRootPath,
-            ShutdownContextBuildItem shutdown) {
+            NonApplicationRootPathBuildItem nonApplicationRootPath) {
 
         RuntimeValue<Router> httpRouteRouter = initialRouter.getHttpRouter();
         RuntimeValue<io.vertx.mutiny.ext.web.Router> mutinyRouter = initialRouter.getMutinyRouter();
@@ -455,9 +461,11 @@ class VertxHttpProcessor {
     }
 
     @BuildStep
-    @Record(ExecutionTime.RUNTIME_INIT)
-    BodyHandlerBuildItem bodyHandler(VertxHttpRecorder recorder) {
-        return new BodyHandlerBuildItem(recorder.createBodyHandler());
+    BodyHandlerBuildItem bodyHandler(ServiceRegistrar serviceRegistrar) {
+        serviceRegistrar.forService(RouteHandler.class, BODY_HANDLER)
+                .require(VertxHttpConfig.class)
+                .onStart((ctx, httpConfig) -> VertxHttpRecorder.createBodyHandler(httpConfig));
+        return new BodyHandlerBuildItem(serviceRegistrar.getRecorderProxy(RouteHandler.class, BODY_HANDLER));
     }
 
     @BuildStep(onlyIf = IsDevelopment.class)

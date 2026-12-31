@@ -155,7 +155,7 @@ public class ReflectionServiceV1 extends MutinyServerReflectionGrpc.ServerReflec
         frontier.add(fd);
         while (!frontier.isEmpty()) {
             FileDescriptor nextFd = frontier.remove();
-            fdRBuilder.addFileDescriptorProto(nextFd.toProto().toByteString());
+            fdRBuilder.addFileDescriptorProto(index.getFileDescriptorProtoBytes(nextFd));
             for (FileDescriptor dependencyFd : nextFd.getDependencies()) {
                 if (!seenFiles.contains(dependencyFd.getName())) {
                     seenFiles.add(dependencyFd.getName());

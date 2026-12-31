@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "org.acme.model";
+
+package hello;
+
+// Greets people by name.
+service Greeter {
+  // Returns a greeting for the given name.
+  rpc SayHello (HelloRequest) returns (HelloReply) {}
+}
+
+message HelloRequest {
+  // The name of the person to greet.
+  string name = 1;
+}
+
+message HelloReply {
+  string message = 1;
+}

@@ -414,6 +414,9 @@ class ForwardedParser {
     private SocketAddress parseFor(String forToParse, int defaultPort) {
         String[] hostAndPort = parseHostAndPort(forToParse);
         String host = hostAndPort[0];
+        if (host.length() > 1 && host.charAt(0) == '[' && host.charAt(host.length() - 1) == ']') {
+            host = host.substring(1, host.length() - 1);
+        }
         int port = parsePort(hostAndPort[1], defaultPort);
         return new SocketAddressImpl(port, host);
     }

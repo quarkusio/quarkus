@@ -74,7 +74,7 @@ class XForwardedForIndexTest {
     void preservesRightmostIpv6WithPort() {
         RestAssured.given().header("X-Forwarded-For", "1.1.1.1, [2001:db8:85a3:8d3::]:101").get("/forward").then()
                 .statusCode(200)
-                .body(Matchers.containsString("[2001:db8:85a3:8d3::]:101"));
+                .body(Matchers.containsString("|2001:db8:85a3:8d3:::101"));
     }
 
     @Test

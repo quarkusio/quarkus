@@ -84,7 +84,7 @@ public class ForwardedHeaderTest {
                 .header("Forwarded", "by=proxy;for=\"[2001:db8:cafe::17]:47011\",for=backend:4444;host=somehost;proto=https")
                 .get("/forward")
                 .then()
-                .body(Matchers.equalTo("https|somehost|[2001:db8:cafe::17]:47011"));
+                .body(Matchers.equalTo("https|somehost|2001:db8:cafe::17:47011"));
     }
 
     @Test
@@ -95,7 +95,16 @@ public class ForwardedHeaderTest {
                 .header("Forwarded", "by=proxy;for=\"[2001:db8:cafe::17]:47011\",for=backend:4444;host=somehost;proto=https")
                 .get("/forward")
                 .then()
-                .body(Matchers.equalTo("https|somehost|[2001:db8:cafe::17]:47011"));
+                .body(Matchers.equalTo("https|somehost|2001:db8:cafe::17:47011"));
+    }
+
+    @Test
+    public void testForwardedForWithIpv6AddressGivesIpAddress() {
+        RestAssured.given()
+                .header("Forwarded", "for=\"[2001:db8:cafe::17]:47011\"")
+                .get("/forward-ip")
+                .then()
+                .body(Matchers.equalTo("2001:db8:cafe:0:0:0:0:17"));
     }
 
     /**

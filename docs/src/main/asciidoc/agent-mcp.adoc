@@ -268,6 +268,22 @@ public class ConfigurationProcessor {
 The annotation is repeatable — add one per tool on the same class.
 This is the deployment-classpath counterpart of `@JsonRpcDescription` + `@DevMCPEnableByDefault` used on runtime methods.
 
+==== Reference files
+
+Keep `quarkus-skill.md` short (the Agent Skills specification recommends under 500 lines).
+Put detailed material in `.md` files under a `quarkus-skill` directory next to it:
+
+[source,text]
+----
+my-extension/deployment/src/main/resources/META-INF/quarkus-skill.md
+my-extension/deployment/src/main/resources/META-INF/quarkus-skill/references/testing.md
+----
+
+In the aggregated `quarkus-extension-skills` JAR they sit next to the composed `SKILL.md`, so link to them by their path inside `quarkus-skill`, for example `references/testing.md`.
+Through the Quarkus Agent MCP server, an agent loads them on demand with the `query` and `module` arguments of the `quarkus_skills` tool, for example `query='quarkus-my-extension' module='references/testing.md'`.
+Files named `SKILL.md` and files other than `.md` are ignored.
+Loading them from extension deployment JARs requires Quarkus Agent MCP server 1.2.17 or later.
+
 ==== What NOT to put in the skill file
 
 - **Extension description or guide links** — these are automatically added from `quarkus-extension.yaml`.

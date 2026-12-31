@@ -1127,7 +1127,14 @@ However, depending on your OIDC provider, roles might be stored in the access to
 
 If the access token contains the roles and this access token is not meant to be propagated to the downstream endpoints, then set `quarkus.oidc.roles.source=accesstoken`.
 
-If UserInfo is the source of the roles, then set `quarkus.oidc.roles.source=userinfo`, and if needed, `quarkus.oidc.roles.role-claim-path`.
+If UserInfo is the source of the roles, then set `quarkus.oidc.roles.source=userinfo`.
+
+If the authorization code flow access token introspection response is the source of the roles, then set `quarkus.oidc.roles.source=introspection`.
+The ID token introspection response can not be currently used as the source of the roles.
+An opaque (binary) access token is always introspected, but a JWT access token is only introspected if `quarkus.oidc.token.require-jwt-introspection-only=true` is set or if its local verification is allowed to fall back to the remote introspection.
+No roles are added to `SecurityIdentity` if the introspection response is not available.
+
+Whichever source of the roles is used, set `quarkus.oidc.roles.role-claim-path` if the roles are not in the `groups` claim.
 
 Additionally, you can also use a custom `SecurityIdentityAugmentor` to add the roles.
 For more information, see xref:security-customization.adoc#security-identity-customization[SecurityIdentity customization].
@@ -1148,6 +1155,7 @@ For more information, see the xref:security-oidc-bearer-token-authentication.ado
 ====
 In Quarkus `web-app` applications, only the `IdToken` is verified by default because the access token is not used to access the current Quarkus `web-app` endpoint and is intended to be propagated to services that expect it.
 If you expect the access token to contain the roles required to access the current Quarkus endpoint (`quarkus.oidc.roles.source=accesstoken`), then it will also be verified.
+The access token is also verified if you expect its introspection response to contain these roles (`quarkus.oidc.roles.source=introspection`), because the `introspection` source of roles only applies to the access tokens and the ID token introspection response can not be currently used as the source of roles.
 ====
 
 [[code-flow-token-introspection-userinfo-cache]]

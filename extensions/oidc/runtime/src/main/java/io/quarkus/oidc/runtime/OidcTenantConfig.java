@@ -662,7 +662,21 @@ public interface OidcTenantConfig extends OidcClientCommonConfig {
             /**
              * User Info
              */
-            userinfo
+            userinfo,
+
+            /**
+             * Access token introspection response.
+             * The bearer access token introspection response is the source of roles for the `service` applications,
+             * and the authorization code flow access token introspection response is the source of roles for the `web-app`
+             * applications.
+             * The ID token introspection response can not be currently used as the source of roles.
+             * Opaque (binary) access tokens are always introspected.
+             * JWT access tokens are always introspected only if the `quarkus.oidc.token.require-jwt-introspection-only`
+             * property is set to `true`, otherwise the introspection response is only available
+             * if the local JWT verification has to fall back to the remote introspection.
+             * No roles are available if the token introspection response is not available.
+             */
+            introspection
         }
     }
 

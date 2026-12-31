@@ -78,6 +78,15 @@ public interface GraphQLClientConfig {
     Optional<Boolean> allowUnexpectedResponseFields();
 
     /**
+     * Ignoring objects of an unknown type in a response.
+     * If true, an object is ignored if its type is not declared as a subtype of the union or interface: it is left out of a
+     * list, skipped in a subscription, and {@code null} everywhere else.
+     * Else it throws an error.
+     * This only applies to typesafe clients.
+     */
+    Optional<Boolean> ignoreUnknownSubtypes();
+
+    /**
      * The name of the TLS configuration (bucket) used for client authentication in the TLS registry.
      */
     Optional<String> tlsConfigurationName();

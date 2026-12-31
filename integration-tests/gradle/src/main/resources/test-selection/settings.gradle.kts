@@ -1,5 +1,5 @@
 pluginManagement {
-    val quarkusPluginVersion: String by settings
+    val quarkusPluginVersion = providers.gradleProperty("quarkusPluginVersion").get()
     repositories {
         mavenLocal {
             content {

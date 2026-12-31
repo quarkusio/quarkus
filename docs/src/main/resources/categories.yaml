@@ -330,6 +330,10 @@ categories:
         guides:
           - context-propagation.adoc
           - duplicated-context.adoc
+      - id: execution-model-concurrency-model
+        title: Concurrency model
+        guides:
+          - concurrency-model.adoc
   - id: cloud
     title: Cloud
     description: Cloud platforms and deployment

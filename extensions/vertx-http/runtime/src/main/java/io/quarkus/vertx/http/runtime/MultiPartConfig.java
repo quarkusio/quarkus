@@ -17,6 +17,7 @@ public interface MultiPartConfig {
      * part.
      * <p>
      * You can use this setting to force HTTP-based extensions to parse a message part as a file based on its content type.
+     * The media type of the part is compared without its parameters and ignoring case.
      * <p>
      * For now, this setting only works when using RESTEasy Reactive.
      */

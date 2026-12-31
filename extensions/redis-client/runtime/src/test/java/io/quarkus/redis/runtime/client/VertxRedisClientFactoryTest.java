@@ -7,11 +7,15 @@ import java.util.Map;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import io.quarkus.proxy.ProxyConfigurationRegistry;
+import io.quarkus.proxy.runtime.ProxyConfigurationRecorder;
+import io.quarkus.proxy.runtime.config.ProxyConfig;
 import io.quarkus.redis.runtime.client.config.RedisClientConfig;
 import io.quarkus.redis.runtime.client.config.RedisConfig;
 import io.quarkus.runtime.configuration.DurationConverter;
 import io.smallrye.config.SmallRyeConfig;
 import io.smallrye.config.SmallRyeConfigBuilder;
+import io.vertx.core.net.ProxyOptions;
 import io.vertx.redis.client.RedisOptions;
 
 class VertxRedisClientFactoryTest {
@@ -68,6 +72,32 @@ class VertxRedisClientFactoryTest {
         VertxRedisClientFactory.configureCredentials(options, clients.get("other"));
         Assertions.assertThat(options.getUser()).isNull();
         Assertions.assertThat(options.getPassword()).isEqualTo("other-secret");
+    }
+
+    @Test
+    void shouldNotUseProxyWhenProxyConfigurationNameIsNone() {
+        SmallRyeConfig config = new SmallRyeConfigBuilder()
+                .withConverter(Duration.class, 100, new DurationConverter())
+                .withMapping(RedisConfig.class)
+                .withMapping(ProxyConfig.class)
+                .withDefaultValues(Map.of(
+                        "quarkus.proxy.host", "default-proxy",
+                        "quarkus.proxy.port", "3128",
+                        "quarkus.redis.hosts", "redis://localhost:6379",
+                        "quarkus.redis.direct.hosts", "redis://localhost:6380",
+                        "quarkus.redis.direct.tcp.proxy-configuration-name", "none"))
+                .build();
+        Map<String, RedisClientConfig> clients = config.getConfigMapping(RedisConfig.class).clients();
+        ProxyConfigurationRegistry registry = ProxyConfigurationRecorder
+                .createRegistry(config.getConfigMapping(ProxyConfig.class));
+
+        ProxyOptions defaultProxy = VertxRedisClientFactory
+                .toNetClientOptions(clients.get(RedisConfig.DEFAULT_CLIENT_NAME), registry).getProxyOptions();
+        Assertions.assertThat(defaultProxy.getHost()).isEqualTo("default-proxy");
+
+        ProxyOptions noProxy = VertxRedisClientFactory
+                .toNetClientOptions(clients.get("direct"), registry).getProxyOptions();
+        Assertions.assertThat(noProxy).isNull();
     }
 
     @Test

@@ -270,6 +270,9 @@ public class SmallRyeGraphQLClientRecorder {
                     .orNull();
             if (proxyConfigurationRegistry != null) {
                 if (clientConfig.proxyConfigurationName().isPresent()) {
+                    if (ProxyConfigurationRegistry.NONE.equals(clientConfig.proxyConfigurationName().get())) {
+                        return Optional.empty();
+                    }
                     // explicit proxy config
                     Optional<ProxyConfiguration> namedConfig = proxyConfigurationRegistry
                             .get(clientConfig.proxyConfigurationName());

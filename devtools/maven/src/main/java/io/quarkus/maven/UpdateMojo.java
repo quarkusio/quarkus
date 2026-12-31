@@ -124,6 +124,7 @@ public class UpdateMojo extends QuarkusProjectStateMojoBase {
         invoker.targetCatalog(targetCatalog);
         invoker.targetPlatformVersion(platformVersion);
         invoker.appModel(resolveApplicationModel());
+        invoker.moduleAppModels(resolveModuleApplicationModels());
         if (rewritePluginVersion != null) {
             invoker.rewritePluginVersion(rewritePluginVersion);
         }

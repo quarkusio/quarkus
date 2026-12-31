@@ -5,9 +5,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.apache.maven.cli.transfer.QuietMavenTransferListener;
+import org.apache.maven.model.Model;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugins.annotations.Component;
 import org.apache.maven.plugins.annotations.Parameter;
@@ -75,6 +79,71 @@ public abstract class QuarkusProjectStateMojoBase extends QuarkusProjectMojoBase
         } catch (AppModelResolverException e) {
             throw new MojoExecutionException("Failed to resolve the Quarkus application model for project "
                     + ArtifactCoords.pom(project.getGroupId(), project.getArtifactId(), project.getVersion()), e);
+        }
+    }
+
+    /**
+     * Resolves application models of the modules of the current project, including the nested ones,
+     * in case Maven was launched in the non-recursive mode ({@code -N}), which is how the Quarkus CLI launches
+     * the {@code update} goal. In this mode, a goal is executed only for the current project, which could be
+     * a parent or an aggregator POM whose own dependencies do not include the Quarkus extensions its modules depend on.
+     * <p>
+     * In the recursive mode, a goal is executed for each module, so this method returns an empty list.
+     *
+     * @return application models of the modules of the current project or an empty list
+     * @throws MojoExecutionException in case of a failure
+     */
+    protected List<ApplicationModel> resolveModuleApplicationModels() throws MojoExecutionException {
+        if (session.getRequest().isRecursive()) {
+            return List.of();
+        }
+        final LocalWorkspace workspace = artifactResolver().getMavenContext().getWorkspace();
+        final LocalProject currentProject = workspace == null ? null
+                : workspace.getProject(project.getGroupId(), project.getArtifactId());
+        if (currentProject == null) {
+            return List.of();
+        }
+        final Map<Path, LocalProject> workspaceProjects = new HashMap<>();
+        for (LocalProject p : workspace.getProjects().values()) {
+            workspaceProjects.put(p.getDir(), p);
+        }
+        final Map<Path, LocalProject> modules = new LinkedHashMap<>();
+        collectModules(currentProject, workspaceProjects, modules);
+        if (modules.isEmpty()) {
+            return List.of();
+        }
+        final BootstrapAppModelResolver modelResolver = new BootstrapAppModelResolver(artifactResolver()).setTest(true);
+        final List<ApplicationModel> result = new ArrayList<>(modules.size());
+        for (LocalProject module : modules.values()) {
+            final ArtifactCoords coords = ArtifactCoords.pom(module.getGroupId(), module.getArtifactId(),
+                    module.getVersion());
+            try {
+                ensureResolvable(new DefaultArtifact(coords.getGroupId(), coords.getArtifactId(), ArtifactCoords.TYPE_POM,
+                        coords.getVersion()));
+                result.add(modelResolver.resolveModel(coords));
+            } catch (AppModelResolverException | MojoExecutionException | RuntimeException e) {
+                // a module that could not be resolved should not prevent the rest of the project from being updated
+                getLog().warn("Failed to resolve the Quarkus application model for module " + coords.toCompactCoords()
+                        + ", Quarkus extensions it depends on will not be taken into account: " + e.getMessage());
+                getLog().debug(e);
+            }
+        }
+        return result;
+    }
+
+    private static void collectModules(LocalProject parent, Map<Path, LocalProject> workspaceProjects,
+            Map<Path, LocalProject> modules) {
+        final Model model = parent.getEffectiveModel() == null ? parent.getRawModel() : parent.getEffectiveModel();
+        for (String modulePath : model.getModules()) {
+            Path moduleDir = parent.getDir().resolve(modulePath).normalize();
+            if (Files.isRegularFile(moduleDir)) {
+                // a module could be pointing to a POM file
+                moduleDir = moduleDir.getParent();
+            }
+            final LocalProject module = workspaceProjects.get(moduleDir);
+            if (module != null && modules.putIfAbsent(moduleDir, module) == null) {
+                collectModules(module, workspaceProjects, modules);
+            }
         }
     }
 

@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -24,9 +25,31 @@ public final class ProjectStates {
     }
 
     public static ProjectState resolveProjectState(ApplicationModel appModel, ExtensionCatalog currentCatalog) {
+        return resolveProjectState(appModel, List.of(), currentCatalog);
+    }
+
+    /**
+     * Resolves the state of a project that, in addition to the main module and its dependencies,
+     * includes modules the main module does not depend on, such as the modules of a multi-module project
+     * when the main module is their parent or aggregator POM.
+     *
+     * @param appModel application model of the main module
+     * @param moduleModels application models of the other modules of the project
+     * @param currentCatalog extension catalog of the project
+     * @return project state
+     */
+    public static ProjectState resolveProjectState(ApplicationModel appModel, Collection<ApplicationModel> moduleModels,
+            ExtensionCatalog currentCatalog) {
         final ProjectState.Builder projectBuilder = ProjectState.builder();
 
-        final Collection<ArtifactCoords> importedPlatformBoms = appModel.getPlatforms().getImportedPlatformBoms();
+        final List<ApplicationModel> appModels = new ArrayList<>(1 + moduleModels.size());
+        appModels.add(appModel);
+        appModels.addAll(moduleModels);
+
+        final Collection<ArtifactCoords> importedPlatformBoms = new LinkedHashSet<>();
+        for (ApplicationModel model : appModels) {
+            importedPlatformBoms.addAll(model.getPlatforms().getImportedPlatformBoms());
+        }
         if (importedPlatformBoms.isEmpty()) {
             return projectBuilder.build();
         }
@@ -41,39 +64,37 @@ public final class ProjectStates {
         final Map<WorkspaceModuleId, ModuleState.Builder> projectModuleBuilders = new HashMap<>();
         final Map<ArtifactKey, List<ModuleState.Builder>> directModuleDeps = new HashMap<>();
 
-        final WorkspaceModule appModule = appModel.getAppArtifact().getWorkspaceModule();
-        if (appModule != null) {
-            final ModuleState.Builder module = ModuleState.builder().setWorkspaceModule(appModule).setMainModule(true);
-            projectModuleBuilders.put(appModule.getId(), module);
-            appModule.getDirectDependencies()
-                    .forEach(d -> directModuleDeps.computeIfAbsent(d.getKey(), dk -> new ArrayList<>()).add(module));
-
-            for (Dependency constraint : appModule.getDirectDependencyConstraints()) {
-                if (extProviderBuilders.containsKey(constraint.toCompactCoords())) {
-                    module.addPlatformBom(constraint);
+        for (ApplicationModel model : appModels) {
+            final WorkspaceModule appModule = model.getAppArtifact().getWorkspaceModule();
+            if (appModule != null) {
+                final ModuleState.Builder module = projectModuleBuilders.computeIfAbsent(appModule.getId(),
+                        k -> newModuleState(appModule, directModuleDeps));
+                if (model == appModel) {
+                    module.setMainModule(true);
+                }
+                for (Dependency constraint : appModule.getDirectDependencyConstraints()) {
+                    if (extProviderBuilders.containsKey(constraint.toCompactCoords())) {
+                        module.addPlatformBom(constraint);
+                    }
                 }
             }
-
-        }
-        for (ResolvedDependency dep : appModel.getDependencies()) {
-            if (dep.getWorkspaceModule() != null) {
-                projectModuleBuilders.computeIfAbsent(dep.getWorkspaceModule().getId(), k -> {
-                    final ModuleState.Builder module = ModuleState.builder()
-                            .setWorkspaceModule(dep.getWorkspaceModule());
-                    dep.getWorkspaceModule().getDirectDependencies().forEach(
-                            d -> directModuleDeps.computeIfAbsent(d.getKey(), dk -> new ArrayList<>()).add(module));
-                    return module;
-                });
+            for (ResolvedDependency dep : model.getDependencies()) {
+                if (dep.getWorkspaceModule() != null) {
+                    projectModuleBuilders.computeIfAbsent(dep.getWorkspaceModule().getId(),
+                            k -> newModuleState(dep.getWorkspaceModule(), directModuleDeps));
+                }
             }
         }
 
         final Map<ArtifactKey, TopExtensionDependency.Builder> directExtDeps = new HashMap<>();
-        for (ResolvedDependency dep : appModel.getDependencies()) {
-            if (dep.isFlagSet(DependencyFlags.TOP_LEVEL_RUNTIME_EXTENSION_ARTIFACT)) {
-                directExtDeps.put(dep.getKey(), TopExtensionDependency.builder().setResolvedDependency(dep)
-                        .setTransitive(!directModuleDeps.containsKey(dep.getKey())));
-            } else if (dep.isRuntimeExtensionArtifact() && directModuleDeps.containsKey(dep.getKey())) {
-                directExtDeps.put(dep.getKey(), TopExtensionDependency.builder().setResolvedDependency(dep));
+        for (ApplicationModel model : appModels) {
+            for (ResolvedDependency dep : model.getDependencies()) {
+                if (dep.isFlagSet(DependencyFlags.TOP_LEVEL_RUNTIME_EXTENSION_ARTIFACT)) {
+                    directExtDeps.putIfAbsent(dep.getKey(), TopExtensionDependency.builder().setResolvedDependency(dep)
+                            .setTransitive(!directModuleDeps.containsKey(dep.getKey())));
+                } else if (dep.isRuntimeExtensionArtifact() && directModuleDeps.containsKey(dep.getKey())) {
+                    directExtDeps.putIfAbsent(dep.getKey(), TopExtensionDependency.builder().setResolvedDependency(dep));
+                }
             }
         }
 
@@ -111,6 +132,14 @@ public final class ProjectStates {
         }
 
         return projectBuilder.build();
+    }
+
+    private static ModuleState.Builder newModuleState(WorkspaceModule wsModule,
+            Map<ArtifactKey, List<ModuleState.Builder>> directModuleDeps) {
+        final ModuleState.Builder module = ModuleState.builder().setWorkspaceModule(wsModule);
+        wsModule.getDirectDependencies()
+                .forEach(d -> directModuleDeps.computeIfAbsent(d.getKey(), dk -> new ArrayList<>()).add(module));
+        return module;
     }
 
 }

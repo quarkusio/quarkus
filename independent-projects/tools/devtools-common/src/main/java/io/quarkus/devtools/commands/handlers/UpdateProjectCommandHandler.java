@@ -9,6 +9,7 @@ import java.io.FilterInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -67,7 +68,8 @@ public class UpdateProjectCommandHandler implements QuarkusCommandHandler {
         }
         final ApplicationModel appModel = invocation.getValue(UpdateProject.APP_MODEL);
         final ExtensionCatalog targetCatalog = invocation.getValue(UpdateProject.TARGET_CATALOG);
-        final ProjectState currentState = resolveProjectState(appModel,
+        final Collection<ApplicationModel> moduleAppModels = invocation.getValue(UpdateProject.MODULE_APP_MODELS, List.of());
+        final ProjectState currentState = resolveProjectState(appModel, moduleAppModels,
                 invocation.getQuarkusProject().getExtensionsCatalog());
         final ArtifactCoords currentQuarkusPlatformBom = getProjectQuarkusPlatformBOM(currentState);
         var failure = ensureQuarkusBomVersionIsNotNull(currentQuarkusPlatformBom, invocation.log());

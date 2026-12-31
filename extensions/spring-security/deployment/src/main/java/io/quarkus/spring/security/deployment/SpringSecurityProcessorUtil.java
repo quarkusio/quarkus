@@ -13,6 +13,12 @@ final class SpringSecurityProcessorUtil {
     static final String BASIC_BEAN_METHOD_INVOCATION_REGEX = "@(\\w+)\\.(\\w+)\\(.*\\)";
     static final Pattern BASIC_BEAN_METHOD_INVOCATION_PATTERN = Pattern.compile(BASIC_BEAN_METHOD_INVOCATION_REGEX);
 
+    /**
+     * The logical operators of SpEL: the 'and' / 'or' keywords (case-insensitive) and their symbolic synonyms.
+     */
+    static final Pattern AND_OPERATOR_PATTERN = Pattern.compile("(?i) and |\\s*&&\\s*");
+    static final Pattern OR_OPERATOR_PATTERN = Pattern.compile("(?i) or |\\s*\\|\\|\\s*");
+
     private SpringSecurityProcessorUtil() {
     }
 

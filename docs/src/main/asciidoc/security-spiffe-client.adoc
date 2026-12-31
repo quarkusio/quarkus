@@ -202,7 +202,7 @@ class MyServiceClientProducer {
     }
 }
 ----
-<1> Creates a REST client per request, fetching a fresh X.509-SVID from the SPIFFE Workload API. In practice, clients should consider caching SVIDs until close to expiration.
+<1> Creates the REST client with the X.509-SVID that the `X509SvidClient` returns. The `X509SvidClient` keeps the X.509-SVID in memory, so it does not call the SPIFFE Workload API every time. For more information, see the <<x509-svid-caching>> section.
 <2> Builds PEM key-cert options from the SPIFFE certificate chain and private key.
 <3> Builds PEM trust options from the trust bundle CA certificates. The server certificate must be issued by a CA in the SPIFFE trust bundle for the TLS handshake to succeed.
 
@@ -211,6 +211,26 @@ In that case, the https://github.com/spiffe/spiffe/blob/main/standards/X509-SVID
 SPIFFE-aware trust validation via TLS registry integration will be provided in a future release.
 
 TIP: The `io.quarkus.spiffe.client.SpiffeClient` class extends both `JwtSvidClient` and `X509SvidClient` classes. When your workload needs both JWT-SVIDs and X.509-SVIDs, consider injecting `SpiffeClient` instead of dealing with both `JwtSvidClient` and `X509SvidClient` clients.
+
+[[x509-svid-caching]]
+=== X.509-SVID caching
+
+The `X509SvidClient` keeps the retrieved X.509-SVID in memory.
+The `getWorkloadCertificate()` method returns the kept X.509-SVID without calling the SPIRE Agent.
+When the client holds no X.509-SVID, or when the X.509-SVID that it holds has expired, the method requests the X.509-SVID from the SPIRE Agent.
+
+After the client retrieves the first X.509-SVID, it also requests the X.509-SVID from the SPIRE Agent every `quarkus.spiffe-client.svid-reload-interval`, which is five minutes by default.
+This is how the client picks up a rotated X.509-SVID and an updated trust bundle.
+By default, SPIRE rotates an X.509-SVID when about half of its lifetime has passed, so keep the reload interval well below half of that lifetime.
+
+A `WorkloadCertificateDocument` that the application holds does not change.
+To use a rotated X.509-SVID, call `getWorkloadCertificate()` again.
+
+When a reload fails, the client keeps the X.509-SVID that it holds and tries again at the next interval.
+When the SPIRE Agent denies a reload because it no longer issues the X.509-SVID to the workload, the client drops the X.509-SVID that it holds.
+
+To turn the caching off, set `quarkus.spiffe-client.svid-reload-interval` to `0`.
+The client then requests the X.509-SVID from the SPIRE Agent on every call.
 
 == Testing
 

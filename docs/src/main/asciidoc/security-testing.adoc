@@ -161,7 +161,7 @@ It is also possible to set custom permissions like in the example below:
 
 [source,java]
 ----
-@PermissionsAllowed("see", permission = CustomPermission.class)
+@PermissionsAllowed(value = "see", permission = CustomPermission.class)
 public String getDetail() {
     return "detail";
 }

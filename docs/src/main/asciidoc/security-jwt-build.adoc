@@ -131,7 +131,7 @@ To customize the signature algorithm, use the `JwtSignatureBuilder` API. For exa
 
 [source, java]
 ----
-import io.smallrye.jwt.SignatureAlgorithm;
+import io.smallrye.jwt.algorithm.SignatureAlgorithm;
 import io.smallrye.jwt.build.Jwt;
 
 // Sign the claims using an RSA private key loaded from the location set with a 'smallrye.jwt.sign.key.location' property. The algorithm is PS256.
@@ -199,8 +199,8 @@ You can customize the key and content encryption algorithms by using the `JwtEnc
 
 [source, java]
 ----
-import io.smallrye.jwt.KeyEncryptionAlgorithm;
-import io.smallrye.jwt.ContentEncryptionAlgorithm;
+import io.smallrye.jwt.algorithm.KeyEncryptionAlgorithm;
+import io.smallrye.jwt.algorithm.ContentEncryptionAlgorithm;
 import io.smallrye.jwt.build.Jwt;
 
 // Encrypt the claims using an RSA public key loaded from the location set with a 'smallrye.jwt.encrypt.key.location' property.
@@ -228,7 +228,7 @@ import io.smallrye.jwt.build.Jwt;
 
 // Encrypt the claims by using an RSA public key loaded from the location set with a 'smallrye.jwt.encrypt.key.location' property.
 // Key encryption algorithm is RSA-OAEP-256. The content encryption algorithm is A256CBC-HS512.
-String jwt = Jwt.subject("Bob").encrypt();
+String jwt = Jwt.subject("Bob").jwe().encrypt();
 ----
 
 Recommendations for secure token encryption:
@@ -266,7 +266,7 @@ Jwt.sign("/claims.json");
 Jwt.encrypt("/claims.json");
 
 // More compact than Jwt.claims("/claims.json").innerSign().encrypt();
-Jwt.signAndEncrypt("/claims.json");
+Jwt.innerSignAndEncrypt("/claims.json");
 ----
 
 As mentioned earlier, the following claims are added automatically if they are not already set: `iat` (issued at), `exp` (expires at), `jti` (token identifier), `iss` (issuer), and `aud` (audience).
@@ -304,8 +304,8 @@ For example, a 64-byte key is required to sign a token by using the `HS512` algo
 [source,java]
 ----
 import javax.crypto.SecretKey;
-import io.smallrye.jwt.KeyEncryptionAlgorithm;
-import io.smallrye.jwt.SignatureAlgorithm;
+import io.smallrye.jwt.algorithm.KeyEncryptionAlgorithm;
+import io.smallrye.jwt.algorithm.SignatureAlgorithm;
 import io.smallrye.jwt.build.Jwt;
 import io.smallrye.jwt.util.KeyUtils;
 

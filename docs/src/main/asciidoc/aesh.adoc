@@ -42,29 +42,48 @@ This will add the following to your build file:
 implementation("io.quarkus:quarkus-aesh")
 ----
 
-For optimal performance (especially in native mode), add the Aesh annotation processor to
-your Maven compiler plugin configuration. This generates compile-time command metadata,
-eliminating reflection-based annotation scanning at runtime:
+For optimal performance (especially in native mode), Aesh uses an annotation processor to generate
+command metadata at compile time, eliminating reflection-based annotation scanning at runtime.
 
-[source,xml]
+The Quarkus CLI, Maven plugin, and Gradle plugin configure the processor when they add `quarkus-aesh` for the first time using the platform BOM.
+If you added the dependency manually or specified an explicit version, configure the processor yourself.
+The following examples use the Quarkus platform BOM to supply the processor version.
+For Maven, merge it into the existing `maven-compiler-plugin` entry.
+
+[source,xml,role="primary asciidoc-tabs-target-sync-cli asciidoc-tabs-target-sync-maven"]
+.pom.xml
 ----
 <plugin>
     <artifactId>maven-compiler-plugin</artifactId>
-    <configuration>
-        <annotationProcessorPaths>
-            <path>
-                <groupId>org.aesh</groupId>
-                <artifactId>aesh-processor</artifactId>
-            </path>
-        </annotationProcessorPaths>
-    </configuration>
+    <executions>
+        <execution>
+            <id>default-compile</id>
+            <configuration>
+                <annotationProcessorPathsUseDepMgmt>true</annotationProcessorPathsUseDepMgmt>
+                <annotationProcessorPaths combine.children="append">
+                    <path>
+                        <groupId>org.aesh</groupId>
+                        <artifactId>aesh-processor</artifactId>
+                    </path>
+                </annotationProcessorPaths>
+            </configuration>
+        </execution>
+    </executions>
 </plugin>
+----
+
+[source,gradle,role="secondary asciidoc-tabs-target-sync-gradle"]
+.build.gradle
+----
+annotationProcessor enforcedPlatform("${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+annotationProcessor 'org.aesh:aesh-processor'
 ----
 
 [NOTE]
 ====
 The annotation processor is optional. Without it, Aesh falls back to runtime
 reflection for command metadata, which works correctly but is slower at startup.
+Removing the extension leaves the processor configuration in place; remove its entry manually if you no longer need it.
 ====
 
 == Building a command line application

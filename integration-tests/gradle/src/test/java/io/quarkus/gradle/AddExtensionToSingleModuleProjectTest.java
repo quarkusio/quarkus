@@ -48,6 +48,20 @@ public class AddExtensionToSingleModuleProjectTest extends QuarkusGradleDevTools
     }
 
     @Test
+    void addAeshProcessor() throws Exception {
+        File projectDir = getProjectDir("add-remove-extension-single-module", "aesh-processor");
+        Path build = projectDir.toPath().resolve("build.gradle");
+
+        runGradleWrapper(projectDir, ":addExtension", "--extensions=aesh");
+        runGradleWrapper(projectDir, ":addExtension", "--extensions=aesh");
+
+        assertThat(Files.readAllLines(build)).containsOnlyOnce(
+                "    implementation 'io.quarkus:quarkus-aesh'",
+                "    annotationProcessor enforcedPlatform(\"${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}\")",
+                "    annotationProcessor 'org.aesh:aesh-processor'");
+    }
+
+    @Test
     public void testRemoveNonExistentExtension() throws IOException, URISyntaxException, InterruptedException {
 
         final File projectDir = getProjectDir("add-remove-extension-single-module");

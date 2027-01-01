@@ -11,6 +11,8 @@ import java.util.Objects;
 
 import org.apache.maven.model.Dependency;
 import org.apache.maven.model.Model;
+import org.apache.maven.model.Plugin;
+import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.devtools.commands.data.QuarkusCommandException;
@@ -73,6 +75,24 @@ class AddMavenExtensionsTest extends AbstractAddExtensionsTest<Model> {
     @Override
     protected InstallResult installExtensions(ExtensionInstallPlan plan) throws IOException {
         return getQuarkusProject().getExtensionManager().install(plan);
+    }
+
+    @Test
+    void addAeshProcessor() throws Exception {
+        createProject();
+        addExtensions(List.of("aesh"));
+        assertThat(addExtensions(List.of("aesh")).valueIs(AddExtensions.OUTCOME_UPDATED, false)).isTrue();
+
+        Model project = readProject();
+        assertThat(countDependencyOccurrences(project, IO_QUARKUS, "quarkus-aesh", null)).isOne();
+        Plugin compiler = project.getBuild().getPluginsAsMap().get("org.apache.maven.plugins:maven-compiler-plugin");
+        Xpp3Dom config = (Xpp3Dom) compiler.getExecutionsAsMap().get("default-compile").getConfiguration();
+        assertThat(config.getChild("annotationProcessorPathsUseDepMgmt").getValue()).isEqualTo("true");
+        assertThat(config.getChild("annotationProcessorPaths").getChildren()).singleElement().satisfies(path -> {
+            assertThat(path.getChild("groupId").getValue()).isEqualTo("org.aesh");
+            assertThat(path.getChild("artifactId").getValue()).isEqualTo("aesh-processor");
+            assertThat(path.getChild("version")).isNull();
+        });
     }
 
     @Test

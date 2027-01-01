@@ -8,6 +8,8 @@ metadata:
   categories:
   - "command-line"
   status: "preview"
+  annotation-processors:
+  - "org.aesh:aesh-processor"
   guide: "https://quarkus.io/guides/aesh"
   codestart:
     name: "aesh"

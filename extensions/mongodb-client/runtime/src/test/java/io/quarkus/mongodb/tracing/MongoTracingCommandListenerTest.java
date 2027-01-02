@@ -5,6 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+
 import org.bson.BsonDocument;
 import org.bson.BsonString;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,7 +24,14 @@ import com.mongodb.event.CommandStartedEvent;
 import com.mongodb.event.CommandSucceededEvent;
 
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.sdk.OpenTelemetrySdk;
+import io.opentelemetry.sdk.common.CompletableResultCode;
+import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import io.opentelemetry.sdk.trace.data.SpanData;
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
 import io.quarkus.mongodb.runtime.MongoConfig;
 import io.quarkus.mongodb.runtime.MongoRequestContext;
 import io.quarkus.mongodb.runtime.MongoTracingRuntimeConfig;
@@ -240,6 +251,62 @@ class MongoTracingCommandListenerTest {
                 10L,
                 new IllegalStateException("command failed"));
         assertThatNoException().isThrownBy(() -> disabledListener.commandFailed(failedEvent));
+    }
+
+    @Test
+    void mustSetCoreDatabaseAttributes() {
+        List<SpanData> spans = new ArrayList<>();
+        var openTelemetry = OpenTelemetrySdk.builder()
+                .setTracerProvider(SdkTracerProvider.builder()
+                        .addSpanProcessor(SimpleSpanProcessor.create(new CollectingSpanExporter(spans)))
+                        .build())
+                .build();
+        listener = new MongoTracingCommandListener(openTelemetry, mockConfig, mockOTelConfig);
+
+        var startEvent = new CommandStartedEvent(
+                null,
+                1L,
+                10,
+                connDescr,
+                "shop",
+                "find",
+                new BsonDocument("find", new BsonString("users")));
+        listener.commandStarted(startEvent);
+        listener.commandSucceeded(new CommandSucceededEvent(null,
+                startEvent.getOperationId(),
+                startEvent.getRequestId(),
+                connDescr,
+                startEvent.getDatabaseName(),
+                startEvent.getCommandName(),
+                startEvent.getCommand(),
+                10L));
+
+        assertThat(spans).singleElement()
+                .extracting(span -> span.getAttributes().asMap())
+                .isEqualTo(Attributes.builder()
+                        .put("db.system.name", "mongodb")
+                        .put("db.operation.name", "find")
+                        .put("db.namespace", "shop")
+                        .put("db.collection.name", "users")
+                        .build().asMap());
+    }
+
+    private record CollectingSpanExporter(List<SpanData> spans) implements SpanExporter {
+        @Override
+        public CompletableResultCode export(Collection<SpanData> spans) {
+            this.spans.addAll(spans);
+            return CompletableResultCode.ofSuccess();
+        }
+
+        @Override
+        public CompletableResultCode flush() {
+            return CompletableResultCode.ofSuccess();
+        }
+
+        @Override
+        public CompletableResultCode shutdown() {
+            return CompletableResultCode.ofSuccess();
+        }
     }
 
 }

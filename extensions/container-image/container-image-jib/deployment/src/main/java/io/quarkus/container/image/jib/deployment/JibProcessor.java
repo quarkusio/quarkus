@@ -282,8 +282,15 @@ public class JibProcessor {
                     container.getDigest());
             return container;
         } catch (Exception e) {
-            throw new RuntimeException("Unable to create container image", e);
+            throw containerizationFailure(e, jibContainerBuilder.toContainerBuildPlan().getBaseImage());
         }
+    }
+
+    static RuntimeException containerizationFailure(Exception e, String baseImage) {
+        if (ZstdLayerSupport.isMissingZstdSupport(e)) {
+            return new RuntimeException(ZstdLayerSupport.errorMessage(baseImage), e);
+        }
+        return new RuntimeException("Unable to create container image", e);
     }
 
     private Containerizer createContainerizer(ContainerImageConfig containerImageConfig,

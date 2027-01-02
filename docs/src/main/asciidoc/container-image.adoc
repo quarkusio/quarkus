@@ -52,6 +52,46 @@ docker load --input target/quarkus-my-app-1.0.tar
 `podman load` works the same way.
 `quarkus.container-image.tar.enabled` cannot be combined with pushing the image to a registry. The build fails if both are configured.
 
+[[jib-zstd-layers]]
+==== Base images with zstd compressed layers
+
+Some base images, for example Docker Hardened Images, have layers that are compressed with zstd instead of gzip.
+Jib decompresses the base image layers when it stores them in its cache, and it can only decompress zstd with the JNI library `com.github.luben:zstd-jni`.
+To build from such a base image, add `zstd-jni` to the classpath of the Quarkus build plugin:
+
+[source,xml,role="primary asciidoc-tabs-target-sync-cli asciidoc-tabs-target-sync-maven"]
+.pom.xml
+----
+<plugin>
+    <groupId>${quarkus.platform.group-id}</groupId>
+    <artifactId>quarkus-maven-plugin</artifactId>
+    <dependencies>
+        <dependency>
+            <groupId>com.github.luben</groupId>
+            <artifactId>zstd-jni</artifactId>
+            <version>...</version> <!--1-->
+        </dependency>
+    </dependencies>
+</plugin>
+----
+<1> The Quarkus BOM does not manage plugin dependencies, so set the version explicitly.
+
+[source,gradle,role="secondary asciidoc-tabs-target-sync-gradle"]
+.build.gradle
+----
+buildscript {
+    repositories {
+        mavenCentral()
+    }
+    dependencies {
+        classpath("com.github.luben:zstd-jni:...") // <1>
+    }
+}
+----
+<1> The Quarkus BOM does not manage the buildscript classpath, so set the version explicitly.
+
+To avoid a JNI library in the build, use a base image with gzip compressed layers instead.
+
 ==== Including extra files
 
 There are cases when additional files (other than ones produced by the Quarkus build) need to be added to a container image.

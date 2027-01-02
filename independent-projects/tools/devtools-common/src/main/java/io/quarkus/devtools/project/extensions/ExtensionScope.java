@@ -22,5 +22,25 @@ public enum ExtensionScope {
      * Available on the test classpath only.
      * Maps to the Maven {@code test} scope and the Gradle {@code testImplementation} configuration.
      */
-    TEST
+    TEST;
+
+    /**
+     * Parses a scope name, ignoring case and surrounding whitespace.
+     *
+     * @param scope the scope name, for example {@code all} or {@code test}
+     * @return the matching scope
+     * @throws IllegalArgumentException if the value does not match a known scope
+     */
+    public static ExtensionScope fromString(String scope) {
+        if (scope != null) {
+            final String normalized = scope.trim();
+            for (ExtensionScope value : values()) {
+                if (value.name().equalsIgnoreCase(normalized)) {
+                    return value;
+                }
+            }
+        }
+        throw new IllegalArgumentException(
+                "Invalid scope '" + scope + "'. Supported values are: all, test");
+    }
 }

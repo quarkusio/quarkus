@@ -33,6 +33,7 @@ import io.quarkus.devtools.project.BuildTool;
 import io.quarkus.devtools.project.QuarkusProject;
 import io.quarkus.devtools.project.QuarkusProjectHelper;
 import io.quarkus.devtools.project.buildfile.MavenProjectBuildFile;
+import io.quarkus.devtools.project.extensions.ExtensionScope;
 import io.quarkus.platform.tools.ToolsConstants;
 import io.quarkus.platform.tools.ToolsUtils;
 import io.quarkus.registry.catalog.ExtensionCatalog;
@@ -123,9 +124,12 @@ public class MavenRunner implements BuildSystemRunner {
     }
 
     @Override
-    public Integer addExtension(RunModeOption runMode, Set<String> extensions) throws Exception {
+    public Integer addExtension(RunModeOption runMode, Set<String> extensions, ExtensionScope scope) throws Exception {
         AddExtensions invoker = new AddExtensions(quarkusProject());
         invoker.extensions(extensions);
+        if (scope != null) {
+            invoker.scope(scope);
+        }
         return invoker.execute().isSuccess() ? CommandLine.ExitCode.OK : CommandLine.ExitCode.SOFTWARE;
     }
 

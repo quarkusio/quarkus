@@ -8,6 +8,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -27,6 +28,7 @@ import io.quarkus.cli.common.update.RewriteGroup;
 import io.quarkus.devtools.messagewriter.MessageWriter;
 import io.quarkus.devtools.project.BuildTool;
 import io.quarkus.devtools.project.QuarkusProjectHelper;
+import io.quarkus.devtools.project.extensions.ExtensionScope;
 import io.quarkus.platform.tools.ToolsConstants;
 import io.quarkus.platform.tools.ToolsUtils;
 import io.quarkus.registry.catalog.ExtensionCatalog;
@@ -113,13 +115,16 @@ public class GradleRunner implements BuildSystemRunner {
     }
 
     @Override
-    public Integer addExtension(RunModeOption runMode, Set<String> extensions) {
+    public Integer addExtension(RunModeOption runMode, Set<String> extensions, ExtensionScope scope) {
         ArrayDeque<String> args = new ArrayDeque<>();
         setGradleProperties(args, runMode.isBatchMode());
 
         args.add("addExtension");
         String param = "--extensions=" + String.join(",", extensions);
         args.add(param);
+        if (scope != null && scope != ExtensionScope.ALL) {
+            args.add("--scope=" + scope.name().toLowerCase(Locale.ROOT));
+        }
         return run(prependExecutable(args));
     }
 

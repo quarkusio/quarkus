@@ -15,6 +15,7 @@ import io.quarkus.devtools.commands.AddExtensions;
 import io.quarkus.devtools.commands.data.QuarkusCommandOutcome;
 import io.quarkus.devtools.messagewriter.MessageWriter;
 import io.quarkus.devtools.project.QuarkusProject;
+import io.quarkus.devtools.project.extensions.ExtensionScope;
 
 /**
  * Allow adding an extension to an existing pom.xml file.
@@ -37,6 +38,12 @@ public class AddExtensionMojo extends QuarkusProjectMojoBase {
     @Parameter(property = "extension")
     String extension;
 
+    /**
+     * The dependency scope of the extensions to be added: {@code all} (default) or {@code test}.
+     */
+    @Parameter(property = "scope", defaultValue = "all")
+    String scope;
+
     @Override
     protected void validateParameters() throws MojoExecutionException {
         if ((StringUtils.isBlank(extension) && (extensions == null || extensions.isEmpty())) // None are set
@@ -57,9 +64,17 @@ public class AddExtensionMojo extends QuarkusProjectMojoBase {
             ext.addAll(Arrays.stream(extension.split(",")).map(String::trim).collect(toSet()));
         }
 
+        final ExtensionScope extensionScope;
+        try {
+            extensionScope = StringUtils.isBlank(scope) ? ExtensionScope.ALL : ExtensionScope.fromString(scope);
+        } catch (IllegalArgumentException e) {
+            throw new MojoExecutionException(e.getMessage(), e);
+        }
+
         try {
             AddExtensions addExtensions = new AddExtensions(quarkusProject)
-                    .extensions(ext.stream().map(String::trim).collect(toSet()));
+                    .extensions(ext.stream().map(String::trim).collect(toSet()))
+                    .scope(extensionScope);
             final QuarkusCommandOutcome outcome = addExtensions.execute();
             if (!outcome.isSuccess()) {
                 throw new MojoExecutionException("Unable to add extensions");

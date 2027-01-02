@@ -23,6 +23,7 @@ import io.quarkus.cli.common.TargetQuarkusVersionGroup;
 import io.quarkus.cli.common.registry.RegistryClientMixin;
 import io.quarkus.cli.common.update.RewriteGroup;
 import io.quarkus.devtools.project.BuildTool;
+import io.quarkus.devtools.project.extensions.ExtensionScope;
 import picocli.CommandLine;
 
 public interface BuildSystemRunner {
@@ -104,7 +105,7 @@ public interface BuildSystemRunner {
             String category)
             throws Exception;
 
-    Integer addExtension(RunModeOption runMode, Set<String> extensions) throws Exception;
+    Integer addExtension(RunModeOption runMode, Set<String> extensions, ExtensionScope scope) throws Exception;
 
     Integer removeExtension(RunModeOption runMode, Set<String> extensions) throws Exception;
 

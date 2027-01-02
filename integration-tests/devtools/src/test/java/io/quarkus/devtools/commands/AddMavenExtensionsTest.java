@@ -47,9 +47,11 @@ class AddMavenExtensionsTest extends AbstractAddExtensionsTest<Model> {
     }
 
     @Override
-    protected QuarkusCommandOutcome addExtensions(List<String> extensions) throws IOException, QuarkusCommandException {
+    protected QuarkusCommandOutcome addExtensions(List<String> extensions, ExtensionScope scope)
+            throws IOException, QuarkusCommandException {
         return new AddExtensions(getQuarkusProject())
                 .extensions(new HashSet<>(extensions))
+                .scope(scope)
                 .execute();
     }
 

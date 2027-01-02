@@ -1,16 +1,23 @@
 package io.quarkus.cli;
 
+import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.List;
 
+import javax.xml.parsers.DocumentBuilderFactory;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
 
 import io.quarkus.devtools.commands.CreateProjectHelper;
 import io.quarkus.devtools.testing.RegistryClientTestHelper;
@@ -159,6 +166,47 @@ public class CliProjectMavenTest {
         result = CliDriver.invokeExtensionRemoveNonexistent(project);
         Assertions.assertEquals(CommandLine.ExitCode.SOFTWARE, result.exitCode,
                 "Expected error return code. Result:\n" + result);
+    }
+
+    @Test
+    public void testExtensionAddWithTestScope() throws Exception {
+        CliDriver.Result result = CliDriver.execute(workspaceRoot, "create", "app", "-e", "-B", "--verbose");
+        Assertions.assertEquals(CommandLine.ExitCode.OK, result.exitCode, "Expected OK return code." + result);
+
+        Path pom = project.resolve("pom.xml");
+        CliDriver.invokeExtensionAddQuteWithScope(project, pom, "test");
+
+        String pomContent = CliDriver.readFileAsString(pom);
+        Assertions.assertTrue(hasDependencyWithScope(pomContent, "quarkus-qute", "test"),
+                "pom.xml should contain quarkus-qute with test scope:\n" + pomContent);
+        Assertions.assertFalse(hasDependencyWithScope(pomContent, "quarkus-qute", "compile"),
+                "pom.xml should not contain quarkus-qute with compile scope:\n" + pomContent);
+
+        result = CliDriver.execute(project, "extension", "add", "qute", "--scope=invalid", "-e", "-B");
+        Assertions.assertEquals(CommandLine.ExitCode.USAGE, result.exitCode,
+                "Expected usage error return code. Result:\n" + result);
+    }
+
+    private static boolean hasDependencyWithScope(String pomContent, String artifactId, String expectedScope)
+            throws Exception {
+        Document document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(new InputSource(new StringReader(pomContent)));
+        NodeList dependencies = document.getElementsByTagName("dependency");
+        for (int i = 0; i < dependencies.getLength(); i++) {
+            Element dependency = (Element) dependencies.item(i);
+            if (artifactId.equals(textOf(dependency, "artifactId"))) {
+                String scope = textOf(dependency, "scope");
+                if (expectedScope.equals(scope == null || scope.isBlank() ? "compile" : scope)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static String textOf(Element element, String tagName) {
+        NodeList nodes = element.getElementsByTagName(tagName);
+        return nodes.getLength() == 0 ? null : nodes.item(0).getTextContent();
     }
 
     @Test

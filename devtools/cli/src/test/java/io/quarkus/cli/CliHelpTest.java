@@ -127,6 +127,7 @@ public class CliHelpTest {
         CliDriver.Result result = CliDriver.execute(workspaceRoot, "ext", "add", "--help");
         result.echoSystemOut();
         assertThat(result.stdout).contains("Usage");
+        assertThat(result.stdout).contains("--scope");
     }
 
     @Test

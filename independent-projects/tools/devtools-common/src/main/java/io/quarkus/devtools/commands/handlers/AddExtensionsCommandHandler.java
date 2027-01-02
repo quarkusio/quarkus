@@ -22,6 +22,7 @@ import io.quarkus.devtools.messagewriter.MessageIcons;
 import io.quarkus.devtools.project.extensions.ExtensionInstallPlan;
 import io.quarkus.devtools.project.extensions.ExtensionManager;
 import io.quarkus.devtools.project.extensions.ExtensionManager.InstallResult;
+import io.quarkus.devtools.project.extensions.ExtensionScope;
 import io.quarkus.maven.dependency.ArtifactCoords;
 import io.quarkus.maven.dependency.ArtifactKey;
 import io.quarkus.platform.catalog.predicate.ExtensionPredicate;
@@ -110,6 +111,7 @@ public class AddExtensionsCommandHandler implements QuarkusCommandHandler {
         }
         final ExtensionCatalog catalog = invocation.getExtensionsCatalog();
         final String quarkusCore = catalog.getQuarkusCoreVersion();
+        final ExtensionScope scope = invocation.getValue(AddExtensions.SCOPE, ExtensionScope.ALL);
         final Collection<ArtifactCoords> importedPlatforms = invocation.getQuarkusProject().getExtensionManager()
                 .getInstalledPlatforms();
         // TODO
@@ -123,7 +125,7 @@ public class AddExtensionsCommandHandler implements QuarkusCommandHandler {
                 ArtifactCoords coords = ArtifactCoords.fromString(keyword);
                 if (VALID_IDENTIFIER.matcher(coords.getGroupId()).matches()
                         && VALID_IDENTIFIER.matcher(coords.getArtifactId()).matches()) {
-                    builder.addIndependentExtension(coords);
+                    builder.addIndependentExtension(coords, scope);
                 } else {
                     builder.addInvalidKeyword(keyword);
                 }
@@ -164,7 +166,7 @@ public class AddExtensionsCommandHandler implements QuarkusCommandHandler {
                     }
                     if (importedPlatforms.contains(origin.getBom())) {
                         managed = true;
-                        builder.addManagedExtension(extensionCoords);
+                        builder.addManagedExtension(extensionCoords, scope);
                         break;
                     }
                     if (preferredOrigin == null) {
@@ -181,12 +183,12 @@ public class AddExtensionsCommandHandler implements QuarkusCommandHandler {
                 }
 
                 if (!managed && preferredOrigin != null) {
-                    builder.addManagedExtension(extensionCoords);
+                    builder.addManagedExtension(extensionCoords, scope);
                     builder.addPlatform(preferredOrigin.getBom());
                     managed = true;
                 }
                 if (!managed) {
-                    builder.addIndependentExtension(extensionCoords);
+                    builder.addIndependentExtension(extensionCoords, scope);
                 }
             }
         }

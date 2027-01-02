@@ -68,7 +68,7 @@ class BookResourceOffTest {
     }
 
     @Test
-    void collectionNameStillPresent() {
+    void operationMetadataStillPresent() {
         testInsertBooks("/books");
         reset();
         assertThat(get("/books").as(bookListType)).hasSize(3);
@@ -80,11 +80,14 @@ class BookResourceOffTest {
                 var collectionName = (String) attr.get("db.collection.name");
                 if (collectionName != null) {
                     assertThat(collectionName).isEqualTo("my-collection");
+                    assertThat(attr.get("db.system.name")).isEqualTo("mongodb");
+                    assertThat(attr.get("db.operation.name")).isEqualTo("find");
+                    assertThat(attr.get("db.namespace")).isEqualTo("books");
                     found = true;
                 }
             }
         }
-        assertThat(found).as("Collection name should still be present in OFF mode").isTrue();
+        assertThat(found).as("Operation metadata should still be present in OFF mode").isTrue();
     }
 
     @Test

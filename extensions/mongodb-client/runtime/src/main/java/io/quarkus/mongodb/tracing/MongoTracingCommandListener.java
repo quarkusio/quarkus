@@ -34,7 +34,7 @@ public class MongoTracingCommandListener implements CommandListener {
     private final MongoCommandSanitizer sanitizer;
     private final MongoTracingRuntimeConfig config;
 
-    private record MongoCommand(String name, BsonDocument command) {
+    private record MongoCommand(String name, String databaseName, BsonDocument command) {
     }
 
     private record ContextEvent(Context context, MongoCommand command) {
@@ -69,7 +69,7 @@ public class MongoTracingCommandListener implements CommandListener {
                     return ctx;
                 })
                 .orElseGet(Context::current);
-        var mongoCommand = new MongoCommand(event.getCommandName(), event.getCommand());
+        var mongoCommand = new MongoCommand(event.getCommandName(), event.getDatabaseName(), event.getCommand());
         if (instrumenter.shouldStart(parentContext, mongoCommand)) {
             Context context = instrumenter.start(parentContext, mongoCommand);
             requestMap.put(event.getRequestId(), new ContextEvent(context, mongoCommand));
@@ -111,6 +111,11 @@ public class MongoTracingCommandListener implements CommandListener {
         @Override
         public void onStart(AttributesBuilder attributesBuilder, Context context, MongoCommand command) {
             // Only add operation metadata as standard OTel attributes
+            attributesBuilder.put("db.system.name", "mongodb");
+            attributesBuilder.put("db.operation.name", command.name());
+            if (command.databaseName() != null) {
+                attributesBuilder.put("db.namespace", command.databaseName());
+            }
             String collectionName = sanitizer.extractCollectionName(command.command());
             if (collectionName != null) {
                 attributesBuilder.put("db.collection.name", collectionName);

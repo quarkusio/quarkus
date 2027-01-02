@@ -318,6 +318,65 @@ class QuarkusCodestartGenerationTest {
                         checkContains("cache: gradle"));
     }
 
+    @Test
+    public void generateMavenGitlabCi(TestInfo testInfo) throws Throwable {
+        final QuarkusCodestartProjectInput input = newInputBuilder()
+                .buildTool(BuildTool.MAVEN)
+                .addData(getGenerationTestInputData())
+                .addCodestarts(Collections.singletonList("tooling-gitlab-ci"))
+                .build();
+        Path projectDir = testDirPath.resolve("maven-gitlab");
+        getCatalog().createProject(input).generate(projectDir);
+
+        assertThatMatchSnapshot(testInfo, projectDir, ".gitlab-ci.yml")
+                .satisfies(
+                        checkContains("maven:3-eclipse-temurin-17"),
+                        checkContains("- ./mvnw verify -B"),
+                        checkContains("build-native"),
+                        checkContains("- ./mvnw package -Dnative"),
+                        checkContains("quay.io/quarkus/ubi9-quarkus-graalvmce-s2i:jdk-17"));
+    }
+
+    @Test
+    public void generateGradleGitlabCi(TestInfo testInfo) throws Throwable {
+        final QuarkusCodestartProjectInput input = newInputBuilder()
+                .buildTool(BuildTool.GRADLE)
+                .addData(getGenerationTestInputData())
+                .addCodestarts(Collections.singletonList("tooling-gitlab-ci"))
+                .build();
+        Path projectDir = testDirPath.resolve("gradle-gitlab");
+        getCatalog().createProject(input).generate(projectDir);
+
+        checkGradle(projectDir);
+
+        assertThatMatchSnapshot(testInfo, projectDir, ".gitlab-ci.yml")
+                .satisfies(
+                        checkContains("gradle:9-jdk17"),
+                        checkContains("- ./gradlew build"),
+                        checkContains("build-native"),
+                        checkContains("- ./gradlew build -Dquarkus.native.enabled=true"),
+                        checkContains("quay.io/quarkus/ubi9-quarkus-graalvmce-s2i:jdk-17"));
+    }
+
+    @Test
+    public void generateGradleNoWrapperGitlabCi(TestInfo testInfo) throws Throwable {
+        final QuarkusCodestartProjectInput input = newInputBuilder()
+                .buildTool(BuildTool.GRADLE)
+                .noBuildToolWrapper()
+                .addData(getGenerationTestInputData())
+                .addCodestarts(Collections.singletonList("tooling-gitlab-ci"))
+                .build();
+        Path projectDir = testDirPath.resolve("gradle-nowrapper-gitlab");
+        getCatalog().createProject(input).generate(projectDir);
+
+        checkGradle(projectDir);
+
+        assertThatMatchSnapshot(testInfo, projectDir, ".gitlab-ci.yml")
+                .satisfies(
+                        checkContains("- gradle build"),
+                        checkContains("- gradle build -Dquarkus.native.enabled=true"));
+    }
+
     private void checkDockerfiles(Path projectDir, BuildTool buildTool) {
         switch (buildTool) {
             case MAVEN:

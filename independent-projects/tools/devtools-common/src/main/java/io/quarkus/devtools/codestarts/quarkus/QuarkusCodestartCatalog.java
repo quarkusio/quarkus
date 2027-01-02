@@ -69,7 +69,8 @@ public final class QuarkusCodestartCatalog extends GenericCodestartCatalog<Quark
         TOOLING_GRADLE_WRAPPER,
         TOOLING_MAVEN_WRAPPER,
         TOOLING_DOCKERFILES,
-        TOOLING_GITHUB_ACTION
+        TOOLING_GITHUB_ACTION,
+        TOOLING_GITLAB_CI
     }
 
     public enum ExtensionCodestart implements DataKey {

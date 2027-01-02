@@ -1,0 +1,41 @@
+## A basic GitLab CI/CD pipeline for your Quarkus application.
+##
+## It runs the tests and builds the application in JVM mode, then builds a native
+## executable using GraalVM.
+##
+## For more information, see https://docs.gitlab.com/ci/yaml/
+
+stages:
+  - build
+  - native
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+
+cache:
+  key: "$CI_COMMIT_REF_SLUG"
+  paths:
+    - .m2/repository
+
+build-jvm:
+  stage: build
+  image:
+    name: maven:3-eclipse-temurin-17
+  script:
+    - ./mvnw verify -B
+  artifacts:
+    paths:
+      - target/quarkus-app/
+    expire_in: 1 week
+
+build-native:
+  stage: native
+  image:
+    name: quay.io/quarkus/ubi9-quarkus-graalvmce-s2i:jdk-17
+    entrypoint: [""]
+  script:
+    - ./mvnw package -Dnative
+  artifacts:
+    paths:
+      - target/*-runner
+    expire_in: 1 week

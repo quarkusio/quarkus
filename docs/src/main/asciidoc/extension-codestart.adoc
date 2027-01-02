@@ -47,7 +47,7 @@ Codestarts are working the same way when contributing to the generation of a pro
 
 **Extra codestarts (as much as wanted, added on top of the base ones):**
 
-* tooling: Anything that can be added to improve the project (e.g. Dockerfiles, GitHub Actions workflows)
+* tooling: Anything that can be added to improve the project (e.g. Dockerfiles, GitHub Actions workflows, GitLab CI pipelines)
 * code: Any Quarkus extension can provide starter code. The user can decide to activate it or not.
 
 Each codestart consists of:

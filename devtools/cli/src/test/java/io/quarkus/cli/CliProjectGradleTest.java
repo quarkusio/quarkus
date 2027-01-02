@@ -242,6 +242,21 @@ public class CliProjectGradleTest {
     }
 
     @Test
+    public void testExtensionAddWithTestScope() throws Exception {
+        CliDriver.Result result = CliDriver.execute(workspaceRoot, "create", "app", "--gradle", "-e", "-B", "--verbose");
+        Assertions.assertEquals(CommandLine.ExitCode.OK, result.exitCode, "Expected OK return code." + result);
+
+        Path buildGradle = project.resolve("build.gradle");
+        CliDriver.invokeExtensionAddQuteWithScope(project, buildGradle, "test");
+
+        String buildGradleContent = CliDriver.readFileAsString(buildGradle);
+        Assertions.assertTrue(buildGradleContent.contains("testImplementation 'io.quarkus:quarkus-qute'"),
+                "build.gradle should contain quarkus-qute as a testImplementation dependency:\n" + buildGradleContent);
+        Assertions.assertFalse(buildGradleContent.contains("implementation 'io.quarkus:quarkus-qute'"),
+                "build.gradle should not contain quarkus-qute as an implementation dependency:\n" + buildGradleContent);
+    }
+
+    @Test
     public void testBuildOptions() throws Exception {
         CliDriver.Result result = CliDriver.execute(workspaceRoot, "create", "app", "--gradle", "-e", "-B", "--verbose");
         Assertions.assertEquals(CommandLine.ExitCode.OK, result.exitCode, "Expected OK return code." + result);

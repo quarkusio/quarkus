@@ -19,6 +19,7 @@ import io.quarkus.cli.common.TargetQuarkusVersionGroup;
 import io.quarkus.cli.common.registry.RegistryClientMixin;
 import io.quarkus.cli.common.update.RewriteGroup;
 import io.quarkus.devtools.project.BuildTool;
+import io.quarkus.devtools.project.extensions.ExtensionScope;
 
 public class JBangRunner implements BuildSystemRunner {
     static final String[] windowsWrapper = { "jbang.cmd", "jbang.ps1" };
@@ -62,7 +63,7 @@ public class JBangRunner implements BuildSystemRunner {
     }
 
     @Override
-    public Integer addExtension(RunModeOption runMode, Set<String> extensions) {
+    public Integer addExtension(RunModeOption runMode, Set<String> extensions, ExtensionScope scope) {
         throw new UnsupportedOperationException("Not there yet. ;)");
     }
 

@@ -291,6 +291,22 @@ public class CliDriver {
         return result;
     }
 
+    public static Result invokeExtensionAddQuteWithScope(Path projectRoot, Path file, String scope) throws Exception {
+        Result result = execute(projectRoot, "extension", "add", "qute", "--scope=" + scope, "-e", "-B", "--verbose");
+        Assertions.assertEquals(CommandLine.ExitCode.OK, result.exitCode,
+                "Expected OK return code. Result:\n" + result);
+
+        result = invokeValidateExtensionList(projectRoot);
+        Assertions.assertTrue(result.stdout.contains("quarkus-qute"),
+                "Expected quarkus-qute to be in the list of extensions. Result:\n" + result);
+
+        String content = readFileAsString(file);
+        Assertions.assertTrue(content.contains("quarkus-qute"),
+                "quarkus-qute should be listed as a dependency. Result:\n" + content);
+
+        return result;
+    }
+
     public static Result invokeExtensionRemoveQute(Path projectRoot, Path file) throws Exception {
         // remove the qute extension
         Result result = execute(projectRoot, "extension", "remove", "qute", "-e", "-B", "--verbose");

@@ -164,6 +164,16 @@ You can install all extensions which match a globbing pattern:
 :add-extension-extensions: smallrye-*
 include::{includes}/devtools/extension-add.adoc[]
 
+By default, extensions are added to the `implementation` configuration.
+To add an extension only to the test classpath, use `--scope=test`:
+
+[source,shell]
+----
+./gradlew addExtension --extensions=jdbc-h2 --scope=test
+----
+
+The supported scope values are `all` (the default) and `test`.
+
 [[dev-mode]]
 == Development mode
 

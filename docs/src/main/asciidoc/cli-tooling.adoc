@@ -516,6 +516,16 @@ You can install all extensions which match a glob pattern:
 quarkus ext add smallrye-*
 ----
 
+By default, extensions are added to the main application dependencies.
+To add an extension only to the test classpath, use `--scope=test`:
+
+[source,shell]
+----
+quarkus ext add --scope=test jdbc-h2
+----
+
+The supported scope values are `all` (the default) and `test`.
+
 ==== Removing extensions
 
 The Quarkus CLI can remove one or more extensions from your project with the `remove`/`rm`

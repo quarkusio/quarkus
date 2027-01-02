@@ -43,9 +43,11 @@ class AddGradleExtensionsTest extends AbstractAddExtensionsTest<List<String>> {
     }
 
     @Override
-    protected QuarkusCommandOutcome addExtensions(final List<String> extensions) throws IOException, QuarkusCommandException {
+    protected QuarkusCommandOutcome addExtensions(final List<String> extensions, final ExtensionScope scope)
+            throws IOException, QuarkusCommandException {
         return new AddExtensions(getQuarkusProject())
                 .extensions(new HashSet<>(extensions))
+                .scope(scope)
                 .execute();
     }
 

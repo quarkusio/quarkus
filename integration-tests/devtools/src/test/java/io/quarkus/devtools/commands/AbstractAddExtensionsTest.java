@@ -231,6 +231,33 @@ abstract class AbstractAddExtensionsTest<T> extends PlatformAwareTestBase {
     }
 
     @Test
+    void addTestScopedExtensionWithScope() throws Exception {
+        createProject();
+
+        final QuarkusCommandOutcome result = addExtensions(Collections.singletonList("agroal"), ExtensionScope.TEST);
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(result.valueIs(AddExtensions.OUTCOME_UPDATED, true)).isTrue();
+        final T project = readProject();
+        assertThat(countDependencyOccurrences(project, IO_QUARKUS, "quarkus-agroal", null, ExtensionScope.TEST)).isOne();
+        assertThat(countDependencyOccurrences(project, IO_QUARKUS, "quarkus-agroal", null, ExtensionScope.ALL)).isZero();
+    }
+
+    @Test
+    void addTestScopedIndependentExtensionWithScope() throws Exception {
+        createProject();
+
+        final QuarkusCommandOutcome result = addExtensions(Collections.singletonList("commons-io:commons-io:2.6"),
+                ExtensionScope.TEST);
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(result.valueIs(AddExtensions.OUTCOME_UPDATED, true)).isTrue();
+        final T project = readProject();
+        assertThat(countDependencyOccurrences(project, "commons-io", "commons-io", "2.6", ExtensionScope.TEST)).isOne();
+        assertThat(countDependencyOccurrences(project, "commons-io", "commons-io", "2.6", ExtensionScope.ALL)).isZero();
+    }
+
+    @Test
     void doNotAddExtensionAlreadyAddedWithTestScope() throws Exception {
         createProject();
         installExtensions(ExtensionInstallPlan.builder()
@@ -273,7 +300,12 @@ abstract class AbstractAddExtensionsTest<T> extends PlatformAwareTestBase {
 
     protected abstract T readProject() throws IOException;
 
-    protected abstract QuarkusCommandOutcome addExtensions(List<String> extensions) throws IOException, QuarkusCommandException;
+    protected QuarkusCommandOutcome addExtensions(List<String> extensions) throws IOException, QuarkusCommandException {
+        return addExtensions(extensions, ExtensionScope.ALL);
+    }
+
+    protected abstract QuarkusCommandOutcome addExtensions(List<String> extensions, ExtensionScope scope)
+            throws IOException, QuarkusCommandException;
 
     protected abstract long countDependencyOccurrences(T project, String groupId, String artifactId, String version);
 

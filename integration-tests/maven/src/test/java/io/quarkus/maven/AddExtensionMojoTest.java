@@ -138,6 +138,29 @@ class AddExtensionMojoTest {
     }
 
     @Test
+    void testAddTestScopedDependency() throws MojoExecutionException, IOException, XmlPullParserException {
+        mojo.extension = DEP_GAV;
+        mojo.extensions = new HashSet<>();
+        mojo.scope = "test";
+        mojo.execute();
+
+        Model reloaded = reload();
+        List<Dependency> dependencies = reloaded.getDependencies();
+        assertThat(dependencies).hasSize(1);
+        assertThat(dependencies.get(0).getArtifactId()).isEqualTo("commons-lang3");
+        assertThat(dependencies.get(0).getScope()).isEqualTo("test");
+    }
+
+    @Test
+    void testAddDependencyWithInvalidScope() {
+        mojo.extension = DEP_GAV;
+        mojo.extensions = new HashSet<>();
+        mojo.scope = "invalid";
+
+        assertThrows(MojoExecutionException.class, () -> mojo.execute());
+    }
+
+    @Test
     void testAddMultipleDependency() throws MojoExecutionException, IOException, XmlPullParserException {
         Set<String> deps = new HashSet<>();
         deps.add(DEP_GAV);

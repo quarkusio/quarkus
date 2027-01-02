@@ -133,6 +133,16 @@ You can install all extensions which match a globbing pattern :
 :add-extension-extensions: smallrye-*
 include::{includes}/devtools/extension-add.adoc[]
 
+By default, extensions are added with the `compile` scope.
+To add an extension only to the test classpath, set the `scope` parameter to `test`:
+
+[source,shell]
+----
+./mvnw quarkus:add-extension -Dextensions=jdbc-h2 -Dscope=test
+----
+
+The supported scope values are `all` (the default, mapped to the `compile` scope) and `test`.
+
 [[configuring-development-mode]]
 == Configuring `javac` options
 
